@@ -683,7 +683,7 @@ local okRun, errRun = pcall(function()
 			if liftSrc and mastCF then
 				local holder = Instance.new("Model")
 				holder.Name = "MastLift"
-				holder:SetAttribute("Rise", 48)
+				holder:SetAttribute("Rise", 72) -- 2026-11-29 승강장 73
 				holder.Parent = fProp
 				CSi:AddTag(holder, "SnowMastLift")
 				local cab = liftSrc:Clone()
@@ -693,7 +693,7 @@ local okRun, errRun = pcall(function()
 				applyInside(cab, "Sn3_MastLift")
 				anchorAll(cab)
 				invis("Call_Bottom", mastCF * CFrame.new(0, 3.5, -4.5), Vector3.new(1, 1, 1), holder, false)
-				invis("Call_Top", mastCF * CFrame.new(-5, 51.5, 0), Vector3.new(1, 1, 1), holder, false)
+				invis("Call_Top", mastCF * CFrame.new(-5, 75.5, 0), Vector3.new(1, 1, 1), holder, false)
 				say("승강기: 1층 1.0 ↔ 승강장 49")
 			else
 				say("승강기 못 놓음 (Sn3_MastLift 틀 %s)", liftSrc and "있음" or "없음")

@@ -7,7 +7,7 @@ snow3/lib_int3.py — 2026-11-24 아트 3팀. 비행선(b_airship · b_airprop �
 (2026-11-18) "지금 테마에 맞는 수준에서 퀄리티의 극상이니까, 극사실주의로 만들면 안 돼." — 굵직한 블록감 + 놋쇠/구리 2단 디테일, 가는 실선 금지.
 
 ■ 맞춘 치수(블렌더: x 오른쪽 · y 뒤 · z 위, 앞 = -y. 로블록스 로컬 = (-x, z, y))
-    탑 원점 = 탑 발자국 가운데 땅. 승강장 바닥 HP = 49. 비행선 원점 = 곤돌라 바닥 가운데.
+    탑 원점 = 탑 발자국 가운데 땅. 승강장 바닥 HP = 73(2026-11-29 4차 12번: 49 → 73, 탑 1.5배). 비행선 원점 = 곤돌라 바닥 가운데.
     매인 자리: 비행선 원점 = 탑 (0, SHIP_Y, HP), 돌림 없음(둘 다 앞 = -y, 비행선 코가 탑을 본다)
     기낭 축 높이 ZC(곤돌라 바닥 위), 코 끝 Y_TIP(비행선 y), 길이 LH, 반지름 RH, 16 각
     계류 원뿔(탑 팔 끝 컵) = 탑 (0, CUP_Y, HP + ZC) — 비행선 코 막대 끝이 들어간다
@@ -42,15 +42,15 @@ except ImportError:                    # pragma: no cover  (사진판은 PIL 만
     K = None
 
 # ================================================================== 맞춘 치수
-HP = 49.0                 # 탑 승강장 바닥(= 곤돌라 바닥) 높이
-SHIP_Y = 41.0             # 매였을 때 비행선 원점의 탑 y
+HP = 73.0                 # 탑 승강장 바닥(= 곤돌라 바닥) 높이(2026-11-29: 49 → 73)
+SHIP_Y = 49.4             # 매였을 때 비행선 원점의 탑 y(2026-11-29: 41 → 49.4 — 몸통 · 승강장이 넓어져 곤돌라 앞(-24)이 승강장 남쪽 끝 24.4 에서 1 떨어지게)
 LH, RH = 130.0, 16.0      # 기낭 길이 · 반지름(지름 32)
 TN, PN = 0.33, 2.6        # 가장 굵은 자리(코에서 33%) · 코 둥글기(초타원 지수)
 Y_TIP = -31.6             # 기낭 코 끝(비행선 y)
 ZC = 31.2                 # 기낭 축(곤돌라 바닥 위)
 NS = 16                   # 기낭 단면 각 수(아래·위·옆이 평평한 면)
 PROBE = 2.4               # 코 계류 막대 길이(코 끝 앞)
-CUP_Y = SHIP_Y + Y_TIP - PROBE + 0.6     # 탑 팔 끝 컵 입 자리(막대 끝이 0.6 들어감) = 7.6
+CUP_Y = SHIP_Y + Y_TIP - PROBE + 0.6     # 탑 팔 끝 컵 입 자리(막대 끝이 0.6 들어감) = 16.0
 CUP_Z = HP + ZC
 
 
@@ -375,7 +375,7 @@ def compose(what):
         _build("b_airdoor", Ms @ T(dr.OPEN))
         ms = importlib.import_module("b_mast")
         _build("b_mastlift", T(ms.LIFT_TOP if os.environ.get("LIFT_TOP") else ms.LIFT_BOTTOM))
-        for x, y, z, rz in ((-2.0, -16.0, 0.0, 0.0), (13.0, 26.0, HP, math.pi / 2), (-5.0, -6.8, 1.0, 0.6)):   # 셋째(1층 안)는 승강기 · 계단 시점을 가리지 않게 지레 옆(2026-11-27 — 비평 6번 '흰 안내판'이 이 잣대 사람이었다)
+        for x, y, z, rz in ((-8.0, -30.0, 0.0, 0.0), (13.0, 33.0, HP, math.pi / 2), (7.0, -7.5, 1.0, -0.6)):   # 셋째(1층 안)는 승강기 · 계단 시점을 가리지 않게 지레 옆(2026-11-27 — 비평 6번 '흰 안내판'이 이 잣대 사람이었다)
             _mannequin(x, y, z, rz)
         _ground("terrace", -27, 27, -97.5, 35, -0.02)
         _ground("plaza", -200, 200, -400, -97.5, -5.62)
@@ -417,22 +417,23 @@ def shots():
         ("Sn3_Airship_tail", "ship", (62.0, 50.0, 52.0), (0.0, 82.0, 31.0), 30, True),
         ("Sn3_Airship_compare", "compare", (-8, -230, 30), (-8, 20, 22), ("ortho", 200), True),
         # 탑에 매인 모습
-        ("Sn3_Mast_moored34", "moored", (-150, -135, 60), (0, 50, 55), 28, True),
-        ("Sn3_Mast_moored_side", "moored", (240, 45, 52), (0, 45, 52), ("ortho", 190), True),
-        ("Sn3_Mast_plaza_eye", "moored", (0.0, -150.0, -5.6 + E), (0.0, 30.0, 52.0), 24, True),
-        ("Sn3_Mast_plaza_eye_se", "moored", (38.0, -112.0, -5.6 + E), (0.0, 40.0, 55.0), 24, True),
-        ("Sn3_Mast_terrace_eye", "moored", (-14.0, -60.0, E), (0.0, 20.0, 55.0), 17, True),
-        ("Sn3_Mast_top34", "moored", (48, -40, 72), (6, 16, 52), 24, True),
+        ("Sn3_Mast_moored34", "moored", (-165, -150, 85), (0, 45, 75), 28, True),
+        ("Sn3_Mast_moored_side", "moored", (260, 45, 68), (0, 45, 68), ("ortho", 205), True),
+        ("Sn3_Mast_plaza_eye", "moored", (0.0, -150.0, -5.6 + E), (0.0, 20.0, 70.0), 24, True),
+        ("Sn3_Mast_plaza_eye_se", "moored", (38.0, -112.0, -5.6 + E), (0.0, 30.0, 72.0), 24, True),
+        ("Sn3_Mast_terrace_eye", "moored", (-16.0, -62.0, E), (0.0, 20.0, 72.0), 17, True),
+        ("Sn3_Mast_top34", "moored", (54, -46, HP + 25), (6, 18, HP + 3), 24, True),
         # 2026-11-27 2판 확인용: 계류 머리 가까이 · 벌어진 다리 밑 · 꼬리날개
-        ("Sn3_Mast_head", "moored", (-34.0, -30.0, 90.0), (0.0, 3.0, 74.0), 30, True),
-        ("Sn3_Mast_base", "moored", (-44.0, -58.0, 9.0), (0.0, 0.0, 16.0), 24, True),
+        ("Sn3_Mast_head", "moored", (-40.0, -36.0, HP + 46.0), (0.0, 4.0, HP + 34.0), 30, True),
+        ("Sn3_Mast_base", "moored", (-56.0, -72.0, 10.0), (0.0, 0.0, 20.0), 24, True),
         # 탑 1인칭(눈높이 4.5)
-        ("Sn3_Mast_fp_door", "moored", (0.0, -22.0, E), (0.0, 0.0, 5.0), 17, False),
-        ("Sn3_Mast_fp_lift", "moored", (-2.0, -8.0, 1.0 + E), (0.0, -2.0, 3.5), 17, False),
-        ("Sn3_Mast_fp_stair", "moored", (6.6, -2.0, 17.0 + E), (6.6, 6.0, 22.5), 17, False),
-        ("Sn3_Mast_fp_stair_up", "moored", (-2.5, -7.5, 1.0 + E), (6.5, 2.5, 9.0), 17, False),      # 2026-11-27: 1층에서 첫 계단(동쪽)을 봄(옛 시점은 쉼참 밑판만 보였다)
-        ("Sn3_Mast_fp_platform", "moored", (-8.0, -9.0, HP + E), (12.0, 20.0, HP + 6.0), 17, False),
-        ("Sn3_Mast_fp_gangway", "moored", (13.6, 15.0, HP + E), (11.0, 30.0, HP + 4.0), 17, False),
+        ("Sn3_Mast_fp_door", "moored", (0.0, -29.0, E), (0.0, 0.0, 5.0), 17, False),
+        ("Sn3_Mast_fp_lift", "moored", (-2.0, -10.0, 1.0 + E), (0.0, -2.0, 3.0), 17, False),
+        ("Sn3_Mast_fp_stair", "moored", (-8.4, -10.0, 17.0 + E), (-8.4, 8.0, 22.5), 17, False),      # 2026-11-29: 북서 쉼참(17)에서 서쪽 판 → 남서 쉼터(21) 를 봄
+        ("Sn3_Mast_fp_stair_up", "moored", (3.0, -9.5, 1.0 + E), (-8.0, 2.0, 6.5), 17, False),      # 1층에서 첫 계단(서쪽)을 봄
+        ("Sn3_Mast_fp_arrive", "moored", (-2.0, 8.4, 70.5 + E), (14.0, 28.0, HP + 3.0), 17, False),    # 마지막 판에서 동남 도착 쉼참 · 다리 들머리
+        ("Sn3_Mast_fp_platform", "moored", (-18.5, -6.0, HP + E), (14.0, 24.0, HP + 5.0), 17, False),
+        ("Sn3_Mast_fp_gangway", "moored", (15.0, 19.5, HP + E), (12.0, 38.0, HP + 4.0), 17, False),
         # 곤돌라 안 1인칭(비행선 원점 = 탑 (0, SHIP_Y, HP))
         ("Sn3_Airship_fp_door", "moored", (13.2, sy - 12.8, HP + E), (0.0, sy - 10.0, HP + 4.0), 17, False),
         ("Sn3_Airship_fp_cockpit", "moored", (2.5, sy - 9.0, HP + E), (0.0, sy - 24.0, HP + 4.5), 17, False),
@@ -497,8 +498,8 @@ def sheet():
 
 _SHOT_NAMES = [("Sn3_Airship_ext34",), ("Sn3_Airship_ext34r",), ("Sn3_Airship_side",), ("Sn3_Airship_top",), ("Sn3_Airship_front",),
                ("Sn3_Airship_gondola",), ("Sn3_Airship_tail",), ("Sn3_Airship_compare",), ("Sn3_Mast_moored34",), ("Sn3_Mast_moored_side",), ("Sn3_Mast_plaza_eye",),
-               ("Sn3_Mast_terrace_eye",), ("Sn3_Mast_top34",), ("Sn3_Mast_head",), ("Sn3_Mast_base",), ("Sn3_Mast_fp_door",), ("Sn3_Mast_fp_lift",), ("Sn3_Mast_fp_stair",),
-               ("Sn3_Mast_fp_stair_up",), ("Sn3_Mast_fp_platform",), ("Sn3_Mast_fp_gangway",), ("Sn3_Airship_fp_door",),
+               ("Sn3_Mast_plaza_eye_se",), ("Sn3_Mast_terrace_eye",), ("Sn3_Mast_top34",), ("Sn3_Mast_head",), ("Sn3_Mast_base",), ("Sn3_Mast_fp_door",), ("Sn3_Mast_fp_lift",), ("Sn3_Mast_fp_stair",),
+               ("Sn3_Mast_fp_stair_up",), ("Sn3_Mast_fp_arrive",), ("Sn3_Mast_fp_platform",), ("Sn3_Mast_fp_gangway",), ("Sn3_Airship_fp_door",),
                ("Sn3_Airship_fp_cockpit",), ("Sn3_Airship_fp_cabin",), ("Sn3_Airship_fp_cabin_back",), ("Sn3_Airship_fp_cargo",),
                ("Sn3_Airship_fp_window",)]
 

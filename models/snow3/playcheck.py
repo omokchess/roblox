@@ -13,6 +13,8 @@ playcheck.py — 2026-11-28 아트. 설원 3판 건물을 '플레이어 크기'(
   ⑤ 반짝임   zfight_scan.fix 뒤 남은 같은 평면 겹침 쌍
 돌리기: ONLY=Sn3_Bank,Sn3_Inn "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b -P models/snow3/playcheck.py
         (ONLY 없으면 10채) → models/snow3/playcheck.txt (지은 건물 칸만 바꿔 쓴다). 좌표 = 블렌더 (x, y, z), 로블록스 로컬 = (-x, z, y)
+2판 키트(2026-11-29 아트): PLAY_MOD=models/figuren_check.py (HOLES_MOD 와 같은 꼴: NAME·PREFIX·build·INFO) → PLAY_OUT 또는 models/render/playcheck_<NAME>.txt
+        INFO["doorways"] = [(x0, x1, y0, y1, z0)] 문 구멍(틈에서 뺌), INFO["free"] 는 없어도 된다. 창 = K.window·S.window 부른 자리 + 모듈 WINS_EXTRA
 """
 import heapq
 import importlib
@@ -31,7 +33,8 @@ import lib as K  # noqa: E402
 import zfight_scan as Z  # noqa: E402
 
 FILES = {"Sn3_Bank": "b_bank", "Sn3_General": "b_general", "Sn3_Smithy": "b_smithy", "Sn3_Clock": "b_clock", "Sn3_Ticket": "b_ticket",
-         "Sn3_Inn": "b_inn", "Sn3_Potion": "b_potion", "Sn3_Hospital": "b_hospital", "Sn3_Enhance": "b_enhance", "Sn3_Gate": "b_gate"}
+         "Sn3_Inn": "b_inn", "Sn3_Potion": "b_potion", "Sn3_Hospital": "b_hospital", "Sn3_Enhance": "b_enhance", "Sn3_Gate": "b_gate",
+         "Sn3_Mast": "b_mast", "Sn3_MastLift": "b_mastlift"}
 SKIP = {"Cut", "Pane", "Vent", "LampPt"}
 CELL, HALF, NEED, TOL = 0.5, 2.0, 8.0, 0.5       # 격자 · R6 반폭 · 길 폭 · 격자 오차
 GAP = (3.0, 9.0)
@@ -58,11 +61,20 @@ _win = K.window
 
 
 def _win_rec(g, ax, c, u, z0, w=K.WIN_W, h=K.WIN_H, *a, **kw):
-    WINS.setdefault(K._name(), []).append((ax, c, u, z0, w, h))
+    WINS.setdefault(K._name(), []).append((Vector((u, c, z0 + h / 2)) if ax == "x" else Vector((c, u, z0 + h / 2)),
+                                           Vector((0, 1, 0)) if ax == "x" else Vector((1, 0, 0)), w, h))
     return _win(g, ax, c, u, z0, w, h, *a, **kw)
 
 
-K.window = _win_rec
+_swin = K.S.window
+
+
+def _swin_rec(g, cx, cy, z0, w, h, face="-y", *a, **kw):        # 2판 키트 창(build_steam.window) — L.transformed 안에서 부른 것은 제 좌표라 맞는 유리가 없다(모듈 WINS_EXTRA 로)
+    WINS.setdefault(K._name(), []).append((Vector((cx, cy, z0 + h / 2)), Vector((0, 1, 0)) if face[1] == "y" else Vector((1, 0, 0)), w, h))
+    return _swin(g, cx, cy, z0, w, h, face, *a, **kw)
+
+
+K.window, K.S.window = _win_rec, _swin_rec
 
 
 # ------------------------------------------------------------------ ① 뜬 물건 · ④ 창
@@ -130,42 +142,42 @@ def floating(V, P, PI, isl):
 
 
 def windows(g, V, P, PI, isl, name):
+    """벽 창 유리(K.window·S.window·WINS_EXTRA 자리에 든 세운 얇은 유리)마다 법선 ± 쪽으로 광선 6개: 3 안에 막히면 걸림(둥근 벽 창도 — 법선으로 잰다)"""
     if not g["WinGlass"].bm.verts:
         return [], 0
     keep = [n for n, i in enumerate(PI) if isl[i][0] != "WinGlass"]
     bvh = BVHTree.FromPolygons(V, [P[n] for n in keep], epsilon=0.0)
     bad, n = [], 0
     for vs, fs in K.S._comps(g["WinGlass"].bm):
-        lo = Vector([min(v.co[c] for v in vs) for c in range(3)])
-        hi = Vector([max(v.co[c] for v in vs) for c in range(3)])
-        sz = hi - lo
-        a = 0 if sz.x < sz.y else 1
-        if sz.z < min(sz.x, sz.y) or sz[a] > 0.4:
-            continue                                  # 누운 유리(천창)·두꺼운 유리 덩이는 안 본다
-        m = (lo + hi) / 2
-        if not any((ax == "x") == (a == 1) and abs(m[a] - c) < 1.0 and abs(m[1 - a] - u) <= w / 2 and z0 <= m.z <= z0 + h
-                   for ax, c, u, z0, w, h in WINS.get(name, ())):
-            continue                                  # 벽 창이 아님(약장 유리문 등)
+        nm = max(fs, key=lambda f: f.calc_area()).normal
+        if abs(nm.z) > 0.3:
+            continue                                  # 누운 유리(천창)
+        nn = Vector((nm.x, nm.y, 0)).normalized()
+        tt = Vector((-nn.y, nn.x, 0))
+        dn = [v.co.dot(nn) for v in vs]
+        if max(dn) - min(dn) > 0.4:
+            continue                                  # 두꺼운 유리 덩이
+        du = [v.co.dot(tt) for v in vs]
+        zl, zh = min(v.co.z for v in vs), max(v.co.z for v in vs)
+        m = sum((v.co for v in vs), Vector()) / len(vs)
+        if not any(abs((m - c).dot(wn)) < 1.6 and abs((m - c).dot(Vector((-wn.y, wn.x, 0)))) <= w / 2 + 0.1 and abs(m.z - c.z) <= h / 2 + 0.1
+                   for c, wn, w, h in WINS.get(name, ())):
+            continue                                  # 벽 창이 아님(약장·진열장 유리 등)
         n += 1
-        u = 1 - a
         side_bad = []
-        for s in (-1, 1):
+        for sg in (-1, 1):
             clear = 0
             for fu in (0.25, 0.75):
                 for fz in (0.17, 0.5, 0.83):
-                    o = Vector(lo)
-                    o[u] = lo[u] + sz[u] * fu
-                    o.z = lo.z + sz.z * fz
-                    o[a] = (hi[a] if s > 0 else lo[a]) + 0.05 * s
-                    d = Vector((0, 0, 0))
-                    d[a] = s
-                    clear += bvh.ray_cast(o, d, 3.0)[0] is None
+                    o = m + tt * (min(du) + (max(du) - min(du)) * fu - m.dot(tt))
+                    o.z = zl + (zh - zl) * fz
+                    o = o + nn * ((max(dn) if sg > 0 else min(dn)) - m.dot(nn) + 0.05 * sg)
+                    clear += bvh.ray_cast(o, nn * sg, 3.0)[0] is None
             if clear < 2:
-                side_bad.append("+" if s > 0 else "-")
+                side_bad.append("+" if sg > 0 else "-")
         if side_bad:
-            c = (lo + hi) / 2
-            bad.append("   창: 블렌더 (%.1f, %.1f, %.1f) 폭 %.1f 높이 %.1f — %s%s 쪽 3 안이 막힘" % (
-                c.x, c.y, c.z, sz[u], sz.z, "/".join(side_bad), "xy"[a]))
+            bad.append("   창: 블렌더 (%.1f, %.1f, %.1f) 폭 %.1f 높이 %.1f 법선 (%.2f, %.2f) — %s 쪽 3 안이 막힘" % (
+                m.x, m.y, m.z, max(du) - min(du), zh - zl, nn.x, nn.y, "/".join(side_bad)))
     return bad, n
 
 
@@ -312,7 +324,8 @@ def walk(m):
     name, fz = m.NAME, info.get("floor", 0.0)
     if "walk" not in info:
         return 0, [], []
-    targets = [("카운터 앞", ((info["free"][0] + info["free"][1]) / 2, (info["free"][2] + info["free"][3]) / 2), 3.0)]
+    targets = [("카운터 앞", ((info["free"][0] + info["free"][1]) / 2, (info["free"][2] + info["free"][3]) / 2), 3.0)] if "free" in info else []
+    DOORWAYS.setdefault(name, []).extend(info.get("doorways", ()))
     for x, y, z, yaw in K.I.NPCS.get(name, ()):
         if abs(z - fz) < 1.0:
             targets.append(("NPC 앞", (x + 5.0 * math.sin(math.radians(yaw)), y - 5.0 * math.cos(math.radians(yaw))), 5.0))
@@ -322,9 +335,9 @@ def walk(m):
     up = {}
     for tl, p, z, r in info.get("targets", ()):
         (targets if abs(z - fz) < 1.0 else up.setdefault(z, [])).append((tl, p, r))
-    b, l1, g1 = walk_level(name, "1층", fz, info["inside"], info["walk"][0], targets, outdoor=info.get("outdoor", False))
+    b, l1, g1 = walk_level(name, "1층", fz, info["inside"], info["walk"][0], targets, info.get("voids", ()), outdoor=info.get("outdoor", False))
     for k, sub in enumerate(info.get("floors", ())):
-        t2 = [("쉬는 자리", sub["walk"][1], 3.0), ("빈 바닥", ((sub["free"][0] + sub["free"][1]) / 2, (sub["free"][2] + sub["free"][3]) / 2), 3.0)]
+        t2 = [("쉬는 자리", sub["walk"][1], 3.0)] + ([("빈 바닥", ((sub["free"][0] + sub["free"][1]) / 2, (sub["free"][2] + sub["free"][3]) / 2), 3.0)] if "free" in sub else [])
         t2 += up.get(sub["floor"], [])
         for (p, w, h, f, ax), z0 in zip(K.DOOR_INFO.get(name, ()), DOORZ.get(name, ())):
             if abs(z0 - sub["floor"]) < 1.0:
@@ -335,11 +348,13 @@ def walk(m):
 
 
 # ------------------------------------------------------------------ 한 채
-def check(name):
-    m = importlib.import_module(FILES[name])
+def check(name, m=None):
+    m = m or importlib.import_module(FILES[name])
     K.L.clear_scene()
     g = K.G(m.PREFIX)
-    K.I.job(m.NAME, m.build)(g)
+    K.I.job(m.NAME, m.build, cut=getattr(m, "CUT", None))(g)
+    for c, wn, w, h in getattr(m, "WINS_EXTRA", ()):
+        WINS.setdefault(m.NAME, []).append((c, wn, w, h))
     zm, zl = Z.fix(g, m.NAME)
     tri = max(sum(len(f.verts) - 2 for f in grp.bm.faces) for grp in g.values())
     V, P, PI, isl = islands(g)
@@ -351,14 +366,25 @@ def check(name):
     tot = len(fl) + nb + len(gl) + len(wbad) + zl
     lines = ["■ %s  합 %d  (뜬 %d · 길 %d · 틈 %d · 창 %d/%d · 반짝 %d)  덩이 %d · 재질 덩이 최대 %d 삼각형%s" % (
         name, tot, len(fl), nb, len(gl), len(wbad), nwin, zl, len(isl), tri, " ← 10000 넘음" if tri > 10000 else "")]
-    for mats, lo, hi, n in sorted(fl, key=lambda f: -f[3])[:30]:
+    for mats, lo, hi, n in sorted(fl, key=lambda f: -f[3])[:int(os.environ.get("PLAY_N", 30))]:
         lines.append("   뜬: %s 조각 %d  블렌더 x %.1f..%.1f y %.1f..%.1f z %.1f..%.1f" % ("+".join(mats), n, lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))
-    lines += wl + gl[:30] + wbad[:30]
+    lines += wl + gl[:int(os.environ.get("PLAY_N", 30))] + wbad[:30]
     print("\n".join(lines))
     return tot, lines
 
 
 def main():
+    if os.environ.get("PLAY_MOD"):                    # 2판 키트 모델 하나(2026-11-29)
+        import importlib.util as ilu
+        spec = ilu.spec_from_file_location("play_extra", os.environ["PLAY_MOD"])
+        m = ilu.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        lines = check(m.NAME, m)[1]
+        out = os.environ.get("PLAY_OUT") or os.path.join(HERE, "..", "render", "playcheck_%s.txt" % m.NAME)
+        with open(out, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("\n".join(["playcheck(PLAY_MOD) — 좌표 = 블렌더 (x, y, z)", ""] + lines) + "\n")
+        print("→", out)
+        return
     only = [s for s in os.environ.get("ONLY", "").split(",") if s] or list(FILES)
     blocks = {}
     if os.path.exists(OUT):

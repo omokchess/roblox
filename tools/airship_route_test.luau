@@ -29,9 +29,9 @@ local p1 = R.at(pts, cum, total, locked, 0, R.DURATION)
 check(p0.x == moor.x and p0.y == moor.y and p0.z == moor.z, "start at moor")
 check(math.abs(p1.x - moor.x) < 1e-6 and math.abs(p1.y - moor.y) < 1e-6 and math.abs(p1.z - moor.z) < 1e-6, "end at moor")
 for _, p in R.CRUISE do
-	check(p.y >= 150 and p.y <= 220, "cruise height")
+	check(p.y >= 170 and p.y <= 240, "cruise height")
 end
-check(R.CLIMB_Y >= 150 and R.CLIMB_Y <= 220, "climb height")
+check(R.CLIMB_Y >= 170 and R.CLIMB_Y <= 240, "climb height")
 
 -- 최고 속도·한 걸음 위치 변화
 local maxV, last = 0, p0
