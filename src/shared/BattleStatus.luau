@@ -56,6 +56,14 @@ BattleStatus.OIL_FIRE_BONUS = 0.5
 export type Element = "Physical" | "Fire" | "True"
 
 --[[
+	스킬 속성 꼬리표(2026-11-29 사양 4-1). 피해 종류(Element)와 **별개**다 — 지금은 저항·기름이 보지 않고,
+	속성별 가하는/받는 피해량 보정(Modifier.Attr)·카드 훅(info.Attr)만 본다. 저항은 나중.
+	지속 피해(화상·출혈·독 틱, 융해 터짐)는 꼬리표가 없다(nil).
+]]
+export type Attr = "Fire" | "Nature" | "Physical" | "Water" | "Dark" | "Holy" | "Curse" | "Arcane"
+BattleStatus.ATTRS = { "Fire", "Nature", "Physical", "Water", "Dark", "Holy", "Curse", "Arcane" }
+
+--[[
 	기한이 있는 보정값의 종류.
 
 	모두 **비율**이다(0.2 = 20%). Reflect만 예외로 절대값이다.
@@ -83,6 +91,8 @@ export type Modifier = {
 	Turns: number,
 	-- 로그·UI에 띄울 이름. 어떤 스킬이 걸었는지 알아보려고 둔다.
 	Source: string,
+	-- 있으면 그 속성 타격에만 센다(DamageDealt·DamageTaken 의 "[속성] 가하는/받는 피해량"). 없으면 모든 타격(옛 동작)
+	Attr: string?,
 }
 
 export type State = {
@@ -171,8 +181,9 @@ end
 	보정값을 붙인다. 같은 종류가 이미 있어도 **합쳐지지 않고 따로 쌓인다** —
 	기한이 서로 다르기 때문이다. 합산은 조회할 때(`Total`) 한다.
 ]]
-function BattleStatus.AddModifier(state: State, kind: ModifierKind, value: number, turns: number, source: string): ()
-	table.insert(state.Modifiers, { Kind = kind, Value = value, Turns = turns, Source = source })
+-- attr: "[속성] 가하는/받는 피해량"이면 속성 Id(BattleStatus.ATTRS). 그 속성 타격에만 센다
+function BattleStatus.AddModifier(state: State, kind: ModifierKind, value: number, turns: number, source: string, attr: string?): ()
+	table.insert(state.Modifiers, { Kind = kind, Value = value, Turns = turns, Source = source, Attr = attr })
 end
 
 --[[
@@ -191,15 +202,23 @@ function BattleStatus.RemoveBySource(state: State, source: string): ()
 	state.Modifiers = kept
 end
 
--- 그 종류의 보정값 합계.
-function BattleStatus.Total(state: State, kind: ModifierKind): number
+--[[
+	그 종류의 보정값 합계. 속성 꼬리표가 붙은 보정값(Modifier.Attr)은 attr 이 같을 때만 센다 —
+	attr 를 안 주면(속성 없는 질의) 꼬리표 없는 것만 센다(옛 동작 그대로).
+]]
+function BattleStatus.Total(state: State, kind: ModifierKind, attr: string?): number
 	local total = 0
 	for _, modifier in state.Modifiers do
-		if modifier.Kind == kind then
+		if modifier.Kind == kind and (modifier.Attr == nil or modifier.Attr == attr) then
 			total += modifier.Value
 		end
 	end
 	return total
+end
+
+-- [받는 버프 효율] 배율(1 + 합, 0 아래로는 안 내려감). 이로운 수치 보정·보호막을 거는 쪽이 곱한다
+function BattleStatus.BuffScale(state: State): number
+	return math.max(0, 1 + BattleStatus.Total(state, "BuffTaken"))
 end
 
 --=== 보호막 ===--
@@ -426,10 +445,15 @@ end
 	tail 이 오면 그 표에 이어 붙인다(칸 항목을 한 표에 모으려고).
 ]]
 -- allow: 이 출처의 [가하는 피해량]만 센다(조율자 알카이드 — "신앙심 말고는 가하는 피해량을 올릴 수 없음")
-function BattleStatus.DealtTerms(attacker: State, allow: { [string]: boolean }?, into: { number }?): { number }
+-- attr: 이번 타격의 속성. 그 속성 꼬리표가 붙은 [가하는 피해량]도 항목(곱)으로 든다
+function BattleStatus.DealtTerms(attacker: State, allow: { [string]: boolean }?, into: { number }?, attr: string?): { number }
 	local terms = into or {}
 	for _, modifier in attacker.Modifiers do
-		if modifier.Kind == "DamageDealt" and (allow == nil or allow[modifier.Source]) then
+		if
+			modifier.Kind == "DamageDealt"
+			and (modifier.Attr == nil or modifier.Attr == attr)
+			and (allow == nil or allow[modifier.Source])
+		then
 			table.insert(terms, modifier.Value)
 		end
 	end
@@ -458,12 +482,13 @@ end
 	  True 속성은 어떤 보정도 받지 않는다(extra 만).
 	  resist: 이 속성 저항(0.9 = 90%). ignore 만큼 저항을 깎는다(연금술사 맹독성 물질 — 저항이 있을 때만).
 ]]
-function BattleStatus.TakenRatio(defender: State, element: Element, resist: number?, ignore: number?, extra: number?): number
+-- attr: 이번 타격의 속성 — "[속성] 받는 피해량" 보정이 같은 칸에 더해진다(True 는 안 받는다)
+function BattleStatus.TakenRatio(defender: State, element: Element, resist: number?, ignore: number?, extra: number?, attr: string?): number
 	local def = extra or 0
 	if element == "True" then
 		return def
 	end
-	def += BattleStatus.Total(defender, "DamageTaken")
+	def += BattleStatus.Total(defender, "DamageTaken", attr)
 	if element == "Fire" and defender.Oil > 0 then
 		def += BattleStatus.OIL_FIRE_BONUS
 	end
@@ -491,6 +516,7 @@ function BattleStatus.Snapshot(state: State): any
 			Value = modifier.Value,
 			Turns = modifier.Turns,
 			Source = modifier.Source,
+			Attr = modifier.Attr,
 		})
 	end
 	local stacks = {}

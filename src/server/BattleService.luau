@@ -449,7 +449,7 @@ function BattleService:_publish(player: Player, message: string?)
 		Points = session.Points,
 		PartyLevel = session.PartyLevel,
 		Stats = session.Stats.Main,
-		MaxHealth = ProgressionDefinitions.MaxHealthWithStats(session.Level, session.Stats),
+		MaxHealth = ProgressionDefinitions.MaxHealthWithStats(session.Level, session.Stats, CharacterDefinitions.BattleHealth(config.ClassId)),
 		Power = if config.WeaponPower > 0 then config.WeaponPower else class.BasicPower,
 		Wins = session.Wins,
 		Owned = owned,
@@ -710,7 +710,7 @@ function BattleService:StartBattle(player: Player, fieldAt: CFrame?, enemyIds: {
 	self:_levelArena(session.Arena)
 
 	local class = CharacterDefinitions.Get(config.ClassId)
-	local health = ProgressionDefinitions.MaxHealthWithStats(session.Level, session.Stats)
+	local health = ProgressionDefinitions.MaxHealthWithStats(session.Level, session.Stats, CharacterDefinitions.BattleHealth(config.ClassId))
 	local power = if config.WeaponPower > 0 then config.WeaponPower else class.BasicPower
 	local faith = StatDefinitions.TotalValue(session.Stats, "Faith")
 	-- 스탯(메인+서브 합) — 피해(힘·민첩·지력)·치명(운)에 쓴다
@@ -963,7 +963,7 @@ function BattleService:_buildParty(player: Player, party: any): ({ GridBattle.Pa
 			Y = unit.Y,
 			Cards = cards,
 			Name = class.Name,
-			Health = ProgressionDefinitions.MaxHealthWithStats(level, block),
+			Health = ProgressionDefinitions.MaxHealthWithStats(level, block, CharacterDefinitions.BattleHealth(unit.ClassId)),
 			Power = if session.Config.WeaponPower > 0 then session.Config.WeaponPower else class.BasicPower,
 			Stats = stats,
 			Faith = StatDefinitions.TotalValue(block, "Faith"),

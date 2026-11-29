@@ -136,6 +136,11 @@ export type Skill = {
 	HitWeights: { number }?,
 	MaxTargets: number?,
 	Element: string?,
+	--[[
+		속성 꼬리표(2026-11-29 사양 4-1): Fire·Nature·Physical·Water·Dark·Holy·Curse·Arcane 중 하나. 아래 ATTR_BY_ID 표가 모든 스킬에 채운다.
+		피해 종류(Element)와 별개 — 저항·기름은 아직 안 본다. 연금술사 던지기는 병 따라 달라진다(GridBattle attrOf).
+	]]
+	Attr: string?,
 	-- 칼리스토(2026-10-31): 피해가 없어도 맞으면 상태를 건다(위협으로 친다 — 예고 칸에 서 있으면 QTE·판정이 돈다)
 	Inflicts: boolean?,
 	-- 칼리스토: 한 번씩 따로 회피하는 연타 수("5번 회피 기믹"). 예고(Plans)를 이 수만큼 줄 세운다
@@ -1421,7 +1426,71 @@ local commonSkills: { Skill } = {
 		Shape = { Kind = "Line", Radius = 1 },
 	},
 }
+--[[
+	속성 꼬리표 표(사양 4-1). 스킬 Id → 속성. 모든 스킬 목록에 `Attr` 칸으로 채운다(tools/job_base_test 가 빠짐을 검사).
+	지속 피해·피해 없는 행동(가드·호흡)도 표기는 한다 — 가드·호흡은 '행동'이라 표기만 물리.
+]]
+local ATTR_BY_ID: { [string]: string } = {
+	-- 주인공 · 공용
+	ProtagonistStrike = "Physical", Guard = "Physical", Meditate = "Physical",
+	-- 음악가
+	Veloce = "Arcane", Crescendo = "Arcane", CrescendoAlForte = "Arcane", Brillante = "Holy",
+	-- 결투사
+	FrontBackPierce = "Physical", TripleThrust = "Physical", PointBlank = "Physical", DeepBreath = "Physical",
+	DuelChallenge = "Holy", ForcedDuel = "Curse",
+	-- 퀘이사
+	Collapse = "Dark", Singularity = "Dark", Infall = "Physical",
+	-- 펄서
+	Magnetosphere = "Arcane", Converge = "Arcane", Flare = "Holy",
+	-- 월 필그림 · 메이슨 · 브레이커
+	Nailing = "Physical", SplitFlock = "Curse", Chorale = "Holy",
+	ChiselWork = "Physical", BreakBackWall = "Physical", Consecrate = "Holy",
+	Cleave = "Physical", BringDown = "Physical", TearDown = "Physical", SelfCarve = "Physical",
+	-- 연금술사(던지기는 병 따라 — 병 없으면 물리)
+	Grind = "Nature", Mix = "Water", Throw = "Physical", Poisoning = "Nature",
+	-- 광전사
+	BloodCrash = "Physical", DoubleSlash = "Physical", Burst = "Physical",
+	-- 조율자
+	Megrez = "Fire", Merak = "Fire", Alioth = "Fire", Septentriones = "Fire",
+	-- 청의 검사
+	ScabbardStrike = "Physical", TrueIaido = "Physical", IaidoPeak = "Physical", FocusCut = "Physical", Provoke = "Physical",
+	SpaceCut = "Arcane",
+	-- 적: 슬라임
+	SlimeTackle = "Physical", SlimeSpit = "Nature",
+	-- 적: 디버그
+	BreakpointBeam = "Arcane", CoreDump = "Arcane", StackTrace = "Arcane", Watchpoint = "Arcane", BreakStorm = "Arcane",
+	Sudo = "Arcane", InfiniteRecursion = "Arcane",
+	DeleteCells = "Curse", Format = "Curse", BugPlant = "Curse", DependencyHell = "Curse", BlueScreen = "Curse",
+	NullPointer = "Dark", ForceQuit = "Dark", ForcedPatch = "Physical", MemoryLeak = "Water", Hotfix = "Holy",
+	Overclock = "Fire", KernelPanic = "Fire", KernelPanicBurst = "Fire",
+	-- 적: 칼리스토
+	CallistoSlash = "Physical", CallistoTrohia = "Physical", CallistoSynthesis = "Physical", CallistoAstro = "Physical",
+	CallistoSymberasma = "Physical", CallistoKenos = "Physical", CallistoKenosDive = "Physical", CallistoKenosBomb = "Physical",
+	CallistoPhoto = "Fire", CallistoArktos = "Fire",
+	CallistoResonance = "Holy", CallistoArtificial = "Holy", CallistoShower = "Holy", CallistoBuried = "Holy",
+	CallistoAlioth = "Holy", CallistoMegrez = "Holy", CallistoAlcor = "Holy", CallistoPhecda = "Holy", CallistoMerak = "Holy",
+	CallistoDipper = "Holy",
+	CallistoSubmerge = "Dark",
+}
+
+local function tagAttrs(list: { Skill })
+	for _, skill in list do
+		skill.Attr = ATTR_BY_ID[skill.Id]
+	end
+end
+for _, list in classSkills do
+	tagAttrs(list)
+end
+for _, list in { upgradeSkills, focusSkills, duelDefenseSkills, commonSkills, enemySkills, bossSkills } do
+	tagAttrs(list)
+end
+
 local BattleSkills = {}
+
+-- 스킬의 속성(꼬리표 없으면 물리). 연금술사 던지기는 병 따라 GridBattle 이 따로 정한다
+function BattleSkills.AttrOf(skill: Skill): string
+	return skill.Attr or "Physical"
+end
 
 -- `Shape`(첫 모션)과 `Motions`(그 뒤를 잇는 모션들)를 순서대로 하나의 목록으로.
 function BattleSkills.AllShapes(skill: Skill): { BattleGrid.Shape }
@@ -1467,6 +1536,11 @@ end
 -- 적이 고르는 스킬 목록.
 function BattleSkills.Enemy(): { Skill }
 	return enemySkills
+end
+
+-- 보스(디버그·칼리스토) 기술 목록. 속성 꼬리표 검사가 쓴다.
+function BattleSkills.Boss(): { Skill }
+	return bossSkills
 end
 
 -- 강화 스킬 목록. 테스트가 대조하는 데 쓴다.

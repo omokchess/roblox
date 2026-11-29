@@ -39,16 +39,17 @@ ProgressionDefinitions.STAMINA_REGEN_FLAT = STAMINA_REGEN_FLAT
 	레벨 기준 최대 체력.
 	레벨 1 → 60, 레벨 6 → 70, 레벨 11 → 80 …
 	스탯(힘 +1/점, 체력 +4/점)은 별도로 더한다. → MaxHealthWithStats 참고.
+	classHealth: 직업 기본 체력(CharacterDefinitions.MaxHealth, 2026-11-29 사용자 확정) — 있으면 60 대신 이것이 1레벨 체력이다.
 ]]
-function ProgressionDefinitions.MaxHealth(level: number): number
+function ProgressionDefinitions.MaxHealth(level: number, classHealth: number?): number
 	local steps = math.floor((math.max(level, 1) - 1) / 5)
-	return BASE_HEALTH + steps * HEALTH_PER_5_LEVELS
+	return (classHealth or BASE_HEALTH) + steps * HEALTH_PER_5_LEVELS
 end
 
--- 레벨 + 스탯을 모두 반영한 최대 체력.
-function ProgressionDefinitions.MaxHealthWithStats(level: number, block: StatDefinitions.StatBlock): number
+-- 레벨 + 스탯을 모두 반영한 최대 체력. classHealth 는 위와 같다.
+function ProgressionDefinitions.MaxHealthWithStats(level: number, block: StatDefinitions.StatBlock, classHealth: number?): number
 	local derived = StatDefinitions.Derive(block)
-	return ProgressionDefinitions.MaxHealth(level) + (derived.MaxHealth or 0)
+	return ProgressionDefinitions.MaxHealth(level, classHealth) + (derived.MaxHealth or 0)
 end
 
 -- 매 턴 회복하는 체력량 (최대 체력의 5%).

@@ -65,7 +65,8 @@ export type Context = {
 	-- 유닛의 상태이상 그릇을 꺼낸다.
 	StatusOf: (unit: any) -> BattleStatus.State,
 	-- 피해를 넣는다. 죽지 않는 피해는 canKill=false.
-	Damage: (unit: any, amount: number, element: BattleStatus.Element, canKill: boolean, ignore: number?) -> number,
+	-- attr: 이 타격의 속성(추가타는 원래 스킬의 `Attr` 를 그대로 넘긴다). 없으면 꼬리표 없는 피해(지속 피해처럼)
+	Damage: (unit: any, amount: number, element: BattleStatus.Element, canKill: boolean, ignore: number?, attr: string?) -> number,
 	-- 회복시킨다.
 	Heal: (unit: any, amount: number) -> number,
 	-- 스테미나를 채운다. 실제로 채워진 양을 돌려준다(명상).
@@ -1099,6 +1100,21 @@ function BattleSkillEffects.ThrowBottle(status: BattleStatus.State, bottle: stri
 	elseif bottle == R.OIL_BOTTLE then
 		BattleStatus.AddOil(status, 10)
 	end
+end
+
+--[[
+	던지기 속성(사양 4-1): 던질 병 따라 — 화염병 불 · 독 병 자연 · 기름 병 물, 병이 없으면 물리.
+	던지기 After 가 병을 고르는 순서(독 → 화염 → 기름)와 같다 — 피해는 After 앞에서 나가므로 병 스택이 아직 남아 있다.
+]]
+function BattleSkillEffects.ThrowAttr(status: BattleStatus.State): string
+	if BattleStatus.Stack(status, R.POISON_BOTTLE) > 0 then
+		return "Nature"
+	elseif BattleStatus.Stack(status, R.FIRE_BOTTLE) > 0 then
+		return "Fire"
+	elseif BattleStatus.Stack(status, R.OIL_BOTTLE) > 0 then
+		return "Water"
+	end
+	return "Physical"
 end
 
 local alchemistEffects: { [string]: Effect } = {

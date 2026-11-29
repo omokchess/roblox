@@ -337,6 +337,23 @@ function CharacterDefinitions.All(): { CharacterDefinition }
 	return result
 end
 
+--[[
+	아직 정의가 없는 새 직업의 전투 체력(사양 4-6). 직업 정의를 만들 때 MaxHealth 에 이 값을 옮기고 이 표에서 지운다.
+]]
+local plannedHealth: { [string]: number } = { Florist = 110, Puppeteer = 70 }
+
+--[[
+	전투가 쓰는 직업 기본 체력(2026-11-29): 정의의 MaxHealth(없으면 위 계획표, 그것도 없으면 Get 의 기본 직업).
+	BattleService 가 ProgressionDefinitions.MaxHealthWithStats(level, stats, 이 값)에 넣는다.
+]]
+function CharacterDefinitions.BattleHealth(id: string): number
+	local definition = definitions[id]
+	if definition then
+		return definition.MaxHealth
+	end
+	return plannedHealth[id] or CharacterDefinitions.Get(id).MaxHealth
+end
+
 function CharacterDefinitions.IsValid(id: string): boolean
 	return definitions[id] ~= nil
 end
