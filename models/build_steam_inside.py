@@ -1880,7 +1880,7 @@ def factory_in(g):
 
 
 JOBS = [
-    ("Observatory", "Obs", job("Observatory", lambda g: (O.observatory(g), DOORWAY(-3.0, 3.0, -22.6, -20.4, 2.0, 9.0)), cut=O.RO - O.RI)),   # 등만 INSIDE 로(충돌은 Snow_City2 가 따로)
+    ("Observatory", "Obs", job("Observatory", lambda g: (O.observatory(g), DOORWAY(-4.0, 4.0, -22.6, -20.4, 2.0, 9.0)))),   # 2026-11-29: 충돌·계단·회랑도 INSIDE 로(창은 벽에 낸 구멍 — 깎지 않는다)
     ("Frostig_Werk", "FrosIn", job("Frostig_Werk", frostig_in, cut=0.8)),
     ("Zapfen_Werk", "ZapfIn", job("Zapfen_Werk", zapfen_in, cut=1.0)),
     ("Sel_Werk_Ruin", "SelIn", job("Sel_Werk_Ruin", sel_in)),
@@ -1893,12 +1893,12 @@ JOBS = [
 ]
 
 
-def emit_luau(path):
-    """COLL·PROPS → 로블록스 로컬 좌표 Luau 표(빌더가 --@@INSIDE@@ 자리에 끼운다)"""
+def emit_luau(path, names=None):
+    """COLL·PROPS → 로블록스 로컬 좌표 Luau 표(빌더가 --@@INSIDE@@ 자리에 끼운다). names = 그 건물 칸만(2026-11-29: ONLY 빌드가 건물마다 따로 뽑는다)"""
     def f(v):
         return ("%.3f" % v).rstrip("0").rstrip(".")
     out = ["-- models/build_steam_inside.py 가 만든 표(손으로 고치지 말 것). 로블록스 로컬 = (-x, z, y)", "local INSIDE = {"]
-    for name in COLL:
+    for name in (names or COLL):
         out.append("\t%s = {" % name)
         out.append("\t\tcoll = {")
         for cx, cy, cz, sx, sy, sz, rz in COLL[name]:

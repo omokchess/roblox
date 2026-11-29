@@ -182,7 +182,7 @@ def windows(g, V, P, PI, isl, name):
 
 
 # ------------------------------------------------------------------ ② 길 · ③ 틈
-def level_grid(name, fz, inside, voids=(), outdoor=False):
+def level_grid(name, fz, inside, voids=(), outdoor=False, polar=None, mask=None):
     x0, x1, y0, y1 = inside
     nx, ny = int(round((x1 - x0) / CELL)), int(round((y1 - y0) / CELL))
     X, Y = np.meshgrid(x0 + (np.arange(nx) + 0.5) * CELL, y0 + (np.arange(ny) + 0.5) * CELL, indexing="ij")
@@ -190,24 +190,46 @@ def level_grid(name, fz, inside, voids=(), outdoor=False):
              if cz - sz / 2 < fz + 5.0 and cz + sz / 2 > fz + 0.4]
     boxes += [((a + b) / 2, (c + d) / 2, (b - a) / 2, (d - c) / 2, 1.0, 0.0) for a, b, c, d in voids]
     big = np.full(X.shape, np.inf)
-    D = big.copy() if outdoor else np.minimum(np.minimum(X - x0, x1 - X), y1 - Y)       # 바깥 문(outdoor): 범위 끝은 벽이 아니다
-    T = {d: (big.copy() if outdoor else e.copy()) for d, e in (((1, 0), x1 - X), ((-1, 0), X - x0), ((0, 1), y1 - Y), ((0, -1), big))}
+    if polar is None:
+        D = big.copy() if outdoor else np.minimum(np.minimum(X - x0, x1 - X), y1 - Y)       # 바깥 문(outdoor): 범위 끝은 벽이 아니다
+        T = [(dx, dy, big.copy() if outdoor else e.copy()) for (dx, dy), e in (((1, 0), x1 - X), ((-1, 0), X - x0), ((0, 1), y1 - Y), ((0, -1), big))]
+    else:       # 둥근 방(2026-11-29 천문대): 틈 폭을 지름 방향 · 둘레 방향으로 잰다(x·y 로 재면 둥근 벽 구석이 다 틈이 된다). 벽은 충돌 상자 고리
+        R = np.hypot(X - polar[0], Y - polar[1]) + 1e-9
+        ux, uy = (X - polar[0]) / R, (Y - polar[1]) / R
+        D = big.copy()
+        T = [(ux, uy, big.copy()), (-ux, -uy, big.copy())]           # 지름 방향은 곧은 광선, 둘레 방향은 아래에서 원호를 따라 걷는다
     for cx, cy, hx, hy, c, s in boxes:
         u, v = (X - cx) * c + (Y - cy) * s, -(X - cx) * s + (Y - cy) * c
         D = np.minimum(D, np.hypot(np.maximum(np.abs(u) - hx, 0), np.maximum(np.abs(v) - hy, 0)))
-        for (dx, dy), t in T.items():
+        for dx, dy, t in T:
             du, dv = dx * c + dy * s, -dx * s + dy * c
             te, tx = np.full(X.shape, -np.inf), np.full(X.shape, np.inf)
             for o, d, h in ((u, du, hx), (v, dv, hy)):
-                if abs(d) < 1e-9:
+                if np.ndim(d):
+                    d = np.where(np.abs(d) < 1e-9, 1e-9, d)
+                if np.ndim(d) == 0 and abs(d) < 1e-9:
                     te = np.where(np.abs(o) <= h, te, np.inf)
                 else:
                     t1, t2 = (-h - o) / d, (h - o) / d
                     te, tx = np.maximum(te, np.minimum(t1, t2)), np.minimum(tx, np.maximum(t1, t2))
             hit = tx >= np.maximum(te, 0)
             np.minimum(t, np.where(hit, np.maximum(te, 0), np.inf), out=t)
+    if polar is not None:     # 둘레 방향: 같은 반지름 원호를 0.25 씩 따라가다 상자에 들면 멈춤(굽은 벽 앞 곧은 광선은 벽에 금방 닿아 틈처럼 재진다)
+        for sg in (1, -1):
+            t = big.copy()
+            for k in range(1, int(GAP[1] / 0.25) + 2):
+                th = np.arctan2(Y - polar[1], X - polar[0]) + sg * k * 0.25 / R
+                px, py = polar[0] + R * np.cos(th), polar[1] + R * np.sin(th)
+                inn = np.zeros(X.shape, bool)
+                for cx, cy, hx, hy, c, s in boxes:
+                    u, v = (px - cx) * c + (py - cy) * s, -(px - cx) * s + (py - cy) * c
+                    inn |= (np.abs(u) <= hx) & (np.abs(v) <= hy)
+                t = np.where(inn & np.isinf(t), k * 0.25, t)
+            T.append((None, None, t))
     D = np.maximum(D, 0)
-    span_x, span_y = T[(1, 0)] + T[(-1, 0)], T[(0, 1)] + T[(0, -1)]
+    if mask is not None:                              # 걸을 수 있는 바닥만(둥근 방 바깥·회랑 밖 허공 = 서지 못함)
+        D = np.where(mask(X, Y), D, 0.0)
+    span_x, span_y = T[0][2] + T[1][2], T[2][2] + T[3][2]
     return X, Y, D, span_x, span_y
 
 
@@ -278,8 +300,8 @@ def regions(m, min_cells):
     return out
 
 
-def walk_level(name, lab, fz, inside, start, targets, voids=(), outdoor=False):
-    X, Y, D, sx, sy = level_grid(name, fz, inside, voids, outdoor)
+def walk_level(name, lab, fz, inside, start, targets, voids=(), outdoor=False, polar=None, mask=None):
+    X, Y, D, sx, sy = level_grid(name, fz, inside, voids, outdoor, polar, mask)
     best = widest(D, idx(X, Y, start))
     lines, bad = [], 0
     for tl, (tx, ty), r in targets:
@@ -335,14 +357,16 @@ def walk(m):
     up = {}
     for tl, p, z, r in info.get("targets", ()):
         (targets if abs(z - fz) < 1.0 else up.setdefault(z, [])).append((tl, p, r))
-    b, l1, g1 = walk_level(name, "1층", fz, info["inside"], info["walk"][0], targets, info.get("voids", ()), outdoor=info.get("outdoor", False))
+    b, l1, g1 = walk_level(name, "1층", fz, info["inside"], info["walk"][0], targets, info.get("voids", ()), outdoor=info.get("outdoor", False),
+                           polar=info.get("polar"), mask=info.get("mask"))
     for k, sub in enumerate(info.get("floors", ())):
         t2 = [("쉬는 자리", sub["walk"][1], 3.0)] + ([("빈 바닥", ((sub["free"][0] + sub["free"][1]) / 2, (sub["free"][2] + sub["free"][3]) / 2), 3.0)] if "free" in sub else [])
         t2 += up.get(sub["floor"], [])
         for (p, w, h, f, ax), z0 in zip(K.DOOR_INFO.get(name, ()), DOORZ.get(name, ())):
             if abs(z0 - sub["floor"]) < 1.0:
                 t2.append(("문", p, 5.0))
-        b2, l2, g2 = walk_level(name, sub.get("name", "2층"), sub["floor"], sub["inside"], sub["walk"][0], t2, sub.get("voids", ()))
+        b2, l2, g2 = walk_level(name, sub.get("name", "2층"), sub["floor"], sub["inside"], sub["walk"][0], t2, sub.get("voids", ()),
+                                polar=sub.get("polar"), mask=sub.get("mask"))
         b, l1, g1 = b + b2, l1 + l2, g1 + g2
     return b, l1, g1
 

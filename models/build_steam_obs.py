@@ -39,7 +39,7 @@ RO, RI = 22.5, 20.5        # 원통 벽 바깥·안 반지름
 Z_PL = 1.7                 # 받침돌 윗면
 Z_FL = 2.0                 # 안 바닥 윗면
 Z_TOP = 24.0               # 벽 윗면
-DOOR_A, DOOR_HALF, DOOR_TOP = -90.0, 9.0, 11.7
+DOOR_A, DOOR_HALF, DOOR_TOP = -90.0, 12.0, 11.7    # 2026-11-29: 문 폭 6.6 → 8(문설주 사이) — 4차 A2 통로 ≥ 8
 DOME_CZ, DOME_RO, DOME_RI, SLIT = 24.6, 22.6, 21.9, 5.5   # SLIT = 틈 반폭(경통이 극축에서 비켜 있어 넉넉히)
 SLIT_BACK_Y = 0.26 * DOME_RO     # 틈이 천정 너머 뒤쪽으로 내려오는 끝(고도 75도). 틈·별·극축은 문 쪽(-y, 광장 쪽)
 PHI = R(40.0)                     # 위도 = 극축 고도
@@ -49,7 +49,7 @@ H = A_PIV + 3.0 * P               # 적위축이 극축과 만나는 점(도는 
 D0 = Vector((-1.0, 0.0, 0.0))     # 적위축(별이 남중할 때 동서로 눕는다)
 S0 = Vector((0.0, -math.cos(R(70.0)), math.sin(R(70.0))))  # 남중한 별 쪽(고도 70, 앞 -y)
 OFF = 3.6                         # 극축에서 경통 가운데까지
-ORRERY = (-10.0, 5.0)             # 태양계 모형 탁자 가운데(블렌더 x, y)
+ORRERY = (0.0, 16.6)              # 태양계 모형 탁자 가운데(블렌더 x, y) — 2026-11-29 뒷벽 앞으로(옛 (-10, 5): 피어·책장 사이 4~5 틈). Snow_City2 3d 축과 같아야 함
 
 
 def basis(x, y, z, o):
@@ -241,13 +241,162 @@ def in_slit_zone(p, pad):
     return abs(p.x) < pad and p.y < SLIT_BACK_Y + 0.5
 
 
-# ------------------------------------------------------------------ 둥근 벽 창(안팎)
-def rwin(g, a_deg, z0, w, h, inner=True):
-    L.transformed(g, polar_m(a_deg, RO), lambda t: S.window(t, 0, 0, z0, w, h, face="-y", cross=True))
-    # 창 위 돌 처마(밖)
-    L.transformed(g, polar_m(a_deg, RO), lambda t: t["StoneTrim"].box(0, -0.5, z0 + h + 0.9, w + 1.2, 1.0, 0.5))
-    if inner:
-        L.transformed(g, polar_m(a_deg, RI), lambda t: S.window(t, 0, 0, z0, w, h, face="+y", cross=True, sill=False))
+# ------------------------------------------------------------------ 둥근 벽 · 창 · 계단 · 회랑(2026-11-29 4차 A8·A9)
+# 사용자 4차: "천문대 세로 창 안이 검은 허공·하늘 조각" · "바깥 창 자리와 안쪽 창 자리가 다르다" · "계단이 이동하기 불편".
+# 창: 굽은 벽을 상자로 깎던 것(가장자리 남은 조각·뒷면, 틀은 첫 창에만) → 벽을 창 자리만 비워 쌓는다(옆면 = 지름 방향 면, 안쪽 폭 WIN_W).
+#     틀·창살·유리는 벽 두께 가운데(r 21.5) 한 겹, 바깥 창턱·처마 + 안 창턱. 아래 창도 안에서 보인다(안팎 같은 자리·같은 크기).
+# 계단: Studio 부품 나선(폭 3.75, 손잡이가 길을 좁힘) → 메시 돌 계단 폭 8.5(난간 안 8.35) · 한 단 0.8 · 디딤 4°(걷는 줄 1.13) · 중간 계단참 29°(8.2).
+# 회랑: 폭 9.5(난간 안 9.2), 높이 Z_GAL. 충돌은 build_steam_inside 표(INSIDE.Observatory.coll)로 — Snow_City2 3d 의 회랑·계단·충돌 부품은 뺐다.
+WIN_W = 2.6
+WIN_LO, WIN_HI = (45, 135, 225, 315), (15, 75, 105, 165, 195, 225, 315, 345)
+LO_ZH, HI_ZH = (5.0, 5.0), (16.4, 5.4)
+R_ST, R_GAL, Z_GAL = 12.0, 11.0, 14.0
+A_FOOT, TREAD_A, LAND_A, NS1, NS2, RISE = 320.0, 4.0, 29.0, 7, 8, 0.8
+A_LAND = A_FOOT + (NS1 - 1) * TREAD_A                         # 중간 계단참 시작 각
+A_TOP = A_LAND + LAND_A + (NS2 - 1) * TREAD_A - 360.0         # 41 — 회랑 시작
+A_END = 250.0                                                  # 회랑 끝(문 위는 비움)
+WINS_WORLD = []                                                # 창 자리(가운데·법선·폭·높이) — playcheck 창 짝 검사(obs_check)
+
+
+def _cc(a_deg, r0, r1, z0, z1, da):
+    """부채꼴 한 칸(각 가운데 a, 각폭 da)을 덮는 충돌 상자(바깥 반지름 현 길이)"""
+    from build_steam_inside import C
+    a = R(a_deg)
+    rm = (r0 + r1) / 2
+    C(rm * math.cos(a), rm * math.sin(a), (z0 + z1) / 2, 2 * r1 * math.sin(R(da) / 2) + 0.05, r1 - r0, z1 - z0, a + math.pi / 2)
+
+
+def _disc_c(cx, cy, r, z0, z1):
+    """둥근 덩이 충돌: 원에 내접한 네모 셋(15·45·75°) — 모서리가 원 밖으로 안 나간다"""
+    from build_steam_inside import C
+    for th in (15.0, 45.0, 75.0):
+        C(cx, cy, (z0 + z1) / 2, 2 * r * math.cos(R(th)), 2 * r * math.sin(R(th)), z1 - z0)
+
+
+def _cc_arc(a0, a1, r0, r1, z0, z1, step=7.5):
+    n = max(1, int(math.ceil((a1 - a0) / step)))
+    for k in range(n):
+        _cc(a0 + (k + 0.5) * (a1 - a0) / n, r0, r1, z0, z1, (a1 - a0) / n)
+
+
+def round_wall(g):
+    """벽돌 둥근 벽: 문 자리(바닥 ~ 문 위)·창 자리(창턱 ~ 머리)만 비우고 쌓는다 + 충돌"""
+    dw = math.degrees(math.asin(WIN_W / 2 / RI))
+    ops = [(a, LO_ZH) for a in WIN_LO] + [(a, HI_ZH) for a in WIN_HI]
+    holes = [((a - DOOR_A - dw) % 360, (a - DOOR_A + dw) % 360, z0, z0 + h) for a, (z0, h) in ops]
+    holes += [(0.0, DOOR_HALF, Z_PL, DOOR_TOP), (360.0 - DOOR_HALF, 360.0, Z_PL, DOOR_TOP)]
+    cuts = sorted({0.0, 360.0} | {h[0] for h in holes} | {h[1] for h in holes})
+    for b0, b1 in zip(cuts, cuts[1:]):
+        if b1 - b0 < 1e-6:
+            continue
+        zs = sorted((h[2], h[3]) for h in holes if h[0] <= b0 + 1e-6 and b1 <= h[1] + 1e-6)
+        z = Z_PL
+        for hz0, hz1 in zs + [(Z_TOP, Z_TOP)]:
+            if hz0 - z > 1e-3:
+                a0, a1 = b0 + DOOR_A, b1 + DOOR_A
+                arc_wall(g, "Brick", z, hz0, RI, RO, a0, a1, n=max(1, int(math.ceil((a1 - a0) / 5.0))))
+                _cc_arc(a0, a1, RI, RO, z, hz0)
+            z = max(z, hz1)
+
+
+def round_window(g, a_deg, z0, h):
+    """벽 구멍에 끼운 창(벽 두께 가운데 r = (RI+RO)/2 한 겹): 쇠 틀·십자 살·맑은 유리 + 바깥 돌 창턱(눈)·처마 + 안 나무 창턱"""
+    rc = (RI + RO) / 2
+    dw = math.asin(WIN_W / 2 / RI)
+    wc = 2 * rc * math.sin(dw)                        # 가운데 현 폭
+    zc = z0 + h / 2
+
+    def fn(t):
+        t["WinGlass"].box(0, 0, zc, wc + 0.1, 0.08, h - 0.04)
+        for zz in (z0 + 0.17, z0 + h - 0.17):                                 # 창턱·머리 면에서 0.02 띄움(같은 평면 겹침 없게)
+            t["Iron"].box(0, 0, zz, wc + 0.3, 0.4, 0.3)
+        for e in (-1, 1):
+            t["Iron"].box(e * (wc / 2 - 0.05), 0, zc, 0.3, 0.4, h - 0.04)
+        t["Iron"].box(0, 0, zc, 0.2, 0.3, h - 0.3)
+        t["Iron"].box(0, 0, zc, wc, 0.3, 0.2)
+        t["StoneTrim"].box(0, -1.35, z0 - 0.2, wc + 1.2, 0.9, 0.4)            # 바깥 창턱(벽 겉 RO 에 붙어 0.85 내밈)
+        t["SnowCap"].box(0, -1.4, z0 + 0.04, wc + 1.0, 0.75, 0.08)
+        t["StoneTrim"].box(0, -1.4, z0 + h + 0.9, wc + 1.4, 1.0, 0.5)         # 처마(굽은 벽 면에 0.1 묻힘)
+        t["Wood"].box(0, 1.1, z0 - 0.1, wc + 0.4, 0.6, 0.2)                    # 안 창턱(벽 안면 RI 에서 0.1 내밈)
+    L.transformed(g, polar_m(a_deg, rc), fn)
+    a = R(a_deg)
+    WINS_WORLD.append((Vector((rc * math.cos(a), rc * math.sin(a), zc)), Vector((math.cos(a), math.sin(a), 0.0)), wc, h))
+
+
+def _steps(g, a0, a1, top, runner=True):
+    """돌 계단 한 단(부채꼴 R_ST..RI): 몸 · 띠돌 디딤(코 0.35°) · 가운데 깔개(폭 3, 챌판까지) · 충돌 둘(안·밖 반)"""
+    sector(g, "Stone", R_ST, RI, a0, a1, Z_FL, top - 0.25, n=2)
+    sector(g, "StoneTrim", R_ST, RI, a0 - 0.35, a1, top - 0.25, top, n=2)
+    if runner:
+        rm = (R_ST + RI) / 2
+        sector(g, "Banner", rm - 1.5, rm + 1.5, a0 - 0.35, a1, top, top + 0.04, n=1)
+        sector(g, "Banner", rm - 1.5, rm + 1.5, a0 - 0.5, a0 - 0.35, top - RISE + 0.01, top + 0.04, n=1)
+    rm = (R_ST + RI) / 2
+    for r0, r1 in ((R_ST, rm), (rm, RI)):
+        _cc_arc(a0, a1, r0, r1, Z_FL, top)
+
+
+def _post(g, a_deg, r, z0, ht=3.0):
+    a = R(a_deg)
+    g["Iron"].cyl(r * math.cos(a), r * math.sin(a), z0, 0.07, 0.07, ht, seg=5)
+    return Vector((r * math.cos(a), r * math.sin(a), z0 + ht))
+
+
+def obs_climb(g):
+    """나선 계단(벽 따라 A_FOOT → A_TOP, 중간 계단참) + 회랑(A_TOP → A_END) + 난간(안쪽 끝 위에만 — 길을 좁히지 않는다) + 받침살 + 충돌"""
+    from build_steam_inside import C
+    rr = R_ST + 0.15                                   # 계단 난간 반지름(디딤 안쪽 끝)
+    tops = []
+    for k in range(1, NS1):                           # 첫 마디(디딤 여섯)
+        a0 = A_FOOT + (k - 1) * TREAD_A
+        _steps(g, a0, a0 + TREAD_A, Z_FL + k * RISE)
+        tops.append(_post(g, a0 + TREAD_A / 2, rr, Z_FL + k * RISE))
+        _cc(a0 + TREAD_A / 2, R_ST, R_ST + 0.3, Z_FL + k * RISE, Z_FL + k * RISE + 3.2, TREAD_A)
+    zl = Z_FL + NS1 * RISE                            # 중간 계단참
+    _steps(g, A_LAND, A_LAND + LAND_A, zl, runner=False)
+    sector(g, "Banner", (R_ST + RI) / 2 - 2.5, (R_ST + RI) / 2 + 2.5, A_LAND + 2.0, A_LAND + LAND_A - 2.0, zl, zl + 0.04, n=6)
+    for f in (0.15, 0.38, 0.62, 0.85):
+        tops.append(_post(g, A_LAND + LAND_A * f, rr, zl))
+    _cc_arc(A_LAND, A_LAND + LAND_A, R_ST, R_ST + 0.3, zl, zl + 3.2)
+    a2 = A_LAND + LAND_A
+    for j in range(1, NS2):                           # 둘째 마디(디딤 일곱)
+        a0 = a2 + (j - 1) * TREAD_A
+        top = zl + j * RISE
+        _steps(g, a0, a0 + TREAD_A, top)
+        tops.append(_post(g, a0 + TREAD_A / 2, rr, top))
+        _cc(a0 + TREAD_A / 2, R_ST, R_ST + 0.3, top, top + 3.2, TREAD_A)
+    tops.append(_post(g, A_TOP + 360.0, rr, Z_GAL))
+    for p, q in zip(tops, tops[1:]):                   # 놋쇠 손잡이(기둥머리를 잇는다)
+        S.tube(g, "Brass", p + Vector((0, 0, 0.05)), q + Vector((0, 0, 0.05)), 0.09, seg=6)
+    # ── 회랑 바닥(판 + 널 이음) · 안쪽 테 보 · 벽에서 받치는 쇠살
+    sector(g, "Timber", R_GAL, RI, A_TOP, A_END, Z_GAL - 0.6, Z_GAL, n=56)
+    _cc_arc(A_TOP, A_END, R_GAL, RI, Z_GAL - 0.6, Z_GAL)
+    for a in range(int(A_TOP) + 4, int(A_END), 6):
+        sector(g, "Wood", R_GAL + 0.3, RI, a - 0.1, a + 0.1, Z_GAL, Z_GAL + 0.02, n=1)
+    sector(g, "Iron", R_GAL, R_GAL + 0.5, A_TOP, A_END, Z_GAL - 1.1, Z_GAL - 0.6, n=56)
+    for a in range(int(A_TOP) + 9, int(A_END) + 1, 20):
+        ar = R(a)
+        c, sn = math.cos(ar), math.sin(ar)
+        S.tube(g, "Iron", (RI * c, RI * sn, 11.2), ((R_GAL + 0.4) * c, (R_GAL + 0.4) * sn, Z_GAL - 1.0), 0.15, seg=6)
+        L.transformed(g, polar_m(a, RI), lambda t: t["Iron"].box(0, 0.05, 11.3, 0.7, 0.1, 0.9))
+    # ── 회랑 난간(안쪽 끝 r 11.15, 끝 A_END 는 지름 방향) · 계단 머리와 잇는 짧은 난간
+    rg = R_GAL + 0.15
+    for a in [A_TOP + 5.0 * k for k in range(int((A_END - A_TOP) / 5.0) + 1)]:
+        _post(g, a, rg, Z_GAL, 2.95)
+    sector(g, "Iron", R_GAL + 0.05, R_GAL + 0.25, A_TOP, A_END, Z_GAL + 0.55, Z_GAL + 0.7, n=56)
+    sector(g, "Brass", R_GAL, R_GAL + 0.3, A_TOP, A_END, Z_GAL + 2.95, Z_GAL + 3.15, n=56)
+    _cc_arc(A_TOP, A_END, R_GAL, R_GAL + 0.3, Z_GAL, Z_GAL + 3.2)
+    ae = R(A_END)
+    ce, se = math.cos(ae), math.sin(ae)
+    for r in (13.4, 15.8, 18.1, RI - 0.2):
+        _post(g, A_END, r, Z_GAL, 2.95)
+    for zz, mat, t_ in ((Z_GAL + 0.62, "Iron", 0.08), (Z_GAL + 3.05, "Brass", 0.12)):
+        S.tube(g, mat, (rg * ce, rg * se, zz), ((RI - 0.05) * ce, (RI - 0.05) * se, zz), t_, seg=6)
+    C((R_GAL + RI) / 2 * ce, (R_GAL + RI) / 2 * se, Z_GAL + 1.6, 0.3, RI - R_GAL, 3.2, ae + math.pi / 2)
+    at = R(A_TOP)
+    _post(g, A_TOP, rg, Z_GAL, 2.95)
+    S.tube(g, "Brass", (rg * math.cos(at), rg * math.sin(at), Z_GAL + 3.05), (rr * math.cos(at), rr * math.sin(at), Z_GAL + 3.05), 0.09, seg=6)
+    C((rg + rr) / 2 * math.cos(at), (rg + rr) / 2 * math.sin(at), Z_GAL + 1.6, rr - rg + 0.3, 0.3, 3.2, at)
 
 
 def observatory(g):
@@ -259,14 +408,13 @@ def observatory(g):
     for s in (-1, 1):
         g["StoneTrim"].box(s * 6.4, -26.9, 0.8, 0.8, 3.6, 1.6)
     # ── 원통 벽(문 자리 비움) + 문 위 상인방 벽
-    arc_wall(g, "Brick", Z_PL, Z_TOP, RI, RO, DOOR_A + DOOR_HALF, DOOR_A - DOOR_HALF + 360, n=64)
-    arc_wall(g, "Brick", DOOR_TOP, Z_TOP, RI, RO, DOOR_A - DOOR_HALF, DOOR_A + DOOR_HALF, n=4)
+    round_wall(g)
     # 띠돌: 밑 띠(문 비움)·가운데 띠·처마 띠, 안쪽 회랑 받침 띠
     arc_wall(g, "StoneTrim", Z_PL, 2.6, RO, RO + 0.4, DOOR_A + DOOR_HALF + 1.5, DOOR_A - DOOR_HALF - 1.5 + 360, n=64)
     arc_wall(g, "StoneTrim", 15.0, 15.6, RO, RO + 0.45, DOOR_A + 12, DOOR_A - 12 + 360, n=64)
     arc_wall(g, "StoneTrim", 23.3, Z_TOP + 0.3, RO - 0.2, RO + 1.1, -180, 180, n=72)
     arc_wall(g, "SnowCap", Z_TOP + 0.3, Z_TOP + 0.65, 23.0, 23.7, -180, 180, n=72)
-    arc_wall(g, "StoneTrim", 13.0, 13.4, RI - 0.35, RI, DOOR_A + DOOR_HALF + 1, DOOR_A - DOOR_HALF - 1 + 360, n=64)
+    arc_wall(g, "StoneTrim", 13.0, 13.4, RI - 0.35, RI, A_TOP, A_END, n=40)      # 회랑 받침 띠(계단 위로는 머리에 닿아 뺐다)
     # 벽기둥(문 둘레 빼고 30 도마다)
     for a in range(0, 360, 30):
         if abs(((a - DOOR_A + 180) % 360) - 180) < 22:
@@ -276,36 +424,37 @@ def observatory(g):
                                                      t["StoneTrim"].box(0, -0.55, 2.9, 2.3, 1.1, 0.6)))
     # 창: 아래(밖만 — 안쪽은 계단·책장 자리) / 회랑 높이(안팎)
     # 창은 벽기둥(30 도마다) 사이 한가운데(15 + 30k)에 — 기둥과 겹치지 않게(2026-10-10 사용자)
-    for a in (45, 135, 225, 315):
-        rwin(g, a, 5.0, 2.6, 5.0, inner=False)
-    for a in (15, 75, 105, 165, 195, 225, 315, 345):
-        rwin(g, a, 16.4, 2.6, 5.4, inner=True)
+    WINS_WORLD.clear()
+    for a in WIN_LO:
+        round_window(g, a, *LO_ZH)
+    for a in WIN_HI:
+        round_window(g, a, *HI_ZH)
     # ── 문: 돌 문틀 + 반달 불빛창(문 위) + 활짝 연 쌍여닫이
     fr = polar_m(DOOR_A, RO)
 
     def doorway(t):
         for s in (-1, 1):
-            t["StoneTrim"].box(s * 3.85, -0.35, Z_PL + (DOOR_TOP - Z_PL) / 2, 1.1, 0.9, DOOR_TOP - Z_PL)
-        t["StoneTrim"].box(0, -0.4, DOOR_TOP + 0.35, 8.8, 1.0, 0.7)
-        t["StoneTrim"].box(0, -0.6, DOOR_TOP + 3.75, 1.0, 1.0, 1.2)   # 쐐기돌
+            t["StoneTrim"].box(s * 4.55, 0.0, Z_PL + (DOOR_TOP - Z_PL) / 2, 1.1, 1.6, DOOR_TOP - Z_PL)    # 벽 끝 모서리(굽은 겉면)까지 덮는다(사이 0.4 틈)
+        t["StoneTrim"].box(0, -0.4, DOOR_TOP + 0.35, 10.2, 1.0, 0.7)
+        t["StoneTrim"].box(0, -0.6, DOOR_TOP + 5.3, 1.0, 1.0, 1.2)   # 쐐기돌
         L.transformed(t, Matrix.Translation((0, -0.35, DOOR_TOP + 0.7)) @ Matrix.Rotation(math.pi / 2, 4, "Z"),
-                      lambda q: S.half_disc(q, "Glow", 0, 0, 0, 2.9, 0.2))
+                      lambda q: S.half_disc(q, "BrickDark", 0, 0, 0, 3.6, 0.2))
         L.transformed(t, Matrix.Translation((0, -0.55, DOOR_TOP + 0.7)) @ Matrix.Rotation(math.pi / 2, 4, "Z"),
-                      lambda q: S.half_disc(q, "Brass", 0, 0, 0, 3.4, 0.15))
+                      lambda q: S.half_disc(q, "Brass", 0, 0, 0, 4.1, 0.15))
         for k in range(5):
             a = math.pi * (k + 1) / 6
-            t["Iron"].obox(1.5 * math.cos(a), -0.7, DOOR_TOP + 0.7 + 1.5 * math.sin(a), 0.16, 0.12, 2.9, ry=-(math.pi / 2 - a))
-        # 문짝: 경첩(x ±3.25)에서 바깥으로 105 도 활짝 연다(닫힌 방향 = 가운데 쪽 -s·x)
+            t["Iron"].obox(1.9 * math.cos(a), -0.7, DOOR_TOP + 0.7 + 1.9 * math.sin(a), 0.16, 0.12, 3.6, ry=-(math.pi / 2 - a))
+        # 문짝: 경첩(x ±3.95)에서 바깥으로 105 도 활짝 연다(닫힌 방향 = 가운데 쪽 -s·x) — 문짝 폭 4.0(문 8)
         for s in (-1, 1):
             beta = R(105.0)
             dx, dy = -s * math.cos(beta), -math.sin(beta)
-            hx, hy = s * 3.25, -0.6
-            cx, cy = hx + dx * 1.6, hy + dy * 1.6
+            hx, hy = s * 3.95, -0.6
+            cx, cy = hx + dx * 2.0, hy + dy * 2.0
             rz = math.atan2(dy, dx)
-            t["Timber"].obox(cx, cy, Z_PL + 4.8, 3.2, 0.3, 9.5, rz=rz)
+            t["Timber"].obox(cx, cy, Z_PL + 4.8, 4.0, 0.3, 9.5, rz=rz)
             for zz in (2.6, 5.6, 8.8):
-                t["Iron"].obox(cx - math.sin(rz) * 0.2, cy + math.cos(rz) * 0.2, Z_PL + zz, 3.25, 0.1, 0.35, rz=rz)
-            t["Brass"].obox(cx + dx * 1.1 - math.sin(rz) * 0.25, cy + dy * 1.1 + math.cos(rz) * 0.25, Z_PL + 4.8, 0.3, 0.15, 0.6, rz=rz)
+                t["Iron"].obox(cx - math.sin(rz) * 0.2, cy + math.cos(rz) * 0.2, Z_PL + zz, 4.05, 0.1, 0.35, rz=rz)
+            t["Brass"].obox(cx + dx * 1.5 - math.sin(rz) * 0.25, cy + dy * 1.5 + math.cos(rz) * 0.25, Z_PL + 4.8, 0.3, 0.15, 0.6, rz=rz)
     L.transformed(g, fr, doorway)
     g["LampPt"].box(0, -RO - 2.0, 10.2, 0.6, 0.6, 0.6)
     # ── 안: 바닥(나무) + 놋쇠 고리·나침 무늬
@@ -317,7 +466,7 @@ def observatory(g):
         ln = 5.4 if k % 2 == 0 else 3.6
         g["Brass"].obox(math.cos(a) * (3.2 + ln / 2), math.sin(a) * (3.2 + ln / 2), Z_FL - 0.035, ln, 0.35 if k % 2 == 0 else 0.22, 0.13, rz=a)
     # ── 망원경 받침(피어): 돌 굽 + 무쇠 기둥(가늘어짐) + 놋쇠 띠 + 머리
-    g["Stone"].box(0, 0, Z_FL + 0.5, 5.6, 5.6, 1.0)
+    g["Stone"].cyl(0, 0, Z_FL, 2.3, 2.3, 1.0, seg=16)
     g["Iron"].cyl(0, 0, Z_FL + 1.0, 2.0, 1.55, 15.0 - Z_FL - 1.0, seg=28)
     for z, r in ((Z_FL + 1.3, 2.12), (8.5, 1.9), (14.6, 1.7)):
         g["Brass"].cyl(0, 0, z, r, r, 0.45, seg=28)
@@ -335,6 +484,8 @@ def observatory(g):
     S.collar(g, "Brass", A_PIV - 3.3 * P, P, 1.55, 0.35, seg=28)
     S.collar(g, "Copper", A_PIV - 0.6 * P, P, 1.45, 0.5, seg=28)
     # 적경 눈금 고리(고정)
+    L.transformed(g, basis(D0, P.cross(D0), P, A_PIV + 2.25 * P),               # 눈금 고리판(2026-11-29: 눈금이 허공에 떠 있었다 — 테에 붙은 판 위에)
+                  lambda t: S.ring(t, "Brass", 0, 0, -0.08, 1.5, 2.45, 0.06, n=36))
     L.transformed(g, basis(D0, P.cross(D0), P, A_PIV + 2.25 * P),
                   lambda t: [t["Iron"].obox(2.15 * math.cos(2 * math.pi * k / 36), 2.15 * math.sin(2 * math.pi * k / 36), 0.0,
                                             0.45 if k % 3 == 0 else 0.25, 0.07, 0.12, rz=2 * math.pi * k / 36) for k in range(36)])
@@ -346,7 +497,7 @@ def observatory(g):
     S.gear(g, "Brass", -3.62, 0.5, 10.6, 0.4, 9, 0.12, axis="x")
     g["Iron"].cyl(-2.7, 0.0, 12.75, 0.12, 0.12, 1.4, seg=8)
     for s in (-1, 1):
-        g["Iron"].obox(-2.7 + s * 0.35, 0.0, 13.6, 0.08, 0.08, 0.9, ry=s * 0.6)
+        g["Iron"].obox(-2.7 + s * 0.325, 0.0, 13.575, 0.08, 0.08, 0.92, ry=-s * math.pi / 4)     # 조속기 팔: 굴대 머리 → 추(끝에 붙게)
         sphere(g, "Brass", (-2.7 + s * 0.65, 0.0, 13.25), 0.22, sub=1)
     g["Iron"].cyl(-3.0, 0.9, 4.0, 0.05, 0.05, 6.9, seg=6)
     g["Iron"].cyl(-3.0, 0.9, 3.2, 0.45, 0.45, 0.9, seg=12)       # 추
@@ -397,31 +548,44 @@ def observatory(g):
         for k in range(4):
             t["Iron"].obox(0, 0.1, 7.5, 5.8, 0.03, 0.05, ry=k * math.pi / 4)
     L.transformed(g, polar_m(246.0, RI - 0.05), starmap)    # 아래 창(225 도)을 가리지 않게
-    dx, dy = -13.2, -6.8
-    g["Wood"].obox(dx, dy, 5.0, 5.2, 2.6, 0.3, rz=R(35))
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            c, s_ = math.cos(R(35)), math.sin(R(35))
-            g["Wood"].box(dx + c * sx * 2.3 - s_ * sy * 1.1, dy + s_ * sx * 2.3 + c * sy * 1.1, Z_FL + 1.4, 0.3, 0.3, 2.8)
-    g["Canvas"].obox(dx + 0.4, dy - 0.2, 5.17, 2.4, 1.6, 0.04, rz=R(28))
-    g["Brass"].obox(dx - 1.4, dy + 0.4, 5.4, 0.9, 0.1, 0.9, rz=R(35), rx=0.3)
-    g["Glass"].cyl(dx - 1.9, dy - 0.6, 5.15, 0.22, 0.22, 0.35, seg=10)
-    # 의자: 앉을판 + 등받이 + 다리 넷(뒷다리는 등받이까지 올라간다)
-    chx, chy = dx + 1.9, dy - 2.6
-    c35, s35 = math.cos(R(35)), math.sin(R(35))
-    g["Wood"].obox(chx, chy, 3.1, 1.6, 1.6, 0.25, rz=R(35))
-    g["Wood"].obox(dx + 2.4, dy - 3.25, 4.4, 1.6, 0.2, 2.4, rz=R(35))
-    for u_, v_, top in ((-0.65, 0.65, 3.0), (0.65, 0.65, 3.0), (-0.65, -0.72, 5.55), (0.65, -0.72, 5.55)):
-        lx, ly = chx + c35 * u_ - s35 * v_, chy + s35 * u_ + c35 * v_
-        g["Wood"].obox(lx, ly, (Z_FL + top) / 2, 0.2, 0.2, top - Z_FL, rz=R(35))
+    def desk(t):                                      # 제 좌표: x = 둘레, +y = 방 가운데 쪽, 원점 = 벽 안면(r 20.3)
+        t["Wood"].box(0, 1.5, 5.0, 5.2, 2.6, 0.3)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                t["Wood"].box(sx * 2.3, 1.5 + sy * 1.1, Z_FL + 1.425, 0.3, 0.3, 2.85)
+        t["Wood"].box(0, 0.35, Z_FL + 1.6, 4.4, 0.12, 2.0)                    # 등판(벽 쪽)
+        t["Canvas"].obox(0.4, 1.7, 5.17, 2.4, 1.6, 0.04, rz=R(-7))
+        t["Brass"].obox(-1.4, 1.1, 5.6, 0.9, 0.1, 0.9, rx=0.3)                  # 놋쇠 사분의
+        t["Brass"].box(-1.4, 1.1, 5.2, 0.5, 0.3, 0.1)
+        t["Glass"].cyl(-1.9, 2.2, 5.15, 0.22, 0.22, 0.35, seg=10)              # 잉크병
+        # 의자(방 쪽, 책상을 본다): 앉을판 · 등받이 · 다리 넷(뒷다리는 등받이까지)
+        cy = 4.3
+        t["Wood"].box(0, cy, 3.1, 1.6, 1.6, 0.25)
+        t["Wood"].box(0, cy + 0.72, 4.4, 1.6, 0.2, 2.4)
+        for u_, v_, top in ((-0.65, -0.65, 3.0), (0.65, -0.65, 3.0), (-0.65, 0.72, 5.55), (0.65, 0.72, 5.55)):
+            t["Wood"].box(u_, cy + v_, (Z_FL + top) / 2, 0.2, 0.2, top - Z_FL)
+    L.transformed(g, polar_m(213.5, RI - 0.2), desk)
+    from build_steam_inside import C
+    ad = R(213.5)
+    C((RI - 1.7) * math.cos(ad), (RI - 1.7) * math.sin(ad), Z_FL + 1.65, 5.2, 2.8, 3.3, ad + math.pi / 2)
     # ── 안 불빛(벽 등 넷: 놋쇠 받침 + 불빛 등)
-    for a in (60.0, 120.0, 200.0, 330.0):
+    for a in (60.0, 120.0, 200.0, 296.0):            # 330 → 296(계단 위 머리 높이 — 2026-11-29)
         L.transformed(g, polar_m(a, RI), lambda t: (t["Brass"].box(0, 0.6, 10.5, 0.3, 1.2, 0.3),
                                                   t["Glow"].box(0, 1.2, 10.0, 0.6, 0.6, 0.9),
                                                   t["Iron"].box(0, 1.2, 10.6, 0.8, 0.8, 0.2),
                                                   t["LampPt"].box(0, 1.6, 10.0, 0.3, 0.3, 0.3)))
     for a in (90.0, 180.0, 0.0):
         L.transformed(g, polar_m(a, RI), lambda t: t["LampPt"].box(0, 2.5, 19.5, 0.3, 0.3, 0.3))
+    _disc_c(0, 0, 25.9, 0.0, Z_PL)                     # 받침 · 바닥 · 문 앞 계단 · 피어 · 태양계 탁자 · 책장 넷
+    _disc_c(0, 0, RI - 0.1, Z_PL, Z_FL)
+    _disc_c(0, 0, 2.3, Z_FL, 16.0)
+    _disc_c(ORRERY[0], ORRERY[1], 3.7, Z_FL, 5.8)
+    C(0, -26.2, 0.565, 12.0, 2.4, 1.13)
+    C(0, -28.0, 0.285, 12.0, 1.4, 0.57)
+    for k in range(4):
+        a = 140.0 + 65.0 * (k + 0.5) / 4
+        _cc(a, RI - 1.45, RI, Z_FL, 11.25, 65.0 / 4)
+    obs_climb(g)
 
 
 # ------------------------------------------------------------------ 돔(돈다)

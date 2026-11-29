@@ -506,7 +506,7 @@ local okRun, errRun = pcall(function()
 	--==================================================================== 3d. 천문대(들어가는 건물) · 놀이터 · 얼어붙은 연못
 	-- 천문대 틀(build_steam_obs.py)은 블렌더 좌표 (x, y, z) → 로블록스 로컬 (-x, z, y). 아래 B() 가 그 바꿈이다.
 	-- 보이는 메시는 부딪히지 않게 하고(둥근 벽 메시 충돌은 문 자리를 막을 수 있다), 걸을 자리는 여기서 상자로 짓는다:
-	-- 받침·바닥·문 앞 계단·벽 고리(문 자리 비움)·피어·탁자·책상·책장. 회랑·나선 계단·난간은 보이는 부품 그대로 밟는다.
+	-- (2026-11-29) 걸을 상자는 INSIDE.Observatory.coll(3e 절)이 세운다 — 회랑·나선 계단·난간도 메시(build_steam_obs.obs_climb).
 	local CSo = game:GetService("CollectionService")
 	do
 		local obs
@@ -538,112 +538,21 @@ local okRun, errRun = pcall(function()
 			local speed = ({ Orrery_A = 24, Orrery_B = 15, Orrery_C = 9, Orrery_D = 5 })[name]
 			if speed then
 				-- 태양계 모형 팔: 탁자 가운데 수직축 둘레(SnowGearSpin 은 피벗의 로컬 Z 둘레로 돌린다)
-				c.WorldPivot = B(-10, 5, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
+				c.WorldPivot = B(0, 16.6, 0) * CFrame.Angles(-math.pi / 2, 0, 0) -- build_steam_obs.ORRERY (2026-11-29 뒷벽 앞으로)
 				c:SetAttribute("Speed", speed)
 				CSo:AddTag(c, "SnowGear")
 			end
 		end
 		CSo:AddTag(obs, "SnowObservatory")
-		local fc = Instance.new("Folder")
-		fc.Name = "충돌"
-		fc.Parent = obs
-		local function coll(name, cf, size, shape)
-			local p = part(name, cf, size, C.found, fc, shape)
-			p.Transparency = 1
-			p.CastShadow = false
-			return p
-		end
-		local CYL = Enum.PartType.Cylinder
-		coll("Plinth", B(0, 0, 0.85) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(1.7, 52, 52), CYL)
-		coll("Floor", B(0, 0, 1.85) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(0.3, 41, 41), CYL)
-		coll("StepA", B(0, -26.2, 0.565), Vector3.new(12, 1.13, 2.4))
-		coll("StepB", B(0, -28.0, 0.285), Vector3.new(12, 0.57, 1.4))
-		for k = 0, 39 do
-			local a = 9 * k + 4.5
-			local d = ((a - (-90) + 180) % 360) - 180
-			if math.abs(d) > 13.5 then
-				local r = math.rad(a)
-				local c0 = B(21.5 * math.cos(r), 21.5 * math.sin(r), 1.7 + 11.15)
-				local c1 = B(30 * math.cos(r), 30 * math.sin(r), 1.7 + 11.15)
-				coll("Wall", CFrame.lookAt(c0.Position, c1.Position), Vector3.new(3.8, 22.3, 2.4))
-			end
-		end
-		coll("Pier", B(0, 0, 9.0) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(14, 4.2, 4.2), CYL)
-		coll("OrreryTable", B(-10, 5, 3.9) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(3.8, 7.2, 7.2), CYL)
-		coll("Desk", B(-13.2, -6.8, 3.6) * CFrame.Angles(0, math.rad(35), 0), Vector3.new(5.2, 3.2, 2.6))
-		for k = 0, 3 do
-			local a = math.rad(140 + 65 * (k + 0.5) / 4)
-			local c0 = B(19.6 * math.cos(a), 19.6 * math.sin(a), 6.5)
-			local c1 = B(30 * math.cos(a), 30 * math.sin(a), 6.5)
-			coll("Shelf", CFrame.lookAt(c0.Position, c1.Position), Vector3.new(5.6, 9, 1.8))
-		end
-		-- 회랑(높이 14, 30 → 300 도, 계단 자리 비움) + 아래 받침살 + 안쪽 난간
-		local fg = Instance.new("Folder")
-		fg.Name = "회랑"
-		fg.Parent = obs
-		local WOOD = { RGB(90, 62, 44), M.WoodPlanks }
-		local function radial(a_deg, r, z)
-			local a = math.rad(a_deg)
-			return B(r * math.cos(a), r * math.sin(a), z).Position
-		end
-		local function boxAt(name, a_deg, r, z, tang, h, rad_, col, f)
-			local c0 = radial(a_deg, r, z)
-			local c1 = radial(a_deg, r + 10, z)
-			return part(name, CFrame.lookAt(c0, c1), Vector3.new(tang, h, rad_), col, f)
-		end
-		local nseg = 45
-		for k = 0, nseg - 1 do
-			local am = 30 + 6 * k + 3
-			boxAt("Gallery", am, 17.95, 14.0 - 0.3 + (k % 2) * 0.01, 2.25, 0.6, 4.8, WOOD, fg)
-			if k % 4 == 1 then
-				local p0, p1 = radial(am, 20.3, 11.2), radial(am, 16.6, 13.4)
-				part("Strut", CFrame.lookAt((p0 + p1) / 2, p1), Vector3.new(0.35, 0.35, (p1 - p0).Magnitude), C.iron, fg)
-			end
-		end
-		local function rail(p0, p1, f)
-			part("Rail", CFrame.lookAt((p0 + p1) / 2, p1), Vector3.new(0.2, 0.2, (p1 - p0).Magnitude + 0.15), C.iron, f)
-		end
-		local prev
-		local angs = {}
-		for a = 30, 294, 12 do
-			angs[#angs + 1] = a
-		end
-		angs[#angs + 1] = 300
-		for _, a in ipairs(angs) do
-			local base = radial(a, 15.75, 14.0)
-			part("RailPost", CFrame.new(base + Vector3.new(0, 1.6, 0)), Vector3.new(0.25, 3.2, 0.25), C.iron, fg)
-			part("RailCap", CFrame.new(base + Vector3.new(0, 3.3, 0)), Vector3.new(0.4, 0.4, 0.4), C.brass, fg, Enum.PartType.Ball)
-			if prev then
-				rail(prev + Vector3.new(0, 3.1, 0), base + Vector3.new(0, 3.1, 0), fg)
-				rail(prev + Vector3.new(0, 1.6, 0), base + Vector3.new(0, 1.6, 0), fg)
-			end
-			prev = base
-		end
-		-- 회랑 끝(300 도, 계단 시작 위) 가로 난간
-		rail(radial(300, 15.75, 17.1), radial(300, 20.3, 17.1), fg)
-		rail(radial(300, 15.75, 15.6), radial(300, 20.3, 15.6), fg)
-		-- 나선 계단(벽 따라 -60 → 30 도, 15 단, 단 높이 0.8) + 안쪽 손잡이
-		local prevTop
-		for k = 0, 14 do
-			local am = -60 + 6 * k + 3
-			local top = 2.0 + 0.8 * (k + 1)
-			boxAt("Step", am, 18.48, top - 0.25, 2.45, 0.5, 3.75, WOOD, fg)
-			local s0, s1 = radial(am, 20.3, top - 1.2), radial(am, 17.0, top - 0.55)
-			part("StepBracket", CFrame.lookAt((s0 + s1) / 2, s1), Vector3.new(0.3, 0.3, (s1 - s0).Magnitude), C.iron, fg)
-			local hp = radial(am, 16.85, top)
-			part("HandPost", CFrame.new(hp + Vector3.new(0, 1.5, 0)), Vector3.new(0.22, 3.0, 0.22), C.iron, fg)
-			if prevTop then
-				rail(prevTop + Vector3.new(0, 3.0, 0), hp + Vector3.new(0, 3.0, 0), fg)
-			end
-			prevTop = hp
-		end
+		-- 2026-11-29: 충돌(받침·바닥·벽·피어·탁자·책상·책장)·회랑·계단은 메시 + INSIDE.Observatory.coll(3e 절)로 옮겼다
+		-- (옛 부품 나선 계단: 폭 3.75 · 손잡이가 길을 좁힘 — 4차 수정 A9)
 		-- 조율자 전직 자리(책상 앞). NPC 를 세울 때 쓴다
-		local spot = part("ClassChangeSpot", B(-10.5, -4.0, 2.0 + 2.5), Vector3.new(2, 5, 2), C.iron, obs)
+		local spot = part("ClassChangeSpot", B(-12.5, -8.3, 2.0 + 2.5), Vector3.new(2, 5, 2), C.iron, obs) -- 책상(213.5°) 앞
 		spot.Transparency = 1
 		spot.CanCollide = false
 		spot.CanQuery = false
 		spot:SetAttribute("ClassChange", "조율자")
-		say("천문대: 충돌 %d · 회랑·계단 부품 %d", #fc:GetChildren(), #fg:GetChildren())
+		say("천문대: 돔·망원경·태양계 팔 붙임(충돌은 INSIDE 표)")
 	end
 	-- 놀이터 회전 놀이기구: 받침 위에 판을 얹고 돌린다
 	for _, e in ipairs(placed) do
