@@ -221,6 +221,48 @@ function BattleStatus.BuffScale(state: State): number
 	return math.max(0, 1 + BattleStatus.Total(state, "BuffTaken"))
 end
 
+--[[
+	속성 연계 표식(사양 4-2 "속성 표식 자료 한 꼴"). 맞는 쪽 상태에 붙는다: 스택 1(Max) + 기한 있는 [속성] 받는 피해량 보정값(Source = 표식 이름).
+	  Turns      지속(다시 걸면 갱신)
+	  Taken      속성 → 받는 피해량 비율
+	  ConsumeOn  이 속성 스킬에 맞으면 스킬 하나의 타격이 다 끝난 뒤 한 번 제거
+	  OnConsume  제거될 때 거는 것(Burn)
+	다음 표식은 이 표에 한 줄을 더하면 된다. 지속이 끝나면 스택은 GridBattle.EndTurn 이 비운다(MARK_SOURCES).
+]]
+export type Mark = { Id: string, Source: string, Turns: number, Taken: { [string]: number }, ConsumeOn: string?, OnConsume: { Burn: number? }? }
+BattleStatus.MARKS = {
+	Pollen = {
+		Id = "Pollen",
+		Source = "꽃가루",
+		Turns = 3,
+		Taken = { Nature = 0.2, Fire = 0.7 },
+		ConsumeOn = "Fire",
+		OnConsume = { Burn = 3 },
+	},
+} :: { [string]: Mark }
+
+function BattleStatus.HasMark(state: State, id: string): boolean
+	return (state.Stacks[id] or 0) > 0
+end
+
+-- 표식을 건다(이미 있으면 기한만 갱신). 이미 있었는지를 돌려준다
+function BattleStatus.ApplyMark(state: State, id: string, turns: number?): boolean
+	local mark = BattleStatus.MARKS[id]
+	local had = BattleStatus.HasMark(state, id)
+	BattleStatus.RemoveBySource(state, mark.Source)
+	state.Stacks[id] = 1
+	for attr, value in mark.Taken do
+		BattleStatus.AddModifier(state, "DamageTaken", value, math.max(1, math.floor(turns or mark.Turns)), mark.Source, attr)
+	end
+	return had
+end
+
+function BattleStatus.ClearMark(state: State, id: string): ()
+	local mark = BattleStatus.MARKS[id]
+	BattleStatus.RemoveBySource(state, mark.Source)
+	state.Stacks[id] = 0
+end
+
 --=== 보호막 ===--
 
 -- 유닛 하나가 가질 수 있는 보호막 합의 상한(2026-11-08 사용자). 넘친 몫은 버린다
@@ -521,7 +563,8 @@ function BattleStatus.Snapshot(state: State): any
 	end
 	local stacks = {}
 	for id, amount in state.Stacks do
-		if amount > 0 then
+		-- flos 는 0 이어도 남는 상태라 0 도 싣는다
+		if amount > 0 or id == "Flos" then
 			stacks[id] = amount
 		end
 	end

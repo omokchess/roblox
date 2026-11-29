@@ -44,6 +44,7 @@ local PANEL_H = 190
 local CLASS_COLORS: { [string]: Color3 } = {
 	Attuner = Color3.fromRGB(150, 190, 255),
 	AzureBlade = Color3.fromRGB(90, 150, 230),
+	Florist = Color3.fromRGB(240, 150, 190),
 	Berserker = Color3.fromRGB(210, 80, 70),
 	WallPilgrim = Color3.fromRGB(200, 170, 110),
 	Alchemist = Color3.fromRGB(130, 200, 120),

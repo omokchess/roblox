@@ -281,6 +281,32 @@ local definitions: { [string]: CharacterDefinition } = {
 		Hall = "슈네라이히 대장간",
 	},
 	--[[
+		플로리스트(2026-11-29 `직업사양_플로리스트_퍼펫티어.md`): 꽃 모티브 디버핑 딜러. 코스트 5(PartyBalance). 체력 110(사양 4-6).
+		획득 조건은 미정이라 조건부(Conditional)로 두고 전직관은 비운다 — 정해지면 Hall 과 MeetsUnlock 을 채운다.
+	]]
+	Florist = {
+		Id = "Florist",
+		Name = "플로리스트",
+		Role = "디버핑 딜러",
+		Description = "꽃가루·출혈·화상으로 적을 시들게 하고, 피로 물든 화원으로 파티를 먹인다. flos 14종을 모으면 Floresco 로 한 번에 터뜨린다.",
+		MaxHealth = 110,
+		MoveSpeed = 1.0,
+		BasicPower = 13,
+		BasicMotionId = "RangedShot",
+		Skill = {
+			Id = "Floresco",
+			Name = "Flos - Floresco",
+			Description = "flos 14종에서 열린다. 적 진형 전체에 30 피해, 출혈 7·묶임, 아군 전체 회복·보호막.",
+			Power = 30,
+			CooldownTurns = 0,
+			Target = "Enemy",
+			Effect = "Damage",
+			MotionId = "RangedShot",
+		},
+		Color = Color3.fromRGB(240, 150, 190),
+		Conditional = true,
+	},
+	--[[
 		주인공(2026-11-28): 플레이어가 직접 싸우는 0코스트 유닛 — 파티 편성에 늘 들어간다. 직업·스킬은 미정이라 평타 하나뿐.
 		`order`(고를 수 있는 직업 목록)에는 넣지 않는다 — 편성 화면이 자동으로 넣고 빼지 못하게 한다.
 	]]
@@ -319,6 +345,7 @@ local order = {
 	"Berserker",
 	"Attuner",
 	"AzureBlade",
+	"Florist",
 }
 
 local CharacterDefinitions = {}
@@ -340,7 +367,7 @@ end
 --[[
 	아직 정의가 없는 새 직업의 전투 체력(사양 4-6). 직업 정의를 만들 때 MaxHealth 에 이 값을 옮기고 이 표에서 지운다.
 ]]
-local plannedHealth: { [string]: number } = { Florist = 110, Puppeteer = 70 }
+local plannedHealth: { [string]: number } = { Puppeteer = 70 }
 
 --[[
 	전투가 쓰는 직업 기본 체력(2026-11-29): 정의의 MaxHealth(없으면 위 계획표, 그것도 없으면 Get 의 기본 직업).

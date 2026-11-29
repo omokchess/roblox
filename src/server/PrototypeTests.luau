@@ -3233,6 +3233,7 @@ function PrototypeTests.RunSystems()
 			"Berserker",
 			"Attuner",
 			"AzureBlade",
+			"Florist", -- 손그림 없이 태그 문양(Mark·Burn·Aegis·Brink)으로 그린다
 		}
 		for _, classId in artClassIds do
 			for _, grade in { "Essential", "Rare", "Common" } do

@@ -132,6 +132,10 @@ export type Unit = {
 	Owner: string?,
 	-- 단일 지정 공격(유도·추적·도발 가로채기)에서 뽑히지 않는다. 예고 칸·모양 안에 서 있으면 맞는다. 다른 아군이 모두 쓰러지면 풀린다
 	Untargetable: boolean?,
+	-- 플로리스트(2026-11-29): 이번 스킬의 메인 대상(스킬이 끝나면 비운다) · 얻은 flos 순서 · 행동 못 하는 남은 턴(로벨리아)
+	Main: Unit?,
+	FlosOrder: { string }?,
+	NoActTurns: number?,
 }
 
 --[[
@@ -2346,6 +2350,35 @@ local function attrOf(skill: BattleSkills.Skill, caster: Unit?): string
 	return BattleSkills.AttrOf(skill)
 end
 
+--[[
+	속성 연계 표식(BattleStatus.MARKS — 꽃가루). 걸면 훅 `MarkApplied`{Target, Mark, Refreshed, Main}, 소모되면 아군 전체에 `MarkConsumed`{Target, Mark, Attr, Source}.
+	지속은 카드 질의 `<표식 Id>Turns`(수국)가 고친다. 소모는 consumeMarks 가 스킬 하나에 한 번(지속 피해는 스킬이 아니라 안 부른다).
+]]
+local function applyMark(state: State, unit: Unit, id: string): boolean
+	local mark = BattleStatus.MARKS[id]
+	local turns = math.floor(query(state, id .. "Turns", mark.Turns))
+	local had = BattleStatus.ApplyMark(unit.Status, id, turns)
+	local caster = state.Units[state.AllyId]
+	fire(state, "MarkApplied", { Target = unit, Mark = id, Refreshed = had, Main = if caster then caster.Main else nil })
+	return had
+end
+
+local function consumeMarks(state: State, units: { Unit }, attr: string, caster: Unit)
+	for _, unit in units do
+		for id, mark in BattleStatus.MARKS do
+			if mark.ConsumeOn == attr and BattleStatus.HasMark(unit.Status, id) then
+				BattleStatus.ClearMark(unit.Status, id)
+				local burn = mark.OnConsume and mark.OnConsume.Burn
+				if burn then
+					BattleStatus.AddBurn(unit.Status, burn)
+				end
+				pushLog(state, string.format("%s — %s 소모%s", unit.Name, mark.Source, if burn then string.format(" · 화상 %d", burn) else ""))
+				fireAll(state, "MarkConsumed", { Target = unit, Mark = id, Attr = attr, Source = caster })
+			end
+		end
+	end
+end
+
 -- 전투가 끝나면 장판·소환 유닛이 사라진다. (상태이상·자원은 유닛과 함께 전투 상태에만 있어 다음 전투로 넘어가지 않는다)
 local function finishBattle(state: State)
 	state.Zones = {}
@@ -2439,6 +2472,10 @@ local function damageUnit(
 	if unit.Side == "Ally" and not unit.Twin and unit.Health <= 0 and unit.Alive then
 		local save = { Cancel = false, Health = 1 }
 		withUnit(state, unit.Id, fire, state, "Lethal", save)
+		-- 다른 아군의 카드가 대신 버티게 할 수 있다(에델바이스)
+		if not save.Cancel then
+			fireAll(state, "AllyLethal", save, unit)
+		end
 		if save.Cancel then
 			unit.Health = math.clamp(math.floor(save.Health), 1, unit.MaxHealth)
 		end
@@ -2448,8 +2485,14 @@ local function damageUnit(
 		카드의 `피해를 받으면` 효과. 격노처럼 맞을 때마다 자원을 버는 카드가 쓴다.
 		실제로 체력이 깎였을 때만 — 보호막이 전부 막았으면 맞은 것이 아니다.
 	]]
+	if unit.Side == "Ally" and not unit.Twin and dealt == 0 and absorbed > 0 and unit.Alive then
+		-- 보호막이 전부 막았다(봉오리의 누적 받은 피해는 보호막이 받은 몫도 센다)
+		withUnit(state, unit.Id, fire, state, "Absorbed", { Amount = absorbed })
+	end
 	if unit.Side == "Ally" and not unit.Twin and dealt > 0 and unit.Alive then
-		withUnit(state, unit.Id, fire, state, "Damaged", { Amount = dealt, Element = kind, Attr = attr })
+		withUnit(state, unit.Id, fire, state, "Damaged", { Amount = dealt, Absorbed = absorbed, Element = kind, Attr = attr })
+		-- 파티 전체가 듣는 판(미모사·flos - Phedimus: 누가 체력이 깎였는지)
+		fireAll(state, "AllyHurt", { Unit = unit, Amount = dealt, Element = kind, Attr = attr })
 	end
 
 	if unit.Health <= 0 and unit.Alive then
@@ -2459,6 +2502,10 @@ local function damageUnit(
 		-- 카드의 `적을 처치하면` 효과.
 		if unit.Side == "Enemy" then
 			creditKill(state, unit)
+			-- 누가 잡았든 파티 전체가 듣는다(안개꽃: 꽃가루가 걸린 적이 쓰러짐)
+			fireAll(state, "EnemyFell", { Target = unit })
+		elseif not unit.Twin and not unit.Summon then
+			fireAll(state, "AllyFell", { Unit = unit })
 		end
 		if unit.DefId == "Alcor" then
 			removeAlcorTwin(state)
@@ -2557,6 +2604,30 @@ makeEnv = function(state: State): any
 		-- 적을 끌어당긴다(중력). ids 가 있으면 그 적만
 		Pull = function(columns: number, ids: { [string]: boolean }?): number
 			return GridBattle.PullEnemies(state, columns, ids)
+		end,
+		-- 속성 연계 표식을 건다(이미 있었는지) · 속성 타격으로 맞힌 것으로 쳐 표식을 소모한다(Lychnis 불꽃) · 장판
+		Mark = function(unit: Unit, id: string): boolean
+			return applyMark(state, unit, id)
+		end,
+		MarkHit = function(unit: Unit, attr: string)
+			consumeMarks(state, { unit }, attr, state.Units[state.AllyId])
+		end,
+		PlaceZone = function(spec: any): Zone?
+			spec.Owner = spec.Owner or state.AllyId
+			return GridBattle.PlaceZone(state, spec, nil)
+		end,
+		RemoveZone = function(id: string?): number
+			return GridBattle.RemoveZone(state, id)
+		end,
+		-- 이 유닛이 선 칸이 그 Id 의 장판 안인지
+		InZone = function(unit: Unit, id: string): boolean
+			local cell = BattleGrid.CellOf(state.Grid, unit.Id)
+			for _, zone in state.Zones do
+				if zone.Id == id and inZone(zone, cell) then
+					return true
+				end
+			end
+			return false
 		end,
 		-- 스킬 하나를 공짜로 쓴다(스테미나·재사용 대기·행동 없음, 피해 ×scale — 태우기 위한 별의 두베)
 		CastFree = function(skillId: string, scale: number): boolean
@@ -2748,6 +2819,9 @@ function GridBattle.ResolveSkill(
 	if GroggyGauge.IsStunned(ally.Groggy) and not free then
 		return false, "그로기 상태입니다."
 	end
+	if (ally.NoActTurns or 0) > 0 and not free then
+		return false, string.format("행동할 수 없습니다 (%d턴 남음).", ally.NoActTurns :: number)
+	end
 	local cell = BattleGrid.CellOf(state.Grid, state.AllyId)
 	if not cell then
 		return false, "격자에 없습니다."
@@ -2889,7 +2963,34 @@ function GridBattle.ResolveSkill(
 
 	callistoSkillHit(state, hitUnits, grade, free ~= nil)
 
+	--[[
+		메인 대상(2026-11-29 플로리스트 "메인 대상"): 맞는 적 중 앞(중앙선 쪽, x 작은 쪽)에 있고, 같으면 내 줄에 가까운 적.
+		MaxTargets 정렬·유도와 같은 기준이다. 스킬이 끝나면 비운다. 훅은 `Main`(정보) 또는 H.Ally(c).Main 으로 본다.
+	]]
+	local main: Unit? = nil
+	do
+		local aimY = homingLane(state, cell.Y, homing, ally.HomingTarget)
+		local bestKey = math.huge
+		for _, target in hitUnits do
+			local targetCell = BattleGrid.CellOf(state.Grid, target.Id)
+			local key = if targetCell then targetCell.X * 10 + math.abs(targetCell.Y - aimY) else 999
+			if key < bestKey or (key == bestKey and main ~= nil and target.Id < main.Id) then
+				main, bestKey = target, key
+			end
+		end
+	end
+	ally.Main = main
+	local dealtBy: { [string]: number } = {}
+
 	local context: BattleSkillEffects.Context = {
+		Main = main,
+		Dealt = dealtBy,
+		PartyAllies = function()
+			return allyUnits(state)
+		end,
+		Mark = function(unit, id)
+			return applyMark(state, unit, id)
+		end,
 		Ally = ally,
 		Status = ally.Status,
 		Targets = hitUnits,
@@ -2972,7 +3073,7 @@ function GridBattle.ResolveSkill(
 	-- 카드: 스킬 직전(주는 피해 +비율·치명 +확률·치명 피해·기본 피해 +)
 	-- Bonus 는 더하는 비율, Mult 는 곱하는 배율(반주자 "기본 피해량 60% 감소" 같은 것)
 	-- Attr = 스킬 속성, IsSkill = 직접 타격(스킬)이다(사양 4-2 — 훅은 그대로고 정보에 속성이 실린다)
-	local info = { Skill = skill, Targets = hitUnits, Grade = grade, Bonus = 0, Mult = 1, Crit = 0, CritDamage = 0, Flat = 0, Free = free ~= nil, Attr = attr, IsSkill = true }
+	local info = { Skill = skill, Targets = hitUnits, Grade = grade, Bonus = 0, Mult = 1, Crit = 0, CritDamage = 0, Flat = 0, Free = free ~= nil, Attr = attr, IsSkill = true, Main = main }
 	fire(state, "BeforeSkill", info)
 	if free then
 		info.Mult *= free.Scale
@@ -3043,7 +3144,7 @@ function GridBattle.ResolveSkill(
 		]]
 		local stats = state.AllyStats
 		-- 무기 칸 항목: 무기 공격력 + 스탯 피해(힘·민첩·지력은 각각 한 항, 조율자는 신앙심 한 항) — 칸 안은 곱연산이라 항목마다 따로 둔다
-		local weapon = { BattleStatus.WeaponRatio(ally.Power) }
+		local weapon = { BattleStatus.WeaponRatio(ally.Power * query(state, "WeaponPowerScale", 1)) }
 		if faithOnly then
 			table.insert(weapon, ally.Faith * query(state, "FaithDamagePer", 0.02))
 		elseif skill.Range == "Ranged" then
@@ -3096,7 +3197,7 @@ function GridBattle.ResolveSkill(
 					if not target.Alive then
 						break
 					end
-					local hitInfo = { Target = target, Skill = skill, Bonus = 0, Attr = attr, IsSkill = true }
+					local hitInfo = { Target = target, Skill = skill, Bonus = 0, Attr = attr, IsSkill = true, Main = main }
 					fire(state, "BeforeHit", hitInfo)
 					-- 스킬이 대상마다 더하는 피해(낙인 스택당 등) — 스킬 피해 증가 칸. 카드의 대상별 보정(hitInfo.Bonus)은 가하는 피해량 칸
 					local targetBonus = if effect and effect.TargetBonus then effect.TargetBonus(context, target) else 0
@@ -3123,7 +3224,8 @@ function GridBattle.ResolveSkill(
 					hitCount += 1
 					-- 맞으면 그로기가 찬다. 패리만큼은 아니지만 누적되면 스턴이 난다.
 					GroggyGauge.AddFrom(target.Groggy, "Hit")
-					fire(state, "Hit", { Target = target, Damage = dealt, Crit = crit, Skill = skill, Attr = attr, IsSkill = true })
+					dealtBy[target.Id] = (dealtBy[target.Id] or 0) + dealt
+					fire(state, "Hit", { Target = target, Damage = dealt, Crit = crit, Skill = skill, Attr = attr, IsSkill = true, Main = main })
 					if effect and effect.EachHit then
 						effect.EachHit(context, target, hitIndex)
 					end
@@ -3135,6 +3237,11 @@ function GridBattle.ResolveSkill(
 	else
 		-- 피해가 없는 스킬(버프·자원)이다. 대상이 없어도 효과는 나간다.
 		pushLog(state, skill.Name)
+	end
+
+	-- 속성 연계 표식 소모(꽃가루: 불 스킬에 맞으면 제거 + 화상 3). 스킬 하나의 타격이 다 끝난 뒤 한 번 — 다단히트도 모든 타격이 표식의 보정을 받는다
+	if hitCount > 0 then
+		consumeMarks(state, hitUnits, attr, ally)
 	end
 
 	-- 3) 피해 계산 후. 자원을 얻고 상태이상을 건다. (종베기처럼 최종 피해를 보는 효과가 있다)
@@ -3150,7 +3257,8 @@ function GridBattle.ResolveSkill(
 			kills += 1
 		end
 	end
-	fire(state, "AfterSkill", { Skill = skill, Hits = eventHits, Kills = kills, Grade = grade, Crits = crits, Total = total, Attr = attr, IsSkill = true })
+	fire(state, "AfterSkill", { Skill = skill, Hits = eventHits, Kills = kills, Grade = grade, Crits = crits, Total = total, Attr = attr, IsSkill = true, Targets = hitUnits, Main = main })
+	ally.Main = nil
 
 	for _, list in eventHits do
 		for _, hit in list do
@@ -3721,6 +3829,8 @@ function GridBattle.BeginTurn(state: State): (boolean, string?, { string }?)
 		table.insert(names, state.Units[id].Name)
 	end
 	pushLog(state, "턴 시작 — 행동 순서: " .. table.concat(names, " → "))
+	-- 배치가 끝나고 행동이 시작되는 때(장판 위에 선 자리가 정해졌다): 해바라기·제비꽃
+	fireAll(state, "ActStart", order)
 	return true, nil, order
 end
 
@@ -5647,6 +5757,7 @@ function GridBattle.EndTurn(state: State)
 		end)
 	end
 	local dotSpent: { [string]: number } = {}
+	local dotCleared: { Unit } = {}
 	for _, unit in state.Units do
 		if unit.Alive then
 			--[[
@@ -5660,6 +5771,7 @@ function GridBattle.EndTurn(state: State)
 				BattleStatus.SpendStack(unit.Status, ClassResources.TETANUS, 1)
 			end
 			local burnIgnore = unit.Status.BurnIgnore -- 다 타면 TickDots 가 지우므로 먼저 받아 둔다
+			local hadBurn, hadBleed = unit.Status.Burn > 0, unit.Status.Bleed > 0
 			local callistoDef = if callistoOf(state, unit) then EnemyDefinitions.Get("Callisto") else nil
 			local tick = BattleStatus.TickDots(unit.Status, unit.MaxHealth, unit.Health, callistoDef and callistoDef.BleedRatio)
 			-- 보스 부위는 도트를 BOSS_DOT_CUT(99%) 덜 받는다
@@ -5707,7 +5819,7 @@ function GridBattle.EndTurn(state: State)
 			if BattleStatus.SpendAll(unit.Status, ClassResources.SPASM) > 0 then
 				BattleSkillEffects.SetImmune(unit.Status, ClassResources.SPASM, 3)
 			end
-			for id, source in { [ClassResources.SHOCK] = "쇼크", [ClassResources.BRAND] = "낙인" } do
+			for id, source in { [ClassResources.SHOCK] = "쇼크", [ClassResources.BRAND] = "낙인", [ClassResources.POLLEN] = "꽃가루" } do
 				if BattleStatus.Stack(unit.Status, id) > 0 then
 					local alive = false
 					for _, modifier in unit.Status.Modifiers do
@@ -5721,6 +5833,10 @@ function GridBattle.EndTurn(state: State)
 				end
 			end
 			GroggyGauge.TickTurn(unit.Groggy)
+			-- 적의 화상·출혈이 다 타서 풀렸다(낙화)
+			if unit.Side == "Enemy" and ((hadBurn and unit.Status.Burn == 0) or (hadBleed and unit.Status.Bleed == 0)) then
+				table.insert(dotCleared, unit)
+			end
 			-- 도발은 유지비다. 매 턴 빠지므로 계속 쌓아야 유지된다.
 			unit.Taunt = math.max(0, unit.Taunt - GridBattle.TAUNT_DECAY)
 			-- 쿨타임 감소. 0 밑으로는 안 내려간다.
@@ -5728,6 +5844,13 @@ function GridBattle.EndTurn(state: State)
 				unit.Cooldowns[id] = math.max(0, remaining - 1)
 			end
 		end
+	end
+
+	table.sort(dotCleared, function(a, b)
+		return a.Id < b.Id
+	end)
+	for _, unit in dotCleared do
+		fireAll(state, "DotCleared", { Target = unit })
 	end
 
 	--[[

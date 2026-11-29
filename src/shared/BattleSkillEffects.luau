@@ -88,6 +88,14 @@ export type Context = {
 	Turn: number?,
 	-- 결투사 강제 결투 응수: 이 적들이 앞 열부터 차례로 스킬 1 을 쓴다. 적마다 받은 피해를 돌려준다
 	ForceAttacks: ((units: { any }) -> { { Enemy: any, Taken: number } })?,
+	-- 메인 대상(맞은 적 중 가장 앞·내 줄에 가까운 적). 맞은 적이 없으면 nil
+	Main: any?,
+	-- 피해 계산 뒤(After)에만: 적 Id → 이번 스킬이 그 적에게 넣은 피해 합
+	Dealt: { [string]: number }?,
+	-- 파티 아군 전체(Allies 는 솔로 전제라 시전자 하나뿐이다 — 플로리스트의 "아군 전체")
+	PartyAllies: () -> { any },
+	-- 속성 연계 표식을 건다(BattleStatus.MARKS). 이미 걸려 있었는지. 훅 `MarkApplied` 를 쏜다
+	Mark: (unit: any, id: string) -> boolean,
 }
 
 export type Effect = {
@@ -1635,6 +1643,332 @@ local azureBladeEffects: { [string]: Effect } = {
 	},
 }
 
+--=== 플로리스트 (2026-11-29 `직업사양_플로리스트_퍼펫티어.md`) ===--
+
+--[[
+	flos: 14종이 하나의 상태(스택 `Flos` = 가진 종류 수)에 합쳐진다. 종마다 `Flos_<이름>` 1 도 같이 둔다(어느 종인지 알아야 버프가 켜진다).
+	0 이 되어도 상태는 남는다(Stacks.Flos = 0). 얻은 순서는 유닛의 FlosOrder(에델바이스가 "가장 최근 것"을 잃는다).
+	종마다 켜지는 버프(보정값 출처 "flos - <이름>")는 CardEffects/Florist 의 키트가 맡는다 — 여기는 얻고 잃는 것만.
+]]
+function BattleSkillEffects.HasFlos(status: BattleStatus.State, kind: string): boolean
+	return BattleStatus.Stack(status, R.FlosId(kind)) > 0
+end
+
+function BattleSkillEffects.FlosCount(status: BattleStatus.State): number
+	return BattleStatus.Stack(status, R.FLOS)
+end
+
+-- flos 한 종을 얻는다. 이미 있으면 false
+function BattleSkillEffects.GainFlos(ally: any, kind: string): boolean
+	local status: BattleStatus.State = ally.Status
+	if BattleSkillEffects.HasFlos(status, kind) then
+		return false
+	end
+	status.Stacks[R.FlosId(kind)] = 1
+	BattleStatus.AddStack(status, R.FLOS, 1, 14)
+	ally.FlosOrder = ally.FlosOrder or {}
+	table.insert(ally.FlosOrder, kind)
+	return true
+end
+
+-- flos 한 종을 잃는다(에델바이스). 있었으면 true
+function BattleSkillEffects.LoseFlos(ally: any, kind: string): boolean
+	local status: BattleStatus.State = ally.Status
+	if not BattleSkillEffects.HasFlos(status, kind) then
+		return false
+	end
+	status.Stacks[R.FlosId(kind)] = 0
+	BattleStatus.SpendStack(status, R.FLOS, 1)
+	BattleStatus.RemoveBySource(status, "flos - " .. kind)
+	local order = ally.FlosOrder
+	if order then
+		local index = table.find(order, kind)
+		if index then
+			table.remove(order, index)
+		end
+	end
+	return true
+end
+
+-- 없는 flos 중 무작위 하나를 얻는다(14 면 아무것도 안 함). 얻은 종류
+function BattleSkillEffects.GainRandomFlos(ally: any, rng: () -> number): string?
+	local missing: { string } = {}
+	for _, kind in R.FLOS_KINDS do
+		if not BattleSkillEffects.HasFlos(ally.Status, kind) then
+			table.insert(missing, kind)
+		end
+	end
+	if #missing == 0 then
+		return nil
+	end
+	local kind = missing[math.min(#missing, math.floor(rng() * #missing) + 1)]
+	BattleSkillEffects.GainFlos(ally, kind)
+	return kind
+end
+
+-- flos 를 0 으로: 종류를 비우고 flos 가 건 보정값을 전부 끈다(Floresco 뒤)
+function BattleSkillEffects.ResetFlos(ally: any)
+	local status: BattleStatus.State = ally.Status
+	for _, kind in R.FLOS_KINDS do
+		status.Stacks[R.FlosId(kind)] = 0
+	end
+	status.Stacks[R.FLOS] = 0
+	ally.FlosOrder = {}
+	local kept: { BattleStatus.Modifier } = {}
+	for _, modifier in status.Modifiers do
+		if string.sub(modifier.Source, 1, 7) ~= "flos - " then
+			table.insert(kept, modifier)
+		end
+	end
+	status.Modifiers = kept
+end
+
+--[[
+	디버프 제거. "디버프" = 지속 피해(출혈·독·화상·기름) · 해로운 스택(묶임·쇼크·파상풍·낙인·경련·감극·광신·중력·융해) ·
+	해로운 보정값(가하는 −, 받는 +, 치명·명중 −, 받는 회복·버프 효율 −). 카드가 스스로 건 위험(출처 "카드:…")은 디버프로 치지 않는다.
+]]
+local DEBUFF_STACKS = { R.BIND, R.SHOCK, R.TETANUS, R.BRAND, R.SPASM, R.DEPOLAR, R.ZEAL, R.GRAVITY, R.MELT }
+
+local function harmfulModifier(modifier: BattleStatus.Modifier): boolean
+	if string.sub(modifier.Source, 1, 7) == "카드:" then
+		return false
+	end
+	local kind, value = modifier.Kind, modifier.Value
+	if kind == "DamageTaken" then
+		return value > 0
+	end
+	if
+		kind == "DamageDealt"
+		or kind == "CritChance"
+		or kind == "CritDamage"
+		or kind == "Accuracy"
+		or kind == "HealDealt"
+		or kind == "HealTaken"
+		or kind == "BuffTaken"
+		or kind == "StaminaGain"
+	then
+		return value < 0
+	end
+	return false
+end
+
+-- 모든 디버프를 지운다. 지운 가짓수
+function BattleSkillEffects.ClearDebuffs(status: BattleStatus.State): number
+	local removed = 0
+	local dots: any = status
+	for _, field in { "Bleed", "Poison", "Burn", "Oil" } do
+		if dots[field] > 0 then
+			dots[field] = 0
+			removed += 1
+		end
+	end
+	status.BurnIgnore = nil
+	for _, id in DEBUFF_STACKS do
+		if BattleStatus.SpendAll(status, id) > 0 then
+			removed += 1
+		end
+	end
+	local kept: { BattleStatus.Modifier } = {}
+	for _, modifier in status.Modifiers do
+		if harmfulModifier(modifier) then
+			removed += 1
+		else
+			table.insert(kept, modifier)
+		end
+	end
+	status.Modifiers = kept
+	return removed
+end
+
+-- 디버프 하나를 1스택만 덜어 낸다(무작위 종류). 덜어 낸 것의 이름 · 없으면 nil
+function BattleSkillEffects.RemoveOneDebuff(status: BattleStatus.State, rng: () -> number): string?
+	local options: { { Name: string, Do: () -> () } } = {}
+	local dots: any = status
+	for _, field in { "Bleed", "Poison", "Burn", "Oil" } do
+		if dots[field] > 0 then
+			table.insert(options, {
+				Name = field,
+				Do = function()
+					dots[field] -= 1
+					if field == "Burn" and status.Burn == 0 then
+						status.BurnIgnore = nil
+					end
+				end,
+			})
+		end
+	end
+	for _, id in DEBUFF_STACKS do
+		if BattleStatus.Stack(status, id) > 0 then
+			table.insert(options, {
+				Name = id,
+				Do = function()
+					BattleStatus.SpendStack(status, id, 1)
+				end,
+			})
+		end
+	end
+	for index, modifier in status.Modifiers do
+		if harmfulModifier(modifier) then
+			table.insert(options, {
+				Name = modifier.Source,
+				Do = function()
+					table.remove(status.Modifiers, index)
+				end,
+			})
+		end
+	end
+	if #options == 0 then
+		return nil
+	end
+	local pick = options[math.min(#options, math.floor(rng() * #options) + 1)]
+	pick.Do()
+	return pick.Name
+end
+
+-- 걸려 있는 디버프 종류 수(지속 피해·해로운 스택·꽃가루·해로운 보정값의 출처 가짓수) — Ochana
+function BattleSkillEffects.DebuffKinds(status: BattleStatus.State): number
+	local kinds = 0
+	local dots: any = status
+	for _, field in { "Bleed", "Poison", "Burn", "Oil" } do
+		if dots[field] > 0 then
+			kinds += 1
+		end
+	end
+	for _, id in DEBUFF_STACKS do
+		if BattleStatus.Stack(status, id) > 0 then
+			kinds += 1
+		end
+	end
+	if BattleStatus.HasMark(status, R.POLLEN) then
+		kinds += 1
+	end
+	local seen: { [string]: boolean } = {}
+	for _, modifier in status.Modifiers do
+		if harmfulModifier(modifier) and modifier.Source ~= "꽃가루" and not seen[modifier.Source] then
+			seen[modifier.Source] = true
+			kinds += 1
+		end
+	end
+	return kinds
+end
+
+-- 메인 대상 기준 도우미(스킬 피해 증가 칸에 더한다)
+local function pollenOn(ctx: Context, unit: any?): boolean
+	return unit ~= nil and BattleStatus.HasMark(ctx.StatusOf(unit), R.POLLEN)
+end
+
+local function aliveTargets(ctx: Context): { any }
+	local list = {}
+	for _, target in ctx.Targets do
+		if target.Alive then
+			table.insert(list, target)
+		end
+	end
+	return list
+end
+
+local floristEffects: { [string]: Effect } = {
+	-- Daphne: 적중 시 범위 내 모든 적에게 꽃가루 · 2턴 가하는 피해량 −30% · 그로기 +10%. 사용 후 flos - Daphne
+	Daphne = {
+		After = function(ctx)
+			for _, target in aliveTargets(ctx) do
+				ctx.Mark(target, R.POLLEN)
+				BattleStatus.RemoveBySource(ctx.StatusOf(target), "Daphne")
+				BattleStatus.AddModifier(ctx.StatusOf(target), "DamageDealt", -0.3, 2, "Daphne")
+				GroggyGauge.Add(target.Groggy, 10)
+			end
+			BattleSkillEffects.GainFlos(ctx.Ally, "Daphne")
+			ctx.Log(string.format("Daphne — 꽃가루 %d기", #aliveTargets(ctx)))
+		end,
+	},
+	-- Iris: 대상 꽃가루 +20% · 메인 대상 출혈 1당 +2%(최대 20%). 적중 시 출혈 5. 사용 후 flos - Iris
+	Iris = {
+		TargetBonus = function(ctx, target)
+			local bonus = if pollenOn(ctx, target) then 0.2 else 0
+			if ctx.Main then
+				bonus += math.min(0.2, 0.02 * ctx.StatusOf(ctx.Main).Bleed)
+			end
+			return bonus
+		end,
+		After = function(ctx)
+			for _, target in aliveTargets(ctx) do
+				BattleStatus.AddBleed(ctx.StatusOf(target), 5)
+			end
+			BattleSkillEffects.GainFlos(ctx.Ally, "Iris")
+			ctx.Log(string.format("Iris — 출혈 5 (%d기)", #aliveTargets(ctx)))
+		end,
+	},
+	-- Lythrum: 메인 대상 꽃가루 +25% · 화상 1당 +3%(최대 40%) · 자신 flos 4종 이상 +30%. 적중 시 묶임. 사용 후 flos - Lythrum
+	Lythrum = {
+		TargetBonus = function(ctx, _target)
+			local bonus = 0
+			local main = ctx.Main
+			if main then
+				if pollenOn(ctx, main) then
+					bonus += 0.25
+				end
+				bonus += math.min(0.4, 0.03 * ctx.StatusOf(main).Burn)
+			end
+			if BattleSkillEffects.FlosCount(ctx.Status) >= 4 then
+				bonus += 0.3
+			end
+			return bonus
+		end,
+		After = function(ctx)
+			for _, target in aliveTargets(ctx) do
+				BattleSkillEffects.TryBind(ctx.StatusOf(target))
+			end
+			BattleSkillEffects.GainFlos(ctx.Ally, "Lythrum")
+			ctx.Log(string.format("Lythrum — 묶임 (%d기)", #aliveTargets(ctx)))
+		end,
+	},
+	--[[
+		Flos - Floresco(강화, flos 14). 스테미나 60 — 모자란 만큼 체력(GridBattle 이 `HealthForStamina` 로 낸다).
+		메인 대상 꽃가루 +30% · 화상 1당 +5%(최대 50%) · 출혈 1당 +3%(최대 30%).
+		적중 시 출혈 7 · 꽃가루 제거 · 받는 피해량 +30%(2턴) · 묶임, 가장 가까운 적(메인)에게 가한 피해의 5% 아군 전체 회복·3% 보호막(상한 각 40).
+		끝나면 자신의 디버프를 모두 지우고 flos 를 0 으로(만개면 하나 새로 얻는다).
+	]]
+	Floresco = {
+		TargetBonus = function(ctx, _target)
+			local main = ctx.Main
+			if not main then
+				return 0
+			end
+			local status = ctx.StatusOf(main)
+			local bonus = if pollenOn(ctx, main) then 0.3 else 0
+			return bonus + math.min(0.5, 0.05 * status.Burn) + math.min(0.3, 0.03 * status.Bleed)
+		end,
+		After = function(ctx)
+			local main = ctx.Main
+			for _, target in aliveTargets(ctx) do
+				local status = ctx.StatusOf(target)
+				BattleStatus.AddBleed(status, 7)
+				BattleStatus.ClearMark(status, R.POLLEN)
+				BattleStatus.RemoveBySource(status, "Floresco")
+				BattleStatus.AddModifier(status, "DamageTaken", 0.3, 2, "Floresco")
+				BattleSkillEffects.TryBind(status)
+			end
+			local onMain = if main and ctx.Dealt then ctx.Dealt[main.Id] or 0 else 0
+			local cap = math.floor(ctx.Query("FlorescoCap", 40))
+			local healAmount = math.min(cap, math.floor(onMain * 0.05))
+			local shieldAmount = math.min(cap, math.floor(onMain * 0.03))
+			for _, member in ctx.PartyAllies() do
+				if member.Alive then
+					ctx.Heal(member, healAmount)
+					BattleStatus.AddShield(member.Status, math.floor(shieldAmount * BattleStatus.BuffScale(member.Status)))
+				end
+			end
+			BattleSkillEffects.ClearDebuffs(ctx.Status)
+			BattleSkillEffects.ResetFlos(ctx.Ally)
+			-- 만개: Floresco 를 썼으면 flos 를 하나 얻는다(0 으로 돌아간 뒤)
+			if BattleStatus.Stack(ctx.Status, R.BLOOM) > 0 then
+				BattleSkillEffects.GainRandomFlos(ctx.Ally, ctx.Rng)
+			end
+			ctx.Log(string.format("Flos - Floresco — 회복 %d · 보호막 %d · flos 초기화", healAmount, shieldAmount))
+		end,
+	},
+}
+
 --=== 공용 (모든 직업) ===--
 
 --[[
@@ -1683,6 +2017,7 @@ register(alchemistEffects)
 register(berserkerEffects)
 register(attunerEffects)
 register(azureBladeEffects)
+register(floristEffects)
 register(commonEffects)
 
 function BattleSkillEffects.Get(skillId: string): Effect?
@@ -1700,6 +2035,9 @@ function BattleSkillEffects.UpgradeFor(classId: string, status: BattleStatus.Sta
 		-- 칠성이 상한(7, 알코르 카드면 8)에 닿으면
 		local need = if query then query(R.STAR .. "Cap", ClassResources.Cap(R.STAR) or 7) else ClassResources.Cap(R.STAR) or 7
 		return if BattleStatus.Stack(status, R.STAR) >= need then "Septentriones" else nil
+	elseif classId == "Florist" then
+		-- flos 14종을 모두 가지면 Floresco 가 열린다
+		return if BattleStatus.Stack(status, R.FLOS) >= 14 then "Floresco" else nil
 	elseif classId == "AzureBlade" then
 		-- 도발은 방어와 다른 특별한 스킬 — 늘 열려 있다
 		return "Provoke"

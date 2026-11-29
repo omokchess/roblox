@@ -781,6 +781,45 @@ local LIST: { Keyword } = {
 		Unit = "",
 		Color = "#bfe3ff",
 	},
+
+	--=== 플로리스트 (2026-11-29) ===--
+	{
+		Id = "Pollen",
+		Name = "꽃가루",
+		Kind = "Debuff",
+		Description = "- 최대 1스택, 3턴 지속. 다시 걸면 3턴으로 갱신.\n"
+			.. "- 자연 속성 스킬에 [받는 피해량] +20%, 불 속성 스킬에 +70%.\n"
+			.. "- 불 속성 스킬에 맞으면 사라지고 [화상] 3을 얻는다.\n"
+			.. "  - 스킬 한 번에 한 번만 사라진다(다단히트의 모든 타격이 +70%를 받는다).\n"
+			.. "  - 화상·출혈 같은 지속 피해는 스킬이 아니라 꽃가루를 지우지 않는다.",
+		Scalable = false,
+		Unit = "",
+		Color = "#f2c94c",
+	},
+	{
+		Id = "Flos",
+		Name = "flos",
+		Kind = "Resource",
+		Description = "- 14종(Daphne · Ficus · Iris · Maackia · Lythrum · Morella · Cocculus · Thymus · Ribes · Abelia · Phedimus · Felicia · Ochana · Lychnis)이 하나의 상태에 합쳐진다. 스택 = 가진 종류 수(최대 14).\n"
+			.. "- 0스택이 되어도 사라지지 않는다.\n"
+			.. "- 종마다 다른 버프가 있다. 14종을 모두 가지면 `Flos - Floresco`가 열린다.\n"
+			.. "- `Flos - Floresco` 뒤 0으로 돌아가면 버프가 전부 꺼진다.",
+		Scalable = false,
+		Unit = "",
+		Color = "#ff8fb8",
+	},
+	{
+		Id = "Bloom",
+		Name = "만개",
+		Kind = "Buff",
+		Description = "- 최대 1스택. 턴이 지나도 사라지지 않는다.\n"
+			.. "- 매 턴 가지지 않은 [flos]를 무작위로 하나 얻는다.\n"
+			.. "- `Flos - Floresco`를 쓴 뒤 [flos]를 하나 더 얻는다.\n"
+			.. "- 꽃가루가 있고 [화상] 7 이상인 대상을 맞히면 [flos]를 하나 더 얻는다.",
+		Scalable = false,
+		Unit = "",
+		Color = "#ff9ec7",
+	},
 }
 
 local byId: { [string]: Keyword } = {}

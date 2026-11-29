@@ -1169,6 +1169,55 @@ local classSkills: { [string]: { Skill } } = {
 			Stamina = 20,
 		},
 	},
+	--[[
+		플로리스트(2026-11-29 `직업사양_플로리스트_퍼펫티어.md`). 모두 자연 속성. 사용 시 flos 를 한 종씩 얻는다(스킬이 끝난 뒤).
+		Iris 범위 = 대상 + 위아래 + 뒤 한 칸(ㅏ) — 사용자 답.
+	]]
+	Florist = {
+		{
+			Id = "Daphne",
+			Name = "Daphne",
+			Description = "- 대상 둘레 3×3 범위\n"
+				.. "- 5연타(합은 한 방의 1.2배)\n"
+				.. "- 적중 시 범위 내 모든 적에게 [꽃가루], 2턴 동안 [가하는 피해량] −30%, [그로기] 게이지 +10%\n"
+				.. "- 사용 후 `flos - Daphne` 획득",
+			Damage = 10,
+			Range = "Ranged",
+			Shape = { Kind = "Square", Radius = 1 },
+			HitWeights = { 1, 1, 1, 1, 1 },
+			Cooldown = 0,
+			Stamina = 0,
+		},
+		{
+			Id = "Iris",
+			Name = "Iris",
+			Description = "- 대상 + 위아래 + 뒤 한 칸(ㅏ 모양)\n"
+				.. "- 대상에게 [꽃가루]가 있으면 이 스킬의 피해량 +20%\n"
+				.. "- 메인 대상의 [출혈] 1당 이 스킬의 피해량 +2%(최대 20%)\n"
+				.. "- 적중 시 범위 내 모든 적에게 [출혈] 5\n"
+				.. "- 사용 후 `flos - Iris` 획득",
+			Damage = 20,
+			Range = "Ranged",
+			Shape = { Kind = "Cross", Cells = { { X = 0, Y = 0 }, { X = 0, Y = 1 }, { X = 0, Y = -1 }, { X = 1, Y = 0 } } },
+			Cooldown = 3,
+			Stamina = 15,
+		},
+		{
+			Id = "Lythrum",
+			Name = "Lythrum",
+			Description = "- 대상 행 전체\n"
+				.. "- 메인 대상에게 [꽃가루]가 있으면 +25%\n"
+				.. "- 메인 대상의 [화상] 1당 +3%(최대 40%)\n"
+				.. "- 자신의 [flos]가 4종 이상이면 +30%\n"
+				.. "- 적중 시 범위 내 모든 적에게 [묶임]\n"
+				.. "- 사용 후 `flos - Lythrum` 획득",
+			Damage = 25,
+			Range = "Ranged",
+			Shape = { Kind = "Row" },
+			Cooldown = 5,
+			Stamina = 30,
+		},
+	},
 }
 
 --[[
@@ -1315,6 +1364,25 @@ local upgradeSkills: { Skill } = {
 		Shape = { Kind = "Line", Radius = 1 , TargetSide = "Ally" },
 		ClassId = "WallBreaker",
 	},
+	-- 플로리스트. [flos] 14종을 모두 가지면 열린다(사용자 원문).
+	{
+		Id = "Floresco",
+		Name = "Flos - Floresco",
+		Description = "- 조건: [flos] 14\n"
+			.. "- 스테미나 60 필요. 모자라면 모자란 만큼 체력을 깎고 쓴다(이 소모로는 죽지 않는다).\n"
+			.. "- 적 진형 전체\n"
+			.. "- 메인 대상에게 [꽃가루]가 있으면 +30%, 메인 대상의 [화상] 1당 +5%(최대 50%), [출혈] 1당 +3%(최대 30%)\n"
+			.. "- 적중 시 범위 내 모든 적에게 [출혈] 7, [꽃가루] 제거, 2턴 동안 [받는 피해량] +30%, [묶임]\n"
+			.. "- 적중 시 가장 가까운 적에게 가한 피해량의 5%만큼 아군 전체 회복(최대 40), 3%만큼 아군 전체 [보호막](최대 40)\n"
+			.. "- 공격 종료 후 자신의 모든 디버프를 제거하고 [flos]를 0으로 되돌린다(버프도 전부 꺼진다).",
+		Damage = 30,
+		Range = "Ranged",
+		Shape = { Kind = "All" },
+		Cooldown = 0,
+		Stamina = 60,
+		HealthForStamina = true,
+		ClassId = "Florist",
+	},
 	-- 조율자. [칠성] 7에서 열린다(2026-10-25 사용자: 자동 발동이 아니라 버튼).
 	{
 		Id = "Septentriones",
@@ -1452,6 +1520,8 @@ local ATTR_BY_ID: { [string]: string } = {
 	BloodCrash = "Physical", DoubleSlash = "Physical", Burst = "Physical",
 	-- 조율자
 	Megrez = "Fire", Merak = "Fire", Alioth = "Fire", Septentriones = "Fire",
+	-- 플로리스트
+	Daphne = "Nature", Iris = "Nature", Lythrum = "Nature", Floresco = "Nature",
 	-- 청의 검사
 	ScabbardStrike = "Physical", TrueIaido = "Physical", IaidoPeak = "Physical", FocusCut = "Physical", Provoke = "Physical",
 	SpaceCut = "Arcane",

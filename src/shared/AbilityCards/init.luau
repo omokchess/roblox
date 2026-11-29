@@ -32,6 +32,7 @@ local modules: { ClassCardModule } = {
 	require(script.BerserkerCards),
 	require(script.AttunerCards),
 	require(script.AzureBladeCards),
+	require(script.FloristCards),
 }
 
 local AbilityCards = {}

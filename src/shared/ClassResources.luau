@@ -79,6 +79,31 @@ ClassResources.BIND = "Bind" -- 묶임(공통 상태이상 — 그 턴 움직이
 -- 청의 검사(조건부 획득)
 ClassResources.CONCENTRATION = "Concentration" -- 집중력(도발로 얻고, 2턴 뒤 사라진다)
 
+-- 플로리스트(2026-11-29 `직업사양_플로리스트_퍼펫티어.md`)
+ClassResources.POLLEN = "Pollen" -- 꽃가루(적에게 거는 속성 연계 표식. 최대 1, 3턴 — BattleStatus.MARKS)
+ClassResources.FLOS = "Flos" -- flos(14종이 하나의 상태에 합쳐진 수 0~14. 0 이어도 남는다. 종마다 `Flos_<이름>` 1)
+ClassResources.BLOOM = "Bloom" -- 만개(최대 1, 턴이 지나도 남음)
+ClassResources.FLOS_KINDS = {
+	"Daphne",
+	"Ficus",
+	"Iris",
+	"Maackia",
+	"Lythrum",
+	"Morella",
+	"Cocculus",
+	"Thymus",
+	"Ribes",
+	"Abelia",
+	"Phedimus",
+	"Felicia",
+	"Ochana",
+	"Lychnis",
+}
+-- flos 한 종의 스택 Id
+function ClassResources.FlosId(kind: string): string
+	return "Flos_" .. kind
+end
+
 -- 히든 보스 칼리스토(2026-10-31)가 아군에게 거는 것 · 칼리스토 자신의 버프. 규칙은 GridBattle "보스: 칼리스토" 절
 ClassResources.SEONGWI = "Seongwi" -- 성위(특수 화상, 1스택당 방어력 −1%, 15에서 뭇별로)
 ClassResources.MUTBYEOL = "Mutbyeol" -- 뭇별(특수 화상, 남은 턴)
@@ -138,7 +163,13 @@ local CAPS: { [string]: number } = {
 	[ClassResources.MIZAR] = 1,
 	[ClassResources.SEVEN] = 7,
 	[ClassResources.STAR_GUARD] = 1,
+	[ClassResources.POLLEN] = 1,
+	[ClassResources.FLOS] = 14,
+	[ClassResources.BLOOM] = 1,
 }
+for _, kind in ClassResources.FLOS_KINDS do
+	CAPS[ClassResources.FlosId(kind)] = 1
+end
 
 function ClassResources.Cap(id: string): number?
 	return CAPS[id]
@@ -217,7 +248,13 @@ local LABELS: { [string]: string } = {
 	[ClassResources.SEVEN] = "성위 - 칠성",
 	[ClassResources.BLINK] = "성위 - 점멸",
 	[ClassResources.STAR_GUARD] = "별빛 가호",
+	[ClassResources.POLLEN] = "꽃가루",
+	[ClassResources.FLOS] = "flos",
+	[ClassResources.BLOOM] = "만개",
 }
+for _, kind in ClassResources.FLOS_KINDS do
+	LABELS[ClassResources.FlosId(kind)] = "flos - " .. kind
+end
 
 function ClassResources.Label(id: string): string
 	return LABELS[id] or id
@@ -246,6 +283,7 @@ local BY_CLASS: { [string]: { string } } = {
 	Berserker = { ClassResources.RAGE },
 	Attuner = { ClassResources.STAR, ClassResources.FUSION },
 	AzureBlade = { ClassResources.CONCENTRATION },
+	Florist = { ClassResources.FLOS, ClassResources.BLOOM },
 }
 
 function ClassResources.ForClass(classId: string): { string }
@@ -263,6 +301,9 @@ function ClassResources.StartingStacks(classId: string): { [string]: number }
 		return { [ClassResources.METER] = 1, [ClassResources.QUARTER] = 2 }
 	elseif classId == "Alchemist" then
 		return { [ClassResources.HERB] = 3, [ClassResources.EMPTY_BOTTLE] = 5 }
+	elseif classId == "Florist" then
+		-- 봉오리: 전투 시작 시 flos 0 (0 이어도 상태는 남는다)
+		return { [ClassResources.FLOS] = 0 }
 	end
 	return {}
 end
