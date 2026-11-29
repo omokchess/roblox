@@ -25,6 +25,32 @@ function FirstPersonCamera.Start()
 	local active = false
 	local targetYaw, targetPitch, yaw, pitch = 0, 0, 0, 0
 
+	-- 조준점(2026-11-29 사용자 "화면 가운데에 그 조그마한 점을 놔서 조준점을 만들어주자"): 1인칭으로 잠긴 동안만 보임
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "Crosshair"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 5
+	local dot = Instance.new("Frame")
+	dot.Name = "Dot"
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.fromScale(0.5, 0.5)
+	dot.Size = UDim2.fromOffset(4, 4)
+	dot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	dot.BackgroundTransparency = 0.1
+	dot.BorderSizePixel = 0
+	dot.Visible = false
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = dot
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(0, 0, 0)
+	stroke.Transparency = 0.45
+	stroke.Thickness = 1
+	stroke.Parent = dot
+	dot.Parent = gui
+	gui.Parent = player:WaitForChild("PlayerGui")
+
 	local function isAlt(input: InputObject)
 		return input.KeyCode == Enum.KeyCode.LeftAlt or input.KeyCode == Enum.KeyCode.RightAlt
 	end
@@ -52,6 +78,7 @@ function FirstPersonCamera.Start()
 				end
 			end
 			active, free = false, false
+			dot.Visible = false
 			return
 		end
 		player.CameraMode = Enum.CameraMode.LockFirstPerson
@@ -66,9 +93,11 @@ function FirstPersonCamera.Start()
 			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 			UserInputService.MouseIconEnabled = true
 			UserInputService:GetMouseDelta() -- 풀린 동안 이동량은 회전에 쓰지 않는다
+			dot.Visible = false
 		else
 			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 			UserInputService.MouseIconEnabled = false
+			dot.Visible = true
 			local d = UserInputService:GetMouseDelta()
 			targetYaw -= d.X * SENSITIVITY
 			targetPitch = FirstPersonMath.ClampPitch(targetPitch - d.Y * SENSITIVITY, PITCH_LIMIT)
