@@ -379,6 +379,35 @@ local KITS: { [string]: ClassKit } = {
 			},
 		},
 	},
+
+	--[[
+		퍼펫티어(2026-11-29 `직업사양_플로리스트_퍼펫티어.md` 2절·5절 확정 이름). 전용 상태이상: [퍼펫티어] · [실] · [숙달] · (아군에게) [마리오네트]·[실에 묶임].
+		배우 선택은 엔진(GridBattle.PickActor)이 한다 — 준비 단계에 지목창이 뜬다.
+	]]
+	Puppeteer = {
+		ClassId = "Puppeteer",
+		StatusKeywords = { "Puppeteer", "Thread", "Mastery", "Marionette", "Strung" },
+		Passives = {
+			{
+				Id = "Puppeteer_Actor",
+				Name = "배우 선택",
+				Description = "- 마리오네트 자리가 비어 있는 준비 단계(전투 시작 첫 턴 · [실] 획득 · 풀기 · 되돌아온 뒤)에 자신 혹은 아군 한 명을 지목한다.\n"
+					.. "  - 지목한 아군을 실로 묶어 곁으로 끌어온 뒤 [마리오네트]를 부여한다.\n"
+					.. "  - [마리오네트]로 지정할 수 있는 대상은 1명, [실] 스택마다 +1(총 2명).",
+			},
+			{
+				Id = "Puppeteer_Gap",
+				Name = "간극",
+				Description = "- 광역 효과에서 [마리오네트]가 회피·무효화했는데 자신은 하지 못했다면, 퍼펫티어가 대신 회피·무효화한다.",
+			},
+			{
+				Id = "Puppeteer_Sacred",
+				Name = "성사(聖糸)",
+				Description = "- 자신의 모든 [방어력 증가](받는 피해량 감소) 효과를 [신앙심] 증가로 치환해 얻는다(방어력 +1%p당 신앙심 +1).\n"
+					.. "  - 가드·보호막·회피는 방어력이 아니라 그대로.",
+			},
+		},
+	},
 }
 
 function ClassPassives.Get(classId: string): ClassKit?

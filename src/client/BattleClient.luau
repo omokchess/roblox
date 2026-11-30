@@ -144,6 +144,9 @@ function BattleClient.new(remotes: Folder, plazaUi: any?)
 	self.partyPickHover = nil :: string?
 	-- 유도를 붙일 유닛 Id(적을 고르는 중일 때)
 	self.partyPicking = nil :: string?
+	-- 퍼펫티어 `배우 선택` 지목 중인 유닛 Id(아군을 누르면 지목) · 마지막으로 자동 안내한 (턴·유닛)
+	self.partyActorPicking = nil :: string?
+	self.actorPrompted = "" :: string
 	self.partyBusyShown = false
 	self.dolls = {} :: { [string]: Model }
 
@@ -255,6 +258,15 @@ function BattleClient:_buildUi()
 				else
 					self.hud:HideEffectTip()
 				end
+			end,
+			-- 퍼펫티어 배우 선택: 유닛을 주면 '아군 고르기'(자신·아군을 누르면 지목), nil 이면 취소
+			ActorPick = function(id: string?)
+				if id and not self:_partyCanEdit() then
+					return
+				end
+				self.partyActorPicking = id
+				self.hud:SetLog(if id then "실로 묶을 아군(자신 포함)을 누른다 (Esc 취소)" else "배우 선택을 취소했다")
+				self:_refreshParty()
 			end,
 			-- 유도 칸: 유닛을 주면 '적 고르기'(적을 누르면 붙는다), nil 이면 취소
 			HomingPick = function(id: string?)
@@ -2010,8 +2022,8 @@ function BattleClient:_paintTiles()
 				local r = Instance.new("Highlight")
 				r.Name = "UnitMark"
 				local ally = unit.Side ~= "Enemy"
-				r.FillColor = if ally then Color3.fromRGB(190, 225, 255) else Color3.fromRGB(255, 150, 140)
-				r.OutlineColor = if ally then Color3.fromRGB(235, 245, 255) else Color3.fromRGB(255, 90, 80)
+				r.FillColor = if unit.Summon then Color3.fromRGB(200, 180, 235) elseif ally then Color3.fromRGB(190, 225, 255) else Color3.fromRGB(255, 150, 140)
+				r.OutlineColor = if unit.Summon then Color3.fromRGB(205, 175, 245) elseif ally then Color3.fromRGB(235, 245, 255) else Color3.fromRGB(255, 90, 80)
 				r.FillTransparency = 1 -- 2026-11-07 채움은 반투명 인상을 줘서 윤곽만
 				r.OutlineTransparency = 0.1
 				r.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
@@ -2409,6 +2421,12 @@ function BattleClient:_bindInput()
 			end
 			-- 파티 전투: 1~6 은 고른 유닛의 스킬. Space·QTE 는 없다
 			if self.partyMode then
+				if input.KeyCode == Enum.KeyCode.Escape and self.partyActorPicking then
+					self.partyActorPicking = nil
+					self.hud:SetLog("배우 선택을 취소했다")
+					self:_refreshParty()
+					return
+				end
 				if input.KeyCode == Enum.KeyCode.Escape and self.partyPicking then
 					self.partyPicking = nil
 					self.hud:SetLog("유도 고르기를 취소했다")
@@ -2668,7 +2686,7 @@ end
 -- 그 칸에 선 살아 있는 아군 유닛 Id
 function BattleClient:_unitIdAt(x: number, y: number): string?
 	for id, unit in (self.snapshot and self.snapshot.Units) or {} do
-		if unit.Side == "Ally" and unit.ClassId and unit.Alive and unit.X == x and unit.Y == y then
+		if unit.Side == "Ally" and unit.ClassId and unit.Alive and not unit.Summon and unit.X == x and unit.Y == y then
 			return id
 		end
 	end
@@ -2684,7 +2702,7 @@ function BattleClient:_allyUnderCursor(): string?
 	local models: { Instance } = {}
 	local idOf: { [Instance]: string } = {}
 	for id, unit in snapshot.Units do
-		if unit.Side == "Ally" and unit.ClassId and unit.Alive then
+		if unit.Side == "Ally" and unit.ClassId and unit.Alive and not unit.Summon then
 			local model = director:Model(id)
 			if model and model.Parent then
 				table.insert(models, model)
@@ -2776,6 +2794,20 @@ function BattleClient:_partyRelease()
 	local clicked = self.partyClick
 	self.partyClick = false
 	if not self.snapshot or not clicked then
+		return
+	end
+	-- 배우 선택 중이면 이 클릭은 아군 지목이다(후보가 아닌 곳을 누르면 취소)
+	if self.partyActorPicking then
+		local owner = self.partyActorPicking
+		self.partyActorPicking = nil
+		local _, id = self:_partyCursorCell()
+		if id and self:_partyCanEdit() then
+			self:_partySend({ Kind = "PickActor", Id = owner, TargetId = id })
+		else
+			self.hud:SetLog("배우 선택을 취소했다")
+		end
+		self:_refreshParty()
+		self:_paintTiles()
 		return
 	end
 	-- 유도할 적 고르기 중이면 이 클릭은 적 고르기다: 적이 선 칸이면 붙이고, 빈 적 칸이면 모드 유지, 그 밖(아군 칸·다른 곳)은 취소
@@ -2943,13 +2975,30 @@ function BattleClient:_refreshParty()
 		selected = PartyHud and PartyHud.OrderOf(snapshot)[1] or nil
 		self.partySelected = selected
 	end
+	-- 퍼펫티어: 준비 단계에 마리오네트 자리가 비어 있으면 턴마다 한 번 지목 모드를 자동으로 연다(첫 턴 포함)
+	if self:_partyCanEdit() then
+		for _, member in snapshot.Party.Members do
+			local key = tostring(snapshot.Turn) .. member.Id
+			if member.ActorPick and #member.ActorPick > 0 and self.actorPrompted ~= key then
+				self.actorPrompted = key
+				self.partyActorPicking = member.Id
+				self.partySelected = member.Id
+				selected = member.Id
+				self.hud:SetLog("배우 선택 — 실로 묶을 아군(자신 포함)을 누른다 (Esc 취소)")
+				break
+			end
+		end
+	end
+	if self.partyActorPicking and not (self:_partyCanEdit()) then
+		self.partyActorPicking = nil
+	end
 	self.partyHover = nil -- 창을 다시 그리면 마우스가 올라 있던 슬롯도 새로 만들어진다
 	if self.partyHud then
 		-- 예고 칸에 선 유닛(가드 안내)
 		local threatened: { [string]: boolean } = {}
 		local keys = self:_partyThreatKeys(snapshot, self:_gridFromSnapshot())
 		for id, unit in snapshot.Units do
-			if unit.Side == "Ally" and unit.ClassId and unit.Alive and unit.X and keys[unit.X .. "," .. unit.Y] then
+			if unit.Side == "Ally" and unit.ClassId and unit.Alive and not unit.Summon and unit.X and keys[unit.X .. "," .. unit.Y] then
 				threatened[id] = true
 			end
 		end
@@ -2958,6 +3007,12 @@ function BattleClient:_refreshParty()
 		for _, member in snapshot.Party.Members do
 			if member.Id == selected then
 				effects = buildEffects(snapshot, member.Status, member.ClassId, false)
+				-- 숙달: 마리오네트 3이 된 아군의 이름이 목록으로 붙는다(효과는 없다)
+				for _, e in effects do
+					if e.Id == ClassResources.MASTERY and member.Mastery and #member.Mastery > 0 then
+						e.Desc = (e.Desc or "") .. "\n숙달 목록: " .. table.concat(member.Mastery, ", ")
+					end
+				end
 			end
 		end
 		self.partyHud:Update(snapshot, {
@@ -2969,6 +3024,7 @@ function BattleClient:_refreshParty()
 			Effects = effects,
 			Threatened = threatened,
 			Picking = self.partyPicking,
+			ActorPicking = self.partyActorPicking,
 		})
 	end
 	self:_updatePartyInfo()
@@ -3031,7 +3087,7 @@ function BattleClient:_updatePartyInfo()
 		;(gui :: BillboardGui).StudsOffset = Vector3.new(0, -3.8 - (if (unit.X or 0) % 2 == 0 then 1.7 else 0), 0)
 		local text = (gui :: BillboardGui):FindFirstChild("Text") :: TextLabel
 		local shown = (self.hpShown and self.hpShown[id]) or unit.Health
-		text.Text = string.format("%s%s  %d/%d", if aimed[id] then "노림 ▶ " else "", unit.Name, math.ceil(shown), unit.MaxHealth)
+		text.Text = string.format("%s%s%s  %d/%d", if aimed[id] then "노림 ▶ " else "", if unit.Strung then "실 ▶ " else "", unit.Name, math.ceil(shown), unit.MaxHealth)
 		text.TextColor3 = if aimed[id] then Color3.fromRGB(255, 120, 110) elseif PartyHud then PartyHud.ClassColor(unit.ClassId) else Color3.new(1, 1, 1)
 		;(gui :: BillboardGui).Enabled = unit.Alive
 	end
@@ -3118,6 +3174,9 @@ function BattleClient:_renderPartyAllies()
 				self.dolls[id] = doll
 				director:AddHumanoid(id, doll, unit.ClassId, home)
 				director:SetHome(id, home, true)
+				if unit.Summon then
+					self:_styleSummon(doll)
+				end
 			end
 		end
 	end
@@ -3127,6 +3186,37 @@ function BattleClient:_renderPartyAllies()
 	end
 	self:_hideFallenAvatar()
 	self:_updatePartyInfo()
+end
+
+--[[
+	소환 유닛(퍼펫, 2026-11-29): 본뜬 대상의 외형(_makeUnitLook 복제 + 직업 무기)을 그대로 쓰되 반투명 + 연보라 윤곽 + 머리 위로 올라가는 실 한 줄로 구별한다.
+	무기는 AddHumanoid 가 붙인 뒤라서 호출은 그 뒤에 한다. 실은 뿌리에 용접된 가는 네온 막대(뿌리가 연출로 움직이면 같이 간다).
+]]
+function BattleClient:_styleSummon(doll: Model)
+	for _, d in doll:GetDescendants() do
+		if d:IsA("BasePart") and d.Name ~= "PuppetString" then
+			d.Transparency = math.max(d.Transparency, 0.55)
+		end
+	end
+	local root = doll:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") and not doll:FindFirstChild("PuppetString") then
+		local line = Instance.new("Part")
+		line.Name = "PuppetString"
+		line.Size = Vector3.new(0.08, 14, 0.08)
+		line.Material = Enum.Material.Neon
+		line.Color = Color3.fromRGB(232, 224, 208)
+		line.Transparency = 0.15
+		line.CanCollide = false
+		line.CanTouch = false
+		line.CanQuery = false
+		line.Massless = true
+		line.CFrame = root.CFrame * CFrame.new(0, 10.5, 0)
+		line.Parent = doll
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = root
+		weld.Part1 = line
+		weld.Parent = line
+	end
 end
 
 --[[
@@ -3318,8 +3408,8 @@ function BattleClient:_paintPartyTiles()
 				local r = Instance.new("Highlight")
 				r.Name = "UnitMark"
 				local ally = unit.Side ~= "Enemy"
-				r.FillColor = if ally then Color3.fromRGB(190, 225, 255) else Color3.fromRGB(255, 150, 140)
-				r.OutlineColor = if ally then Color3.fromRGB(235, 245, 255) else Color3.fromRGB(255, 90, 80)
+				r.FillColor = if unit.Summon then Color3.fromRGB(200, 180, 235) elseif ally then Color3.fromRGB(190, 225, 255) else Color3.fromRGB(255, 150, 140)
+				r.OutlineColor = if unit.Summon then Color3.fromRGB(205, 175, 245) elseif ally then Color3.fromRGB(235, 245, 255) else Color3.fromRGB(255, 90, 80)
 				r.FillTransparency = 1
 				r.OutlineTransparency = 0.1
 				r.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
@@ -3329,7 +3419,7 @@ function BattleClient:_paintPartyTiles()
 			local unitMark = ring :: Highlight
 			if unit.Side ~= "Enemy" then
 				unitMark.Enabled = unit.Alive
-				unitMark.OutlineColor = if aimed[id] then Color3.fromRGB(255, 90, 80) elseif id == selected then TILE_SELECT else Color3.fromRGB(235, 245, 255)
+				unitMark.OutlineColor = if aimed[id] then Color3.fromRGB(255, 90, 80) elseif id == selected then TILE_SELECT elseif unit.Summon then Color3.fromRGB(205, 175, 245) else Color3.fromRGB(235, 245, 255)
 				continue
 			end
 			local want = unit.Alive and hitIds[id] == true and not picking

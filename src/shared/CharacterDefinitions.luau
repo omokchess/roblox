@@ -307,6 +307,32 @@ local definitions: { [string]: CharacterDefinition } = {
 		Conditional = true,
 	},
 	--[[
+		퍼펫티어(2026-11-29 `직업사양_플로리스트_퍼펫티어.md` 2절): 인형술사 소환사. 코스트 3, 체력 70(물몸 — 사양 4-6). 무기는 실(임시).
+		획득 조건은 미정이라 조건부(Conditional)로 두고 전직관은 비운다.
+	]]
+	Puppeteer = {
+		Id = "Puppeteer",
+		Name = "퍼펫티어",
+		Role = "소환사",
+		Description = "아군을 꼭두각시로 삼아 실로 묶고, 사람형 유닛을 본떠 퍼펫을 세운다. 본체는 물몸이다.",
+		MaxHealth = 70,
+		MoveSpeed = 1.0,
+		BasicPower = 12,
+		BasicMotionId = "BasicSlash",
+		Skill = {
+			Id = "Mimic",
+			Name = "모조",
+			Description = "[마리오네트] 3인 대상이 있으면 열린다. 그 대상을 본떠 퍼펫을 세운다.",
+			Power = 0,
+			CooldownTurns = 5,
+			Target = "Self",
+			Effect = "TeamBuff",
+			MotionId = "BasicSlash",
+		},
+		Color = Color3.fromRGB(200, 180, 220),
+		Conditional = true,
+	},
+	--[[
 		주인공(2026-11-28): 플레이어가 직접 싸우는 0코스트 유닛 — 파티 편성에 늘 들어간다. 직업·스킬은 미정이라 평타 하나뿐.
 		`order`(고를 수 있는 직업 목록)에는 넣지 않는다 — 편성 화면이 자동으로 넣고 빼지 못하게 한다.
 	]]
@@ -346,6 +372,7 @@ local order = {
 	"Attuner",
 	"AzureBlade",
 	"Florist",
+	"Puppeteer",
 }
 
 local CharacterDefinitions = {}
@@ -367,7 +394,7 @@ end
 --[[
 	아직 정의가 없는 새 직업의 전투 체력(사양 4-6). 직업 정의를 만들 때 MaxHealth 에 이 값을 옮기고 이 표에서 지운다.
 ]]
-local plannedHealth: { [string]: number } = { Puppeteer = 70 }
+local plannedHealth: { [string]: number } = {}
 
 --[[
 	전투가 쓰는 직업 기본 체력(2026-11-29): 정의의 MaxHealth(없으면 위 계획표, 그것도 없으면 Get 의 기본 직업).

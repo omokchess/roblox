@@ -103,6 +103,7 @@ local CLASS_MODULES = {
 	"Attuner",
 	"AzureBlade",
 	"Florist",
+	"Puppeteer",
 }
 
 function CardEffects.Handler(cardId: string): Handler?

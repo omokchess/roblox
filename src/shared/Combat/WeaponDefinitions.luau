@@ -624,6 +624,7 @@ local weapons: { [string]: Weapon } = {
 }
 
 local FLORIST_WEAPON = "Flask" -- 임시(꽃다발 모델 전)
+local PUPPETEER_WEAPON = "Rapier" -- 임시(실 모델 전)
 
 -- 직업 → 기본 무기(탑에서는 이것을 자동으로 든다: 추가&수정.md `#### 탑 시스템`)
 local classWeapon: { [string]: string } = {
@@ -640,6 +641,8 @@ local classWeapon: { [string]: string } = {
 	AzureBlade = "Odachi",
 	-- 플로리스트: 꽃다발 모델은 아트가 나중에 만든다 — 그때 이 한 줄(아래 FLORIST_WEAPON)만 새 무기 Id 로 바꾼다. 지금은 연금술사 플라스크를 임시로 든다
 	Florist = FLORIST_WEAPON,
+	-- 퍼펫티어: 실 모델은 아트가 나중에 만든다 — 그때 이 한 줄(위 PUPPETEER_WEAPON)만 새 무기 Id 로 바꾼다. 지금은 결투사 레이피어를 임시로 든다
+	Puppeteer = PUPPETEER_WEAPON,
 }
 
 local WeaponDefinitions = {}

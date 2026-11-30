@@ -104,6 +104,13 @@ function ClassResources.FlosId(kind: string): string
 	return "Flos_" .. kind
 end
 
+-- 퍼펫티어(2026-11-29 `직업사양_플로리스트_퍼펫티어.md` 2절)
+ClassResources.PUPPETEER = "Puppeteer" -- 퍼펫티어(최대 1: 마리오네트가 하나라도 묶여 있는 동안)
+ClassResources.THREAD = "Thread" -- 실(최대 2 — 「세 번째 줄」이면 3. 모조로 얻는다)
+ClassResources.MASTERY = "Mastery" -- 숙달(효과 없음. 마리오네트 3 인 아군이 있으면)
+ClassResources.MARIONETTE = "Marionette" -- 마리오네트(최대 3. 아군마다. 풀려도 스택은 남는다)
+ClassResources.STRUNG = "Strung" -- 실에 묶임(마리오네트가 풀릴 때까지. 이동 불가)
+
 -- 히든 보스 칼리스토(2026-10-31)가 아군에게 거는 것 · 칼리스토 자신의 버프. 규칙은 GridBattle "보스: 칼리스토" 절
 ClassResources.SEONGWI = "Seongwi" -- 성위(특수 화상, 1스택당 방어력 −1%, 15에서 뭇별로)
 ClassResources.MUTBYEOL = "Mutbyeol" -- 뭇별(특수 화상, 남은 턴)
@@ -166,6 +173,11 @@ local CAPS: { [string]: number } = {
 	[ClassResources.POLLEN] = 1,
 	[ClassResources.FLOS] = 14,
 	[ClassResources.BLOOM] = 1,
+	[ClassResources.PUPPETEER] = 1,
+	[ClassResources.THREAD] = 2,
+	[ClassResources.MASTERY] = 1,
+	[ClassResources.MARIONETTE] = 3,
+	[ClassResources.STRUNG] = 1,
 }
 for _, kind in ClassResources.FLOS_KINDS do
 	CAPS[ClassResources.FlosId(kind)] = 1
@@ -251,6 +263,11 @@ local LABELS: { [string]: string } = {
 	[ClassResources.POLLEN] = "꽃가루",
 	[ClassResources.FLOS] = "flos",
 	[ClassResources.BLOOM] = "만개",
+	[ClassResources.PUPPETEER] = "퍼펫티어",
+	[ClassResources.THREAD] = "실",
+	[ClassResources.MASTERY] = "숙달",
+	[ClassResources.MARIONETTE] = "마리오네트",
+	[ClassResources.STRUNG] = "실에 묶임",
 }
 for _, kind in ClassResources.FLOS_KINDS do
 	LABELS[ClassResources.FlosId(kind)] = "flos - " .. kind
@@ -284,6 +301,7 @@ local BY_CLASS: { [string]: { string } } = {
 	Attuner = { ClassResources.STAR, ClassResources.FUSION },
 	AzureBlade = { ClassResources.CONCENTRATION },
 	Florist = { ClassResources.FLOS, ClassResources.BLOOM },
+	Puppeteer = { ClassResources.THREAD },
 }
 
 function ClassResources.ForClass(classId: string): { string }

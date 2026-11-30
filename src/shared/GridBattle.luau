@@ -136,6 +136,14 @@ export type Unit = {
 	Main: Unit?,
 	FlosOrder: { string }?,
 	NoActTurns: number?,
+	--[[
+		퍼펫티어(2026-11-29): 실에 묶인 마리오네트의 기록(Owner = 퍼펫티어 Id · Origin = 묶이기 전 칸 · Prior = 묶이기 전 체력 · PriorMax = 묶이기 전 최대 체력)
+		· 숙달 목록(퍼펫티어) · 퍼펫이 불러진 순서 · 퍼펫 페널티(쿨 +1 …)를 받는가
+	]]
+	Marionette: { Owner: string, Origin: { X: number, Y: number }, Prior: number, PriorMax: number }?,
+	MasteryNames: { string }?,
+	Spawn: number?,
+	Penalty: boolean?,
 }
 
 --[[
@@ -356,6 +364,10 @@ export type State = {
 	-- 판 위 장판(GridBattle.PlaceZone)·소환 유닛 번호(GridBattle.Summon). 전투마다 새로 시작한다
 	Zones: { Zone },
 	SummonSeq: number?,
+	-- 퍼펫티어: 마리오네트 되돌아오기를 쓴 수(전투당 3회) · 가장 최근 피격 판정 등급(간극)
+	PuppetReturns: number?,
+	LastDefendGrade: string?,
+	StunIgnored: number?,
 }
 
 export type Round = {
@@ -393,6 +405,12 @@ local ENEMY_CRIT = 0.05
 	있어서(Luau 지역 변수는 선언보다 위에서 안 보인다) 이름만 먼저 잡고 본체는 아래에서 채운다.
 ]]
 local makeEnv: (state: State) -> any
+-- 퍼펫티어(2026-11-29): 아래 "퍼펫티어" 절이 채운다. 맞는 데(damageUnit·ResolveSkill)가 위에 있어 먼저 이름만 둔다
+local marionetteDown: (state: State, unit: Unit) -> boolean
+local marionetteSkillUsed: (state: State, unit: Unit, skill: BattleSkills.Skill) -> ()
+local puppeteerFell: (state: State, unit: Unit) -> ()
+local summonFell: (state: State, unit: Unit) -> ()
+local mimicBlocked: (state: State, owner: Unit) -> string?
 
 -- 치명타: 기본 확률 5%, 기본 배율 200%(2026-11-02 사용자 공식 "dmg × (2 + crit_dmg/100)" — 옛 150%). 배율은 BattleStatus.CritMultiplier
 local CRIT_BASE = 0.05
@@ -2060,6 +2078,10 @@ function GridBattle.SkillList(state: State): { BattleSkills.Skill }
 	local upgradeId = BattleSkillEffects.UpgradeFor(state.AllyClassId, status, function(key, base)
 		return query(state, key, base)
 	end)
+	-- 퍼펫티어: [마리오네트] 3(필수면 2) 인 대상이 있으면 모조가 4번에 열린다
+	if upgradeId == nil and state.AllyClassId == "Puppeteer" and #GridBattle.MimicSources(state, GridBattle.Ally(state)) > 0 then
+		upgradeId = "Mimic"
+	end
 	if upgradeId then
 		local upgrade = BattleSkills.ById(upgradeId)
 		if upgrade then
@@ -2069,6 +2091,13 @@ function GridBattle.SkillList(state: State): { BattleSkills.Skill }
 
 	for _, skill in BattleSkills.Common() do
 		table.insert(list, skill)
+	end
+	-- [퍼펫티어]를 가진 동안 호흡 옆에 풀기
+	if state.AllyClassId == "Puppeteer" and status.Stacks[ClassResources.PUPPETEER] ~= nil and status.Stacks[ClassResources.PUPPETEER] > 0 then
+		local unbind = BattleSkills.ById("Unbind")
+		if unbind then
+			table.insert(list, unbind)
+		end
 	end
 	return list
 end
@@ -2195,6 +2224,9 @@ local function moveBlocked(state: State): string?
 	end
 	if BattleStatus.Stack(ally.Status, ClassResources.BIND) > 0 then
 		return "[묶임] — 이번 턴은 움직일 수 없습니다."
+	end
+	if ally.Marionette and ally.Marionette.Owner ~= ally.Id then
+		return "[실에 묶임] — 마리오네트는 풀릴 때까지 움직일 수 없습니다."
 	end
 	return nil
 end
@@ -2469,6 +2501,10 @@ local function damageUnit(
 	--[[
 		아군이 쓰러지기 직전 — 카드(재기·불굴)가 막을 수 있다. Cancel 이면 Health 로 버틴다.
 	]]
+	-- 마리오네트는 체력이 다하면 죽는 대신 묶이기 전 체력으로 되돌아온다(퍼펫티어가 대가를 치른다)
+	if unit.Marionette and unit.Health <= 0 and unit.Alive then
+		marionetteDown(state, unit)
+	end
 	if unit.Side == "Ally" and not unit.Twin and unit.Health <= 0 and unit.Alive then
 		local save = { Cancel = false, Health = 1 }
 		withUnit(state, unit.Id, fire, state, "Lethal", save)
@@ -2504,8 +2540,13 @@ local function damageUnit(
 			creditKill(state, unit)
 			-- 누가 잡았든 파티 전체가 듣는다(안개꽃: 꽃가루가 걸린 적이 쓰러짐)
 			fireAll(state, "EnemyFell", { Target = unit })
-		elseif not unit.Twin and not unit.Summon then
+		elseif unit.Summon then
+			summonFell(state, unit)
+		elseif not unit.Twin then
 			fireAll(state, "AllyFell", { Unit = unit })
+			if unit.ClassId == "Puppeteer" or unit.Marionette then
+				puppeteerFell(state, unit)
+			end
 		end
 		if unit.DefId == "Alcor" then
 			removeAlcorTwin(state)
@@ -2628,6 +2669,20 @@ makeEnv = function(state: State): any
 				end
 			end
 			return false
+		end,
+		-- 퍼펫티어(조작 중인 유닛 기준): 내 퍼펫들 · 내가 묶은 마리오네트들 · 퍼펫티어 상태 맞추기
+		Puppets = function(): { Unit }
+			return GridBattle.Summons(state, state.AllyId)
+		end,
+		Marionettes = function(): { Unit }
+			return GridBattle.Marionettes(state, state.AllyId)
+		end,
+		PuppeteerSync = function()
+			GridBattle.PuppeteerSync(state, state.AllyId)
+		end,
+		-- 지목할 아군이 없는가(마리오네트 자리가 가득 찼다)
+		ActorFull = function(): boolean
+			return #GridBattle.ActorCandidates(state, state.AllyId) == 0
 		end,
 		-- 스킬 하나를 공짜로 쓴다(스테미나·재사용 대기·행동 없음, 피해 ×scale — 태우기 위한 별의 두베)
 		CastFree = function(skillId: string, scale: number): boolean
@@ -2869,6 +2924,13 @@ function GridBattle.ResolveSkill(
 	if skill.Damage > 0 and query(state, "NoAttackSkills", 0) >= 1 then
 		return false, "필수 카드 때문에 공격 스킬을 쓸 수 없습니다."
 	end
+	-- 모조: 본뜰 대상·빈 칸이 없으면 쓸 수 없다(스테미나·재사용 대기를 쓰기 전에)
+	if skill.Id == "Mimic" and not free then
+		local why = mimicBlocked(state, ally)
+		if why then
+			return false, why
+		end
+	end
 
 	local staminaCost = if free then 0 else GridBattle.StaminaCost(state, skill)
 	local noCost = state.Debug and state.Debug.NoCooldown
@@ -2896,8 +2958,13 @@ function GridBattle.ResolveSkill(
 		if skill.Damage > 0 then
 			state.Attacked = true
 		end
-		if skill.Cooldown and skill.Cooldown > 0 and not noCost then
-			ally.Cooldowns[skill.Id] = skill.Cooldown
+		-- 카드가 쿨을 바꾼다(<스킬 Id>Cooldown — 불량품 대량생산·단 하나의 걸작). 퍼펫은 모든 스킬 쿨 +1(페널티)
+		local cooldown = query(state, skill.Id .. "Cooldown", skill.Cooldown or 0)
+		if ally.Summon and ally.Penalty then
+			cooldown += 1
+		end
+		if cooldown > 0 and not noCost then
+			ally.Cooldowns[skill.Id] = cooldown
 		end
 	end
 
@@ -2991,6 +3058,7 @@ function GridBattle.ResolveSkill(
 		Mark = function(unit, id)
 			return applyMark(state, unit, id)
 		end,
+		Puppeteer = GridBattle.PuppeteerTools(state, ally),
 		Ally = ally,
 		Status = ally.Status,
 		Targets = hitUnits,
@@ -3146,7 +3214,11 @@ function GridBattle.ResolveSkill(
 		-- 무기 칸 항목: 무기 공격력 + 스탯 피해(힘·민첩·지력은 각각 한 항, 조율자는 신앙심 한 항) — 칸 안은 곱연산이라 항목마다 따로 둔다
 		local weapon = { BattleStatus.WeaponRatio(ally.Power * query(state, "WeaponPowerScale", 1)) }
 		if faithOnly then
-			table.insert(weapon, ally.Faith * query(state, "FaithDamagePer", 0.02))
+			table.insert(weapon, GridBattle.FaithOf(ally) * query(state, "FaithDamagePer", 0.02))
+		elseif ally.Summon then
+			-- 퍼펫: 스킬 피해가 퍼펫티어의 신앙심으로 증가한다(사양 4-7 #15 — 기존 FaithDamagePer 를 다시 쓴다)
+			local owner = state.Units[ally.Owner or ""]
+			table.insert(weapon, (if owner then GridBattle.FaithOf(owner) else 0) * query(state, "FaithDamagePer", 0.02))
 		elseif skill.Range == "Ranged" then
 			table.insert(weapon, (stats.Intellect or 0) * 0.07)
 		else
@@ -3256,6 +3328,9 @@ function GridBattle.ResolveSkill(
 		if not target.Alive then
 			kills += 1
 		end
+	end
+	if not free then
+		marionetteSkillUsed(state, ally, skill)
 	end
 	fire(state, "AfterSkill", { Skill = skill, Hits = eventHits, Kills = kills, Grade = grade, Crits = crits, Total = total, Attr = attr, IsSkill = true, Targets = hitUnits, Main = main })
 	ally.Main = nil
@@ -3736,6 +3811,613 @@ function GridBattle.PlaceUnit(state: State, id: string, x: number, y: number): (
 	return true, nil
 end
 
+--=== 퍼펫티어 (2026-11-29 `직업사양_플로리스트_퍼펫티어.md` 2절 · 4-7 기본안) ===--
+--[[
+	마리오네트(아군 유닛의 `Marionette` 기록): 퍼펫티어의 `배우 선택`(PickActor)이 붙인다 — 묶이기 전 칸·체력·최대 체력을 적고 곁으로 끌어온 뒤(PullUnit)
+	최대 체력을 줄인다. 체력이 다하면(damageUnit → marionetteDown) 죽는 대신 묶이기 전 체력·칸으로 되돌아오고, 퍼펫티어가 최대 체력의 20%를 잃는다(전투당 3회).
+	스택([마리오네트] 최대 3)은 묶여 있는 동안 스킬을 쓸 때마다 +1, 되돌아올 때 +1 — 풀려도(Release) 남고 전투가 끝나면 사라진다.
+	[퍼펫티어](Stacks) = 묶인 마리오네트가 하나라도 있는 동안. 그동안 퍼펫티어는 [공격 대상이 되지 않음](Untargetable)이고 `풀기`가 열린다.
+	퍼펫(소환 유닛)은 GridBattle.Summon 이 세운다. 퍼펫티어가 행동한 직후 같은 번호의 스킬로 행동한다(PuppetsAct).
+	카드 훅(퍼펫티어의 카드 실행기로 쏜다): PuppeteerGain · ActorPicked{Unit} · MarionetteSkill{Unit, Skill} · MarionetteReturned{Unit, Damage} ·
+	Released{Unit} · Mimic{Source} (퍼펫을 세우기 전) · PuppetSummoned{Puppet, Source} · PuppetFell{Unit} · Pulled{Target}
+	규칙 질의(퍼펫티어의 카드): MarionetteCap(2) · MarionetteCut(0.5) · MarionetteStart(0) · ReturnHurtRatio(0.2) · ThreadCap(2) · MimicNeed(3) ·
+	MimicCooldown(5 — 쿨 질의 <스킬 Id>Cooldown) · PuppetCap(2) · PuppetsPerMimic(1) · PuppetHealthMul(1) · PuppetPenalty(1) · PuppetCut(0.5) ·
+	PuppetBuffCut(0.5) · PuppetAttackBonus(0) · PuppetBleed(1) · StunIgnore(1)
+]]
+local R = ClassResources
+local RETURN_LIMIT = 3
+local SHARE_SOURCE = "마리오네트 공유"
+
+-- 신앙심 효과 = 유닛 신앙심 + [신앙심] 보정(「성사」가 방어력 증가를 바꾼 것)
+function GridBattle.FaithOf(unit: Unit): number
+	return (unit.Faith or 0) + BattleStatus.Total(unit.Status, "Faith")
+end
+
+local function fireOwner(state: State, ownerId: string?, hook: string, info: any)
+	local owner = if ownerId then state.Units[ownerId] else nil
+	if owner and owner.Alive and not owner.Summon then
+		withUnit(state, owner.Id, fire, state, hook, info)
+	end
+end
+
+local function ownerQuery(state: State, owner: Unit, key: string, base: number): number
+	return withUnit(state, owner.Id, query, state, key, base) :: number
+end
+
+-- 이 퍼펫티어가 지금 묶고 있는 마리오네트(살아 있는, Id 순)
+local function marionettesOf(state: State, ownerId: string): { Unit }
+	local list: { Unit } = {}
+	for _, unit in allyUnits(state) do
+		if unit.Marionette and unit.Marionette.Owner == ownerId then
+			table.insert(list, unit)
+		end
+	end
+	return list
+end
+
+function GridBattle.Marionettes(state: State, ownerId: string): { Unit }
+	return marionettesOf(state, ownerId)
+end
+
+-- 지정할 수 있는 마리오네트 수: 기본 1 + [실] 스택(총 2명까지 — 「세 번째 줄」이면 3)
+local function marionetteLimit(state: State, owner: Unit): number
+	local cap = math.floor(ownerQuery(state, owner, "MarionetteCap", 2))
+	return math.max(1, math.min(cap, 1 + BattleStatus.Stack(owner.Status, R.THREAD)))
+end
+
+function GridBattle.MarionetteLimit(state: State, ownerId: string): number
+	local owner = state.Units[ownerId]
+	return if owner then marionetteLimit(state, owner) else 0
+end
+
+-- 판 위 모든 마리오네트 스택 합(환락의 춤·옥죄임의 "필드 총 [마리오네트]")
+local function fieldMarionette(state: State): number
+	local total = 0
+	for _, unit in allyUnits(state) do
+		total += BattleStatus.Stack(unit.Status, R.MARIONETTE)
+	end
+	return total
+end
+
+function GridBattle.FieldMarionette(state: State): number
+	return fieldMarionette(state)
+end
+
+-- 퍼펫티어 유닛들(살아 있는 것)
+local function puppeteers(state: State): { Unit }
+	local list: { Unit } = {}
+	for _, unit in allyUnits(state) do
+		if unit.ClassId == "Puppeteer" then
+			table.insert(list, unit)
+		end
+	end
+	return list
+end
+
+-- [숙달]: 마리오네트 3인 아군이 있으면 얻고, 그 수가 늘 때마다 이름을 목록에 올린다(효과 없음)
+local function refreshMastery(state: State)
+	for _, owner in puppeteers(state) do
+		local names = owner.MasteryNames or {}
+		owner.MasteryNames = names
+		for _, unit in allyUnits(state) do
+			if BattleStatus.Stack(unit.Status, R.MARIONETTE) >= 3 and not table.find(names, unit.Name) then
+				table.insert(names, unit.Name)
+				fireOwner(state, owner.Id, "MasteryAdded", { Unit = unit })
+			end
+		end
+		owner.Status.Stacks[R.MASTERY] = if #names > 0 then 1 else 0
+	end
+end
+
+local function addMarionetteStack(state: State, unit: Unit, amount: number)
+	local cap = ClassResources.Cap(R.MARIONETTE) or 3
+	BattleStatus.AddStack(unit.Status, R.MARIONETTE, amount, cap)
+	refreshMastery(state)
+end
+
+-- 이로운 [가하는 피해량]·[명중률] 보정의 합(공유 몫은 뺀다)
+local function sharedTotal(status: BattleStatus.State, kind: BattleStatus.ModifierKind): number
+	local total = 0
+	for _, modifier in status.Modifiers do
+		if modifier.Kind == kind and modifier.Source ~= SHARE_SOURCE and modifier.Attr == nil and modifier.Value > 0 then
+			total += modifier.Value
+		end
+	end
+	return total
+end
+
+--[[
+	버프 공유(사양 4-7 #12): 퍼펫티어 ↔ 각 마리오네트가 [가하는 피해량]·[명중률] 이로운 보정을 서로 복사한다 — 복사분 × 공유율
+	(마리오네트 1명 100% · 2명 50% · 3명 25%). 이번 턴 몫(1턴)으로 걸고 매번 지우고 다시 건다. 마리오네트끼리는 나누지 않는다.
+]]
+local function syncShare(state: State, owner: Unit)
+	BattleStatus.RemoveBySource(owner.Status, SHARE_SOURCE)
+	local ms = marionettesOf(state, owner.Id)
+	for _, unit in ms do
+		BattleStatus.RemoveBySource(unit.Status, SHARE_SOURCE)
+	end
+	local count = 0
+	for _, unit in ms do
+		if unit ~= owner then
+			count += 1
+		end
+	end
+	if count == 0 then
+		return
+	end
+	local rate = ({ 1, 0.5, 0.25 })[math.min(count, 3)]
+	local kinds: { BattleStatus.ModifierKind } = { "DamageDealt", "Accuracy" }
+	-- 먼저 합을 다 구하고 나서 건다(방금 건 몫이 되돌아 복사되지 않게)
+	local fromOwner: { [string]: number } = {}
+	local toOwner: { [string]: number } = {}
+	for _, kind in kinds do
+		fromOwner[kind] = sharedTotal(owner.Status, kind) * rate
+		toOwner[kind] = 0
+	end
+	local own: { [Unit]: { [string]: number } } = {}
+	for _, unit in ms do
+		if unit ~= owner then
+			own[unit] = {}
+			for _, kind in kinds do
+				own[unit][kind] = sharedTotal(unit.Status, kind) * rate
+				toOwner[kind] += own[unit][kind]
+			end
+		end
+	end
+	for _, kind in kinds do
+		if fromOwner[kind] > 0 then
+			for _, unit in ms do
+				if unit ~= owner then
+					BattleStatus.AddModifier(unit.Status, kind, fromOwner[kind], 1, SHARE_SOURCE)
+				end
+			end
+		end
+		if toOwner[kind] > 0 then
+			BattleStatus.AddModifier(owner.Status, kind, toOwner[kind], 1, SHARE_SOURCE)
+		end
+	end
+end
+
+--[[
+	퍼펫티어 상태를 맞춘다: [퍼펫티어](묶인 마리오네트가 있는 동안) · 대상 제외 · [실에 묶임] · [숙달] · 「성사」 · 버프 공유 ·
+	전투당 1회 행동 불가(그로기 기절) 무시. 마리오네트가 붙고 풀리고 되돌아올 때, 턴 시작 때 부른다.
+]]
+function GridBattle.PuppeteerSync(state: State, ownerId: string)
+	local owner = state.Units[ownerId]
+	if not owner or owner.Summon or owner.ClassId ~= "Puppeteer" then
+		return
+	end
+	owner.Status.DefenseToFaith = true -- 「성사(聖糸)」
+	local ms = marionettesOf(state, ownerId)
+	local had = BattleStatus.Stack(owner.Status, R.PUPPETEER) > 0
+	local active = #ms > 0
+	owner.Status.Stacks[R.PUPPETEER] = if active then 1 else 0
+	GridBattle.SetUntargetable(state, ownerId, active)
+	for _, unit in ms do
+		unit.Status.Stacks[R.STRUNG] = if unit ~= owner then 1 else 0
+	end
+	refreshMastery(state)
+	syncShare(state, owner)
+	if active and not had then
+		fireOwner(state, ownerId, "PuppeteerGain", {})
+	end
+	-- [퍼펫티어] 동안 전투당 1회(카드가 더 늘린다) [행동 불가]의 효과를 받지 않는다
+	if active and owner.Alive then
+		local allowed = math.floor(ownerQuery(state, owner, "StunIgnore", 1))
+		local candidates: { Unit } = { owner }
+		if ownerQuery(state, owner, "StunShare", 0) >= 1 then
+			for _, unit in ms do
+				if unit ~= owner then
+					table.insert(candidates, unit)
+				end
+			end
+		end
+		for _, unit in candidates do
+			if GroggyGauge.IsStunned(unit.Groggy) and (state.StunIgnored or 0) < allowed then
+				state.StunIgnored = (state.StunIgnored or 0) + 1
+				unit.Groggy.StunTurns = 0
+				unit.Groggy.Value = 0
+				pushLog(state, string.format("%s — [퍼펫티어] 행동 불가를 무시했다", unit.Name))
+			end
+		end
+	end
+end
+
+-- 가장 가까운 빈 칸(아군 진형)으로 옮긴다. 제 자리가 비어 있으면 거기로
+local function moveNearest(state: State, id: string, x: number, y: number)
+	local grid = state.Grid
+	local here = BattleGrid.CellOf(grid, id)
+	if here and here.X == x and here.Y == y then
+		return
+	end
+	local bestX, bestY, bestD = nil, nil, math.huge
+	for cx = 1, grid.Width do
+		for cy = 1, grid.Height do
+			if cellFree(state, "Ally", cx, cy) then
+				local d = math.abs(cx - x) + math.abs(cy - y)
+				if d < bestD then
+					bestX, bestY, bestD = cx, cy, d
+				end
+			end
+		end
+	end
+	if bestX and bestY then
+		BattleGrid.Move(grid, id, bestX, bestY)
+	end
+end
+
+-- 배우 선택으로 고를 수 있는 아군 Id(자신 포함, 이미 묶인 마리오네트·퍼펫 제외). 자리가 다 찼으면 빈 목록
+function GridBattle.ActorCandidates(state: State, ownerId: string): { string }
+	local owner = state.Units[ownerId]
+	local list: { string } = {}
+	if not owner or not owner.Alive or owner.Summon or owner.ClassId ~= "Puppeteer" then
+		return list
+	end
+	if #marionettesOf(state, ownerId) >= marionetteLimit(state, owner) then
+		return list
+	end
+	for _, unit in allyUnits(state) do
+		if not unit.Marionette then
+			table.insert(list, unit.Id)
+		end
+	end
+	return list
+end
+
+--[[
+	배우 선택(패시브, 준비 단계): 퍼펫티어(ownerId)가 자신 혹은 아군 한 명을 지목한다 — 실로 묶어 곁으로 끌어온(PullUnit — 방향 규칙은 거기) 뒤
+	[마리오네트]를 부여한다. 묶이기 전 칸·체력·최대 체력을 적어 두고 최대 체력을 50% 줄인다(현재 체력은 min). 자신을 지목하면 이동·묶임 없음.
+]]
+function GridBattle.PickActor(state: State, ownerId: string, targetId: string): (boolean, string?)
+	local err = prepareError(state)
+	if err then
+		return false, err
+	end
+	local owner = state.Units[ownerId]
+	if not owner or not owner.Alive or owner.Summon or owner.ClassId ~= "Puppeteer" then
+		return false, "퍼펫티어가 아닙니다."
+	end
+	if not table.find(GridBattle.ActorCandidates(state, ownerId), targetId) then
+		return false, "지목할 수 없는 대상입니다."
+	end
+	local target = state.Units[targetId]
+	local cell = BattleGrid.CellOf(state.Grid, targetId)
+	if not cell then
+		return false, "격자에 없습니다."
+	end
+	target.Marionette = { Owner = ownerId, Origin = { X = cell.X, Y = cell.Y }, Prior = target.Health, PriorMax = target.MaxHealth }
+	if targetId ~= ownerId then
+		GridBattle.PullUnit(state, targetId, ownerId)
+	end
+	local cut = ownerQuery(state, owner, "MarionetteCut", 0.5)
+	target.MaxHealth = math.max(1, math.floor(target.MaxHealth * (1 - cut)))
+	target.Health = math.min(target.Health, target.MaxHealth)
+	local start = math.floor(ownerQuery(state, owner, "MarionetteStart", 0))
+	if start > BattleStatus.Stack(target.Status, R.MARIONETTE) then
+		addMarionetteStack(state, target, start - BattleStatus.Stack(target.Status, R.MARIONETTE))
+	end
+	GridBattle.PuppeteerSync(state, ownerId)
+	pushLog(state, string.format("%s — 실로 묶어 [마리오네트]", target.Name))
+	fireOwner(state, ownerId, "ActorPicked", { Unit = target })
+	return true, nil
+end
+
+-- 마리오네트 기록을 지운다(최대 체력만 돌아오고 현재 체력은 늘지 않는다 — 사양 4-7 #9)
+local function releaseOne(unit: Unit)
+	local record = unit.Marionette
+	if not record then
+		return
+	end
+	unit.Marionette = nil
+	unit.MaxHealth = math.max(unit.MaxHealth, record.PriorMax)
+	unit.Status.Stacks[R.STRUNG] = 0
+end
+
+-- 풀기: 묶인 마리오네트를 모두 푼다(스택은 유지). 푼 수
+function GridBattle.Release(state: State, ownerId: string): number
+	local owner = state.Units[ownerId]
+	if not owner then
+		return 0
+	end
+	local ms = marionettesOf(state, ownerId)
+	for _, unit in ms do
+		releaseOne(unit)
+		BattleStatus.RemoveBySource(unit.Status, SHARE_SOURCE)
+	end
+	GridBattle.PuppeteerSync(state, ownerId)
+	for _, unit in ms do
+		fireOwner(state, ownerId, "Released", { Unit = unit })
+	end
+	if #ms > 0 then
+		pushLog(state, string.format("풀기 — 마리오네트 %d 해제(스택 유지)", #ms))
+	end
+	return #ms
+end
+
+--[[
+	체력이 다했다(damageUnit 이 마리오네트에게 부른다): 죽는 대신 묶이기 전 체력·칸으로 되돌아오고 [마리오네트] +1,
+	퍼펫티어가 최대 체력의 20%(질의 ReturnHurtRatio)를 잃는다. 전투당 3번까지 — 넘으면 풀리고 그대로 쓰러진다. 되돌아왔으면 true.
+]]
+marionetteDown = function(state: State, unit: Unit): boolean
+	local record = unit.Marionette
+	if not record then
+		return false
+	end
+	local owner = state.Units[record.Owner]
+	if not owner or not owner.Alive or (state.PuppetReturns or 0) >= RETURN_LIMIT then
+		releaseOne(unit)
+		if owner and owner.Alive then
+			GridBattle.PuppeteerSync(state, owner.Id)
+		end
+		return false
+	end
+	state.PuppetReturns = (state.PuppetReturns or 0) + 1
+	releaseOne(unit)
+	unit.Health = math.clamp(record.Prior, 1, unit.MaxHealth)
+	if unit ~= owner then
+		moveNearest(state, unit.Id, record.Origin.X, record.Origin.Y)
+	end
+	addMarionetteStack(state, unit, 1)
+	GridBattle.PuppeteerSync(state, owner.Id)
+	pushLog(state, string.format("%s — 마리오네트 되돌아옴(%d/%d회) · 체력 %d", unit.Name, state.PuppetReturns, RETURN_LIMIT, math.floor(unit.Health)))
+	local hurt = math.floor(owner.MaxHealth * ownerQuery(state, owner, "ReturnHurtRatio", 0.2))
+	local dealt = if hurt > 0 then damageUnit(state, owner, hurt, "True", true) else 0
+	fireOwner(state, owner.Id, "MarionetteReturned", { Unit = unit, Damage = dealt })
+	return true
+end
+
+-- 마리오네트가 스킬을 썼다: [마리오네트] +1(가드·호흡·풀기는 세지 않는다)
+marionetteSkillUsed = function(state: State, unit: Unit, skill: BattleSkills.Skill)
+	local record = unit.Marionette
+	if not record or skill.Id == "Guard" or skill.Id == "Meditate" or skill.Id == "Unbind" then
+		return
+	end
+	addMarionetteStack(state, unit, 1)
+	fireOwner(state, record.Owner, "MarionetteSkill", { Unit = unit, Skill = skill })
+end
+
+local function removeSummon(state: State, unit: Unit)
+	if unit.Alive then
+		unit.Alive = false
+		BattleGrid.Remove(state.Grid, unit.Id)
+		pushLog(state, string.format("%s 사라짐", unit.Name))
+	end
+end
+
+-- 퍼펫티어가 쓰러졌다(그 마리오네트는 풀리고 퍼펫은 사라진다) · 마리오네트가 쓰러졌다(기록을 지운다)
+puppeteerFell = function(state: State, unit: Unit)
+	if unit.Marionette then
+		local ownerId = unit.Marionette.Owner
+		releaseOne(unit)
+		local owner = state.Units[ownerId]
+		if owner and owner.Alive then
+			GridBattle.PuppeteerSync(state, ownerId)
+		end
+	end
+	if unit.ClassId == "Puppeteer" then
+		for _, other in marionettesOf(state, unit.Id) do
+			releaseOne(other)
+			BattleStatus.RemoveBySource(other.Status, SHARE_SOURCE)
+		end
+		for _, puppet in GridBattle.Summons(state, unit.Id) do
+			removeSummon(state, puppet)
+		end
+		unit.Status.Stacks[R.PUPPETEER] = 0
+		unit.Untargetable = nil
+	end
+end
+
+summonFell = function(state: State, unit: Unit)
+	fireOwner(state, unit.Owner, "PuppetFell", { Unit = unit })
+end
+
+--=== 모조·퍼펫 ===--
+
+-- 본뜰 수 있는 대상(스택이 MimicNeed(3, 필수면 2) 이상인 아군, 퍼펫티어 직업은 제외): 스택 많은 순 → Id 순
+function GridBattle.MimicSources(state: State, owner: Unit): { Unit }
+	local need = math.floor(ownerQuery(state, owner, "MimicNeed", 3))
+	local list: { Unit } = {}
+	for _, unit in allyUnits(state) do
+		if unit.ClassId ~= "Puppeteer" and BattleStatus.Stack(unit.Status, R.MARIONETTE) >= need then
+			table.insert(list, unit)
+		end
+	end
+	table.sort(list, function(a, b)
+		local sa, sb = BattleStatus.Stack(a.Status, R.MARIONETTE), BattleStatus.Stack(b.Status, R.MARIONETTE)
+		if sa ~= sb then
+			return sa > sb
+		end
+		return a.Id < b.Id
+	end)
+	return list
+end
+
+local function anyFreeAllyCell(state: State): boolean
+	for x = 1, state.Grid.Width do
+		for y = 1, state.Grid.Height do
+			if cellFree(state, "Ally", x, y) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+mimicBlocked = function(state: State, owner: Unit): string?
+	if #GridBattle.MimicSources(state, owner) == 0 then
+		return "본뜰 [마리오네트] 대상이 없습니다."
+	end
+	local mine = GridBattle.Summons(state, owner.Id)
+	-- 상한에 닿았으면 가장 오래된 퍼펫이 무너지며 자리를 내준다
+	if not anyFreeAllyCell(state) and #mine < math.floor(ownerQuery(state, owner, "PuppetCap", 2)) then
+		return "빈 칸이 없어 퍼펫을 세울 수 없습니다."
+	end
+	if not anyFreeAllyCell(state) and #mine == 0 then
+		return "빈 칸이 없어 퍼펫을 세울 수 없습니다."
+	end
+	return nil
+end
+
+-- 퍼펫 하나를 세운다(사양 2절 `모조`). 세운 퍼펫(없으면 nil, 까닭)
+local function spawnPuppet(state: State, owner: Unit, source: Unit): (Unit?, string?)
+	local cap = math.max(1, math.floor(ownerQuery(state, owner, "PuppetCap", 2)))
+	local mine = GridBattle.Summons(state, owner.Id)
+	table.sort(mine, function(a, b)
+		return (a.Spawn or 0) < (b.Spawn or 0)
+	end)
+	while #mine >= cap do
+		removeSummon(state, table.remove(mine, 1) :: Unit) -- 가장 오래된 퍼펫이 무너진다
+	end
+	local sourceMax = if source.Marionette then source.Marionette.PriorMax else source.MaxHealth
+	local health = math.max(1, math.floor(sourceMax * 0.5 * ownerQuery(state, owner, "PuppetHealthMul", 1)))
+	local puppet, why = GridBattle.Summon(state, {
+		Owner = owner.Id,
+		Name = "퍼펫 " .. source.Name,
+		Health = health,
+		Power = source.Power,
+		ClassId = source.ClassId,
+		Near = source.Id,
+	})
+	if not puppet then
+		return nil, why
+	end
+	puppet.Spawn = state.SummonSeq
+	puppet.Stamina, puppet.MaxStamina = 60, 60
+	puppet.Faith = 0
+	-- 페널티(사양): 최종 피해량·회복량 −50%, 받는 버프 효율 −50%, 모든 스킬 쿨 +1. 필수 「단 하나의 걸작」이면 모두 없다
+	local penalty = ownerQuery(state, owner, "PuppetPenalty", 1) > 0
+	puppet.Penalty = penalty
+	if penalty then
+		local cut = ownerQuery(state, owner, "PuppetCut", 0.5)
+		BattleStatus.AddModifier(puppet.Status, "DamageDealt", -cut, -1, "퍼펫")
+		BattleStatus.AddModifier(puppet.Status, "HealDealt", -cut, -1, "퍼펫")
+		BattleStatus.AddModifier(puppet.Status, "BuffTaken", -ownerQuery(state, owner, "PuppetBuffCut", 0.5), -1, "퍼펫")
+	end
+	-- 걸작의 공격력 +50% 는 본뜬 대상 코스트 3 이하일 때만(사양 4-8 ①: 조율자·청의 검사 복제를 막는다)
+	local attackBonus = ownerQuery(state, owner, "PuppetAttackBonus", 0)
+	if attackBonus > 0 and (PartyDefinitions.Cost(source.ClassId or "") or 99) <= 3 then
+		BattleStatus.AddModifier(puppet.Status, "DamageDealt", attackBonus, -1, "퍼펫")
+	end
+	puppet.Runtime = CardEffects.NewRuntime(state, {}, makeEnv(state), source.ClassId)
+	withUnit(state, puppet.Id, function()
+		fire(state, "BattleStart")
+		fire(state, "TurnStart", state.Turn)
+	end)
+	return puppet, nil
+end
+
+--[[
+	모조(스킬 효과가 부른다): 본뜰 대상을 골라(스택 많은 순) 퍼펫을 `PuppetsPerMimic` 마리(필수 1 이면 2) 세운다. 세운 수, 못 했으면 까닭.
+]]
+function GridBattle.Imitate(state: State, owner: Unit): (number, string?)
+	local sources = GridBattle.MimicSources(state, owner)
+	local source = sources[1]
+	if not source then
+		return 0, "본뜰 [마리오네트] 대상이 없습니다."
+	end
+	fireOwner(state, owner.Id, "Mimic", { Source = source })
+	local want = math.max(1, math.floor(ownerQuery(state, owner, "PuppetsPerMimic", 1)))
+	local made = 0
+	local lastWhy: string? = nil
+	for _ = 1, want do
+		local puppet, why = spawnPuppet(state, owner, source)
+		if not puppet then
+			lastWhy = why
+			break
+		end
+		made += 1
+		fireOwner(state, owner.Id, "PuppetSummoned", { Puppet = puppet, Source = source })
+	end
+	if made > 0 then
+		pushLog(state, string.format("모조 — %s 을(를) 본뜬 퍼펫 %d", source.Name, made))
+	end
+	return made, lastWhy
+end
+
+--[[
+	퍼펫의 행동: 퍼펫티어가 skillIndex 번 스킬(1~3)을 썼으면 퍼펫도 자기(본뜬 직업) 목록의 같은 번호 스킬로 공격한다. 강화 스킬은 쓰지 않는다.
+	그 스킬을 못 쓰면 1번, 그것도 못 쓰면 호흡. 스킬마다 퍼펫 자신에게 [출혈] 1(질의 PuppetBleed — 걸작 2).
+]]
+function GridBattle.PuppetsAct(state: State, owner: Unit, skillIndex: number, rng: (() -> number)?)
+	for _, puppet in GridBattle.Summons(state, owner.Id) do
+		if state.Outcome ~= "Ongoing" then
+			return
+		end
+		if not puppet.Alive then
+			continue
+		end
+		puppet.Stamina = puppet.MaxStamina
+		puppet.Acted = false
+		withUnit(state, puppet.Id, function()
+			local list = GridBattle.SkillList(state)
+			local tries: { string } = {}
+			for _, index in { skillIndex, 1 } do
+				local skill = if index >= 1 and index <= 3 then list[index] else nil
+				if skill and not table.find(tries, skill.Id) then
+					table.insert(tries, skill.Id)
+				end
+			end
+			table.insert(tries, "Meditate")
+			for _, skillId in tries do
+				local ok = GridBattle.ResolveSkill(state, 1, "Success", rng, skillId)
+				if ok then
+					if skillId ~= "Meditate" then
+						local bleed = math.floor(ownerQuery(state, owner, "PuppetBleed", 1))
+						if bleed > 0 then
+							BattleStatus.AddBleed(puppet.Status, bleed)
+						end
+					end
+					return
+				end
+			end
+		end)
+	end
+end
+
+-- 스킬 효과(BattleSkillEffects.puppeteerEffects)가 쓰는 도구 묶음. 퍼펫티어만 받는다
+function GridBattle.PuppeteerTools(state: State, ally: Unit): any?
+	if ally.ClassId ~= "Puppeteer" or ally.Summon then
+		return nil
+	end
+	return {
+		Release = function(): number
+			return GridBattle.Release(state, ally.Id)
+		end,
+		Imitate = function(): (number, string?)
+			return GridBattle.Imitate(state, ally)
+		end,
+		PullFront = function(enemy: Unit): number
+			local moved = GridBattle.PullToFront(state, enemy.Id)
+			withUnit(state, ally.Id, fire, state, "Pulled", { Target = enemy, Moved = moved })
+			return moved
+		end,
+		Field = function(): number
+			return fieldMarionette(state)
+		end,
+		-- 자신과 가장 가까운 적(앞열 쪽, 같으면 내 줄에 가까운 쪽)
+		Nearest = function(units: { Unit }): Unit?
+			local mine = BattleGrid.CellOf(state.Grid, ally.Id)
+			local best: Unit? = nil
+			local bestKey = math.huge
+			for _, unit in units do
+				local cell = BattleGrid.CellOf(state.Grid, unit.Id)
+				local key = if cell then cell.X * 10 + (if mine then math.abs(cell.Y - mine.Y) else 0) else 999
+				if key < bestKey or (key == bestKey and best ~= nil and unit.Id < best.Id) then
+					best, bestKey = unit, key
+				end
+			end
+			return best
+		end,
+		Puppets = function(): { Unit }
+			return GridBattle.Summons(state, ally.Id)
+		end,
+		-- 마리오네트 자리가 가득 찼거나 지목할 아군이 없는가(실 스택당 기본 피해량 +1 — 사양 실)
+		NoMoreTargets = function(): boolean
+			return #GridBattle.ActorCandidates(state, ally.Id) == 0
+		end,
+	}
+end
+
 -- 이 유닛이 이번 턴 스킬을 못 쓰는 까닭(없으면 nil). 지금 조작 중인 유닛 기준
 local function skillBlocked(state: State, skill: BattleSkills.Skill): string?
 	local ally = GridBattle.Ally(state)
@@ -3745,6 +4427,12 @@ local function skillBlocked(state: State, skill: BattleSkills.Skill): string?
 	end
 	if skill.Damage > 0 and query(state, "NoAttackSkills", 0) >= 1 then
 		return "필수 카드 때문에 공격 스킬을 쓸 수 없습니다."
+	end
+	if skill.Id == "Mimic" then
+		local why = mimicBlocked(state, ally)
+		if why then
+			return why
+		end
 	end
 	local cost = GridBattle.StaminaCost(state, skill)
 	local noCost = state.Debug and state.Debug.NoCooldown
@@ -3829,6 +4517,12 @@ function GridBattle.BeginTurn(state: State): (boolean, string?, { string }?)
 		table.insert(names, state.Units[id].Name)
 	end
 	pushLog(state, "턴 시작 — 행동 순서: " .. table.concat(names, " → "))
+	-- 퍼펫티어: 마리오네트와 버프를 나눈다(턴 시작 시점의 몫)
+	for _, unit in allyUnits(state) do
+		if unit.ClassId == "Puppeteer" then
+			GridBattle.PuppeteerSync(state, unit.Id)
+		end
+	end
 	-- 배치가 끝나고 행동이 시작되는 때(장판 위에 선 자리가 정해졌다): 해바라기·제비꽃
 	fireAll(state, "ActStart", order)
 	return true, nil, order
@@ -3902,6 +4596,11 @@ function GridBattle.ResolveUnitSkill(state: State, id: string, rng: any?): (bool
 	if not acted then
 		pushLog(state, string.format("%s — 행동하지 못했다 (%s)", unit.Name, skipReason or "?"))
 	end
+	-- 퍼펫: 퍼펫티어 바로 뒤에 같은 번호의 스킬로 행동한다(공격 외 행동이면 1번, 스킬을 못 쓰면 호흡)
+	if unit.ClassId == "Puppeteer" and unit.Alive and state.Outcome == "Ongoing" then
+		local index = if acted and unit.SkillIndex <= 3 then unit.SkillIndex else 1
+		GridBattle.PuppetsAct(state, unit, index, random)
+	end
 	state.Round.Next += 1
 	GridBattle.NextActor(state)
 	return true, if acted then nil else skipReason, acted
@@ -3953,17 +4652,38 @@ function GridBattle.ResolveEnemyPhase(
 		end
 		if enemy and enemy.Alive then
 			local victims = GridBattle.ThreatenedAllies(state, enemy, index)
-			-- 맞는 순서도 행동 순서와 같게
+			-- 맞는 순서도 행동 순서와 같게. 단 마리오네트는 그 퍼펫티어보다 먼저 맞는다(「간극」이 마리오네트의 회피를 본다)
 			local order = GridBattle.ActionOrder(state)
+			local rank: { [string]: number } = {}
+			for _, victimId in victims do
+				rank[victimId] = table.find(order, victimId) or 99
+			end
+			for _, victimId in victims do
+				local marionette = state.Units[victimId].Marionette
+				if marionette and marionette.Owner ~= victimId and rank[marionette.Owner] then
+					rank[marionette.Owner] = math.max(rank[marionette.Owner], rank[victimId] + 0.5)
+				end
+			end
 			table.sort(victims, function(a, b)
-				return (table.find(order, a) or 99) < (table.find(order, b) or 99)
+				return rank[a] < rank[b] or (rank[a] == rank[b] and a < b)
 			end)
+			local evadedFor: { [string]: boolean } = {}
 			for _, victimId in victims do
 				if state.Outcome ~= "Ongoing" or not enemy.Alive then
 					break
 				end
+				local victim = state.Units[victimId]
 				local grade = GridBattle.DefendGrade(state, victimId)
+				-- 「간극」: 마리오네트가 이 공격을 회피했는데 자신은 못 했다면 퍼펫티어가 대신 회피한다
+				if evadedFor[victimId] and victim.ClassId == "Puppeteer" and not victim.Summon and grade ~= "Success" then
+					grade = "Success"
+					pushLog(state, string.format("%s — 「간극」: 마리오네트를 따라 피했다", victim.Name))
+				end
+				state.LastDefendGrade = nil
 				local ok, _, taken = GridBattle.ResolveDodgeFor(state, enemyId, victimId, grade, index)
+				if ok and state.LastDefendGrade == "Success" and victim.Marionette and victim.Marionette.Owner ~= victimId then
+					evadedFor[victim.Marionette.Owner] = true
+				end
 				if ok then
 					table.insert(results, { Enemy = enemy, Index = index, Target = victimId, Taken = taken or 0, Grade = grade })
 				end
@@ -5541,6 +6261,7 @@ local function resolveDodgeBound(
 		pushLog(state, string.format("%s의 %s — %d 피해", enemy.Name, skill.Name, taken))
 	end
 
+	state.LastDefendGrade = grade
 	fire(state, "Defend", { Attacker = enemy, Grade = grade, Auto = autoParried, Skill = skill, Raw = raw, Attr = attr })
 	if taken > 0 then
 		fire(state, "Taken", { Attacker = enemy, Damage = taken, Skill = skill, Attr = attr, IsSkill = true })
@@ -5942,6 +6663,14 @@ function GridBattle.EndTurn(state: State)
 			end
 		end)
 	end
+	-- 퍼펫(소환 유닛): 새 턴의 카드 훅·스테미나(퍼펫은 스테미나를 매 턴 채운다 — 사양에 별도 제한 없음)
+	for _, puppet in summonUnits(state) do
+		puppet.Stamina = puppet.MaxStamina
+		withUnit(state, puppet.Id, function()
+			CardEffects.NewTurn(state.Runtime)
+			fire(state, "TurnStart", state.Turn)
+		end)
+	end
 	state.Round = { Phase = "Prepare", Order = {}, Next = 1 }
 
 	refreshOutcome(state)
@@ -6096,6 +6825,8 @@ function GridBattle.Snapshot(state: State): any
 			-- 놓인 진형(알코르 쌍둥이 = 적 편이지만 아군 진형) · 쌍둥이 표시
 			GridSide = cell and cell.Side or nil,
 			Twin = unit.Twin,
+			-- 퍼펫티어: 실에 묶인 마리오네트인가(마리오네트 스택은 Stacks)
+			Strung = unit.Marionette ~= nil and unit.Marionette.Owner ~= unit.Id or nil,
 			-- 소환 유닛(퍼펫 등)·[공격 대상이 되지 않음]
 			Summon = unit.Summon,
 			Owner = unit.Owner,
@@ -6254,6 +6985,9 @@ function GridBattle.Snapshot(state: State): any
 						MaxStamina = a.MaxStamina,
 						Standing = standingMod(state),
 						Defending = GridBattle.IsDefending(state, a.Id),
+						-- 퍼펫티어: 배우 선택으로 고를 수 있는 아군 Id(비면 지목창 없음) · 숙달 목록(이름만, 효과 없음)
+						ActorPick = if a.ClassId == "Puppeteer" then GridBattle.ActorCandidates(state, a.Id) else nil,
+						Mastery = a.MasteryNames,
 					}
 				end)
 				table.insert(members, view)

@@ -45,6 +45,7 @@ local CLASS_COLORS: { [string]: Color3 } = {
 	Attuner = Color3.fromRGB(150, 190, 255),
 	AzureBlade = Color3.fromRGB(90, 150, 230),
 	Florist = Color3.fromRGB(240, 150, 190),
+	Puppeteer = Color3.fromRGB(200, 180, 220),
 	Berserker = Color3.fromRGB(210, 80, 70),
 	WallPilgrim = Color3.fromRGB(200, 170, 110),
 	Alchemist = Color3.fromRGB(130, 200, 120),
@@ -202,7 +203,7 @@ function PartyHud.OrderOf(snapshot: any): { string }
 	end
 	local entries = {}
 	for id, unit in units do
-		if unit.Side == "Ally" and unit.ClassId and unit.Alive and unit.X and unit.Y then
+		if unit.Side == "Ally" and unit.ClassId and unit.Alive and not unit.Summon and unit.X and unit.Y then
 			table.insert(entries, { Id = id, X = unit.X, Y = unit.Y })
 		end
 	end
@@ -224,6 +225,8 @@ export type Callbacks = {
 	TipEffect: (effect: any?, anchor: GuiObject?) -> (),
 	-- 유도 칸: id 를 주면 '적 고르기' 상태로, nil 이면 취소
 	HomingPick: (id: string?) -> (),
+	-- 퍼펫티어 배우 선택: id 를 주면 '아군 고르기' 상태로, nil 이면 취소
+	ActorPick: ((id: string?) -> ())?,
 }
 
 function PartyHud.new(gui: ScreenGui, callbacks: Callbacks)
@@ -331,7 +334,7 @@ end
 	스냅샷이 올 때마다(그리고 고른 유닛이 바뀔 때마다) 다시 그린다.
 	ui = { Selected = 고른 유닛 Id?, Busy = 연출 중인가, Acting = 지금 행동하는 유닛 Id | "Enemy" | nil, Miss = { [유닛 Id] = 빗나감 } }
 ]]
-function PartyHud:Update(snapshot: any, ui: { Selected: string?, Busy: boolean, Acting: string?, Miss: { [string]: boolean }, Stand: Model?, Threatened: { [string]: boolean }?, Effects: { any }?, Picking: string? })
+function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: string?, Busy: boolean, Acting: string?, Miss: { [string]: boolean }, Stand: Model?, Threatened: { [string]: boolean }?, Effects: { any }?, Picking: string? })
 	self:_clear()
 	self.standFailed = false
 	if not self.active or not snapshot or not snapshot.Party then
@@ -622,8 +625,39 @@ function PartyHud:Update(snapshot: any, ui: { Selected: string?, Busy: boolean, 
 		end
 	end)
 
+	-- 퍼펫티어 배우 선택: 마리오네트 자리가 비어 있으면 단추가 뜬다(누르고 아군을 누르면 지목)
+	local selMemberPick: any = nil
+	for _, m in party.Members do
+		if m.Id == selected and m.ActorPick and #m.ActorPick > 0 then
+			selMemberPick = m
+		end
+	end
+	local guideX = 348
+	if selMemberPick and self.callbacks.ActorPick then
+		local actorOn = ui.ActorPicking == selected
+		local actor = make("TextButton", {
+			Name = "ActorButton",
+			Position = UDim2.fromOffset(348, SLOT_H + 20),
+			Size = UDim2.fromOffset(150, 52),
+			AutoButtonColor = false,
+			BackgroundColor3 = if actorOn then Color3.fromRGB(96, 72, 18) else Color3.fromRGB(52, 40, 70),
+			BorderSizePixel = 0,
+			Text = if actorOn then "아군을 고르세요 (Esc 취소)" else "배우 선택 (실로 묶기)",
+			TextColor3 = BONE,
+			Font = Enum.Font.GothamBold,
+			TextSize = 13,
+			TextWrapped = true,
+			AutoLocalize = false,
+		}, right)
+		stroke(actor, GOLD, if actorOn then 0 else 0.35, if actorOn then 3 else 1)
+		onClick(self, actor, function()
+			local pick = self.callbacks.ActorPick :: (string?) -> ()
+			pick(if actorOn then nil else selected)
+		end)
+		guideX = 348 + 158
+	end
 	-- 아래 줄: 안내 · 턴 시작
-	label(right, "칸·유닛을 눌러 고르기 · 끌어서 옮기기/맞바꾸기 · 스킬에 마우스를 올리면 설명과 범위 미리보기", UDim2.fromOffset(348, SLOT_H + 24), UDim2.new(1, -348 - 214, 0, 44), { TextSize = 11, TextColor3 = MUTED, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+	label(right, "칸·유닛을 눌러 고르기 · 끌어서 옮기기/맞바꾸기 · 스킬에 마우스를 올리면 설명과 범위 미리보기", UDim2.fromOffset(guideX, SLOT_H + 24), UDim2.new(1, -guideX - 214, 0, 44), { TextSize = 11, TextColor3 = MUTED, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
 	local begin = make("TextButton", {
 		Name = "BeginTurn",
 		AnchorPoint = Vector2.new(1, 0),

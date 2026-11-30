@@ -34,6 +34,8 @@ CombatMotions.Sets = {
 	AzureBlade = require(Motions.AzureBlade),
 	-- 플로리스트(2026-11-29): 모션 부서가 전용 세트를 만들기 전까지 임시로 연금술사 세트(같은 플라스크 무기)를 쓴다. 전용 세트가 생기면 이 한 줄을 바꾼다
 	Florist = require(Motions.Alchemist),
+	-- 퍼펫티어(2026-11-29): 실 동작은 모션 부서가 만들기 전까지 임시로 결투사 세트(레이피어)를 쓴다. 전용 세트가 생기면 이 한 줄을 바꾼다
+	Puppeteer = require(Motions.Duelist),
 	-- 적이지만 사람 모양(히든 보스 칼리스토, 2026-10-31) — 연출이 Humanoid 배우로 다룬다
 	Callisto = require(Motions.Callisto),
 }

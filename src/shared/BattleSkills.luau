@@ -1218,6 +1218,54 @@ local classSkills: { [string]: { Skill } } = {
 			Stamina = 30,
 		},
 	},
+	--[[
+		퍼펫티어(2026-11-29 `직업사양_플로리스트_퍼펫티어.md` 2절). 실과 본능은 물리, 나머지는 저주(사양 4-1).
+		9×2 · 7×2 처럼 같은 몫을 여러 번 때리는 것은 Motions(모션마다 Damage 만큼 따로), 3×12 는 HitWeights 12 개(합 = 한 방의 1.2배 → Damage 30).
+		[실]당 +25%·+30%·+50% 와 [마리오네트] 몫은 BattleSkillEffects(puppeteerEffects).
+	]]
+	Puppeteer = {
+		{
+			Id = "ThreadInstinct",
+			Name = "실과 본능",
+			Description = "- 가로줄 모든 대상에게 실을 두 번 할퀸다(9 × 2)\n"
+				.. "- 적중 시 2턴 [출혈]\n"
+				.. "- [실] 1당 이 스킬의 피해량 +25%",
+			Damage = 9,
+			Range = "Melee",
+			Shape = { Kind = "Row" },
+			Motions = { { Kind = "Row" } },
+			Cooldown = 0,
+			Stamina = 0,
+		},
+		{
+			Id = "Constrict",
+			Name = "옥죄임",
+			Description = "- 가로줄 모든 대상에게 실을 두 번 할퀴고(7 × 2),\n"
+				.. "  범위 내 자신과 가장 가까운 대상을 앞열로 끌어와 점점 옥죄어 2 × 4 + 8 피해(보스는 안 끌린다)\n"
+				.. "- [실] 1당 이 스킬의 피해량 +30%\n"
+				.. "- 마지막 타수는 필드의 [마리오네트] 1당 +10%",
+			Damage = 7,
+			Range = "Melee",
+			Shape = { Kind = "Row" },
+			Motions = { { Kind = "Row" } },
+			Cooldown = 2,
+			Stamina = 15,
+		},
+		{
+			Id = "RevelDance",
+			Name = "환락의 춤",
+			Description = "- 적 진형 전체를 현란히 할퀸다(3 × 12), 5턴 [출혈]\n"
+				.. "- [실] 1당 이 스킬의 피해량 +50%\n"
+				.. "- 최종 피해 = 필드의 [마리오네트] 1당 +12.5%. 그 증가분의 절반만큼 자신과 퍼펫의 체력을 회복한다\n"
+				.. "- 퍼펫이 있으면 퍼펫이 추가로 두 번 더 공격한다",
+			Damage = 30,
+			Range = "Melee",
+			Shape = { Kind = "All" },
+			HitWeights = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
+			Cooldown = 4,
+			Stamina = 25,
+		},
+	},
 }
 
 --[[
@@ -1383,6 +1431,34 @@ local upgradeSkills: { Skill } = {
 		HealthForStamina = true,
 		ClassId = "Florist",
 	},
+	-- 퍼펫티어. [마리오네트] 3(필수 「불량품 대량생산」이면 2)인 대상이 있으면 열린다(GridBattle.SkillList).
+	{
+		Id = "Mimic",
+		Name = "모조",
+		Description = "- 조건: 필드에 [마리오네트] 3 이상인 대상이 있다\n"
+			.. "- 그 대상을 본떠 '퍼펫'을 판의 빈 칸에 세운다. [실] 1 획득\n"
+			.. "- 퍼펫은 퍼펫티어가 행동하면 같은 번호의 스킬로 공격한다(본뜬 대상의 스킬·패시브)\n"
+			.. "- 퍼펫: 본뜬 대상 최대 체력의 50%, 받는 버프 효율 −50%, 최종 피해량·회복량 −50%, 모든 스킬 쿨 +1, 스킬마다 [출혈] 1, 스킬 피해가 신앙심으로 증가",
+		Damage = 0,
+		Range = "Melee",
+		Shape = { Kind = "Line", Radius = 1, TargetSide = "Ally" },
+		Cooldown = 5,
+		Stamina = 20,
+		ClassId = "Puppeteer",
+	},
+	-- 퍼펫티어 풀기: [퍼펫티어]가 있는 동안 호흡 옆에 선다. 묶인 마리오네트를 모두 푼다(스택은 유지).
+	{
+		Id = "Unbind",
+		Name = "풀기",
+		Description = "- 실에 묶인 [마리오네트]를 모두 푼다(스택은 유지)\n"
+			.. "- 최대 체력만 돌아오고 현재 체력은 늘지 않는다",
+		Damage = 0,
+		Range = "Melee",
+		Shape = { Kind = "Line", Radius = 1, TargetSide = "Ally" },
+		Cooldown = 0,
+		Stamina = 0,
+		ClassId = "Puppeteer",
+	},
 	-- 조율자. [칠성] 7에서 열린다(2026-10-25 사용자: 자동 발동이 아니라 버튼).
 	{
 		Id = "Septentriones",
@@ -1522,6 +1598,8 @@ local ATTR_BY_ID: { [string]: string } = {
 	Megrez = "Fire", Merak = "Fire", Alioth = "Fire", Septentriones = "Fire",
 	-- 플로리스트
 	Daphne = "Nature", Iris = "Nature", Lythrum = "Nature", Floresco = "Nature",
+	-- 퍼펫티어(퍼펫·추가타는 원래 스킬의 꼬리표를 물려받는다)
+	ThreadInstinct = "Physical", Constrict = "Curse", RevelDance = "Curse", Mimic = "Curse", Unbind = "Physical",
 	-- 청의 검사
 	ScabbardStrike = "Physical", TrueIaido = "Physical", IaidoPeak = "Physical", FocusCut = "Physical", Provoke = "Physical",
 	SpaceCut = "Arcane",

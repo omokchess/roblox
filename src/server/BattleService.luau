@@ -512,6 +512,8 @@ local function spectatePacket(player: Player, session: Session, snapshot: any): 
 			Health = u.Health, MaxHealth = u.MaxHealth, Stunned = u.Stunned,
 			-- 파티: 아군 유닛마다 직업(관전 화면이 유닛마다 인형을 세운다)
 			ClassId = u.ClassId,
+			-- 소환 유닛(퍼펫, 2026-11-29): 관전 화면도 같은 반투명 인형으로 그린다
+			Summon = u.Summon, Owner = u.Owner,
 			-- 보스 부위(디버그): 관전하는 쪽도 같은 몸을 그린다
 			Part = u.Part, Cells = u.Cells,
 		}
@@ -1121,7 +1123,7 @@ function BattleService:_runPartyTurn(player: Player)
 	end)
 end
 
--- 파티 세션의 GridAction. Place{Id,X,Y} · Choose{Id,SkillId|nil} · Homing{Id,On} · BeginTurn. 해소 중(Turning)에는 아무것도 못 바꾼다
+-- 파티 세션의 GridAction. Place{Id,X,Y} · Choose{Id,SkillId|nil} · Homing{Id,On} · PickActor{Id=퍼펫티어,TargetId} · BeginTurn. 해소 중(Turning)에는 아무것도 못 바꾼다
 function BattleService:_handlePartyAction(player: Player, session: Session, battle: GridBattle.State, kind: string, request: any)
 	if kind == "BeginTurn" then
 		self:_runPartyTurn(player)
@@ -1137,6 +1139,9 @@ function BattleService:_handlePartyAction(player: Player, session: Session, batt
 		ok, why = GridBattle.PlaceUnit(battle, id, math.floor(tonumber(request.X) or 0), math.floor(tonumber(request.Y) or 0))
 	elseif kind == "Choose" then
 		ok, why = GridBattle.SetUnitSkill(battle, id, if type(request.SkillId) == "string" then request.SkillId else nil)
+	elseif kind == "PickActor" then
+		-- 퍼펫티어 패시브 `배우 선택`(2026-11-29): 자신 혹은 아군 한 명을 지목해 [마리오네트]로 묶는다(준비 단계)
+		ok, why = GridBattle.PickActor(battle, id, if type(request.TargetId) == "string" then request.TargetId else "")
 	elseif kind == "Homing" then
 		ok, why = GridBattle.SetHoming(battle, id, request.On == true, if type(request.TargetId) == "string" then request.TargetId else nil)
 	else

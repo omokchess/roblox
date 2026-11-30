@@ -82,6 +82,7 @@ export type ModifierKind =
 	| "StaminaGain" -- 스테미나 획득량(매 턴 회복·명상)
 	| "HealDealt" -- 주는 회복량
 	| "ParryForgive" -- 패링 QTE 에서 실수를 이만큼 더 성공으로 봐준다(결투사 간파·집중·연계). 합산
+	| "Faith" -- 신앙심(평면 수치). 퍼펫티어 「성사」가 방어력 증가를 이것으로 바꾼다. 효과 신앙심 = 유닛 신앙심 + 이 합
 	| "BoostNull" -- 0 보다 크면 이 유닛의 [가하는 피해량] 증가(양수 항)가 0 으로 친다(강제 결투 응수)
 
 export type Modifier = {
@@ -106,6 +107,8 @@ export type State = {
 	-- 지속 피해(출혈·독·화상·기름)가 걸리지 않는다(칼리스토 2페이즈~). [융해]는 GridBattle 이 잠깐 풀고 터뜨린다
 	DotImmune: boolean?,
 	Stacks: { [string]: number },
+	-- 퍼펫티어 「성사」: 켜져 있으면 새로 거는 [받는 피해량] 감소(방어력 증가, 속성 없음·가드 제외)가 같은 수의 신앙심(Faith 보정)으로 바뀐다
+	DefenseToFaith: boolean?,
 	-- 다시 걸리지 않는 남은 턴(파상풍 터진 뒤 2턴, 경련 사라진 뒤 3턴). EndTurn 이 줄인다
 	Immune: { [string]: number }?,
 	Modifiers: { Modifier },
@@ -183,6 +186,10 @@ end
 ]]
 -- attr: "[속성] 가하는/받는 피해량"이면 속성 Id(BattleStatus.ATTRS). 그 속성 타격에만 센다
 function BattleStatus.AddModifier(state: State, kind: ModifierKind, value: number, turns: number, source: string, attr: string?): ()
+	if state.DefenseToFaith and kind == "DamageTaken" and value < 0 and attr == nil and source ~= "가드" then
+		-- 방어력 +1%p → 신앙심 +1 (사양 4-7 #14)
+		kind, value = "Faith", math.floor(-value * 100 + 0.5)
+	end
 	table.insert(state.Modifiers, { Kind = kind, Value = value, Turns = turns, Source = source, Attr = attr })
 end
 

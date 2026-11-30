@@ -96,6 +96,8 @@ export type Context = {
 	PartyAllies: () -> { any },
 	-- 속성 연계 표식을 건다(BattleStatus.MARKS). 이미 걸려 있었는지. 훅 `MarkApplied` 를 쏜다
 	Mark: (unit: any, id: string) -> boolean,
+	-- 퍼펫티어 전용 도구 묶음(GridBattle.PuppeteerTools). 퍼펫티어가 아니면 nil
+	Puppeteer: any?,
 }
 
 export type Effect = {
@@ -1969,6 +1971,135 @@ local floristEffects: { [string]: Effect } = {
 	},
 }
 
+--=== 퍼펫티어 (2026-11-29 `직업사양_플로리스트_퍼펫티어.md` 2절) ===--
+--[[
+	[실]당 피해 증가는 스킬 피해 증가 칸(TargetBonus). 필드의 [마리오네트]는 판 위 모든 아군의 스택 합(ctx.Puppeteer.Field).
+	끌어오기·추가타는 GridBattle 이 맞는 쪽 보정(받는 피해량)을 한 번 더 입히므로, 먼저 그만큼 나눠 원래 몫으로 만든다(rawOf).
+	실과 본능·옥죄임·환락의 춤의 [출혈]은 BattleStatus.AddBleed → 앞뒤 비교(watch)가 `Status` 훅을 쏜다(실밥 꿰매기).
+]]
+local function threadOf(ctx: Context): number
+	return BattleStatus.Stack(ctx.Status, R.THREAD)
+end
+
+local function rawOf(ctx: Context, target: any, dealt: number): number
+	local def = math.max(0.05, 1 + BattleStatus.TakenRatio(ctx.StatusOf(target), "Physical", nil, nil, nil, "Curse"))
+	return dealt / def
+end
+
+local puppeteerEffects: { [string]: Effect } = {
+	ThreadInstinct = {
+		TargetBonus = function(ctx, _target)
+			return 0.25 * threadOf(ctx)
+		end,
+		After = function(ctx)
+			for _, target in aliveTargets(ctx) do
+				BattleStatus.AddBleed(ctx.StatusOf(target), 2)
+			end
+			ctx.Log(string.format("실과 본능 — 출혈 2 (%d기)", #aliveTargets(ctx)))
+		end,
+	},
+	-- 옥죄임: 범위 내 가장 가까운 적을 앞열로 끌어와 2×4 + 8(마지막 타 = 필드 마리오네트당 +10%)로 옥죈다. 끌어온 몫은 첫 두 타(7×2)의 평균 피해를 기준으로 비례해 넣는다
+	Constrict = {
+		TargetBonus = function(ctx, _target)
+			return 0.3 * threadOf(ctx)
+		end,
+		After = function(ctx)
+			local tools = ctx.Puppeteer
+			if not tools then
+				return
+			end
+			local target = tools.Nearest(aliveTargets(ctx))
+			if not target then
+				return
+			end
+			local moved = tools.PullFront(target)
+			local first = if ctx.Dealt then ctx.Dealt[target.Id] or 0 else 0
+			if first <= 0 then
+				return
+			end
+			local unit = rawOf(ctx, target, first) / 14 -- 첫 두 타 = 기본 7 × 2
+			local last = 1 + 0.1 * tools.Field()
+			local steps = { 2, 2, 2, 2, 8 * last }
+			local sum = 0
+			for _, base in steps do
+				if not target.Alive then
+					break
+				end
+				sum += ctx.Damage(target, unit * base, "Physical", true, nil, "Curse")
+			end
+			ctx.Log(string.format("옥죄임 — %s 을(를) 앞으로 %d칸 끌어와 옥죄었다(+%d)", target.Name, moved, sum))
+		end,
+	},
+	-- 환락의 춤: 최종 피해 = 필드 마리오네트당 +12.5%. 그 증가분의 절반(카드가 늘림)만큼 자신·퍼펫 회복, 퍼펫이 추가로 두 번 공격
+	RevelDance = {
+		Before = function(ctx)
+			local tools = ctx.Puppeteer
+			return 1 + 0.125 * (if tools then tools.Field() else 0)
+		end,
+		TargetBonus = function(ctx, _target)
+			return 0.5 * threadOf(ctx)
+		end,
+		After = function(ctx)
+			local tools = ctx.Puppeteer
+			for _, target in aliveTargets(ctx) do
+				BattleStatus.AddBleed(ctx.StatusOf(target), 5)
+			end
+			if not tools then
+				return
+			end
+			local inc = 0.125 * tools.Field()
+			local total = ctx.TotalDealt or 0
+			if inc > 0 and total > 0 then
+				local amount = total * inc / (1 + inc) * ctx.Query("RevelHeal", 0.5)
+				local scaled = math.floor(amount * math.max(0, 1 + BattleStatus.Total(ctx.Status, "HealDealt")))
+				local healed = ctx.Heal(ctx.Ally, scaled)
+				for _, puppet in tools.Puppets() do
+					healed += ctx.Heal(puppet, scaled)
+				end
+				ctx.Log(string.format("환락의 춤 — 피해 증가분의 절반으로 회복 %d", healed))
+			end
+			-- 퍼펫이 추가로 두 번 더 공격한다(한 타 평균 피해 × 퍼펫의 가하는 피해 보정)
+			local target = if ctx.Main and ctx.Main.Alive then ctx.Main else aliveTargets(ctx)[1]
+			local hits = math.max(1, ctx.HitCount or 1)
+			if target and total > 0 then
+				for _, puppet in tools.Puppets() do
+					local mult = math.max(0, 1 + BattleStatus.Total(puppet.Status, "DamageDealt"))
+					for _ = 1, 2 do
+						if target.Alive then
+							ctx.Damage(target, rawOf(ctx, target, total / hits) * mult, "Physical", true, nil, "Curse")
+						end
+					end
+				end
+			end
+			ctx.Log("환락의 춤 — 출혈 5" .. (if #tools.Puppets() > 0 then ", 퍼펫 추가 공격 2" else ""))
+		end,
+	},
+	-- 모조: 퍼펫을 세우고 [실] 1(상한 2, 「세 번째 줄」 3)
+	Mimic = {
+		After = function(ctx)
+			local tools = ctx.Puppeteer
+			if not tools then
+				return
+			end
+			local made, why = tools.Imitate()
+			if made > 0 then
+				BattleStatus.AddStack(ctx.Status, R.THREAD, 1, math.floor(ctx.Query("ThreadCap", 2)))
+			else
+				ctx.Log("모조 실패 — " .. (why or "?"))
+			end
+		end,
+	},
+	-- 풀기: 묶인 마리오네트를 모두 푼다(스택은 유지)
+	Unbind = {
+		After = function(ctx)
+			local tools = ctx.Puppeteer
+			if tools then
+				tools.Release()
+			end
+		end,
+	},
+}
+
 --=== 공용 (모든 직업) ===--
 
 --[[
@@ -2018,6 +2149,7 @@ register(berserkerEffects)
 register(attunerEffects)
 register(azureBladeEffects)
 register(floristEffects)
+register(puppeteerEffects)
 register(commonEffects)
 
 function BattleSkillEffects.Get(skillId: string): Effect?
