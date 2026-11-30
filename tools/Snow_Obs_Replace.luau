@@ -396,8 +396,13 @@ local ok, err = pcall(function()
 		end
 	end
 	for _, n in ipairs(KIT_NAMES) do
-		assert(groups[n], "FBX 에 " .. n .. " 메시가 없다")
-		say("새 틀 %s: 메시 %d", n, #groups[n])
+		if groups[n] then
+			say("새 틀 %s: 메시 %d", n, #groups[n])
+		else
+			-- 2026-11-30: 돔·망원경처럼 이번 FBX 에 안 든(안 바뀐) 틀은 SnowKit 의 지금 틀을 그대로 쓴다
+			assert(kit:FindFirstChild(n), "FBX 에도 SnowKit 에도 " .. n .. " 이 없다")
+			say("틀 %s: FBX 에 없음 → SnowKit 의 지금 틀 유지", n)
+		end
 	end
 	local keys = {}
 	for k, n in pairs(nameCount) do
@@ -524,13 +529,16 @@ local ok, err = pcall(function()
 	end
 	assert(not bk:FindFirstChild(KIND .. "_Old"), "백업에 " .. KIND .. "_Old 가 이미 있다 — 먼저 치울 것")
 	for _, n in ipairs(KIT_NAMES) do
-		assert(not bk:FindFirstChild("Kit_" .. n .. "_Old"), "백업에 Kit_" .. n .. "_Old 가 이미 있다 — 먼저 치울 것")
+		assert(not (groups[n] and bk:FindFirstChild("Kit_" .. n .. "_Old")), "백업에 Kit_" .. n .. "_Old 가 이미 있다 — 먼저 치울 것")
 	end
 	local oldParent = old.Parent
 	local oldName = old.Name
 	-- 1) 새 틀들
 	local o = marker.Position
 	for _, n in ipairs(KIT_NAMES) do
+		if not groups[n] then
+			continue -- FBX 에 없는 틀은 지금 것 유지
+		end
 		local nk = Instance.new("Model")
 		nk.Name = n
 		for _, e in ipairs(groups[n]) do

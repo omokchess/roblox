@@ -224,7 +224,8 @@ local okRun, errRun = pcall(function()
 		if b >= GROUND - 0.05 then
 			nSkip += 1
 		else
-			local k = math.floor(b * 100 + 0.5) / 100
+			-- 바닥을 1 스터드 단위로 올려 묶는다(방 천장 위 빈틈 ≤1 은 안 보이고, 상자 수가 크게 준다)
+			local k = math.min(math.ceil(b), math.floor((GROUND - 0.2) * 100) / 100)
 			groups[k] = groups[k] or {}
 			table.insert(groups[k], { c[1], c[2] })
 			minB, maxB = math.min(minB, k), math.max(maxB, k)
