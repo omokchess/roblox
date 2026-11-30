@@ -848,31 +848,31 @@
    "prefix": "Sn3Mast",
    "variant": "A",
    "base": {
-    "x0": -18.8,
-    "x1": 18.8,
-    "z0": -20.9,
-    "z1": 18.8
+    "x0": -25.3,
+    "x1": 25.3,
+    "z0": -27.4,
+    "z1": 25.3
    },
    "all": {
-    "x0": -20.7,
-    "x1": 18.8,
-    "z0": -20.9,
-    "z1": 34.05
+    "x0": -25.3,
+    "x1": 25.3,
+    "z0": -27.4,
+    "z1": 42.45
    },
    "size_base": [
-    37.6,
-    39.7
+    50.6,
+    52.7
    ],
    "size_all": [
-    39.5,
-    54.95
+    50.6,
+    69.85
    ],
-   "height": 86.9,
+   "height": 130.35,
    "doors": [
     {
      "x": -0.0,
-     "z": -10.3,
-     "width": 8.0,
+     "z": -14.0,
+     "width": 10.0,
      "height": 9.0,
      "facing": "-Z"
     }
@@ -901,29 +901,29 @@
     "Wood"
    ],
    "tris": {
-    "Stone": 180,
-    "StoneTrim": 1068,
-    "Iron": 9464,
-    "IronLight": 756,
-    "Brass": 3014,
+    "Stone": 216,
+    "StoneTrim": 1920,
+    "Iron": 9612,
+    "IronLight": 864,
+    "Brass": 3504,
     "Copper": 108,
-    "Timber": 4716,
+    "Timber": 8040,
     "RoofMetal": 60,
     "SnowCap": 72,
-    "Glow": 108,
+    "Glow": 164,
     "Core": 36,
     "Canvas": 348,
-    "Wood": 272,
-    "Glass": 108,
+    "Wood": 284,
+    "Glass": 120,
     "Leather": 56,
     "SignRed": 12,
     "Dial": 192,
     "WinGlass": 72,
-    "Rail": 4872,
-    "DarkLog": 672,
+    "Rail": 9768,
+    "DarkLog": 732,
     "CanvasDark": 324
    },
-   "tris_total": 26510
+   "tris_total": 36504
   },
   "Sn3_MastLift": {
    "prefix": "Sn3MastLift",
@@ -959,10 +959,10 @@
    "tris": {
     "Iron": 168,
     "IronLight": 36,
-    "Brass": 340,
+    "Brass": 388,
     "Glow": 12
    },
-   "tris_total": 556
+   "tris_total": 604
   },
   "Sn3_Potion": {
    "prefix": "Sn3Potion",
