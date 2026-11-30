@@ -198,4 +198,4 @@ if __name__ == "__main__":
         I.emit_luau(os.path.join(HERE, "..", "tools", "Snow_Inside_data.luau"))
     else:       # 2026-11-29: 지은 건물 칸만 따로(tools/Snow_Inside_<이름>_data.luau — 총괄이 Snow_Inside_data 의 그 칸과 바꿔 낀다)
         for n in [j[0] for j in JOBS if j[0] in I.COLL]:
-            I.emit_luau(os.path.join(HERE, "..", "tools", "Snow_Inside_%s_data.luau" % {"Figuren_HQ": "Figuren"}.get(n, n)), names=[n])
+            I.emit_luau(os.path.join(HERE, "..", "tools", "Snow_Inside_%s_data.luau" % {"Figuren_HQ": "Figuren", "Casino_Gate": "Casino"}.get(n, n)), names=[n])
