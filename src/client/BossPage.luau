@@ -1,21 +1,18 @@
 --!strict
 --[[
-	BossPage — 보스 설명 낱장(2026-12-04 사용자 "그냥 그 보스 설명 그걸 수정해줘 … 너무 난해해").
+	BossPage — 보스 설명 낱장(2026-12-04 사용자 "그 보스 설명 그걸 수정해줘 … 너무 난해해" → 같은 날 "공략 탭은 그냥 없애줘").
 
-	옛 창은 부위 탭 × 액티브/패시브/기믹 탭 × 꼬리표라 무엇부터 읽을지 몰랐다. 이제 첫 장은 세 가지뿐이다:
-	이번 턴에 오는 것 · 이기는 법 서너 줄. 나머지(기술·특성·이야기)는 아래 낱말을 눌러 넘기고, 줄을 누르면 자세한 글이 펼쳐진다.
-	그림체: 검은 목판을 파낸 흰 선, 붉은색은 이번 턴에만. 상자·꼬리표·색 막대를 쓰지 않는다. 그림은 UiSkin 번호표.
+	위에 삽화와 이름, 아래에 기술 목록(이름 · 맞는 범위 · 피해). 이번 턴에 쓰는 기술만 붉다. 줄을 누르면 설명이 펼쳐진다.
+	특성·이야기는 아래 낱말로 넘긴다. 조언하는 글을 넣지 않는다. 상자·꼬리표·색 막대를 쓰지 않는다. 그림은 UiSkin 번호표.
 ]]
 
 local UiSkin = require(script.Parent.UiSkin)
 
-export type Item = { Name: string, Text: string, More: string?, Now: boolean?, Head: string? }
+export type Item = { Name: string, Text: string, Number: string?, More: string?, Now: boolean?, Head: string? }
 export type View = {
 	Art: string, -- UiSkin 그림 이름 뒤(BossPlate_<Art> · BossTitle_<Art>)
 	Name: string,
 	Sub: string,
-	Now: { Item }, -- 이번 턴에 쓰는 기술
-	Guide: { { string } }, -- { 굵은 말, 이어지는 말 }
 	Tabs: { { Name: string, Items: { Item } } },
 }
 
@@ -24,7 +21,7 @@ local INK = Color3.fromRGB(21, 17, 15)
 local BONE = Color3.fromRGB(235, 226, 205)
 local RED = Color3.fromRGB(216, 57, 44)
 local LEFT = 38
-local FIRST = "공략"
+local TOP = 268 -- 목록이 시작하는 높이
 
 local function make(class: string, props: { [string]: any }, parent: Instance): any
 	local instance = Instance.new(class) :: any
@@ -90,7 +87,7 @@ function BossPage.new(gui: Instance, markup: (string) -> string)
 		Root = root,
 		Scale = make("UIScale", {}, root) :: UIScale,
 		markup = markup,
-		tab = FIRST,
+		tab = "",
 		open = {} :: { [string]: boolean },
 		view = nil :: View?,
 		content = nil :: Frame?,
@@ -111,7 +108,7 @@ end
 
 function BossPage.Hide(self: BossPage)
 	self.Root.Visible = false
-	self.tab = FIRST
+	self.tab = ""
 	self.open = {}
 end
 
@@ -148,10 +145,10 @@ function BossPage._word(self: BossPage, parent: Instance, label: string, on: boo
 	listen(button, "Activated", press)
 end
 
-function BossPage._scroll(self: BossPage, parent: Instance, top: number, gap: number): ScrollingFrame
+function BossPage._scroll(self: BossPage, parent: Instance): ScrollingFrame
 	local frame = make("ScrollingFrame", {
-		Position = UDim2.fromOffset(LEFT, top),
-		Size = UDim2.new(1, -LEFT - 22, 0, H - 66 - top),
+		Position = UDim2.fromOffset(LEFT, TOP),
+		Size = UDim2.new(1, -LEFT - 22, 0, H - 66 - TOP),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		CanvasSize = UDim2.new(),
@@ -160,57 +157,56 @@ function BossPage._scroll(self: BossPage, parent: Instance, top: number, gap: nu
 		ScrollBarImageColor3 = BONE,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 	}, parent)
-	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, gap) }, frame)
+	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 12) }, frame)
 	make("UIPadding", { PaddingRight = UDim.new(0, 16) }, frame)
 	return frame
 end
 
--- 첫 장: 삽화 · 이름 · 이번 턴 · 이기는 법
-function BossPage._first(self: BossPage, page: Frame, view: View)
+-- 위쪽: 삽화 · 이름
+function BossPage._hero(self: BossPage, page: Frame, view: View)
 	local window = make("Frame", { Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8), BackgroundTransparency = 1, ClipsDescendants = true }, page)
-	local plate = make("ImageLabel", { Position = if view.Art == "Callisto" then UDim2.fromOffset(186, -154) else UDim2.fromOffset(134, -104), Size = UDim2.fromOffset(430, 430), BackgroundTransparency = 1 }, window)
+	local plate = make("ImageLabel", {
+		Position = if view.Art == "Callisto" then UDim2.fromOffset(196, -190) else UDim2.fromOffset(150, -122),
+		Size = UDim2.fromOffset(420, 420),
+		BackgroundTransparency = 1,
+	}, window)
 	UiSkin.Set(plate, "BossPlate_" .. view.Art)
-	text(page, view.Sub, 17, RED, true, { Position = UDim2.fromOffset(LEFT + 2, 182), Size = UDim2.fromOffset(300, 20) })
-	local title = make("ImageLabel", { Position = UDim2.fromOffset(LEFT - 4, 208), Size = UDim2.fromOffset(300, 70), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit }, page)
-	if UiSkin.Set(title, "BossTitle_" .. view.Art) then
-		title.Size = UDim2.fromOffset(if view.Art == "Callisto" then 264 else 196, 70)
-	else
+	text(page, view.Sub, 17, RED, true, { Position = UDim2.fromOffset(LEFT + 2, 146), Size = UDim2.fromOffset(300, 20) })
+	local title = make("ImageLabel", { Position = UDim2.fromOffset(LEFT - 4, 172), Size = UDim2.fromOffset(if view.Art == "Callisto" then 264 else 196, 70), BackgroundTransparency = 1 }, page)
+	if not UiSkin.Set(title, "BossTitle_" .. view.Art) then
 		title:Destroy()
-		text(page, view.Name, 56, BONE, true, { Position = UDim2.fromOffset(LEFT - 2, 208), Size = UDim2.fromOffset(420, 60) })
-	end
-	local body = self:_scroll(page, 304, 6)
-	local order = 0
-	for _, now in view.Now do
-		order += 2
-		text(body, "이번 턴, " .. now.Name, 20, RED, true, { LayoutOrder = order })
-		text(body, self.markup(now.Text), 16, BONE, false, { LayoutOrder = order + 1 })
-	end
-	make("Frame", { Size = UDim2.new(1, 0, 0, 8), BackgroundTransparency = 1, LayoutOrder = 90 }, body)
-	for i, tip in view.Guide do
-		local row = make("Frame", { Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 100 + i }, body)
-		text(row, tostring(i), 34, BONE, false, { Font = Enum.Font.GrenzeGotisch, Position = UDim2.fromOffset(0, -8), Size = UDim2.fromOffset(28, 34) })
-		text(row, string.format("<b>%s</b> %s", tip[1], self.markup(tip[2])), 16, BONE, false, { Position = UDim2.fromOffset(32, 0), Size = UDim2.new(1, -32, 0, 0) })
+		text(page, view.Name, 56, BONE, true, { Position = UDim2.fromOffset(LEFT - 2, 172), Size = UDim2.fromOffset(420, 60) })
 	end
 end
 
--- 나머지 장: 이름 + 한 줄. 누르면 자세한 글이 펼쳐진다
-function BossPage._list(self: BossPage, page: Frame, view: View, items: { Item })
-	text(page, view.Name, 26, BONE, true, { Position = UDim2.fromOffset(LEFT, 30), Size = UDim2.fromOffset(400, 32) })
-	local body = self:_scroll(page, 82, 14)
+-- 아래쪽: 이름 + 한 줄 + 오른쪽 피해. 누르면 설명이 펼쳐진다
+function BossPage._list(self: BossPage, page: Frame, items: { Item })
+	local body = self:_scroll(page)
 	local head: string? = nil
 	for i, item in items do
 		if item.Head and item.Head ~= head then
-			text(body, item.Head, 14, RED, true, { LayoutOrder = i * 2 - 1 })
+			text(body, item.Head, 14, BONE, true, { LayoutOrder = i * 2 - 1, TextTransparency = 0.45 })
 		end
 		head = item.Head
 		local key = self.tab .. item.Name
 		local open = self.open[key] == true and item.More ~= nil
 		local button = make("TextButton", { Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Text = "", LayoutOrder = i * 2 }, body)
-		make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }, button)
-		text(button, item.Name, 18, if item.Now then RED else BONE, true, { LayoutOrder = 1 })
-		text(button, self.markup(item.Text), 15, BONE, false, { LayoutOrder = 2, TextTransparency = 0.15 })
+		make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 1) }, button)
+		local top = make("Frame", { Size = UDim2.new(1, 0, 0, 24), BackgroundTransparency = 1, LayoutOrder = 1 }, button)
+		local color = if item.Now then RED else BONE
+		text(top, item.Name, 19, color, true, { Size = UDim2.new(1, -60, 0, 24) })
+		if item.Number then
+			text(top, item.Number, 30, color, false, {
+				Font = Enum.Font.GrenzeGotisch,
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, 0, 0, -4),
+				Size = UDim2.fromOffset(60, 32),
+				TextXAlignment = Enum.TextXAlignment.Right,
+			})
+		end
+		text(button, self.markup(item.Text), 15, BONE, false, { LayoutOrder = 2, TextTransparency = 0.2 })
 		if open then
-			text(button, self.markup(item.More :: string), 14, BONE, false, { LayoutOrder = 3, TextTransparency = 0.3 })
+			text(button, self.markup(item.More :: string), 14, BONE, false, { LayoutOrder = 3, TextTransparency = 0.35 })
 		end
 		listen(button, "Activated", function()
 			if item.More then
@@ -235,25 +231,23 @@ function BossPage._draw(self: BossPage)
 	end
 	local page = make("Frame", { Name = self.tab, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, self.Root) :: Frame
 	self.content = page
-	local shown = false
-	for _, tab in view.Tabs do
-		if tab.Name == self.tab then
-			self:_list(page, view, tab.Items)
-			shown = true
-		end
-	end
-	if not shown then
-		self.tab = FIRST
-		self:_first(page, view)
-	end
-	local foot = make("Frame", { Position = UDim2.new(0, LEFT, 1, -52), Size = UDim2.new(1, -LEFT * 2, 0, 30), BackgroundTransparency = 1 }, page)
-	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 26) }, foot)
-	local names = { FIRST }
+	self:_hero(page, view)
+	local names: { string } = {}
+	local items: { Item }? = nil
 	for _, tab in view.Tabs do
 		if #tab.Items > 0 then
 			table.insert(names, tab.Name)
+			items = if tab.Name == self.tab then tab.Items else items
 		end
 	end
+	if not items then -- 처음 열었거나 그 장이 없어졌다 → 첫 장
+		self.tab = view.Tabs[1].Name
+		page.Name = self.tab
+		items = view.Tabs[1].Items
+	end
+	self:_list(page, items :: { Item })
+	local foot = make("Frame", { Position = UDim2.new(0, LEFT, 1, -52), Size = UDim2.new(1, -LEFT * 2, 0, 30), BackgroundTransparency = 1 }, page)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 26) }, foot)
 	for i, name in names do
 		self:_word(foot, name, name == self.tab, i, function()
 			if self.tab ~= name then

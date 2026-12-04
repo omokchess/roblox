@@ -12,12 +12,12 @@
 local UiSkin = {}
 
 UiSkin.Images = {
-	BossPage = "", -- 보스 낱장 바탕 560×640
-	BossPlate_Callisto = "", -- 보스 삽화 420×420
-	BossPlate_Debug = "",
-	BossTitle_Callisto = "", -- 보스 이름 264×70
-	BossTitle_Debug = "", -- 196×70
-	Brush = "", -- 고른 낱말 밑 붓줄(흰색 — 게임에서 물들인다)
+	BossPage = "rbxassetid://117235529842060", -- 보스 낱장 바탕 560×640
+	BossPlate_Callisto = "rbxassetid://135005090570650", -- 보스 삽화 420×420
+	BossPlate_Debug = "rbxassetid://134004383786006",
+	BossTitle_Callisto = "rbxassetid://130169044933458", -- 보스 이름 264×70
+	BossTitle_Debug = "rbxassetid://81652248326429", -- 196×70
+	Brush = "rbxassetid://101779869946492", -- 고른 낱말 밑 붓줄(흰색 — 게임에서 물들인다)
 } :: { [string]: string }
 
 UiSkin.Slice = {} :: { [string]: Rect }

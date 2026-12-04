@@ -562,7 +562,7 @@ do
 			table.insert(views, page.view)
 		end
 		for i, view in views do
-			assert(#view.Guide >= 3 and #view.Now >= 1 and #view.Tabs[1].Items >= 3 and #view.Tabs[2].Items >= 1, "보스 낱장 내용 " .. i)
+			assert(#view.Tabs[1].Items >= 3 and #view.Tabs[2].Items >= 1, "보스 낱장 내용 " .. i)
 			for _, item in view.Tabs[1].Items do
 				assert(item.Name ~= "" and item.Text ~= "", "보스 기술 글 빔")
 			end

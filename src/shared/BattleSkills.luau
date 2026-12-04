@@ -184,7 +184,7 @@ local bossSkills: { Skill } = {
 		Id = "BreakpointBeam",
 		Name = "중단점 광선",
 		Description = "- 아군이 선 줄 하나를 통째로 꿰뚫는다.",
-		Short = "예고된 줄이 통째로 맞는다. 그 줄을 비우면 된다.",
+		Short = "한 줄 전체",
 		Damage = 12,
 		Range = "Ranged",
 		Shape = { Kind = "Row" },
@@ -207,7 +207,7 @@ local bossSkills: { Skill } = {
 			.. "  - 2턴 뒤 스테미나 −20.\n"
 			.. "- 검은 칸에서 턴을 마치면 다음 턴 [테스터]\n"
 			.. "  - [가하는 피해량] +3500%.",
-		Short = "검은 칸에서 턴을 끝내면 받는 피해가 3배가 된다.",
+		Short = "검은 칸에서 턴을 끝내면 받는 피해 +200%",
 		-- 피해 0: 회피 QTE 공격이 아니라 선택이다(과부하 도박 — GridBattle 이 턴 끝에 처리)
 		Damage = 0,
 		Range = "Melee",
@@ -220,7 +220,7 @@ local bossSkills: { Skill } = {
 		Id = "ForcedPatch",
 		Name = "강제 적용",
 		Description = "- 아군이 선 열 전체를 친다.",
-		Short = "예고된 열이 통째로 맞는다. 그 열을 비우면 된다.",
+		Short = "한 열 전체",
 		Damage = 10,
 		Range = "Melee",
 		Shape = { Kind = "Column" },
@@ -232,7 +232,7 @@ local bossSkills: { Skill } = {
 		Name = "코어 덤프",
 		Description = "- 아군 칸 전부를 친다.\n"
 			.. "- 버프 칸은 맞지 않는다.",
-		Short = "모든 칸이 맞는다. 버프 칸에 서 있으면 맞지 않는다.",
+		Short = "버프 칸을 뺀 모든 칸",
 		Damage = 18,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
@@ -245,7 +245,7 @@ local bossSkills: { Skill } = {
 		Id = "NullPointer",
 		Name = "널 포인터",
 		Description = "- 아군이 선 줄과 다른 줄 하나, 두 줄이 통째로 맞는다.",
-		Short = "예고된 줄 두 개가 맞는다. 두 줄 밖으로 비킨다.",
+		Short = "두 줄 전체",
 		Damage = 14,
 		Range = "Ranged",
 		Shape = { Kind = "Row" },
@@ -258,7 +258,7 @@ local bossSkills: { Skill } = {
 		Name = "메모리 누수",
 		Description = "- 아군 칸 절반이 체크무늬로 맞는다.\n"
 			.. "  - 아군이 선 칸은 늘 포함된다.",
-		Short = "체크무늬 절반 칸이 맞는다. 예고되지 않은 칸으로 비킨다.",
+		Short = "체크무늬로 절반",
 		Damage = 10,
 		Range = "Ranged",
 		Shape = { Kind = "Square", Radius = 1 },
@@ -272,7 +272,7 @@ local bossSkills: { Skill } = {
 		Id = "StackTrace",
 		Name = "스택 추적",
 		Description = "- 아군이 선 열(앞뒤 칸 셋)을 꿰뚫는다.",
-		Short = "예고된 열이 통째로 맞는다. 그 열을 비우면 된다.",
+		Short = "한 열 전체",
 		GuardOnly = true,
 		Damage = 14,
 		Range = "Ranged",
@@ -285,7 +285,7 @@ local bossSkills: { Skill } = {
 		Id = "Watchpoint",
 		Name = "감시식",
 		Description = "- 보스 버프 [감시식]: 2턴 동안 보스 [가하는 피해량] +40%.",
-		Short = "보스의 피해가 2턴 동안 40% 늘어난다.",
+		Short = "2턴 동안 보스 피해 +40%",
 		Damage = 0,
 		Range = "Supporting",
 		Shape = { Kind = "Single" },
@@ -299,7 +299,7 @@ local bossSkills: { Skill } = {
 		Name = "중단점 폭풍",
 		Description = "- 아군 칸 전부에 중단점이 박힌다.\n"
 			.. "  - 무작위 안전 칸 2개만 맞지 않는다(예고에 보임).",
-		Short = "예고된 안전 칸 2개 말고는 모두 맞는다.",
+		Short = "안전 칸 둘을 뺀 모든 칸",
 		Damage = 20,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
@@ -314,7 +314,7 @@ local bossSkills: { Skill } = {
 		Id = "ForceQuit",
 		Name = "강제 종료",
 		Description = "- 아군이 선 칸과 둘레 3×3을 지운다.",
-		Short = "예고된 칸 둘레 3×3이 맞는다. 그 밖으로 비킨다.",
+		Short = "3×3",
 		GuardOnly = true,
 		Damage = 15,
 		Range = "Melee",
@@ -327,7 +327,7 @@ local bossSkills: { Skill } = {
 		Id = "Sudo",
 		Name = "루트 권한",
 		Description = "- 보스 버프 [루트 권한]: 2턴 동안 보스 공격을 막을 수 없다.",
-		Short = "2턴 동안 보스의 공격을 막을 수 없다. 피해야 한다.",
+		Short = "2턴 동안 막기 불가",
 		Damage = 0,
 		Range = "Supporting",
 		Shape = { Kind = "Single" },
@@ -340,7 +340,7 @@ local bossSkills: { Skill } = {
 		Id = "Format",
 		Name = "포맷",
 		Description = "- [충전] 1턴: 서브코어-삭제에 최대 체력 12% 피해를 주면 끊김.\n- 끊지 못하면 다음 [검수]는 6칸이 아니라 2칸만 남김.\n- 끊으면 서브코어-삭제 1턴 멈춤 · 보스 스테미나 −30.",
-		Short = "이번 턴에 서브코어-삭제를 때려 충전을 끊는다.",
+		Short = "충전 1턴",
 		Damage = 0,
 		Range = "Supporting",
 		Shape = { Kind = "Single" },
@@ -356,7 +356,7 @@ local bossSkills: { Skill } = {
 		Name = "핫픽스",
 		Description = "- 보스 스테미나 +40.\n"
 			.. "- 보스 부위에 걸린 지속 피해·디버프를 모두 지운다.",
-		Short = "보스가 스테미나를 얻고 걸린 디버프를 지운다.",
+		Short = "스테미나 +40, 디버프 해제",
 		Damage = 0,
 		Range = "Supporting",
 		Shape = { Kind = "Single" },
@@ -370,7 +370,7 @@ local bossSkills: { Skill } = {
 		Name = "버그 심기",
 		Description = "- 아군이 선 칸 + 무작위 칸 3개를 친다.\n"
 			.. "- 맞은 칸은 [버그 칸]이 된다.",
-		Short = "예고된 칸 4개가 맞는다. 그 칸을 비운다.",
+		Short = "네 칸",
 		GuardOnly = true,
 		Damage = 12,
 		Range = "Ranged",
@@ -383,7 +383,7 @@ local bossSkills: { Skill } = {
 		Id = "DependencyHell",
 		Name = "의존성 지옥",
 		Description = "- 보스 버프 [의존성 지옥]: 2턴 동안 보스 스킬 스테미나 비용 −50%.",
-		Short = "보스 스킬의 스테미나 비용이 2턴 동안 절반이 된다.",
+		Short = "2턴 동안 보스 스테미나 비용 −50%",
 		Damage = 0,
 		Range = "Supporting",
 		Shape = { Kind = "Single" },
@@ -397,7 +397,7 @@ local bossSkills: { Skill } = {
 		Id = "Overclock",
 		Name = "오버클럭",
 		Description = "- 보스 버프 [오버클럭]: 3턴 동안 보스 [가하는 피해량] +25% · 스테미나 회복 +20.",
-		Short = "보스의 피해가 3턴 동안 25% 늘어난다.",
+		Short = "3턴 동안 보스 피해 +25%",
 		Damage = 0,
 		Range = "Supporting",
 		Shape = { Kind = "Single" },
@@ -413,7 +413,7 @@ local bossSkills: { Skill } = {
 			.. "  - 코어가 잠겨 있어도 준 피해는 셈.\n"
 			.. "- 끊지 못하면 다음 턴 아군 칸 전부 큰 피해.\n"
 			.. "- 끊으면 코어 1턴 멈춤 · 보스 스테미나 −30.",
-		Short = "이번 턴에 코어를 때려 끊는다. 못 끊으면 모든 칸이 맞는다.",
+		Short = "충전 1턴",
 		Damage = 0,
 		Range = "Supporting",
 		Shape = { Kind = "Single" },
@@ -428,7 +428,7 @@ local bossSkills: { Skill } = {
 		Id = "KernelPanicBurst",
 		Name = "커널 패닉",
 		Description = "- 충전이 끝난 커널 패닉. 아군 칸 전부를 친다.",
-		Short = "모든 칸이 맞는다. 피할 곳이 없다.",
+		Short = "모든 칸",
 		Damage = 60,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
@@ -440,7 +440,7 @@ local bossSkills: { Skill } = {
 		Id = "InfiniteRecursion",
 		Name = "무한 재귀",
 		Description = "- 아군이 선 줄과 열을 동시에(십자) 친다.",
-		Short = "예고된 칸의 줄과 열이 함께 맞는다. 두 방향 모두 비킨다.",
+		Short = "한 줄과 한 열",
 		Damage = 16,
 		Range = "Ranged",
 		Shape = { Kind = "Cross", Radius = 6 },
@@ -455,7 +455,7 @@ local bossSkills: { Skill } = {
 		Description = "- 3턴째부터 쓴다.\n"
 			.. "- 아군 칸 전부에 지금 체력의 20% 피해.\n"
 			.. "- 맞으면 3턴 동안 어떤 회복도 받지 못한다.",
-		Short = "모든 칸이 맞고 3턴 동안 회복할 수 없다.",
+		Short = "모든 칸, 3턴 회복 불가",
 		Damage = 0,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
@@ -482,7 +482,7 @@ local bossSkills: { Skill } = {
 			.. "- 맞으면 [성위] 2 · [화상] 4.\n"
 			.. "- 대상에게 [뭇별]이 있으면 [성위] 대신 [화상] 2를 더(화상 6).\n"
 			.. "- 기믹 [맞받아치기]: 이번 턴 칼리스토에게 스킬을 적중시키면 피해 −60% · [성위] 없음.",
-		Short = "노린 사람의 줄이 맞는다. 칼리스토를 스킬로 맞히면 피해가 줄어든다.",
+		Short = "대상이 선 줄",
 		Damage = 15,
 		Range = "Melee",
 		Shape = { Kind = "Row" },
@@ -493,7 +493,7 @@ local bossSkills: { Skill } = {
 		Name = "파라티리시",
 		Description = "- 쫓는 대상 칸과 그 상하좌우(최대 5칸)에 닿는다. 대상이 옮겨도 따라가며, 모양 안 아군은 모두 맞는다.\n"
 			.. "- [고찰]과 [화상] 4 부여.",
-		Short = "노린 사람과 그 상하좌우가 [고찰]에 걸린다.",
+		Short = "대상과 상하좌우, [고찰]",
 		Damage = 0,
 		Range = "Ranged",
 		Shape = { Kind = "Cross", Radius = 1 },
@@ -508,7 +508,7 @@ local bossSkills: { Skill } = {
 			.. "- 피해 10.\n"
 			.. "- 맞으면 [성위] 1.\n"
 			.. "- 대상에게 [뭇별]이 있으면 [성위] 대신 [화상] 3.",
-		Short = "노린 사람 둘레 3×3이 맞는다. 별자리 칸에 서면 다른 사람이 맞는다.",
+		Short = "대상 둘레 3×3",
 		Damage = 5,
 		Range = "Melee",
 		Shape = { Kind = "Square", Radius = 1 },
@@ -521,7 +521,7 @@ local bossSkills: { Skill } = {
 		Description = "- 쫓는 대상 칸과 그 상하좌우(최대 5칸)에 닿는다. 대상이 옮겨도 따라가며, 모양 안 아군은 모두 맞는다.\n"
 			.. "- 대상에게 [고찰]이 있을 때만 쓴다. [고찰]로 붙잡혀 어디 있든 닿는다.\n"
 			.. "- [고찰]을 지우고 [심베라즈마](방어력 −20%, 3턴)를 부여.",
-		Short = "[고찰]에 걸린 사람과 그 상하좌우가 맞는다.",
+		Short = "대상과 상하좌우",
 		Damage = 0,
 		Range = "Melee",
 		Shape = { Kind = "Cross", Radius = 1 },
@@ -537,7 +537,7 @@ local bossSkills: { Skill } = {
 			.. "- 피해 24.\n"
 			.. "- 대상에게 [성위]가 있으면 피해 +30% · [화상] 5.\n"
 			.. "- 기믹 [발 묶기]: 이번 턴 이동하지 않으면 피해 −50%.",
-		Short = "노린 사람의 줄이 맞는다. 이동하지 않으면 피해가 절반이 된다.",
+		Short = "대상이 선 줄",
 		Damage = 12,
 		Range = "Melee",
 		Shape = { Kind = "Row" },
@@ -551,7 +551,7 @@ local bossSkills: { Skill } = {
 			.. "- 맞으면 [성위]를 바로 [뭇별]로 바꾼다.\n"
 			.. "- 이미 [뭇별]이 있으면 대신 80 피해.\n"
 			.. "- [작은 곰 자리]: [화상] 5 추가.",
-		Short = "예고된 3열이 맞는다. 그 밖의 열로 비킨다.",
+		Short = "세 열",
 		Damage = 0,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
@@ -566,7 +566,7 @@ local bossSkills: { Skill } = {
 			.. "- 노린 아군 칸 둘레 3×3(가장자리는 잘림)을 벤다.\n"
 			.. "- 대상에게 [뭇별]이 있으면 피해 +40%.\n"
 			.. "- [성위]를 지닌 채 맞으면 [칼춤 상처](방어력 −15%, 3턴).",
-		Short = "노린 칸 둘레 3×3이 맞는다. 그 밖으로 비킨다.",
+		Short = "3×3",
 		Damage = 30,
 		Range = "Melee",
 		Shape = { Kind = "All" },
@@ -578,7 +578,7 @@ local bossSkills: { Skill } = {
 		Id = "CallistoResonance",
 		Name = "공명적 성위",
 		Description = "- 쫓는 대상이 선 줄 6칸에 닿는다. 대상이 옮겨도 따라가며, 그 줄의 아군은 모두 맞는다.",
-		Short = "노린 사람의 줄이 맞는다. 별자리 칸에 서면 다른 사람이 맞는다.",
+		Short = "대상이 선 줄",
 		Damage = 15,
 		Range = "Ranged",
 		Shape = { Kind = "Row" },
@@ -592,7 +592,7 @@ local bossSkills: { Skill } = {
 		Description = "- 쫓는 대상 칸이 중심인 3×3(판 밖은 잘림)에 닿는다. 대상이 옮겨도 따라가며, 모양 안 아군은 모두 맞는다.\n"
 			.. "- 맞으면 [성위] 4.\n"
 			.. "- 기믹 [로프 기대기]: 맞는 순간 열 1 또는 6에 서 있으면 피해 −50%.",
-		Short = "노린 사람 둘레 3×3이 맞는다. 양 끝 열에 서면 피해가 절반이다.",
+		Short = "대상 둘레 3×3",
 		Damage = 20,
 		Range = "Ranged",
 		Shape = { Kind = "Square", Radius = 1 },
@@ -605,7 +605,7 @@ local bossSkills: { Skill } = {
 		Description = "- 쫓는 대상이 선 열 3칸에 닿는다. 대상이 옮겨도 따라가며, 그 열의 아군은 모두 맞는다.\n"
 			.. "- 피해 10.\n"
 			.. "- 맞으면 [성위] 1.",
-		Short = "노린 사람의 열이 맞는다. 별자리 칸에 서면 다른 사람이 맞는다.",
+		Short = "대상이 선 열",
 		Damage = 5,
 		Range = "Ranged",
 		Shape = { Kind = "Column" },
@@ -620,7 +620,7 @@ local bossSkills: { Skill } = {
 			.. "- 턴 A: 탑로프로 올라간다(피해 없음). 턴 B 끝: 다이브(80, 강화 90 · [성위] 4) → 맞으면 파워밤 +40.\n"
 			.. "- 빛 칸(6칸, 강화판 4칸) 안은 무피해. 양 끝 열(1·6)은 로프: 다이브 −75% · 파워밤 없음.\n"
 			.. "- 기믹 [핀 폴]: 턴 A·B 연속으로 칼리스토를 스킬로 적중하면 다이브 취소 · 칼리스토 최대 체력 3% 손실 · 다음 턴 스턴.",
-		Short = "빛 칸에 서면 낙하를 피한다. 연속으로 칼리스토를 스킬로 맞히면 취소된다.",
+		Short = "빛 칸을 뺀 모든 칸",
 		Damage = 0,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
@@ -628,9 +628,9 @@ local bossSkills: { Skill } = {
 	},
 	{
 		Id = "CallistoKenosDive",
-		Name = "케노스 — 다이브",
+		Name = "케노스 다이브",
 		Description = "- 케노스 아스테리스모스의 낙하. 80(강화 90) · 맞으면 [성위] 4.",
-		Short = "빛 칸 밖은 모두 맞는다. 빛 칸에 서야 한다.",
+		Short = "빛 칸을 뺀 모든 칸",
 		Damage = 40,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
@@ -639,9 +639,9 @@ local bossSkills: { Skill } = {
 	},
 	{
 		Id = "CallistoKenosBomb",
-		Name = "케노스 — 파워밤",
+		Name = "케노스 파워밤",
 		Description = "- 다이브에 맞은 대상에게만. +40.",
-		Short = "다이브에 맞은 사람만 추가로 맞는다.",
+		Short = "다이브에 맞은 대상",
 		Damage = 20,
 		Range = "Melee",
 		Shape = { Kind = "All" },
@@ -655,7 +655,7 @@ local bossSkills: { Skill } = {
 			.. "- 아군·적 가리지 않는 장판이 10턴 동안 깔린다.\n"
 			.. "- 장판 위 모두가 매 턴 최대 체력 5% 고정 피해.\n"
 			.. "- 칼리스토는 매 턴 최대 체력 10%를 고정으로 잃음([잊혀져가는 성위]).",
-		Short = "10턴 동안 판 위 모두가 매 턴 최대 체력 5%를 잃는다.",
+		Short = "모든 칸, 10턴",
 		Damage = 0,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
@@ -668,7 +668,7 @@ local bossSkills: { Skill } = {
 		Id = "CallistoBuried",
 		Name = "수많은 성위 아래 파묻혀",
 		Description = "- 쫓는 대상이 선 줄 6칸에 닿는다. 대상이 옮겨도 따라가며, 그 줄의 아군은 모두 맞는다.",
-		Short = "노린 사람의 줄이 맞는다. 별자리 칸에 서면 다른 사람이 맞는다.",
+		Short = "대상이 선 줄",
 		Damage = 10,
 		Range = "Melee",
 		Shape = { Kind = "Row" },
@@ -680,7 +680,7 @@ local bossSkills: { Skill } = {
 		Description = "- 판 전체(18칸)에 5턴 동안 남는 장판을 깖. 피할 칸이 없다.\n"
 			.. "  - 턴이 지날 때마다 피해 10 · [두베] 1 · [성위] 2.\n"
 			.. "- [칠성군]: 쓰면 [성위 - 칠성] 1(`북두칠성` 전까지 이 스킬로 1번).",
-		Short = "5턴 동안 판 전체에서 매 턴 피해를 받는다.",
+		Short = "모든 칸, 5턴",
 		Damage = 5,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
@@ -697,7 +697,7 @@ local bossSkills: { Skill } = {
 			.. "- 맞으면 [두베] 3.\n"
 			.. "- 기믹 [쌍둥이 겨누기]: 이번 턴 알코르(없으면 칼리스토)를 스킬로 적중시키면 피해 −60%.\n"
 			.. "- [칠성군]: 쓰면 [성위 - 칠성] 1(`북두칠성` 전까지 이 스킬로 1번).",
-		Short = "노린 사람과 상하좌우가 맞는다. 알코르를 스킬로 맞히면 피해가 줄어든다.",
+		Short = "대상과 상하좌우",
 		Damage = 20,
 		Range = "Melee",
 		Shape = { Kind = "Cross", Radius = 1 },
@@ -709,7 +709,7 @@ local bossSkills: { Skill } = {
 		Name = "성위는 떠돌이, 갈 곳 잃은 아이를 바로잡아",
 		Description = "- 필드에 `알코르`를 불러내고 대상에게 [미자르].\n"
 			.. "  - 그 턴에 `알코르`를 처치하지 못하면 다음 턴 [알카이드] 1.",
-		Short = "알코르가 나온다. 이번 턴 처치하지 못하면 [알카이드]가 쌓인다.",
+		Short = "알코르 소환",
 		Damage = 0,
 		Range = "Ranged",
 		Shape = { Kind = "Single" },
@@ -723,7 +723,7 @@ local bossSkills: { Skill } = {
 			.. "- 맞은 대상의 [성위]를 [뭇별]로 바꾼다.\n"
 			.. "- 이미 [뭇별]이 있으면 피해 +30%.\n"
 			.. "- [칠성군]: 쓰면 [성위 - 칠성] 1(`북두칠성` 전까지 이 스킬로 1번).",
-		Short = "노린 사람 하나가 맞는다. 별자리 칸에 서면 다른 사람이 맞는다.",
+		Short = "대상 하나",
 		Damage = 20,
 		Range = "Melee",
 		Shape = { Kind = "Single" },
@@ -737,7 +737,7 @@ local bossSkills: { Skill } = {
 			.. "- 맞으면 [알카이드] 3 · [두베] 1.\n"
 			.. "  - 대상에게 [뭇별]이 있으면 [두베] 4 · [알카이드] 3 추가.\n"
 			.. "- [칠성군]: 쓰면 [성위 - 칠성] 1(`북두칠성` 전까지 이 스킬로 1번).",
-		Short = "노린 사람 하나가 맞는다. 별자리 칸에 서면 다른 사람이 맞는다.",
+		Short = "대상 하나",
 		Damage = 30,
 		Range = "Melee",
 		Shape = { Kind = "Single" },
@@ -750,7 +750,7 @@ local bossSkills: { Skill } = {
 		Description = "- [성위 - 칠성] 7스택이면 다음 턴 이 스킬로 고정([메갈리 아르크토스]). 2·3페이즈 모두 나온다.\n"
 			.. "- 판 전체를 친다.\n"
 			.. "- 대상의 [알카이드] 1스택당 피해 +5%(최대 20%).",
-		Short = "판 전체가 맞는다. 피할 곳이 없다.",
+		Short = "모든 칸",
 		Damage = 50,
 		Range = "Melee",
 		Shape = { Kind = "All" },

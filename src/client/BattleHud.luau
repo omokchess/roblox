@@ -1613,35 +1613,19 @@ local function firstRow(body: string): string
 	return if rows[1] then rows[1].Text else ""
 end
 
--- 펼친 글 첫 줄: 피해 · 재사용 · 피하거나 막을 수 있나
-local function moveStats(skill: any): string?
-	local out = {}
-	if (skill.Damage or 0) > 0 then
-		table.insert(out, "피해 " .. skill.Damage)
-	end
-	if (skill.BossCooldown or 0) > 0 then
-		table.insert(out, string.format("재사용 %d턴", skill.BossCooldown))
-	end
-	if skill.Unavoidable then
-		table.insert(out, "피하거나 막을 수 없음")
-	elseif skill.GuardOnly then
-		table.insert(out, "피할 수 없음")
-	elseif skill.DodgeOnly then
-		table.insert(out, "막을 수 없음")
-	end
-	return if #out > 0 then table.concat(out, ", ") else nil
-end
-
--- 기술 한 줄: 이름 + 어디가 맞고 어떻게 하면 되나(Short). 펼치면 설명 전부
+-- 기술 한 줄: 이름 · 맞는 범위(Short) · 피해. 누르면 설명
 local function moveItem(move: any, planned: { [string]: boolean }, head: string?): any
 	local skill = if move.Id then BattleSkills.ById(move.Id) :: any else nil
 	local body = (if skill then skill.Description else move.Description) or ""
-	local more = rowsFrom(body, if skill and skill.Short then 1 else 2)
-	local stats = if skill then moveStats(skill) else nil
+	local line = if skill and skill.Short then skill.Short else firstRow(body)
+	if skill and (skill.Damage or 0) > 0 then
+		line ..= if skill.Unavoidable then ", 회피·막기 불가" elseif skill.GuardOnly then ", 회피 불가" elseif skill.DodgeOnly then ", 막기 불가" else ""
+	end
 	return {
 		Name = if skill then skill.Name else move.Name or "",
-		Text = if skill and skill.Short then skill.Short else firstRow(body),
-		More = if stats and more then stats .. "\n" .. more else stats or more,
+		Text = line,
+		Number = if skill and (skill.Damage or 0) > 0 then tostring(skill.Damage) else nil,
+		More = rowsFrom(body, if skill and skill.Short then 1 else 2),
 		Now = move.Id ~= nil and planned[move.Id] == true,
 		Head = head,
 	}
@@ -1651,13 +1635,10 @@ local function traitItem(entry: any): any
 	return { Name = entry.Name, Text = firstRow(entry.Description), More = rowsFrom(entry.Description, 2) }
 end
 
--- 이번 턴에 쓰는 기술(같은 기술은 한 번만)
-local function plannedOf(unit: any, planned: { [string]: boolean }, now: { any })
+-- 이번 턴에 쓰는 기술 표시
+local function markPlanned(unit: any, planned: { [string]: boolean })
 	for _, plan in (unit.Plans or (unit.Plan and { unit.Plan })) or {} do
-		if not planned[plan.SkillId] then
-			planned[plan.SkillId] = true
-			table.insert(now, moveItem({ Id = plan.SkillId }, planned))
-		end
+		planned[plan.SkillId] = true
 	end
 end
 
@@ -1689,10 +1670,10 @@ function BattleHud:ShowBossInfo(snapshot: any)
 		end
 	end
 	local planned: { [string]: boolean } = {}
-	local now, moves, traits = {}, {}, {}
+	local moves, traits = {}, {}
 	for _, part in def.Parts or {} do
 		if alive[part.Key] then
-			plannedOf(alive[part.Key], planned, now)
+			markPlanned(alive[part.Key], planned)
 		end
 	end
 	for _, part in def.Parts or {} do
@@ -1715,8 +1696,6 @@ function BattleHud:ShowBossInfo(snapshot: any)
 		Art = def.Id,
 		Name = def.Name,
 		Sub = string.format("%d페이즈", phase),
-		Now = now,
-		Guide = def.Guide or {},
 		Tabs = { { Name = "기술", Items = moves }, { Name = "특성", Items = traits } },
 	})
 end
@@ -1866,10 +1845,10 @@ function BattleHud:ShowCallistoInfo(snapshot: any)
 		return
 	end
 	local planned: { [string]: boolean } = {}
-	local now, moves, traits, story = {}, {}, {}, {}
+	local moves, traits, story = {}, {}, {}
 	local unit = snapshot.Units and snapshot.Units[view.UnitId]
 	if unit then
-		plannedOf(unit, planned, now)
+		markPlanned(unit, planned)
 	end
 	local seen: { [string]: boolean } = {}
 	for _, move in page.Moves do
@@ -1890,8 +1869,6 @@ function BattleHud:ShowCallistoInfo(snapshot: any)
 		Art = def.Id,
 		Name = def.Name,
 		Sub = (page.Name:gsub(" " .. def.Name .. "$", "")),
-		Now = now,
-		Guide = page.Guide or {},
 		Tabs = { { Name = "기술", Items = moves }, { Name = "특성", Items = traits }, { Name = "이야기", Items = story } },
 	})
 end
