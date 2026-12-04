@@ -27,6 +27,9 @@ local GridBattle = require(ReplicatedStorage.Shared.GridBattle)
 local Keywords = require(ReplicatedStorage.Shared.Keywords)
 local QteDefinitions = require(ReplicatedStorage.Shared.QteDefinitions)
 
+local BossPage = require(script.Parent.BossPage)
+local UiSkin = require(script.Parent.UiSkin)
+
 local BattleHud = {}
 BattleHud.__index = BattleHud
 
@@ -46,7 +49,6 @@ local STAMINA = Color3.fromRGB(206, 214, 110)
 local SLOT_W, SLOT_H, SLOT_GAP = 132, 88, 8
 local ACTION_W = 200
 local TIP_W, GLOSS_W = 440, 270
-local BOSS_W = 500
 local QTE_W, QTE_H = 580, 250
 -- 3연타 QTE 의 반대 방향 비트 색
 local REVERSE = Color3.fromRGB(190, 110, 255)
@@ -62,9 +64,14 @@ local KEYWORD_KIND = { Buff = "버프", Debuff = "디버프", Status = "상태�
 local DIRECTION_GLYPH = { Up = "▲", Right = "▶", Down = "▼", Left = "◀" }
 
 local function make(class: string, props: { [string]: any }, parent: Instance?): any
-	local instance = Instance.new(class)
+	-- UiSkin 에 같은 이름의 그림이 적혀 있으면 네모 판을 그 그림으로
+	local skin = class == "Frame" and UiSkin.Has(props.Name)
+	local instance = Instance.new(if skin then "ImageLabel" else class)
 	for key, value in props do
 		(instance :: any)[key] = value
+	end
+	if skin then
+		UiSkin.Set(instance :: any, props.Name)
 	end
 	if parent then
 		instance.Parent = parent
@@ -253,7 +260,8 @@ function BattleHud.new(gui: ScreenGui, callbacks: Callbacks)
 	self:_buildQte()
 	self:_buildCallistoExtras()
 	self:_buildTop()
-	self:_buildBossInfo()
+	self.bossPage = BossPage.new(self.gui, BattleHud.Markup)
+	self.bossScale = self.bossPage.Scale
 
 	local camera = workspace.CurrentCamera
 	if camera then
@@ -1587,552 +1595,123 @@ function BattleHud:_hideTipSoon(index: any)
 	end)
 end
 
---=== 보스 정보 창 ===--
---[[
-	보스(부위)를 누르면 여는 창(2026-10-02 사용자: "보스를 클릭하면 부위 포함 사용하는 모든 스킬들의 설명을 볼 수 있게.
-	AI티 나지 않게 여러 레퍼런스를 찾아야 함. UI 테마는 플레이어의 스킬 UI를 참고").
-	참고한 것
-	  - 붕괴: 스타레일 대상 정보: 체력·상태와 **가진 능력 전부**를 한 창에 — 고른 적 기준으로 연다
-	  - 몬스터 헌터 와일즈 대형 몬스터 도감: **부위별로** 무엇이 부서지는지 — 여기선 부수면 일어나는 일
-	  - Darkest Dungeon 적 정보: 능력 이름 옆 짧은 표식(출혈·기절 …) — 여기선 언제 쓰나·막을 수 있나를 작은 꼬리표로
-	  - Into the Breach("멋보다 분명함"): 이번 턴 예고한 행동을 그 자리에서 바로 표시
-	모양은 스킬 설명 말풍선과 같다: 먹빛 판 + 뼛빛 1px 선 + 모서리 꺾쇠, 왼쪽 색 막대, 마름모 글머리, 숫자·키워드만 색.
-	부위마다 칸 하나: 이름 · 상태 꼬리표 · 체력 줄 · 행동(스킬) · 부수면. 누른 부위 칸은 금빛 테두리로, 그 칸까지 내려 준다.
-	창 밖을 누르거나 Esc·X 로 닫는다(BattleClient).
-]]
-local function chip(parent: Instance, text: string, color: Color3, order: number): TextLabel
-	local c = make("TextLabel", {
+--=== 보스 설명 낱장(BossPage) ===--
+
+-- 설명 글에서 from 째 줄부터(글머리를 떼고 들여쓰기만 남긴다)
+local function rowsFrom(body: string, from: number): string?
+	local out = {}
+	for i, row in BattleHud.ParseDescription(body) do
+		if i >= from then
+			table.insert(out, string.rep("    ", row.Level) .. row.Text)
+		end
+	end
+	return if #out > 0 then table.concat(out, "\n") else nil
+end
+
+local function firstRow(body: string): string
+	local rows = BattleHud.ParseDescription(body)
+	return if rows[1] then rows[1].Text else ""
+end
+
+-- 기술 한 줄: 이름 + 어디가 맞고 어떻게 하면 되나(Short). 펼치면 설명 전부
+local function moveItem(move: any, planned: { [string]: boolean }, head: string?): any
+	local skill = if move.Id then BattleSkills.ById(move.Id) :: any else nil
+	local body = (if skill then skill.Description else move.Description) or ""
+	return {
+		Name = if skill then skill.Name else move.Name or "",
+		Text = if skill and skill.Short then skill.Short else firstRow(body),
+		More = if skill and skill.Short then rowsFrom(body, 1) else rowsFrom(body, 2),
+		Now = move.Id ~= nil and planned[move.Id] == true,
+		Head = head,
+	}
+end
+
+local function traitItem(entry: any): any
+	return { Name = entry.Name, Text = firstRow(entry.Description), More = rowsFrom(entry.Description, 2) }
+end
+
+-- 이번 턴에 쓰는 기술(같은 기술은 한 번만)
+local function plannedOf(unit: any, planned: { [string]: boolean }, now: { any })
+	for _, plan in (unit.Plans or (unit.Plan and { unit.Plan })) or {} do
+		if not planned[plan.SkillId] then
+			planned[plan.SkillId] = true
+			table.insert(now, moveItem({ Id = plan.SkillId }, planned))
+		end
+	end
+end
+
+function BattleHud:IsBossInfoOpen(): boolean
+	return self.bossPage:IsOpen()
+end
+
+-- 화면 점이 창 위인가(창 밖을 누르면 닫는다)
+function BattleHud:IsOverBossInfo(point: Vector2): boolean
+	return self.bossPage:IsOver(point)
+end
+
+function BattleHud:HideBossInfo()
+	self.bossPage:Hide()
+end
+
+-- 부위 보스(디버그)
+function BattleHud:ShowBossInfo(snapshot: any)
+	local boss = snapshot and snapshot.Boss
+	if not boss then
+		return
+	end
+	local def = EnemyDefinitions.Get(boss.Id) :: any
+	local phase = boss.Phase or 1
+	local alive: { [string]: any } = {}
+	for _, unit in snapshot.Units or {} do
+		if unit.Part and unit.Alive then
+			alive[unit.Part] = unit
+		end
+	end
+	local planned: { [string]: boolean } = {}
+	local now, moves, traits = {}, {}, {}
+	for _, part in def.Parts or {} do
+		if alive[part.Key] then
+			plannedOf(alive[part.Key], planned, now)
+		end
+	end
+	for _, part in def.Parts or {} do
+		if alive[part.Key] then
+			for _, move in part.Moves or {} do
+				if (move.Phase or 1) <= phase then
+					table.insert(moves, moveItem(move, planned, part.Name))
+				end
+			end
+		end
+	end
+	for _, list in { def.Gimmicks or {}, def.Passives or {} } do
+		for _, entry in list do
+			if not entry.Part or alive[entry.Part] then
+				table.insert(traits, traitItem(entry))
+			end
+		end
+	end
+	self.bossPage:Show({
+		Art = def.Id,
+		Name = def.Name,
+		Sub = string.format("%d페이즈", phase),
+		Now = now,
+		Guide = def.Guide or {},
+		Tabs = { { Name = "기술", Items = moves }, { Name = "특성", Items = traits } },
+	})
+end
+
+-- 체력바 밑 짧은 말(테두리 없이 글자만)
+local function chip(parent: Instance, text: string, color: Color3, order: number)
+	make("TextLabel", {
 		Size = UDim2.fromOffset(0, 18),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundTransparency = 1,
 		Text = text,
 		TextColor3 = color,
 		Font = Enum.Font.GothamBold,
-		TextSize = 11,
-		LayoutOrder = order,
-	}, parent)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, c)
-	stroke(c, color, 0.35)
-	return c
-end
-
--- 줄바꿈되는 설명 한 줄(RichText 로 이미 꾸민 글)
-local function richRow(parent: Instance, rich: string, color: Color3, order: number?): TextLabel
-	return make("TextLabel", {
-		Size = UDim2.fromScale(1, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		Text = rich,
-		RichText = true,
-		TextWrapped = true,
-		TextColor3 = color,
-		Font = Enum.Font.GothamMedium,
-		TextSize = 14,
-		LineHeight = 1.1,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		LayoutOrder = order or 0,
-	}, parent)
-end
-
-
-function BattleHud:_buildBossInfo()
-	local panel = make("Frame", {
-		Name = "BossInfo",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -24, 0.5, -20),
-		Size = UDim2.fromOffset(BOSS_W, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = INK,
-		BackgroundTransparency = 0.03,
-		BorderSizePixel = 0,
-		Active = true,
-		Visible = false,
-		ZIndex = 12,
-	}, self.gui)
-	self.boss = panel
-	self.bossScale = make("UIScale", {}, panel)
-	stroke(panel, BONE, 0.65)
-	brackets(panel, BONE, 12)
-	local inner = make("Frame", { Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, panel)
-	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, inner)
-
-	local header = make("Frame", { Size = UDim2.new(1, 0, 0, 64), BackgroundTransparency = 1, LayoutOrder = 1 }, inner)
-	make("Frame", { Position = UDim2.fromOffset(0, 14), Size = UDim2.fromOffset(4, 24), BackgroundColor3 = CRIMSON, BorderSizePixel = 0 }, header)
-	self.bossName = make("TextLabel", {
-		Position = UDim2.fromOffset(16, 12),
-		Size = UDim2.new(1, -150, 0, 28),
-		BackgroundTransparency = 1,
-		Text = "",
-		TextColor3 = BONE,
-		Font = Enum.Font.GothamBlack,
-		TextSize = 22,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, header)
-	local kind = make("TextLabel", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -52, 0, 16),
-		Size = UDim2.fromOffset(0, 20),
-		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundTransparency = 1,
-		Text = "보스",
-		TextColor3 = CRIMSON,
-		Font = Enum.Font.GothamBold,
-		TextSize = 12,
-	}, header)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) }, kind)
-	stroke(kind, CRIMSON, 0.3)
-	local close = make("TextButton", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -14, 0, 13),
-		Size = UDim2.fromOffset(26, 26),
-		BackgroundColor3 = INK_2,
-		BorderSizePixel = 0,
-		Text = "X",
-		TextColor3 = BONE,
-		Font = Enum.Font.GothamBlack,
-		TextSize = 14,
-	}, header)
-	stroke(close, BONE, 0.55)
-	close.Activated:Connect(function()
-		self:HideBossInfo()
-	end)
-	self.bossStats = make("TextLabel", {
-		Position = UDim2.fromOffset(16, 42),
-		Size = UDim2.new(1, -30, 0, 16),
-		BackgroundTransparency = 1,
-		Text = "",
-		TextColor3 = MUTED,
-		Font = Enum.Font.GothamBold,
 		TextSize = 13,
-		RichText = true,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, header)
-
-	make("Frame", {
-		Size = UDim2.new(1, -28, 0, 1),
-		Position = UDim2.fromOffset(14, 0),
-		BackgroundColor3 = BONE,
-		BackgroundTransparency = 0.82,
-		BorderSizePixel = 0,
-		LayoutOrder = 2,
-	}, inner)
-
-	-- 2026-10-03 사용자: 부위마다 액티브·패시브·기믹을 따로. 위 줄 = 부위 탭(보스 전체 + 부위), 아래 줄 = 그 부위의 세 탭
-	local tabs = make("Frame", { Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 3 }, inner)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 10) }, tabs)
-	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }, tabs)
-	self.bossTabRow = make("Frame", { Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, LayoutOrder = 2 }, tabs)
-	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }, self.bossTabRow)
-	self.bossPartRow = make("Frame", { Size = UDim2.new(1, 0, 0, 26), BackgroundTransparency = 1, LayoutOrder = 1 }, tabs)
-	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 5) }, self.bossPartRow)
-	self.bossTab = "Active"
-
-	local pad = make("Frame", { Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 4 }, inner)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 14) }, pad)
-	self.bossBody = make("ScrollingFrame", {
-		Size = UDim2.new(1, 0, 0, 40),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		CanvasSize = UDim2.new(),
-		ScrollBarThickness = 3,
-		ScrollBarImageColor3 = BONE,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-	}, pad)
-	self.bossLayout = make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8) }, self.bossBody)
-	self.bossLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		self:_fitBossInfo()
-	end)
-end
-
--- 탭 단추. 고른 것은 금빛 글·테두리와 밑줄
-local function tabButton(parent: Instance, label: string, selected: boolean, accent: Color3, order: number, dim: boolean?, small: boolean?): TextButton
-	local b = make("TextButton", {
-		Size = UDim2.fromOffset(0, parent.Size.Y.Offset),
-		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = if selected then INK_2 else INK,
-		BackgroundTransparency = if selected then 0 else 0.4,
-		BorderSizePixel = 0,
-		AutoButtonColor = true,
-		Text = label,
-		RichText = true,
-		TextColor3 = if selected then accent elseif dim then MUTED else BONE,
-		Font = if selected then Enum.Font.GothamBlack else Enum.Font.GothamBold,
-		TextSize = if small then 12 else 13,
 		LayoutOrder = order,
 	}, parent)
-	make("UIPadding", { PaddingLeft = UDim.new(0, if small then 7 else 10), PaddingRight = UDim.new(0, if small then 7 else 10) }, b)
-	stroke(b, if selected then accent else BONE, if selected then 0.2 else 0.75)
-	if selected then
-		make("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, if small then -7 else -10, 1, 0), Size = UDim2.new(1, if small then 14 else 20, 0, 2), BackgroundColor3 = accent, BorderSizePixel = 0 }, b)
-	end
-	return b
-end
-
-function BattleHud:_fitBossInfo()
-	local s = math.max(self.scale, 0.01)
-	local content = self.bossLayout.AbsoluteContentSize.Y / s
-	local camera = workspace.CurrentCamera
-	local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-	-- 화면 높이의 70% 안(아래 판·위 줄과 겹치지 않게). 탭을 바꿔도 창 크기가 그대로여야 탭 단추가 제자리에 있다
-	-- (2026-10-03: 내용 길이를 따라 줄면 창이 가운데 기준으로 움직여 다음 탭 누름이 엉뚱한 단추에 맞았다)
-	local height = view.Y * 0.7 / s - 130
-	self.bossBody.Size = UDim2.new(1, 0, 0, math.max(60, height))
-	self.bossBody.CanvasSize = UDim2.fromOffset(0, content)
-end
-
-function BattleHud:IsBossInfoOpen(): boolean
-	return self.boss.Visible
-end
-
--- 화면 점이 창 위인가(창 밖을 누르면 닫는다)
-function BattleHud:IsOverBossInfo(point: Vector2): boolean
-	local p, size = self.boss.AbsolutePosition, self.boss.AbsoluteSize
-	return self.boss.Visible and point.X >= p.X and point.X <= p.X + size.X and point.Y >= p.Y and point.Y <= p.Y + size.Y
-end
-
-function BattleHud:HideBossInfo()
-	self.boss.Visible = false
-	self.bossFocus = nil
-end
-
--- 부위 행동 하나(스킬이면 BattleSkills 에서 이름·설명·피해·방어 규칙을 가져온다)
-local KIND_CHIP = { Attack = "공격", Buff = "버프", Charge = "충전", Ultimate = "궁극기", Gimmick = "기믹" }
-function BattleHud:_bossMove(parent: Instance, move: any, order: number, planned: { [string]: boolean }, alive: boolean, phase: number, stamina: number?)
-	local skill = if move.Id then BattleSkills.ById(move.Id) else nil
-	-- 머리(이름·꼬리표·수치 줄) 아래에 설명 줄 — 스킬 설명 말풍선과 같은 짜임
-	local holder = make("Frame", { Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order }, parent)
-	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 3) }, holder)
-	make("UIPadding", { PaddingTop = UDim.new(0, 4) }, holder)
-	local top = make("Frame", { Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1, LayoutOrder = 1 }, holder)
-	make("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		VerticalAlignment = Enum.VerticalAlignment.Center,
-		Padding = UDim.new(0, 6),
-	}, top)
-	make("TextLabel", {
-		Size = UDim2.fromOffset(0, 20),
-		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundTransparency = 1,
-		Text = if skill then skill.Name else (move.Name or "?"),
-		TextColor3 = if alive then BONE else MUTED,
-		Font = Enum.Font.GothamBold,
-		TextSize = 15,
-		LayoutOrder = 1,
-	}, top)
-	local locked = (move.Phase or 1) > phase
-	if move.Id and planned[move.Id] then
-		chip(top, "이번 턴 예고", RED, 2)
-	end
-	chip(top, move.When, if locked then MUTED else STEEL, 3)
-	if skill and skill.BossKind then
-		chip(top, KIND_CHIP[skill.BossKind] or skill.BossKind, if skill.BossKind == "Ultimate" then RED elseif skill.BossKind == "Buff" then GOLD else TEAL, 4)
-	end
-	if locked then
-		chip(top, "아직 잠김", MUTED, 5)
-	elseif skill and stamina and (skill.StaminaCost or 0) > stamina and alive then
-		chip(top, "스테미나 부족", RED, 5)
-	end
-	if skill then
-		local stats = {}
-		if (skill.Damage or 0) > 0 then
-			table.insert(stats, statPart("피해", tostring(skill.Damage)))
-		elseif skill.HpRatio then
-			table.insert(stats, statPart("피해", string.format("지금 체력 %d%%", math.floor(skill.HpRatio * 100 + 0.5)), RED))
-		end
-		if (skill.StaminaCost or 0) > 0 then
-			table.insert(stats, statPart("스테미나", tostring(skill.StaminaCost), if stamina and skill.StaminaCost > stamina then RED else nil))
-		end
-		if (skill.BossCooldown or 0) > 0 then
-			table.insert(stats, statPart("재사용", skill.BossCooldown .. "턴"))
-		end
-		table.insert(stats, if skill.Unavoidable then statPart("방어", "회피·막기 불가", RED)
-			elseif skill.GuardOnly then statPart("방어", "막기만", GOLD)
-			elseif skill.DodgeOnly then statPart("방어", "회피만", GOLD)
-			else statPart("방어", "회피·막기"))
-		make("TextLabel", {
-			Size = UDim2.new(1, 0, 0, 16),
-			BackgroundTransparency = 1,
-			Text = table.concat(stats, string.format('<font color="%s">   |   </font>', hex(Color3.fromRGB(80, 74, 66)))),
-			TextColor3 = MUTED,
-			Font = Enum.Font.GothamBold,
-			TextSize = 13,
-			RichText = true,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			LayoutOrder = 2,
-		}, holder)
-	end
-	describe(holder, (if skill then skill.Description else move.Description) or "", CRIMSON, 10, not alive)
-end
-
--- 정보 창의 "보스 전체" 탭 키(부위 키와 겹치지 않게)
-local BOSS_ALL = "_All"
-
---[[
-	2026-10-03 사용자: "각 부위별로 액티브랑 패시브랑 기믹을 따로따로 볼 수 있게".
-	위 줄 = 부위 탭(보스 전체 + 부위 넷), 아래 줄 = 그 부위의 액티브 / 패시브 / 기믹.
-	  액티브  그 부위가 쓰는 스킬(기믹 성격 스킬 — 검수·패치 적용 — 은 기믹으로)
-	  패시브  정의 Passives 중 Part 가 그 부위인 것(Part 없는 것은 보스 전체)
-	  기믹    그 부위의 기믹 행동 + Gimmicks 중 그 부위 것 + 부수면
-	고른 부위·탭은 스냅샷이 바뀌어도 그대로. 창 크기는 _fitBossInfo 가 고정한다.
-]]
-function BattleHud:ShowBossInfo(snapshot: any, focus: string?)
-	local bossSnap = snapshot and snapshot.Boss
-	if not bossSnap then
-		return
-	end
-	local def = EnemyDefinitions.Get(bossSnap.Id)
-	local units: { [string]: any } = {}
-	for _, u in snapshot.Units or {} do
-		if u.Part then
-			units[u.Part] = u
-		end
-	end
-	if not focus then
-		-- 고른 부위가 없으면 살아 있는 첫 부위
-		for _, part in def.Parts or {} do
-			local u = units[part.Key]
-			if not focus and u and u.Alive then
-				focus = part.Key
-			end
-		end
-		focus = focus or BOSS_ALL
-	end
-	-- 새로 열거나 다른 부위를 골랐으면 그 부위 첫 탭(보스 전체는 패시브)
-	if not self.boss.Visible or self.bossFocus ~= focus then
-		self.bossTab = if focus == BOSS_ALL then "Passive" else "Active"
-	end
-	local keep = self.boss.Visible and self.bossFocus == focus and self.bossTabShown == self.bossTab
-	local scrollAt = self.bossBody.CanvasPosition
-	self.bossFocus = focus
-	self.bossTabShown = self.bossTab
-	self.bossSnapshot = snapshot
-
-	local alive, total, hp, maxHp = 0, 0, 0, 0
-	for _, part in def.Parts or {} do
-		local u = units[part.Key]
-		total += 1
-		if u then
-			hp += math.max(0, u.Health or 0)
-			maxHp += u.MaxHealth or 0
-			if u.Alive then
-				alive += 1
-			end
-		end
-	end
-	self.bossName.Text = def.Name
-	local sep = string.format('<font color="%s">   |   </font>', hex(Color3.fromRGB(80, 74, 66)))
-	self.bossStats.Text = table.concat({
-		statPart("부위", string.format("%d / %d", alive, total)),
-		statPart("체력 합", string.format("%s / %s", comma(hp), comma(maxHp))),
-		statPart("", string.format("%d턴 · %d페이즈", snapshot.Turn or 1, bossSnap.Phase or 1)),
-	}, sep)
-
-	-- 고른 부위의 몫 나누기
-	local phase = bossSnap.Phase or 1
-	local partDef
-	for _, part in def.Parts or {} do
-		if part.Key == focus then
-			partDef = part
-		end
-	end
-	local function mine(list: { any }?): { any }
-		local out = {}
-		for _, e in list or {} do
-			if (e.Part or BOSS_ALL) == focus then
-				table.insert(out, e)
-			end
-		end
-		return out
-	end
-	local passives, gimmicks = mine(def.Passives), mine(def.Gimmicks)
-	local skillMoves, gimmickMoves = {}, {}
-	for _, move in (partDef and partDef.Moves) or {} do
-		local sk = move.Id and BattleSkills.ById(move.Id)
-		if sk and sk.BossKind ~= "Gimmick" then
-			table.insert(skillMoves, move)
-		else
-			table.insert(gimmickMoves, move)
-		end
-	end
-	local nGimmick = #gimmickMoves + #gimmicks + (if partDef and partDef.Break then 1 else 0) + (if focus == BOSS_ALL and def.Rules then 1 else 0)
-
-	-- 탭 줄 두 개
-	for _, row in { self.bossTabRow, self.bossPartRow } do
-		for _, child in row:GetChildren() do
-			if child:IsA("GuiObject") then
-				child:Destroy()
-			end
-		end
-	end
-	local function partTab(key: string, label: string, color: Color3, order: number, dim: boolean)
-		tabButton(self.bossPartRow, label, key == focus, color, order, dim, true).Activated:Connect(function()
-			if self.bossFocus ~= key and self.bossSnapshot then
-				self:ShowBossInfo(self.bossSnapshot, key)
-			end
-		end)
-	end
-	partTab(BOSS_ALL, "보스 전체", GOLD, 0, false)
-	for i, part in def.Parts or {} do
-		local u = units[part.Key]
-		local dead = not (u and u.Alive)
-		local dot = string.format('<font color="%s">■</font> ', hex(if dead then MUTED else (part.Color or BONE)))
-		local planned = if not dead and u and ((u.Plans and #u.Plans > 0) or u.Plan) then string.format(' <font color="%s">!</font>', hex(RED)) else ""
-		partTab(part.Key, dot .. (if dead then "<s>" .. part.Name .. "</s>" else part.Name) .. planned, part.Color or GOLD, i, dead)
-	end
-	local TABS = {
-		{ "Active", "액티브", CRIMSON, #skillMoves },
-		{ "Passive", "패시브", GOLD, #passives },
-		{ "Gimmick", "기믹", TEAL, nGimmick },
-	}
-	for i, t in TABS do
-		if focus == BOSS_ALL and t[1] == "Active" then
-			continue -- 보스 전체에는 스킬이 없다(스킬은 부위가 쓴다)
-		end
-		local label = string.format('%s <font color="%s">%d</font>', t[2], hex(MUTED), t[4])
-		tabButton(self.bossTabRow, label, self.bossTab == t[1], t[3], i, t[4] == 0).Activated:Connect(function()
-			if self.bossTab ~= t[1] and self.bossSnapshot then
-				self.bossTab = t[1]
-				self:ShowBossInfo(self.bossSnapshot, self.bossFocus)
-			end
-		end)
-	end
-
-	-- 본문
-	for _, child in self.bossBody:GetChildren() do
-		if child:IsA("GuiObject") then
-			child:Destroy()
-		end
-	end
-	local order = 0
-	local function nextOrder(): number
-		order += 1
-		return order
-	end
-	local function panelBox(): Frame
-		local box = make("Frame", {
-			Size = UDim2.new(1, -6, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundColor3 = INK_2,
-			BackgroundTransparency = 0.45,
-			BorderSizePixel = 0,
-			LayoutOrder = nextOrder(),
-		}, self.bossBody)
-		stroke(box, BONE, 0.8)
-		make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 9), PaddingBottom = UDim.new(0, 10) }, box)
-		make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }, box)
-		return box
-	end
-	local function entries(list: { any }, accent: Color3)
-		for _, entry in list do
-			local box = make("Frame", { Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextOrder() }, self.bossBody)
-			make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 3) }, box)
-			make("UIPadding", { PaddingLeft = UDim.new(0, 4) }, box)
-			richRow(box, string.format('<font color="%s"><b>%s</b></font>', hex(BONE), entry.Name), BONE, 0)
-			describe(box, entry.Description, accent, 1)
-		end
-	end
-	local function empty(text: string)
-		richRow(self.bossBody, text, MUTED, nextOrder())
-	end
-
-	-- 부위 머리: 이름·상태·체력 줄(세 탭 모두 위에)
-	local isAlive = false
-	if partDef then
-		local u = units[partDef.Key]
-		isAlive = u ~= nil and u.Alive == true
-		local box = panelBox()
-		local head = make("Frame", { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, LayoutOrder = 1 }, box)
-		make("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal,
-			SortOrder = Enum.SortOrder.LayoutOrder,
-			VerticalAlignment = Enum.VerticalAlignment.Center,
-			Padding = UDim.new(0, 8),
-		}, head)
-		make("TextLabel", {
-			Size = UDim2.fromOffset(0, 22),
-			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundTransparency = 1,
-			Text = partDef.Name,
-			TextColor3 = if isAlive then (partDef.Color or BONE) else MUTED,
-			Font = Enum.Font.GothamBlack,
-			TextSize = 17,
-			LayoutOrder = 1,
-		}, head)
-		if not isAlive then
-			chip(head, "파괴됨", MUTED, 2)
-		elseif partDef.Key == "Core" and alive > 1 then
-			chip(head, "잠김 — 다른 부위가 남음", GOLD, 2)
-		end
-		if u and u.Stunned and isAlive then
-			chip(head, "그로기", TEAL, 3)
-		end
-		local bar = make("Frame", { Size = UDim2.new(1, 0, 0, 14), BackgroundTransparency = 1, LayoutOrder = 2 }, box)
-		local track = make("Frame", { Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, -128, 0, 6), BackgroundColor3 = INK, BorderSizePixel = 0 }, bar)
-		stroke(track, BONE, 0.85)
-		local ratio = if u and (u.MaxHealth or 0) > 0 then math.clamp((u.Health or 0) / u.MaxHealth, 0, 1) else 0
-		make("Frame", { Size = UDim2.fromScale(ratio, 1), BackgroundColor3 = if isAlive then CRIMSON else MUTED, BorderSizePixel = 0 }, track)
-		make("TextLabel", {
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, 0, 0, -1),
-			Size = UDim2.fromOffset(120, 14),
-			BackgroundTransparency = 1,
-			Text = if u then string.format("%s / %s", comma(math.max(0, u.Health or 0)), comma(u.MaxHealth or 0)) else "-",
-			TextColor3 = if isAlive then BONE else MUTED,
-			Font = Enum.Font.GothamBold,
-			TextSize = 12,
-			TextXAlignment = Enum.TextXAlignment.Right,
-		}, bar)
-	end
-	local planned: { [string]: boolean } = {}
-	local pu = partDef and units[partDef.Key]
-	for _, p in (isAlive and pu and (pu.Plans or (pu.Plan and { pu.Plan }))) or {} do
-		planned[p.SkillId] = true
-	end
-	local function moves(list: { any })
-		if #list == 0 then
-			return
-		end
-		local box = panelBox()
-		for i, move in list do
-			self:_bossMove(box, move, i, planned, isAlive, phase, bossSnap.Stamina)
-		end
-	end
-
-	if self.bossTab == "Active" then
-		moves(skillMoves)
-		if #skillMoves == 0 then
-			empty("이 부위가 쓰는 스킬은 없다.")
-		end
-	elseif self.bossTab == "Passive" then
-		entries(passives, CRIMSON)
-		if #passives == 0 then
-			empty("이 부위만의 패시브는 없다. [보스 전체] 탭의 규칙이 모든 부위에 적용된다.")
-		end
-	else
-		moves(gimmickMoves)
-		entries(gimmicks, TEAL)
-		if partDef and partDef.Break then
-			local brk = make("Frame", { Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextOrder() }, self.bossBody)
-			make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 3) }, brk)
-			make("UIPadding", { PaddingLeft = UDim.new(0, 4) }, brk)
-			richRow(brk, string.format('<font color="%s"><b>부수면</b></font>', hex(GOLD)), BONE, 0)
-			describe(brk, partDef.Break, GOLD, 1, not isAlive)
-		end
-		if focus == BOSS_ALL and def.Rules then
-			describe(make("Frame", { Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextOrder() }, self.bossBody), table.concat(def.Rules, "\n"), CRIMSON)
-		end
-		if nGimmick == 0 then
-			empty("이 부위만의 기믹은 없다.")
-		end
-	end
-
-	self.boss.Visible = true
-	self:_fitBossInfo()
-	self.bossBody.CanvasPosition = if keep then scrollAt else Vector2.zero
 end
 
 --=== 칼리스토(2026-10-31 히든 보스) — 체력바 · 정보 창 ===--
@@ -2252,138 +1831,48 @@ function BattleHud:SetCallisto(snapshot: any?)
 	if unit.Stunned then
 		add("그로기", TEAL)
 	end
-	add("몸을 누르면 정보", MUTED)
 end
 
---[[
-	정보 창(보스 정보 창 틀을 같이 쓴다): 위 줄 = 페이즈 탭(사양이 있는 페이즈만), 아래 줄 = 액티브 · 패시브 · 기믹 · 이야기.
-	focus = "Callisto:<페이즈>"(없으면 지금 페이즈).
-]]
-function BattleHud:ShowCallistoInfo(snapshot: any, focus: string?)
+-- 칼리스토: 지금 페이즈만 보여 준다
+function BattleHud:ShowCallistoInfo(snapshot: any)
 	local view = snapshot and snapshot.Callisto
 	if not view then
 		return
 	end
-	local def = EnemyDefinitions.Get("Callisto")
-	local pages = def.Pages or {}
-	local page = tonumber(focus and focus:match("^Callisto:(%d+)$")) or view.Page
-	if not pages[page] then
-		page = view.Page
+	local def = EnemyDefinitions.Get("Callisto") :: any
+	local page = (def.Pages or {})[view.Page]
+	if not page then
+		return
 	end
-	focus = "Callisto:" .. page
-	if not self.boss.Visible or self.bossFocus ~= focus then
-		self.bossTab = "Active"
-	end
-	local keep = self.boss.Visible and self.bossFocus == focus and self.bossTabShown == self.bossTab
-	local scrollAt = self.bossBody.CanvasPosition
-	self.bossFocus = focus
-	self.bossTabShown = self.bossTab
-	self.bossSnapshot = snapshot
+	local planned: { [string]: boolean } = {}
+	local now, moves, traits, story = {}, {}, {}, {}
 	local unit = snapshot.Units and snapshot.Units[view.UnitId]
-	local pageDef = pages[page]
-	self.bossName.Text = string.format("%s — %s", def.Name, pageDef.Name)
-	local sep = string.format('<font color="%s">   |   </font>', hex(Color3.fromRGB(80, 74, 66)))
-	self.bossStats.Text = table.concat({
-		statPart("체력", if unit then string.format("%s / %s", comma(math.max(0, unit.Health or 0)), comma(unit.MaxHealth or 0)) else "-"),
-		statPart("", string.format("%d턴 · 지금 %d페이즈", snapshot.Turn or 1, view.Page)),
-		statPart("무기", pageDef.Weapon),
-	}, sep)
-
-	for _, row in { self.bossTabRow, self.bossPartRow } do
-		for _, child in row:GetChildren() do
-			if child:IsA("GuiObject") then
-				child:Destroy()
-			end
+	if unit then
+		plannedOf(unit, planned, now)
+	end
+	local seen: { [string]: boolean } = {}
+	for _, move in page.Moves do
+		if not seen[move.Id] then
+			seen[move.Id] = true
+			table.insert(moves, moveItem(move, planned))
 		end
 	end
-	local numbers = {}
-	for n in pages do
-		table.insert(numbers, n)
-	end
-	table.sort(numbers)
-	for i, n in numbers do
-		local key = "Callisto:" .. n
-		local label = string.format("%d페이즈 %s%s", n, pages[n].Name, if n == view.Page then string.format(' <font color="%s">●</font>', hex(RED)) else "")
-		tabButton(self.bossPartRow, label, key == focus, STARLIGHT, i, n < view.Page, true).Activated:Connect(function()
-			if self.bossFocus ~= key and self.bossSnapshot then
-				self:ShowCallistoInfo(self.bossSnapshot, key)
-			end
-		end)
-	end
-	local passives = table.clone(def.Passives or {})
-	for _, p in pageDef.Passives do
-		table.insert(passives, p)
-	end
-	local gimmicks = table.clone(def.Gimmicks or {})
-	if pageDef.Gimmick then
-		table.insert(gimmicks, 1, { Name = "페이즈 기믹", Description = pageDef.Gimmick })
-	end
-	local TABS = {
-		{ "Active", "액티브", CRIMSON, #pageDef.Moves },
-		{ "Passive", "패시브", GOLD, #passives },
-		{ "Gimmick", "기믹", TEAL, #gimmicks },
-		{ "Story", "이야기", STARLIGHT, #(def.Lore or {}) },
-	}
-	for i, t in TABS do
-		local label = string.format('%s <font color="%s">%d</font>', t[2], hex(MUTED), t[4])
-		tabButton(self.bossTabRow, label, self.bossTab == t[1], t[3], i, t[4] == 0).Activated:Connect(function()
-			if self.bossTab ~= t[1] and self.bossSnapshot then
-				self.bossTab = t[1]
-				self:ShowCallistoInfo(self.bossSnapshot, self.bossFocus)
-			end
-		end)
-	end
-
-	for _, child in self.bossBody:GetChildren() do
-		if child:IsA("GuiObject") then
-			child:Destroy()
-		end
-	end
-	local order = 0
-	local function nextOrder(): number
-		order += 1
-		return order
-	end
-	local function entries(list: { any }, accent: Color3)
+	for _, list in { page.Passives, def.Passives or {}, def.Gimmicks or {} } do
 		for _, entry in list do
-			local box = make("Frame", { Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextOrder() }, self.bossBody)
-			make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 3) }, box)
-			make("UIPadding", { PaddingLeft = UDim.new(0, 4) }, box)
-			richRow(box, string.format('<font color="%s"><b>%s</b></font>', hex(BONE), entry.Name), BONE, 0)
-			describe(box, entry.Description, accent, 1)
+			table.insert(traits, traitItem(entry))
 		end
 	end
-	if self.bossTab == "Active" then
-		local planned: { [string]: boolean } = {}
-		if page == view.Page and unit then
-			for _, p in unit.Plans or {} do
-				planned[p.SkillId] = true
-			end
-		end
-		local box = make("Frame", {
-			Size = UDim2.new(1, -6, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundColor3 = INK_2,
-			BackgroundTransparency = 0.45,
-			BorderSizePixel = 0,
-			LayoutOrder = nextOrder(),
-		}, self.bossBody)
-		stroke(box, BONE, 0.8)
-		make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 9), PaddingBottom = UDim.new(0, 10) }, box)
-		make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }, box)
-		for i, move in pageDef.Moves do
-			self:_bossMove(box, move, i, planned, unit ~= nil and unit.Alive == true, 1, nil)
-		end
-	elseif self.bossTab == "Passive" then
-		entries(passives, GOLD)
-	elseif self.bossTab == "Gimmick" then
-		entries(gimmicks, TEAL)
-	else
-		entries(def.Lore or {}, STARLIGHT)
+	for _, entry in def.Lore or {} do
+		table.insert(story, { Name = entry.Name, Text = rowsFrom(entry.Description, 1) or "" })
 	end
-	self.boss.Visible = true
-	self:_fitBossInfo()
-	self.bossBody.CanvasPosition = if keep then scrollAt else Vector2.zero
+	self.bossPage:Show({
+		Art = def.Id,
+		Name = def.Name,
+		Sub = (page.Name:gsub(" " .. def.Name .. "$", "")),
+		Now = now,
+		Guide = page.Guide or {},
+		Tabs = { { Name = "기술", Items = moves }, { Name = "특성", Items = traits }, { Name = "이야기", Items = story } },
+	})
 end
 
 --=== QTE ===--
@@ -2464,7 +1953,7 @@ function BattleHud:SetGimmick(info: any?)
 		return
 	end
 	local color = if info.Met then GOLD else MUTED
-	self.gimmickText.Text = string.format("%s기믹 · %s −%d%% — %s", if info.Met then "✓ " else "", info.Name, math.floor(info.Reduce * 100 + 0.5), info.Text)
+	self.gimmickText.Text = string.format("%s, 받는 피해 −%d%%", info.Text, math.floor(info.Reduce * 100 + 0.5))
 	self.gimmickText.TextColor3 = color
 	self.gimmickStroke.Color = color
 	self.gimmickMet = info.Met

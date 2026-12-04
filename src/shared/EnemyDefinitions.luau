@@ -46,7 +46,9 @@ export type EnemyDefinition = {
 	BleedRatio: number?,
 	DotCap: number?,
 	-- 전투 페이즈(칼리스토). 페이즈마다 이름·체력·무기·행동·패시브. 번호가 빠진 페이즈는 건너뛴다(GridBattle callistoNextPage)
-	Pages: { [number]: { Name: string, Health: number, Weapon: string, Moves: { BossMove }, Passives: { { Name: string, Description: string } }, Gimmick: string? } }?,
+	Pages: { [number]: { Name: string, Health: number, Weapon: string, Moves: { BossMove }, Passives: { { Name: string, Description: string } }, Gimmick: string?, Guide: { { string } }? } }?,
+	-- 보스 낱장 첫 장의 이기는 법: { 굵은 말, 이어지는 말 } 서너 줄(칼리스토는 페이즈마다 Pages[n].Guide)
+	Guide: { { string } }?,
 	-- 정보 창 [이야기] 칸
 	Lore: { { Name: string, Description: string } }?,
 }
@@ -91,6 +93,12 @@ local definitions: { [string]: EnemyDefinition } = {
 		Color = Color3.fromRGB(190, 60, 255),
 		MotionId = "Debug",
 		Behavior = "Boss",
+		Guide = {
+			{ "코어는 마지막에 부순다.", "다른 부위가 남으면 쓰러지지 않는다." },
+			{ "충전하는 부위를 때린다.", "끊으면 큰 공격이 오지 않는다." },
+			{ "검은 칸을 비운다.", "▲ 칸에 서면 강해진다." },
+			{ "기술을 번갈아 쓴다.", "같은 기술만 쓰면 피해가 줄어든다." },
+		},
 		-- 2026-10-04 리워크: 화염 저항 90%(도트 경감 99% 대신)
 		Resist = { Fire = 0.9 },
 		Passives = {
@@ -224,6 +232,11 @@ local definitions: { [string]: EnemyDefinition } = {
 		Pages = {
 			[1] = {
 				Name = "관찰자 칼리스토",
+				Guide = {
+					{ "★ 칸에 선다.", "쫓아오는 공격이 비껴간다." },
+					{ "불을 쓴다.", "[화상] 피해가 두 배로 들어간다." },
+					{ "[성위]를 오래 두지 않는다.", "15개가 쌓이면 방어력과 공격력이 떨어진다." },
+				},
 				Health = 50000,
 				Weapon = "의체 — 손에서 칼날이 나오고 손목에서 카메라가 나옴",
 				Passives = {
@@ -243,6 +256,11 @@ local definitions: { [string]: EnemyDefinition } = {
 			},
 			[2] = {
 				Name = "성위 품은 자 칼리스토",
+				Guide = {
+					{ "알코르부터 잡는다.", "살아 있는 동안 [알카이드]가 매 턴 쌓인다." },
+					{ "★ 칸에 선다.", "쫓아오는 공격이 비껴간다." },
+					{ "별 일곱 개를 센다.", "다 차면 다음 턴에 북두칠성이 떨어진다." },
+				},
 				Health = 200000,
 				Weapon = "북두칠성 모양 망치",
 				Passives = {
@@ -264,6 +282,11 @@ local definitions: { [string]: EnemyDefinition } = {
 			},
 			[3] = {
 				Name = "뭇별의 어머니 칼리스토",
+				Guide = {
+					{ "체력을 1%까지 깎으면 이긴다.", "끝까지 깎지 않아도 된다." },
+					{ "회복을 아껴 둔다.", "바닥의 별이 10턴 동안 모두를 태운다." },
+					{ "체력 70%와 30%를 조심한다.", "케노스가 오면 ☆ 칸으로 피한다." },
+				},
 				Health = 300000,
 				Weapon = "북두칠성 모양 망치(2페이즈와 같음)",
 				Gimmick = "10턴 동안 광역 장판 피해 버티기",

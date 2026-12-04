@@ -682,9 +682,9 @@ function BattleClient:_onGridState(snapshot: any)
 	-- 보스 정보 창이 열려 있으면 체력·예고를 새 스냅샷으로 고쳐 그린다(보스가 없어졌으면 닫는다)
 	if self.hud and self.hud:IsBossInfoOpen() then
 		if snapshot and snapshot.Boss then
-			self.hud:ShowBossInfo(snapshot, self.hud.bossFocus)
+			self.hud:ShowBossInfo(snapshot)
 		elseif snapshot and snapshot.Callisto then
-			self.hud:ShowCallistoInfo(snapshot, self.hud.bossFocus)
+			self.hud:ShowCallistoInfo(snapshot)
 		else
 			self.hud:HideBossInfo()
 		end
@@ -2264,7 +2264,7 @@ function BattleClient:_bindInput()
 				self.hud:ShowCallistoInfo(self.snapshot)
 				return
 			elseif part then
-				self.hud:ShowBossInfo(self.snapshot, part)
+				self.hud:ShowBossInfo(self.snapshot)
 				return
 			end
 			-- AbsolutePosition 은 상단바 아래가 원점(IgnoreGuiInset 이어도) — 마우스 자리에서 상단바 높이를 뺀다

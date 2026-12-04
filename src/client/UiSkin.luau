@@ -1,0 +1,47 @@
+--!strict
+--[[
+	UiSkin — 전투 UI 그림 번호표(2026-12-04 사용자 "UI 나중에 이미지 넣을거니까 유동성 있게").
+
+	그림을 바꾸려면 여기 번호만 바꾼다: 이름 = "rbxassetid://번호". 비어 있으면 그림 없이 색과 글자로 나온다.
+	지금 그림은 tools/ui/draw_ui.py 로 그린 임시본(목판화). 같은 이름·비율로 그려 끼우면 그대로 맞는다.
+
+	이 표에 이름을 새로 적으면 BattleHud·PartyHud 에서 Name 이 같은 네모 판(Frame)에도 그 그림이 깔린다
+	(Slice 에 같은 이름으로 늘어나지 않을 가운데 네모를 적으면 9칸 늘리기).
+]]
+
+local UiSkin = {}
+
+UiSkin.Images = {
+	BossPage = "", -- 보스 낱장 바탕 560×640
+	BossPlate_Callisto = "", -- 보스 삽화 420×420
+	BossPlate_Debug = "",
+	BossTitle_Callisto = "", -- 보스 이름 264×70
+	BossTitle_Debug = "", -- 196×70
+	Brush = "", -- 고른 낱말 밑 붓줄(흰색 — 게임에서 물들인다)
+} :: { [string]: string }
+
+UiSkin.Slice = {} :: { [string]: Rect }
+
+-- 번호가 적혀 있나
+function UiSkin.Has(name: string?): boolean
+	local id = name and UiSkin.Images[name]
+	return id ~= nil and id ~= ""
+end
+
+-- 그림을 깐다(바탕색은 숨김). 번호가 없으면 아무것도 안 하고 false
+function UiSkin.Set(image: ImageLabel | ImageButton, name: string): boolean
+	if not UiSkin.Has(name) then
+		return false
+	end
+	local label = image :: ImageLabel
+	label.Image = UiSkin.Images[name]
+	label.BackgroundTransparency = 1
+	local slice = UiSkin.Slice[name]
+	if slice then
+		label.ScaleType = Enum.ScaleType.Slice
+		label.SliceCenter = slice
+	end
+	return true
+end
+
+return UiSkin

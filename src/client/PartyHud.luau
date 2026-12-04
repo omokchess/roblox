@@ -21,6 +21,8 @@ local Keywords = require(ReplicatedStorage.Shared.Keywords)
 local BattleHud = require(script.Parent.BattleHud)
 local PartyDefinitions = require(ReplicatedStorage.Shared.PartyDefinitions)
 
+local UiSkin = require(script.Parent.UiSkin)
+
 local PartyHud = {}
 PartyHud.__index = PartyHud
 
@@ -92,9 +94,14 @@ function PartyHud.ClassColor(classId: string?): Color3
 end
 
 local function make(class: string, props: { [string]: any }, parent: Instance?): any
-	local instance = Instance.new(class)
+	-- UiSkin 에 같은 이름의 그림이 적혀 있으면 네모 판을 그 그림으로
+	local skin = class == "Frame" and UiSkin.Has(props.Name)
+	local instance = Instance.new(if skin then "ImageLabel" else class)
 	for key, value in props do
 		(instance :: any)[key] = value
+	end
+	if skin then
+		UiSkin.Set(instance :: any, props.Name)
 	end
 	if class == "TextLabel" or class == "TextButton" then
 		(instance :: any).AutoLocalize = false

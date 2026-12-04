@@ -543,6 +543,38 @@ do
 	assert(rows[1].Head and rows[1].Bullet and rows[1].Text == "약재 1 소모", "소제목 줄")
 	assert(rows[2].Level == 1 and not rows[2].Head, "들여쓴 줄")
 	assert(not rows[3].Bullet and rows[3].Level == 0, "글머리 없는 줄")
+	-- 보스 낱장(BossPage): 두 보스 모두 첫 장이 열리고, 기술 장으로 넘겨 줄을 펼쳐도 된다
+	do
+		local BossPage = fakeRequire(client.BossPage)
+		local shared = game:GetService("ReplicatedStorage").Shared
+		local EnemyDefinitions = fakeRequire(shared.EnemyDefinitions)
+		local page = BossPage.new(Instance.new("ScreenGui"), BattleHud.Markup)
+		local hud = setmetatable({ bossPage = page }, BattleHud)
+		local parts = {}
+		for _, part in EnemyDefinitions.Get("Debug").Parts do
+			parts["boss_" .. part.Key] = { Part = part.Key, Alive = true, Plans = if part.Moves and part.Moves[1] and part.Moves[1].Id then { { SkillId = part.Moves[1].Id } } else {} }
+		end
+		hud:ShowBossInfo({ Boss = { Id = "Debug", Phase = 1 }, Units = parts })
+		local views = { page.view }
+		for n = 1, 3 do
+			local moves = EnemyDefinitions.Get("Callisto").Pages[n].Moves
+			hud:ShowCallistoInfo({ Callisto = { Page = n, UnitId = "c" }, Units = { c = { Alive = true, Plans = { { SkillId = moves[1].Id } } } } })
+			table.insert(views, page.view)
+		end
+		for i, view in views do
+			assert(#view.Guide >= 3 and #view.Now >= 1 and #view.Tabs[1].Items >= 3 and #view.Tabs[2].Items >= 1, "보스 낱장 내용 " .. i)
+			for _, item in view.Tabs[1].Items do
+				assert(item.Name ~= "" and item.Text ~= "", "보스 기술 글 빔")
+			end
+		end
+		page.tab = "기술"
+		page.open["기술" .. page.view.Tabs[1].Items[1].Name] = true
+		page:_draw()
+		assert(page.tab == "기술" and page:IsOpen(), "기술 장")
+		hud:HideBossInfo()
+		assert(not hud:IsBossInfoOpen(), "닫기")
+		print("보스 낱장 통과")
+	end
 	local marked = BattleHud.Markup("[원액] +10% <b>")
 	assert(not marked:find("%[") and marked:find("원액", 1, true), "키워드 괄호: " .. marked)
 	assert(marked:find("<b>+10%</b>", 1, true) and marked:find("&lt;b&gt;", 1, true), "숫자·이스케이프: " .. marked)
