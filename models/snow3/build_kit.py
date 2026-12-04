@@ -92,7 +92,7 @@ def main():
         K.I.emit_luau(os.path.join(ROOT, "tools", "Snow_Inside3_data.luau"))
         with open(os.path.join(ROOT, "tools", "snow3_kit.json"), "w", encoding="utf-8", newline="\n") as fh:
             json.dump({"_": "models/snow3/build_kit.py 가 만든 표(손으로 고치지 말 것). 로블록스 로컬 = (-x, z, y), 원점 = 발자국 가운데 땅",
-                       "new_materials": {"DarkLog": K.PAL["DarkLog"], **K.NATURE}, "models": kit}, fh, ensure_ascii=False, indent=1)
+                       "new_materials": {"DarkLog": K.PAL["DarkLog"], **K.NATURE, **K.NEW3}, "models": kit}, fh, ensure_ascii=False, indent=1)
         print("data: tools/Snow_Inside3_data.luau · tools/snow3_kit.json")
 
 

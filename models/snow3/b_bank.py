@@ -321,7 +321,7 @@ def signs(g):
 def steam(g):
     tx, ty = -12.5, -15.7
     rx = -8.4
-    K.steam_bundle(g, tx, ty, 0.0, h=6.4, r=1.15, gauge_face=-1, vent=False,       # 김 자리는 처마 밑이라 뺌(holes.py 김 검사)
+    K.steam_bundle(g, tx, ty, 0.0, h=6.4, r=1.15, gauge_face=-1, vent=False, mat="Iron", band="Brass", every=1.6,       # 김 자리는 처마 밑이라 뺌(holes.py 김 검사)
                    pipe_pts=[(tx + 1.15, ty, 4.2), (rx, ty, 4.2), (rx, -14.3, 4.2), (rx, -14.3, 12.6), (rx, -13.3, 12.6)])
     for z in (7.4, 10.4):
         bx(g, "Iron", rx - 0.45, rx + 0.45, -14.7, AYF, z - 0.12, z + 0.12)

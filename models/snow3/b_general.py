@@ -235,10 +235,17 @@ def inside(g):
     P.scale(g, 2.3, 6.9, zt)
     for x, liq in ((3.7, "SignRed"), (4.45, "SignGold"), (5.2, "PaintGreen")):
         P.bottle(g, x, 6.7, zt, liquid=liq, h=1.35, r=0.36, label=None)
-    for xx in (0.45, 1.35):
-        bx(g, "Iron", xx - 0.06, xx + 0.06, 6.6, 7.4, zt, zt + 1.0)
-    g["Canvas"].hcyl(0.9, 7.0, zt + 0.75, 0.32, 0.8, axis="x", seg=10)
-    g["Iron"].hcyl(0.9, 7.0, zt + 0.75, 0.08, 1.0, axis="x", seg=6)
+    # (아트 2026-12-04 비평 N4) 천 두루마리 걸이: 굵은 나무 받침(0.4 기둥 둘 + 밑판 + 앞 막대) 위에 색 다른 천 세 롤(밑 둘 · 위 하나)
+    bx(g, "DarkLog", 0.25, 1.85, 6.15, 7.65, zt, zt + 0.12)
+    for xx in (0.2, 1.9):
+        bx(g, "Timber", xx - 0.15, xx + 0.15, 6.2, 7.6, zt + 0.12, zt + 1.25)
+        bx(g, "Brass", xx - 0.19, xx + 0.19, 6.18, 7.62, zt + 1.25, zt + 1.35)
+    bx(g, "Iron", 0.3, 1.8, 6.15, 6.25, zt + 0.12, zt + 0.5)               # 앞 막대(롤이 구르지 않게)
+    for yy, mat in ((6.65, "Banner"), (7.15, "SignBlue")):
+        g[mat].hcyl(1.05, yy, zt + 0.5, 0.26, 1.4, axis="x", seg=10)
+        g["Wood"].hcyl(1.05, yy, zt + 0.5, 0.09, 1.6, axis="x", seg=6)
+    g["Felt"].hcyl(1.05, 6.9, zt + 0.93, 0.26, 1.4, axis="x", seg=10)
+    g["Wood"].hcyl(1.05, 6.9, zt + 0.93, 0.09, 1.6, axis="x", seg=6)
     bx(g, "Leather", 8.9, 9.7, 6.3, 7.3, zt, zt + 0.18)
     g["Brass"].cyl(9.3, 7.7, zt, 0.32, 0.38, 0.08, seg=10)
     P.coin_stack(g, 9.3, 7.7, zt + 0.08, n=2, r=0.14)
@@ -265,11 +272,10 @@ def inside(g):
     for y, r in ((2.0, 0.25), (2.6, -0.2)):
         P.hammer(g, -XI + 0.35, y, FZ + 5.0, rz=math.pi / 2, ry=r, s=1.1)
     # 난롯가(G1): 무쇠 난로 · 장기 통 · 의자 둘 · 걸상 · 깔개
-    P.rug(g, -9.0, -4.0, -6.9, -0.1, FZ, "Felt", "Banner", "SignGold")
+    # (아트 2026-12-04 비평 N3) 장기 통·의자 둘을 진열장 앞에서 뺐다 — 놓을 곳이 없어(난로~진열장·난로~계단 폭 8 길 + 계산대 앞 빈 바닥) 통째 뺌.
+    # 난로 앞엔 깔개만(길 폭 8 지킴). 장기 판은 다시 놓을 자리가 생기면 checkers_barrel(g, x, y) 로.
+    P.rug(g, -8.0, -3.2, -3.0, -0.4, FZ, "Felt", "Banner", "SignGold")
     A.iron_stove(g, *STOVE, FZ, R_TOP + 1.2)
-    checkers_barrel(g, -8.1, -3.5)
-    P.chair(g, -8.1, -5.4, FZ, rz=0.0)
-    P.chair(g, -8.1, -1.6, FZ, rz=math.pi)
 
     # 오른 벽: 기댄 눈삽·빗자루 / 오른 앞: 상자 둘 · 자루 셋 / 왼 앞: 통 + 자루 둘
     for y, fn in ((0.6, P.shovel), (1.5, P.broom), (2.4, P.shovel), (3.3, P.broom)):

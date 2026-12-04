@@ -189,8 +189,8 @@ def reception(g):
     g["Brass"].cyl(-8.0, 4.0, zt, 0.4, 0.34, 0.1, seg=10)
     g["Brass"].cyl(-8.0, 4.0, zt + 0.1, 0.3, 0.12, 0.36, seg=10)
     for x in (-15.9, -15.3, -14.7):                                              # 붕대 두루마리(굵게)
-        g["Canvas"].hcyl(x, 4.4, zt + 0.32, 0.32, 0.5, axis="y", seg=8)
-        g["Paint"].hcyl(x, 4.4, zt + 0.32, 0.12, 0.54, axis="y", seg=6)
+        g["Paint"].hcyl(x, 4.4, zt + 0.32, 0.32, 0.5, axis="y", seg=10)        # 흰 붕대(끝 단면도 흰색 — 2026-11-30 비평 M2: 천 결 원통이 장작처럼 읽혔다)
+        g["Paint"].obox(x, 4.4 - 0.25, zt + 0.035, 0.36, 0.5, 0.05)          # 풀린 끝(상판 위 0.01 — 같은 면 겹침 없게)
     N.jar(g, -9.6, 4.6, zt, r=0.4, h=1.0, band="SignRed")
     # 뒷벽 흰 칠 약장(y 9.6..11)
     sx0, sx1, sy0, sy1 = -17.4, -6.6, IY - 1.4, IY
@@ -225,7 +225,7 @@ def reception(g):
     bx(g, "Brass", sx0 - 0.17, sx1 + 0.17, sy0 + 0.05, sy0 + 0.15, FZ + 8.5, FZ + 8.64)
     g["Brass"].hcyl(-12.0, sy0 + 0.12, FZ + 10.0, 1.42, 0.12, axis="y", seg=18)    # 머리 하트 판(1.5배)
     g["Paint"].hcyl(-12.0, sy0 + 0.05, FZ + 10.0, 1.28, 0.15, axis="y", seg=18)
-    N.green_cross(g, -12.0, sy0 - 0.02, FZ + 10.0, s=1.5, depth=0.15, face=-1)   # 머리 녹십자 판(2026-11-28 하트 → 녹십자)
+    N.green_cross(g, -12.0, sy0 - 0.02, FZ + 10.0, s=1.5, depth=0.25, face=-1)   # 머리 녹십자 판(흰 원판 앞 0.25 튀어나옴 — 2026-11-30 비평 S2)
     cbox(sx0 - 0.15, sx1 + 0.15, sy0, sy1, FZ, FZ + 8.9)
     yy = sy0 + 0.75                                                              # 칸 안: 붕대 · 홑청 · 대야 · 병(1/4)
     for z, items in ((FZ + 3.2, ("roll", "linen", "basin", "bottle")), (FZ + 4.8, ("linen", "roll", "roll", "basin")),
@@ -235,7 +235,7 @@ def reception(g):
             cx = (a + b) / 2
             if kind == "roll":
                 for k in range(3):
-                    g["Canvas"].hcyl(cx - 0.75 + k * 0.75, yy, z + 0.32, 0.3, 0.55, axis="y", seg=8)
+                    g["Paint"].hcyl(cx - 0.75 + k * 0.75, yy, z + 0.32, 0.3, 0.55, axis="y", seg=10)
             elif kind == "linen":
                 for k in range(3):
                     bx(g, ("Paint", "Canvas", "Paint")[k], cx - 0.95 + 0.04 * k, cx + 0.95 - 0.04 * k, yy - 0.35, yy + 0.35, z + k * 0.3, z + k * 0.3 + 0.28)
@@ -271,7 +271,7 @@ def ward(g):
     g["StoneTrim"].cyl(cx, cy, FL + 0.05, 3.55, 3.55, 0.05, seg=24)
     for k in range(4):                                                          # 여덟 갈래 놋쇠 별(나침반 무늬)
         g["Brass"].obox(cx, cy, FL + 0.115, 5.6 if k % 2 == 0 else 4.2, 0.6, 0.03, rz=k * math.pi / 4 + math.pi / 8)
-    g["SignRed"].cyl(cx, cy, FL + 0.13, 0.9, 0.9, 0.03, seg=16)
+    g["CrossGreen"].cyl(cx, cy, FL + 0.13, 0.9, 0.9, 0.03, seg=16)           # 가운데 초록(병원 색 — 2026-11-30)
     # 되살아나는 고리(부활 자리 위) + 매단 쇠 막대 둘 + 빛
     hx, hy, hz = HALO
     N.halo(g, hx, hy, hz, r=2.3)

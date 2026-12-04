@@ -85,6 +85,12 @@ PAL.update({"DarkLog": "#3B2A1F"})        # 새 재질: 짙은 통나무(사양 
 PAL.update({"WoodFloor": "#7E5232"})      # 1팀 2026-11-24 새 재질: 마루 널 한 톤 짙은 쪽(Wood #8A5A36 과 한 톤 차 — 얼룩말 줄무늬 없게)
 PAL.update({"CanvasDark": "#6E5E48"})     # (3팀 2026-11-24) 비행선 짙은 천(기낭 갈빗대·방향타) — SKIN 에도 한 줄
 PAL.update({"FloorWood": "#654631"})      # (2팀 2026-11-24) 널 마루 둘째 톤 — Timber(#5A3E2C)보다 한 톤 밝게(비평 1차: 줄무늬 없이 널 이음만 보이게). SKIN 에도 한 줄
+# (아트 2026-11-30, 비평 설원3_스튜디오_1차) 새 재질 셋 — tools/Snow_Town3Kit.luau SKIN 에도 같은 줄. Steel 은 강철 회색으로(연노랑·청회색으로 읽혔다)
+NEW3 = {"CrossGreen": "#28A54B",          # 녹십자 진한 초록(Plastic, Neon 금지 — S2)
+        "Brew": "#46AA46",                # 끓는 물약(약한 Neon — N2)
+        "Steam": "#F0F0F5"}               # 솥 김 덩이(Studio 반투명 0.6 + 작은 김 입자 — 건물마다 한 자리만, 메시 상자 전체에서 입자가 난다)
+PAL.update(NEW3)
+PAL.update({"Steel": "#A5A8AC"})
 # 자연 키트(n_*.py, 2026-11-17 아트): 바늘잎 두 톤 · 줄기 · 자작 · 잔가지 · 죽은 나무 · 바위 세 톤(맵 Slate 두 톤 + 짙은 밑 톤)
 NATURE = {"Needle": "#283A32", "NeedleLit": "#384E40", "Bark": "#584030", "BirchBark": "#D6D2C6", "BirchMark": "#34302E",
           "Twig": "#5E4A44", "DeadWood": "#786C62", "RockA": "#646E6A", "RockB": "#58615F", "RockC": "#4A5250"}
@@ -769,12 +775,12 @@ def hang_sign(g, x, y, z, along="x", icon=None, arm=3.0, board=(2.8, 2.0), face_
         raise NotImplementedError("along='y' 간판은 필요할 때 추가")
 
 
-def steam_bundle(g, x, y, z0, h=7.0, r=1.3, pipe_pts=None, gauge_face=-1, vent=True):
+def steam_bundle(g, x, y, z0, h=7.0, r=1.3, pipe_pts=None, gauge_face=-1, vent=True, mat="Copper", band="Brass", every=2.2):
     """증기 묶음: 돌 받침 → 놋쇠 띠 구리 통 → 위 안전밸브(김) · 앞 압력계(쇠 테·흰 판·바늘) · 손잡이 밸브 → 벽으로 드는 관(pipe_pts, 직각 꺾임)
     vent=False — 김 표지를 빼다(1팀 2026-11-18): Studio 는 건물의 Vent 덩이 하나에 김 이미터 하나를 달고 입자는 그 메시 '상자 전체'에서
     나온다. 김 자리가 둘 이상 떨어져 있으면 상자가 방을 덮어 방 안에 김이 핀다 → 건물마다 김 자리는 하나(굴뚝·연통 꼭대기)만"""
     bx(g, "Stone", x - r - 0.4, x + r + 0.4, y - r - 0.4, y + r + 0.4, z0, z0 + 0.6)
-    S.banded_cyl(g, "Copper", x, y, z0 + 0.6, r, h, every=2.2)
+    S.banded_cyl(g, mat, x, y, z0 + 0.6, r, h, band=band, every=every)   # (아트 2026-12-04 M4) 통 재질·띠·띠 간격으로 건물마다 다르게
     g["Brass"].cyl(x, y, z0 + 0.6 + h + 0.8, 0.25, 0.25, 0.9, seg=10)
     if vent:
         S.vent(g, x, y, z0 + h + 2.5)
@@ -791,7 +797,7 @@ def steam_bundle(g, x, y, z0, h=7.0, r=1.3, pipe_pts=None, gauge_face=-1, vent=T
     g["Iron"].hcyl(x, vy, vz, 0.5, 0.1, axis="y", seg=14)
     g["Brass"].hcyl(x, vy + gauge_face * 0.06, vz, 0.18, 0.1, axis="y", seg=8)
     if pipe_pts:
-        S.pipe(g, pipe_pts, 0.3, mat="Copper")
+        S.pipe(g, pipe_pts, 0.3, mat=mat)
     cbox(x - r - 0.4, x + r + 0.4, y - r - 0.4, y + r + 0.4, z0, z0 + 0.6 + h)
 
 

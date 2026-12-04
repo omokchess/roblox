@@ -125,8 +125,13 @@ def machine(g, R):
     g["DarkStone"].hcyl(hx1 + 0.6, 5.6, FZ + 7.0, 1.25, 0.2, axis="x", seg=20)
     for dy, dz, ln, ang in ((0.0, 0.0, 1.9, 0.0), (0.42, 0.42, 0.9, 0.75), (-0.42, -0.42, 0.9, 0.75)):   # 룬 획(크게 — 1인칭에서 읽히게)
         g["GlowTeal"].obox(hx1 + 0.75, 5.6 + dy, FZ + 7.0 + dz, 0.08, 0.26, ln, rx=ang)
-    for yy in (4.2, 7.0):                     # 몸 앞 빛 창(청록 유리)
+    for yy in (4.2, 7.0):                     # 몸 앞 담금질 홈(청록 불빛) — 쇠 틀 + 안쪽 청록 (2026-12-04 비평 M3)
         bx(g, "GlowTeal", hx1 + 0.02, hx1 + 0.1, yy - 0.5, yy + 0.5, FZ + 1.9, FZ + 2.7)
+        for a0, a1, z0, z1 in ((yy - 0.7, yy - 0.5, FZ + 1.7, FZ + 2.9), (yy + 0.5, yy + 0.7, FZ + 1.7, FZ + 2.9),
+                               (yy - 0.7, yy + 0.7, FZ + 2.7, FZ + 2.9), (yy - 0.7, yy + 0.7, FZ + 1.7, FZ + 1.9)):
+            bx(g, "Brass", hx1 + 0.02, hx1 + 0.3, a0, a1, z0, z1)
+    # 오른 홈에 칼 한 자루가 반쯤 꽂혀 있다(칼끝은 홈 속, 자루는 방 쪽으로 — 담금질·룬 입히는 기계라는 뜻)
+    K.L.transformed(g, Matrix.Translation((hx1 + 0.05, 7.0, FZ + 2.3)) @ Matrix.Rotation(math.pi / 2, 4, "Y"), lambda q: P.sword(q, L=1.0, w=0.5))
     K.S.gear(g, "Copper", hx1 + 0.3, 8.4, FZ + 6.0, 1.0, 10, 0.3, axis="x")
     bx(g, "Iron", hx1, hx1 + 0.3, 5.4, 5.8, FZ + 5.0, FZ + 7.0)      # 톱니 축 받침(몸 위)
     bx(g, "Iron", hx1, hx1 + 0.3, 8.2, 8.6, FZ + 5.0, FZ + 6.0)
@@ -255,7 +260,7 @@ def steam(g):
     """왼 앞 바깥: 증기 통(압력계가 길을 봄) → 관이 앞벽 앞으로 → 벽을 타고 올라 → 벽 속으로(룬 기계 열기)"""
     tx, ty = -10.3, -15.6                    # 앞 왼 창 앞 3 을 비움(창 안팎 짝)
     rx = -6.95
-    N.no_vent(g, K.steam_bundle, tx, ty, 0.0, h=6.2, r=1.15, gauge_face=-1,
+    N.no_vent(g, K.steam_bundle, tx, ty, 0.0, h=6.2, r=1.15, gauge_face=-1, mat="Brass", band="Copper", every=3.0,
               pipe_pts=[(tx + 1.15, ty, 4.2), (rx, ty, 4.2), (rx, -12.35, 4.2), (rx, -12.35, 12.6), (rx, -11.3, 12.6)])
     for z in (7.0, 10.0):                     # 관 띠쇠(벽에 박음)
         bx(g, "Iron", rx - 0.45, rx + 0.45, -12.75, -11.6, z - 0.12, z + 0.12)

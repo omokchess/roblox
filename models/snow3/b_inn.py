@@ -120,10 +120,10 @@ def floor2(g):
         bx(g, "DarkLog", x - 0.35, x + 0.35, ry - 0.35, ry + 0.35, Z2F, Z2F + 3.6)
         bx(g, "Wood", x - 0.45, x + 0.45, ry - 0.45, ry + 0.45, Z2F + 3.6, Z2F + 3.85)          # (2팀) 기둥 갓
     for a, b in zip(xs, xs[1:]):
-        A.rail_between(g, "x", ry, a + 0.35, b - 0.35, Z2F, h=3.4)
+        A.rail_between(g, "x", ry, a + 0.35, b - 0.35, Z2F, h=3.4, mat="Timber", hh=0.6)
     xr = ST_BOT - 0.3
     bx(g, "DarkLog", xr - 0.35, xr + 0.35, YBI - 0.7, YBI, Z2F, Z2F + 3.6)
-    A.rail_between(g, "y", xr, ry + 0.35, YBI - 0.7, Z2F, h=3.4)
+    A.rail_between(g, "y", xr, ry + 0.35, YBI - 0.7, Z2F, h=3.4, mat="Timber", hh=0.6)
 
 
 def hearth(g):
@@ -418,6 +418,74 @@ def rooms(g):
         K.lantern(g, x, y, zc, Z2F + 7.4)
 
 
+def room_door(g, ax, c, u, face, label, F):
+    """객실 문(벽 ax·면 c, 벽 따라 u 가운데, 방 쪽 face): 짙은 틀 · 문판(널 셋 + 가로 띠) · 놋쇠 번호판(쇠 점 = 번호) · 놋쇠 손잡이 · 문 옆 벽등"""
+    w, h = 2.4, 6.6
+    def B(m, a0, a1, d0, d1, z0, z1):                       # u 범위 a0..a1, 벽에서 d0..d1 내민 상자
+        d = sorted((c + face * d0, c + face * d1))
+        if ax == "x":
+            bx(g, m, u + a0, u + a1, d[0], d[1], z0, z1)
+        else:
+            bx(g, m, d[0], d[1], u + a0, u + a1, z0, z1)
+    B("DarkLog", -w / 2 - 0.3, w / 2 + 0.3, 0.0, 0.3, F, F + h + 0.3)               # 틀
+    for k in range(3):                                                                # 널 셋
+        B("Timber" if k % 2 else "Wood", -w / 2 + k * w / 3 + 0.04, -w / 2 + (k + 1) * w / 3 - 0.04, 0.3, 0.5, F, F + h)
+    for z in (F + 1.4, F + h - 1.4):
+        B("Iron", -w / 2, w / 2, 0.5, 0.62, z - 0.15, z + 0.15)                       # 쇠 띠
+    B("Brass", -0.5, 0.5, 0.5, 0.62, F + h - 2.9, F + h - 2.3)                         # 번호판
+    for k in range(label):
+        B("Iron", -0.3 + k * 0.3, -0.3 + k * 0.3 + 0.12, 0.62, 0.68, F + h - 2.8, F + h - 2.4)
+    for sgn in (1,):
+        B("Brass", sgn * 0.75 - 0.18, sgn * 0.75 + 0.18, 0.5, 0.85, F + 3.2, F + 3.55)  # 손잡이 막대
+        B("Brass", sgn * 0.75 - 0.3, sgn * 0.75 + 0.3, 0.7, 0.85, F + 3.15, F + 3.6)
+    P.sconce(g, ax, c, u, F + h + 1.9, face=face)                                   # 문 위 벽등(문 옆은 창 자리라 위에 단다)
+
+
+def antlers(g, ax, c, u, z, face):
+    """사슴뿔 박제 걸이: 짙은 방패 판 + 위로 갈라진 뿔 한 쌍(굵은 각재 몸 + 가지 셋)"""
+    def B(m, a0, a1, d0, d1, z0, z1):
+        d = sorted((c + face * d0, c + face * d1))
+        if ax == "x":
+            bx(g, m, u + a0, u + a1, d[0], d[1], z0, z1)
+        else:
+            bx(g, m, d[0], d[1], u + a0, u + a1, z0, z1)
+    B("DarkLog", -1.1, 1.1, 0.0, 0.5, z - 1.1, z + 1.1)
+    B("Brass", -1.2, 1.2, 0.0, 0.6, z + 1.1, z + 1.25)
+    B("Leather", -0.55, 0.55, 0.5, 0.9, z - 0.7, z + 0.1)                               # 두개골 앞판
+    B("Wood", -0.3, 0.3, 0.9, 1.1, z - 0.2, z + 0.1)                                     # 주둥이
+    yy = c + face * 0.85
+    for s_ in (-1, 1):
+        a_ = 0.42                                                                        # 뿔이 바깥으로 벌어짐(수직에서)
+        bx0, bz0 = u + s_ * 0.45, z + 0.1
+        dx, dz = s_ * math.sin(a_), math.cos(a_)
+        L_ = 3.4
+        g["Wood"].obox(bx0 + dx * L_ / 2, yy, bz0 + dz * L_ / 2, 0.34, 0.34, L_ + 0.2, ry=s_ * a_)
+        for t, ln, da in ((0.3, 1.1, 0.55), (0.52, 1.3, 0.5), (0.74, 1.2, 0.45), (1.0, 0.9, 0.2)):         # 가지: 줄기에서 위·앞으로
+            px, pz = bx0 + dx * L_ * t, bz0 + dz * L_ * t
+            ta = s_ * (a_ - da)
+            g["Wood"].obox(px + math.sin(ta) * ln / 2, yy - face * 0.0, pz + math.cos(ta) * ln / 2, 0.24, 0.24, ln, ry=ta)
+
+
+def back_wall(g):
+    """(아트 2026-12-04 비평 N5) 휑한 맞은편(뒷) 벽 — 2층 높이 벽에 사슴뿔 · 방패 + 엇갈린 칼 · 누비 이불 걸이 · X자 버팀목, 2층 계단참 객실 문 셋(번호판 · 놋쇠 손잡이 · 벽등)"""
+    F = Z2F + 0.06
+    antlers(g, "x", YBI, 1.5, F + 6.2, -1)
+    for tilt in (0.7, -0.7):
+        P.wall_weapon(g, "x", YBI, 6.0, F + 6.0, -1, lambda q: P.sword(q, L=2.2, w=0.5), tilt=math.pi + tilt, flat=True)
+    P.wall_weapon(g, "x", YBI, 6.0, F + 6.2, -1, lambda q: P.shield(q, r=1.25, mat="Paint"))
+    for u0, u1, m in ((8.4, 9.7, "Banner"), (9.7, 11.0, "SignBlue"), (11.0, 12.3, "Felt")):     # 누비 이불(세 색 세로 폭)
+        P.cloth_hang(g, "x", YBI, u0, u1, F + 3.2, F + 8.8, face=-1, mat=m, pleat=0.65)
+    L = math.hypot(5.2, 6.4)
+    for sg in (1, -1):                                                                 # X자 버팀목(창 사이 가운데 벽)
+        g["DarkLog"].obox(-4.2, YBI - 0.3, F + 5.0, L, 0.55, 0.55, ry=sg * math.atan2(6.4, 5.2))
+    for xx in (-6.8, -1.6):
+        bx(g, "Iron", xx - 0.3, xx + 0.3, YBI - 0.6, YBI, F + 1.8, F + 2.1)
+        bx(g, "Iron", xx - 0.3, xx + 0.3, YBI - 0.6, YBI, F + 8.2, F + 8.5)
+    room_door(g, "x", YBI, -15.3, -1, 1, F)
+    room_door(g, "x", YBI, -8.6, -1, 2, F)
+    room_door(g, "y", -XI, 4.6, 1, 3, F)
+
+
 def balcony(g, R):
     """앞 발코니·마루: 기둥 넷(받침돌, 땅 → 앞 트러스) · 2층 높이 보(기둥 옆) → 장선(보 → 앞벽) → 마루 → 난간은 기둥 사이 · 앞 트러스 · 간판"""
     ztb = Z_PLATE - 0.9
@@ -487,6 +555,7 @@ def build(g):
     hall(g)
     stair_nook(g)
     rooms(g)
+    back_wall(g)
     outside(g)
     CLEAR(-4.8, 4.8, YFI + 0.2, -6.0, FZ + 0.15, FZ + 5.4)
     CLEAR(-16.0, -6.0, -10.9, -0.4, FZ + 0.15, FZ + 5.4)

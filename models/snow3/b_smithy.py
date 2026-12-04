@@ -340,14 +340,12 @@ def _rack_local(g):
     for y in (-11.0, -6.5, -2.0):
         bx(g, "DarkLog", xw + 0.3, xw + 0.8, y - 0.25, y + 0.25, FZ, FZ + 6.6)
     bx(g, "Timber", xw + 0.3, xw + 1.4, -11.0, -2.0, FZ + 1.2, FZ + 1.45)
-    bx(g, "Iron", xw + 0.3, xw + 1.05, -11.0, -6.3, FZ + 4.75, FZ + 4.9)        # 손잡이 받침 쇠대(칼 셋 손잡이를 가로질러 잡음)
-    for y in (-10.3, -8.8, -7.3):                                         # 칼 셋(2026-11-28 사용자: 납작한 흰 판 → 날·등줄·코등이·손잡이·폼멜)
+    bx(g, "Iron", xw + 0.3, xw + 1.05, -11.0, -4.6, FZ + 4.75, FZ + 4.9)        # 손잡이 받침 쇠대(칼 셋 손잡이 + 도끼 자루를 가로질러 잡음)
+    for y in (-10.3, -8.85, -7.4):                                        # 칼 셋(2026-12-04 비평 S4: 날 두께 0.4 마름모 · 강철색 · 코등이 폭 1.5 — 서로 안 겹침)
         K.L.transformed(g, Matrix.Translation((xw + 0.9, y, FZ + 1.45)), lambda q: P.sword(q, L=2.6))
-    for y in (-5.4, -4.2):
-        K.L.transformed(g, Matrix.Translation((xw + 0.9, y, FZ + 1.45)), lambda q: P.axe(q, h=3.6))
-    for y in (-3.2, -2.5):
-        K.L.transformed(g, Matrix.Translation((xw + 0.9, y, FZ + 1.45)), lambda q: P.spear(q, h=5.4))
-    bx(g, "Iron", xw + 0.3, xw + 1.05, -3.6, -2.1, FZ + 5.3, FZ + 5.45)        # 창 자루 받침 쇠대
+    K.L.transformed(g, Matrix.Translation((xw + 0.9, -4.95, FZ + 1.45)), lambda q: P.axe(q, h=3.6))    # 도끼 한 자루(머리 y -6.6..-4.7 — 칼·망치와 간격 0.1 이상)
+    bx(g, "Iron", xw + 0.3, xw + 1.05, -4.2, -2.6, FZ + 4.55, FZ + 4.7)        # 전쟁망치 자루 받침 쇠대
+    K.L.transformed(g, Matrix.Translation((xw + 0.9, -3.3, FZ + 1.45)), lambda q: P.warhammer(q, h=4.4))   # 전쟁망치(머리 y -4.5..-1.7 — 구리 네모 둘 → 무엇인지 보이게)
     for y in (-8.8, -4.4):                                                # 둥근 방패 둘(쇠못에 걸림 · 테·리벳·배꼽·뒤 손잡이)
         K.L.transformed(g, Matrix.Translation((xw, y, FZ + 7.7)) @ Matrix.Rotation(math.pi / 2, 4, "Z"), lambda q: P.shield(q, r=1.15))
 

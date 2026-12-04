@@ -142,16 +142,16 @@ def airship_icon(g, x, y, z, face=-1, s=1.0):
 
 
 # ------------------------------------------------------------------ 난간·장선
-def rail_between(g, ax, c, a, b, z0, h=3.4, gap=0.9, mat="DarkLog"):
+def rail_between(g, ax, c, a, b, z0, h=3.4, gap=0.9, mat="DarkLog", hh=0.35):
     """기둥과 기둥 사이 난간(a..b = 두 기둥 안쪽 면): 아랫대 · 윗대(손잡이) · 세로 살. 난간 위에는 아무것도 올리지 않는다"""
     if b - a < 0.3:
         return
     K.beam(g, ax, c - 0.25, c + 0.25, a, b, z0 + 0.3, z0 + 0.6, mat=mat)
-    K.beam(g, ax, c - 0.3, c + 0.3, a, b, z0 + h - 0.35, z0 + h, mat=mat)
+    K.beam(g, ax, c - 0.3, c + 0.3, a, b, z0 + h - hh, z0 + h, mat=mat)
     n = max(1, int((b - a) / gap))
     for i in range(n):
         u = a + (b - a) * (i + 0.5) / n
-        K.beam(g, ax, c - 0.12, c + 0.12, u - 0.12, u + 0.12, z0 + 0.6, z0 + h - 0.35, mat="Timber")
+        K.beam(g, ax, c - 0.12, c + 0.12, u - 0.12, u + 0.12, z0 + 0.6, z0 + h - hh, mat="Timber")
     if ax == "x":
         cbox(a, b, c - 0.3, c + 0.3, z0, z0 + h)
     else:

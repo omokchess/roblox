@@ -88,44 +88,99 @@ def room(g):
     bx(g, "StoneTrim", x0 - 0.2, x1 + 0.2, y0 - 0.2, y1 + 0.2, FZ, FZ + 0.4)
     bx(g, "StoneTrim", x0 - 0.15, x1 + 0.15, y0 - 0.15, y1 + 0.15, FZ + 2.6, FZ + 2.9)
     zt = FZ + 2.9
-    # (2026-11-28 사용자 4차: 용도 모를 기계 금지) 순간이동 지도대 — 놋쇠 테 원판 위 바다 · 섬 셋(초록 + 눈 덮인 봉우리) · 가는 곳 핀(놋쇠 대 + 청록 보석) ·
-    # 테 눈금 열여섯 · 북쪽 화살. 옛 '놋쇠 고리 + 톱니'(아스트롤라베)는 무엇인지 안 읽혀 뺐다
-    g["Brass"].cyl(cx, cy, zt, 1.45, 1.45, 0.35, seg=28)
-    g["Dial"].cyl(cx, cy, zt + 0.35, 1.3, 1.3, 0.08, seg=28)
-    g["SignBlue"].cyl(cx, cy, zt + 0.43, 1.12, 1.12, 0.06, seg=28)
+    # (아트 2026-12-04 비평 N1) 받침 위 청록 쟁반 → 탈진기 전시대: 놋쇠 받침판 + 지름 2.8 탈진 바퀴 + 위 닻 → 굴대(0.4)가 뒤로 가 맞물린 톱니 둘을 거쳐 뒷벽 큰 시계판 허브로.
+    # (옛 순간이동 지도대 — 섬·청록 핀 — 는 무엇인지 안 읽혀 뺐다. 이동은 M 키 창이 맡는다)
+    g["Brass"].cyl(cx, cy, zt, 1.85, 1.85, 0.3, seg=28)
     for k in range(16):
         a = 2 * math.pi * k / 16
-        g["Iron"].obox(cx + 1.37 * math.cos(a), cy + 1.37 * math.sin(a), zt + 0.4, 0.14, 0.14 if k % 4 else 0.3, 0.1, rz=a + math.pi / 2)
-    isles = ([(-0.95, -0.25), (-0.4, -0.6), (0.05, -0.35), (-0.05, 0.15), (-0.7, 0.35)],
-             [(0.35, 0.25), (0.85, 0.1), (0.95, 0.5), (0.6, 0.8), (0.3, 0.65)],
-             [(0.3, -0.85), (0.7, -0.75), (0.6, -0.45), (0.3, -0.5)])
-    for pts in isles:
-        P.prism(g, "PaintGreen", [(cx + u, cy + v) for u, v in pts], zt + 0.49, zt + 0.62)
-        mu, mv = sum(u for u, v in pts) / len(pts), sum(v for u, v in pts) / len(pts)
-        P.prism(g, "SnowCap", [(cx + mu + (u - mu) * 0.45, cy + mv + (v - mv) * 0.45) for u, v in pts], zt + 0.62, zt + 0.72)
-    for dx, dy in ((-0.65, -0.2), (-0.15, -0.05), (0.62, 0.45), (0.5, -0.65), (-0.45, 0.18)):     # 가는 곳 핀
-        bx(g, "Brass", cx + dx - 0.07, cx + dx + 0.07, cy + dy - 0.07, cy + dy + 0.07, zt + 0.62, zt + 0.86)
-        g["GlowTeal"].obox(cx + dx, cy + dy, zt + 0.97, 0.2, 0.2, 0.2, rz=0.785)
-    g["Brass"].obox(cx - 0.95, cy + 0.85, zt + 0.52, 0.16, 0.5, 0.1, rz=-0.7)                     # 북쪽 화살(테 안 왼 뒤)
-    g["SignRed"].obox(cx - 0.8, cy + 1.0, zt + 0.52, 0.24, 0.24, 0.12, rz=0.08)
-    g["LampPt"].box(cx, cy, zt + 1.4, 0.3, 0.3, 0.3)
+        g["Iron"].obox(cx + 1.78 * math.cos(a), cy + 1.78 * math.sin(a), zt + 0.34, 0.16, 0.16 if k % 4 else 0.34, 0.1, rz=a + math.pi / 2)
+    hub = FZ + 7.6                                    # 뒷벽 시계판 가운데 높이와 같다 — 굴대가 곧게 간다
+    wy = cy - 0.9                                     # 바퀴 판 y(앞을 봄)
+    top = hub + 2.9
+    for x in (-1.9, 1.9):                             # 틀: 앞뒤 기둥 + 윗대 + 뒤판
+        for y in (wy - 0.4, cy + 0.9):
+            bx(g, "Iron", x - 0.22, x + 0.22, y - 0.22, y + 0.22, zt + 0.3, top)
+            bx(g, "Brass", x - 0.3, x + 0.3, y - 0.3, y + 0.3, zt + 0.3, zt + 0.55)
+        bx(g, "Iron", x - 0.2, x + 0.2, wy - 0.4, cy + 0.9, top - 0.3, top)
+    bx(g, "Iron", cx - 0.7, cx + 0.7, cy + 0.8, cy + 1.0, hub - 0.7, hub + 0.7)   # 굴대 받이판(뒷벽 시계판이 가려지지 않게 작게)
+    bx(g, "Iron", -1.9, 1.9, wy - 0.5, wy + 0.3, top - 0.3, top)                # 앞 윗대(닻 굴대가 닿게 두껍게)
+    K.S.gear(g, "Brass", cx, wy, hub, 1.4, 20, 0.3, axis="y", depth=0.3)        # 탈진 바퀴(톱니 20)
+    g["Iron"].hcyl(cx, wy - 0.2, hub, 0.3, 0.25, axis="y", seg=10)
+    for dz in (hub + 1.55,):                          # 닻 — 바퀴 위: 가운데 놋쇠 굴대 + 양 팔 + 발톱(바퀴 톱니에 걸림)
+        g["Brass"].hcyl(cx, wy, hub + 2.35, 0.3, 0.5, axis="y", seg=10)
+        for sgn in (-1, 1):
+            g["Iron"].obox(cx + sgn * 0.5, wy, hub + 1.95, 0.3, 0.3, 1.0, ry=-sgn * 0.55)
+            bx(g, "Brass", cx + sgn * 0.9 - 0.18, cx + sgn * 0.9 + 0.18, wy - 0.25, wy + 0.25, dz - 0.15, dz + 0.25)
+    g["Steel"].hcyl(cx, wy, hub + 2.35, 0.1, 1.4, axis="y", seg=8)
+    bx(g, "Steel", cx - 0.12, cx + 0.12, wy - 0.12, wy + 0.12, hub + 2.4, top - 0.05)   # 닻 굴대 → 윗대
+    bx(g, "Steel", cx - 0.2, cx + 0.2, wy, 7.9, hub - 0.2, hub + 0.2)               # 굴대 0.4 — 바퀴 → 큰 시계판 허브(뒷벽 시계판은 y I1 - 0.8)
+    gy = cy + 0.5
+    K.S.gear(g, "Brass", cx, gy, hub, 1.1, 18, 0.3, axis="y")                       # 톱니 둘(맞물림: 중심 간격 1.65 = 1.1 + 0.65 - 깊이)
+    K.S.gear(g, "Iron", cx, gy, hub - 1.65, 0.65, 11, 0.3, axis="y")
+    g["Steel"].hcyl(cx, gy + 0.3, hub - 1.65, 0.14, 1.0, axis="y", seg=8)
+    bx(g, "Iron", cx - 0.3, cx + 0.3, gy - 0.2, gy + 0.5, zt + 0.3, hub - 2.0)       # 아래 톱니를 받치는 기둥
     cbox(x0 - 0.2, x1 + 0.2, y0 - 0.2, y1, FZ, FZ + 3.4)
-    # 왼 뒤 증기 통 → 관: 뒷벽을 뚫고 나가 바깥면을 타고 올라 2단 기계실로
+    # (아트 2026-12-04 비평 N1) 왼 뒤 주황 통(관이 어디에도 안 이어짐) → 추 구동: 천장 보에 매단 도르래 둘 + 사슬 둘 + 원통 추(지름 1.2 · 높이 2.0, 바닥 위 쇠 받침)
     tx, ty = TANK
-    K.steam_bundle(g, tx, ty, FZ, h=6.0, r=1.1, gauge_face=-1, vent=False,        # 방 안 — 김 빼기(holes.py 김 검사)
-                   pipe_pts=[(tx, ty + 1.1, FZ + 4.6), (tx, O1 + 0.5, FZ + 4.6), (tx, O1 + 0.5, 30.0), (tx, O2 - 0.4, 30.0)])
-    for z in (FZ + 8.0, 15.0, 19.0, 26.0):          # 관 띠쇠(벽에 박음 — 2단 쪽은 띠지붕 위 2단 벽까지)
-        yw = O1 if z < Z1 else O2
-        bx(g, "Iron", tx - 0.45, tx + 0.45, yw, O1 + 0.9, z - 0.12, z + 0.12)
-    # 오른 벽 큰 지도 판(마을·지역 — 큰 덩어리)
-    bx(g, "Timber", I1 - 0.3, I1, -4.5, 3.5, FZ + 2.8, FZ + 8.4)
-    bx(g, "Canvas", I1 - 0.4, I1 - 0.3, -4.1, 3.1, FZ + 3.2, FZ + 8.0)
-    for dy, dz, w, h, m in ((-2.0, 5.0, 2.4, 1.6, "PaintGreen"), (1.0, 6.3, 1.8, 1.2, "PaintGreen"), (-0.5, 4.2, 1.2, 0.8, "Glass")):
-        bx(g, m, I1 - 0.45, I1 - 0.4, dy - w / 2, dy + w / 2, FZ + dz - h / 2, FZ + dz + h / 2)
-    g["SignRed"].hcyl(I1 - 0.48, 0.2, FZ + 5.5, 0.22, 0.06, axis="x", seg=8)
+    zc = FZ + CEIL
+    bx(g, "DarkLog", tx - 1.6, tx + 1.6, ty - 0.35, ty + 0.35, zc - 0.6, zc)          # 천장 보 밑 받침 널
+    for sx in (-0.5, 0.5):
+        g["Brass"].hcyl(tx + sx, ty, zc - 1.2, 0.55, 0.22, axis="y", seg=14)          # 도르래
+        g["Iron"].hcyl(tx + sx, ty, zc - 1.2, 0.2, 0.5, axis="y", seg=8)
+        bx(g, "Iron", tx + sx - 0.1, tx + sx + 0.1, ty - 0.12, ty + 0.12, zc - 0.7, zc - 0.55)
+        zz = zc - 1.75
+        k = 0
+        while zz > FZ + 3.5:                                                          # 사슬(고리가 엇갈림)
+            bx(g, "Iron", tx + sx - (0.17 if k % 2 == 0 else 0.1), tx + sx + (0.17 if k % 2 == 0 else 0.1),
+               ty - (0.08 if k % 2 == 0 else 0.17), ty + (0.08 if k % 2 == 0 else 0.17), zz - 0.4, zz)
+            zz -= 0.4
+            k += 1
+    bx(g, "Iron", tx - 0.75, tx + 0.75, ty - 0.12, ty + 0.12, FZ + 3.4, FZ + 3.65)    # 사슬 두 줄을 잇는 추 고리
+    g["Iron"].cyl(tx, ty, FZ + 0.35, 0.6, 0.6, 3.1, seg=14)                           # 원통 추(돌 받침에 앉음)
+    g["Brass"].cyl(tx, ty, FZ + 3.45, 0.62, 0.62, 0.15, seg=14)
+    for zz in (FZ + 1.0, FZ + 2.4):
+        g["Brass"].cyl(tx, ty, zz, 0.68, 0.68, 0.18, seg=14)
+    bx(g, "Stone", tx - 1.0, tx + 1.0, ty - 1.0, ty + 1.0, FZ, FZ + 0.35)             # 쇠 받침(추가 내려앉는 자리)
+    bx(g, "Timber", tx - 1.3, tx + 1.3, ty + 1.1, ty + 1.3, FZ, FZ + 4.2)             # 뒤 널(추 길잡이)
+    cbox(tx - 1.0, tx + 1.0, ty - 1.0, ty + 1.0, FZ, FZ + 3.6)
+    town_map(g)
     for x, y in ((-4.5, -4.3), (4.5, -4.3), (0.0, 0.0)):        # 천장 보(y -4.3 · 0)에 매닮
         K.lantern(g, x, y, FZ + CEIL, FZ + 8.4)
     clockwork(g)
+
+
+# 마을 안내도(오른 벽) — 자리는 tools/snow_plan4.py 배치표(광장 가운데 기준 u 동 +, v 남 +)에서 손으로 옮김. 마을 배치가 바뀌면 같이 고칠 것
+MAP_H = ((-130, 32, -118), (-130, -40, -32), (-130, -40, 32), (40, 160, -32), (40, 187, 32), (-66, -40, 0), (40, 66, 0), (-178, -130, -160), (-32, 32, 190))
+MAP_V = ((-32, -118, -40), (32, -118, -40), (-32, 40, 190), (32, 40, 190), (0, -66, -40), (0, 40, 123), (160, -32, 32), (-130, -160, 32))
+MAP_B = (                                                        # (u, v, 폭, 깊이, 색)
+    (0, -80, 34, 30, "Timber"), (82, -84, 36, 34, "Iron"), (80, 0, 34, 34, "SignBlue"), (84, 76, 40, 34, "SignGold"),
+    (-84, 70, 42, 34, "SignRed"), (-80, 0, 32, 32, "Copper"), (-84, -74, 42, 32, "CrossGreen"), (-18, -165, 80, 50, "DarkStone"),
+    (-79, 165, 44, 44, "SignRed"), (-190, -167, 26, 26, "SignGold"), (0, 150, 40, 40, "Iron"), (187, 32, 12, 30, "Timber"))
+
+
+def town_map(g):
+    """오른 벽 마을 안내도(2026-12-04: 옛 판은 천에 네모 셋이라 지도로 안 읽혔다). 위 = 북, 건물은 도드라진 색 덩이, 붉은 핀 = 지금 자리(시계탑)"""
+    k, yc, zc = 0.0150, -0.5, FZ + 6.0
+
+    def slab(m, u0, u1, v0, v1, d0, d1):                          # 벽을 보면 동쪽(u +)이 오른쪽 = 블렌더 -y
+        bx(g, m, I1 - d1, I1 - d0, yc - u1 * k, yc - u0 * k, zc - v1 * k, zc - v0 * k)
+
+    bx(g, "DarkLog", I1 - 0.3, I1, -4.5, 3.5, FZ + 2.7, FZ + 9.3)
+    bx(g, "Canvas", I1 - 0.4, I1 - 0.3, -4.1, 3.1, FZ + 3.1, FZ + 8.9)
+    for z0, z1 in ((FZ + 2.95, FZ + 3.1), (FZ + 8.9, FZ + 9.05)):
+        bx(g, "Brass", I1 - 0.45, I1 - 0.3, -4.1, 3.1, z0, z1)
+    slab("DarkStone", -40, 40, -40, 40, 0.4, 0.43)                # 시계 광장
+    for u0, u1, v in MAP_H:
+        slab("DarkStone", u0, u1, v - 5, v + 5, 0.4, 0.45)
+    for u, v0, v1 in MAP_V:
+        slab("DarkStone", u - 5, u + 5, v0, v1, 0.4, 0.47)
+    for u, v, w, d, m in MAP_B:
+        slab(m, u - w / 2, u + w / 2, v - d / 2, v + d / 2, 0.4, 0.62)
+        slab("SnowCap", u - w / 2 + 3, u + w / 2 - 3, v - d / 2 + 3, v, 0.62, 0.68)      # 지붕 눈
+    slab("Brass", -13, 13, -13, 13, 0.43, 0.75)                   # 시계탑 = 지금 자리
+    g["SignRed"].hcyl(I1 - 0.86, yc, zc, 0.15, 0.22, axis="x", seg=10)
+    for dy, dz, w, h in ((0.0, 0.0, 0.1, 0.8), (0.0, 0.3, 0.34, 0.12)):                   # 북쪽 화살(오른 위 귀)
+        bx(g, "SignRed", I1 - 0.46, I1 - 0.4, -3.4 - dy - w / 2, -3.4 - dy + w / 2, FZ + 8.2 + dz - h / 2, FZ + 8.2 + dz + h / 2)
 
 
 MOV = (5.4, I1, 4.6, I1)                  # 탑시계 기계(무브먼트) 자리 x0 x1 y0 y1 — 오른 뒤 구석

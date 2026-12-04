@@ -21,7 +21,7 @@ local SKIN = {
 	StoneTrim = { RGB(140, 139, 138), M.Concrete },
 	Iron = { RGB(58, 60, 66), M.Metal },
 	IronLight = { RGB(94, 98, 107), M.DiamondPlate },
-	Steel = { RGB(180, 188, 198), M.Metal },
+	Steel = { RGB(165, 168, 172), M.Metal }, -- 2026-11-30 아트: 강철 회색(옛 180,188,198 은 연노랑·청회색으로 읽혔다 — 비평 S4·N8)
 	PaintGreen = { RGB(62, 110, 90), M.Wood },
 	SnowDrift = { RGB(238, 243, 247), M.Snow },
 	Rail = { RGB(58, 60, 66), M.Metal },
@@ -62,7 +62,10 @@ local SKIN = {
 	DarkLog = { RGB(59, 42, 31), M.Wood }, -- 3판 새 재질(통나무 짙은 색)
 	WoodFloor = { RGB(126, 82, 50), M.Wood }, -- 1팀 2026-11-24 마루 널(Wood 와 한 톤 차)
 	CanvasDark = { RGB(110, 94, 72), M.Fabric }, -- 비행선 짙은 천(3팀 2026-11-24, 기낭 갈빗대·방향타)
-	FloorWood = { RGB(101, 70, 49), M.Wood }, -- 3판 널 마루 둘째 톤(2팀 2026-11-24, Timber 보다 한 톤 밝게)
+	FloorWood = { RGB(101, 70, 49), M.Wood },
+	CrossGreen = { RGB(40, 165, 75), M.Plastic }, -- 2026-11-30 아트: 녹십자(비평 S2)
+	Brew = { RGB(70, 170, 70), M.Neon }, -- 끓는 물약(비평 N2)
+	Steam = { RGB(240, 240, 245), M.SmoothPlastic }, -- 솥 김 덩이(반투명 0.6 + 작은 김 입자 — 비평 N2) -- 3판 널 마루 둘째 톤(2팀 2026-11-24, Timber 보다 한 톤 밝게)
 	-- 자연 키트(models/snow3/n_*.py, 2026-11-17 아트)
 	Needle = { RGB(40, 58, 50), M.Grass }, -- 바늘잎 짙은 톤(층 아랫면)
 	NeedleLit = { RGB(56, 78, 64), M.Grass }, -- 바늘잎 밝은 톤(층 윗면·처진 끝)
@@ -81,7 +84,7 @@ for _, n in { "Spruce_L", "Spruce_M", "Spruce_S", "Spruce_Bent", "Birch", "DeadP
 	"Boulder_S", "Boulder_M", "Boulder_L", "Drift_A", "Drift_B", "SnowFence", "Woodpile" } do
 	NATURE["Sn3_" .. n] = true
 end
-local NOCOLLIDE = { Glow = true, Core = true, Banner = true, Vent = true, LampPt = true, GlowTeal = true }
+local NOCOLLIDE = { Glow = true, Core = true, Banner = true, Vent = true, LampPt = true, GlowTeal = true, Brew = true, Steam = true }
 
 local report = {}
 local function say(f, ...)
@@ -108,6 +111,28 @@ local function skin(p, key)
 	elseif key == "WinGlass" then
 		p.Transparency = 0.78
 		p.CastShadow = false
+	elseif key == "Steam" then
+		p.Transparency = 0.6
+		p.CanQuery = false
+		p.CanTouch = false
+		local e = Instance.new("ParticleEmitter") -- 솥 위 작은 김(메시 상자 전체에서 난다 — 건물마다 Steam 자리는 하나)
+		e.Name = "Steam"
+		e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		e.Color = ColorSequence.new(RGB(240, 240, 245), RGB(215, 220, 225))
+		e.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.55),
+			NumberSequenceKeypoint.new(0.6, 0.8),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 2.4) })
+		e.Lifetime = NumberRange.new(1.5, 2.5)
+		e.Rate = 4
+		e.Speed = NumberRange.new(1.5, 2.5)
+		e.SpreadAngle = Vector2.new(10, 10)
+		e.Rotation = NumberRange.new(0, 360)
+		e.RotSpeed = NumberRange.new(-20, 20)
+		e.LightInfluence = 1
+		e.Parent = p
 	end
 	if key == "Vent" or key == "LampPt" then
 		p.Transparency = 1

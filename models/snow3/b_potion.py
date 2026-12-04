@@ -254,12 +254,12 @@ def herb_corner(g):
     g["LampPt"].box(cx + 1.6, cy, FL + 3.6, 0.3, 0.3, 0.3)
     cbox(cx - 1.95, cx + 1.95, cy - 1.95, cy + 1.95, FZ, FL + 2.5)
     zh = FL + 6.2
-    K.SVC.frustum(g, "Copper", cx, cy, zh, 4.0, 4.0, 1.0, 1.0, 2.0)
+    K.SVC.frustum(g, "Copper", cx, cy, zh, 4.0, 4.0, 1.5, 1.5, 2.0)
     bx(g, "Brass", cx - 2.05, cx + 2.05, cy - 2.05, cy + 2.05, zh - 0.18, zh)
     for dx in (-1.5, 1.5):
         A.lattice_leg(g, (cx + dx, cy + 1.5, zh + 0.5), (cx + dx, 1.0, Z_PLATE - 0.9), s=0.14, mat="Iron")
     fx, fy = FLUE
-    K.S.pipe(g, [(cx, cy, zh + 2.0), (cx, cy, 12.3), (fx, cy, 12.3), (fx, fy, 12.3)], 0.28, mat="Copper")
+    K.S.pipe(g, [(cx, cy, zh + 2.0), (cx, cy, 12.3), (fx, cy, 12.3), (fx, fy, 12.3)], 0.6, mat="Copper")        # 굴뚝관 지름 1.2(2026-12-04 비평 N2)
 
 
 def right_front(g):

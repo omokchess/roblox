@@ -654,7 +654,7 @@ def heart(q, x, y, z, s=1.0, mat="Core", depth=0.5):
     q[mat].obox(x, y, z - 0.12 * s, 0.78 * s, depth * s, 0.78 * s, ry=math.pi / 4)
 
 
-def green_cross(q, x, y, z, s=1.0, depth=0.25, plate=False, face=-1, centered=False, mat="PaintGreen"):
+def green_cross(q, x, y, z, s=1.0, depth=0.25, plate=False, face=-1, centered=False, mat="CrossGreen"):
     """녹십자(2026-11-28 사용자: "병원은 하트가 아니라 녹십자 모양으로"): 가운데 (x, z), 면 = face 쪽(±y). 두툼한 블록 십자(팔 폭 0.44 s · 길이 1.3 s).
     plate = 뒤에 흰 판(놋쇠 테) 을 깔고 그 앞에 십자. centered = y 를 가운데로 양면(우리 속·고리 속처럼 떠 있는 기관용)"""
     f = face
@@ -715,7 +715,7 @@ def heart_engine(q):
 def halo(q, x, y, z, r=2.6):
     """되살아나는 고리(선 고리, 면 = ±y): 놋쇠 테 + 바깥 톱니 16 · 안쪽 붉은 빛 테 · 살 넷 → 가운데 놋쇠 톱니 + 흰 원판 + 녹십자(2026-11-28 하트 → 녹십자)"""
     full_ring(q, "Brass", x, y, z, r - 0.5, r, 0.45, n=16)
-    full_ring(q, "Core", x, y, z, r - 0.68, r - 0.5, 0.2, n=16)
+    full_ring(q, "CrossGreen", x, y, z, r - 0.68, r - 0.5, 0.2, n=16)         # 안쪽 고리 초록(2026-11-30 비평 S2: 하트 시절 빨강이 남아 있었다)
     for k in range(16):
         a = 2 * math.pi * k / 16
         q["Brass"].obox(x + (r + 0.12) * math.cos(a), y, z + (r + 0.12) * math.sin(a), 0.36, 0.38, 0.32, ry=-a)
@@ -829,7 +829,7 @@ def _rod(q, mat, p0, p1, w):
                 ry=math.acos(max(-1.0, min(1.0, dz / ln))), rz=math.atan2(dy, dx))
 
 
-def cauldron(q, liquid="GlowTeal"):
+def cauldron(q, liquid="Brew"):
     """끓는 솥(2026-11-28 다시 — 사용자 4차: '배 불룩 솥·두꺼운 테·다리 셋·끓는 액체 면(거품 덩이·김)·장작불·국자, 납작 뚜껑 위 청록 점 금지').
     바닥 가운데 원점. 돌 화덕 고리(돌 여덟) + 재 바닥(장작불·불 자리는 부르는 쪽, z 0.48) · 굽은 쇠 다리 셋(발 + 무릎) ·
     배 불룩 무쇠 솥(다섯 마디 — 가장 넓은 배 r 1.55) · 두꺼운 테(고리 판 0.32) · 끓는 물약 면(테 0.16 밑) + 부푼 거품 덩이 일곱(면에 박힘) + 터진 거품 고리 ·
@@ -853,18 +853,22 @@ def cauldron(q, liquid="GlowTeal"):
         q[liquid].cyl(x, y, 2.9, r, r * 0.35, r * 1.1, seg=8)              # 부푼 거품(밑은 면 속)
     for x, y in ((0.55, 0.65), (-0.55, -0.75)):                           # 터진 거품 고리
         K.S.ring(q, "Verdigris", x, y, 3.01, 0.12, 0.24, 0.05, n=8)
-    for bxx, byy, kk in ((0.3, 0.15, 0), (-0.4, -0.3, 1)):                # 김 기둥(유리 덩이 셋 — 겹쳐 이어짐)
-        z = 3.2
-        for j, r in enumerate((0.32, 0.45, 0.58)):
-            q["Glass"].obox(bxx + 0.12 * j * (1 if kk else -1), byy + 0.1 * j, z + r * 0.6, r * 1.6, r * 1.5, r * 1.3, rz=0.4 * j + kk)
-            z += r * 1.05
+    # (아트 2026-12-04 비평 N2) 김: 반투명 Steam 덩이 넷이 엇갈려 위로(0.9 → 1.3, 건물에 Steam 자리는 이 한 곳 — Studio 가 입자를 단다)
+    for dx, dy, r, zc_, rz_ in ((0.15, 0.05, 0.5, 3.4, 0.0), (-0.4, 0.2, 0.6, 3.95, 0.5), (0.35, -0.2, 0.75, 4.6, 1.0), (-0.25, 0.15, 0.9, 5.35, 1.5)):
+        q["Steam"].obox(dx, dy, zc_, r * 1.5, r * 1.4, r * 1.0 + 0.05, rz=rz_)
+    # 장작 사이 주황 불꽃 쐐기 넷(Core = 불빛 재질) — 불 자리(FIRE) 가 불빛을 단다
+    for k, (fx_, fy_, fh) in enumerate(((0.3, 0.3, 0.55), (-0.35, 0.2, 0.7), (0.0, -0.4, 0.6), (0.45, -0.25, 0.45))):
+        q["Core"].obox(fx_ * 1.2, fy_ * 1.2, 0.6 + fh / 2, 0.3, 0.22, fh, rz=0.7 * k, ry=0.15 * (k - 1.5))
     for sx in (-1, 1):                                                   # 귀 + 들 손잡이(아치 셋)
         q["Iron"].box(sx * 1.55, 0, 2.95, 0.36, 0.42, 0.42)
         _rod(q, "Iron", (sx * 1.6, 0, 3.1), (sx * 1.05, 0, 4.05), 0.2)
     q["Iron"].box(0, 0, 4.05, 2.3, 0.2, 0.2)
-    _rod(q, "Wood", (0.55, -0.45, 3.0), (1.85, -1.1, 4.25), 0.2)           # 국자 자루(테에 걸침) + 쇠 바가지(물약 속)
-    q["Iron"].cyl(0.5, -0.42, 2.8, 0.26, 0.34, 0.3, seg=8)
-    q["Brass"].box(1.85, -1.1, 4.3, 0.24, 0.24, 0.16)
+    # 국자(2026-12-04): 우묵한 쇠 머리(지름 1.0 테 + 안에 물약)가 면 위로 드러나고, 자루가 테를 넘어 밖에 걸림
+    K.S.ring(q, "Iron", 0.5, -0.45, 3.0, 0.3, 0.55, 0.2, n=10)
+    q["Iron"].cyl(0.5, -0.45, 2.85, 0.32, 0.32, 0.2, seg=10)
+    q["Brew"].cyl(0.5, -0.45, 3.0, 0.3, 0.3, 0.12, seg=10)
+    _rod(q, "Wood", (0.85, -0.55, 3.15), (2.0, -1.15, 4.1), 0.22)
+    q["Brass"].box(2.0, -1.15, 4.15, 0.3, 0.3, 0.2)
 
 
 def ladder(q, h, w=1.4):
@@ -1181,12 +1185,16 @@ def board_counter(g, x0, x1, y0, y1, z0, body="Paint", top="Marble", trim="Brass
         bx(g, body, xa + 0.02, xa + wv - 0.02, y0 + (0.12 if i % 2 else 0.2), y0 + 0.3, z0 + 0.35, zt - 0.55)
     bx(g, "DarkLog", x0 + 0.1, x1 - 0.1, y0 + 0.05, y0 + 0.31, z0, z0 + 0.35)
     bx(g, body, x0 + 0.1, x1 - 0.1, y0 + 0.02, y0 + 0.31, zt - 0.55, zt - 0.3)
-    bx(g, top, x0 - 0.15, x1 + 0.15, y0 - 0.15, y1 + 0.1, zt - 0.3, zt)
+    # (아트 2026-12-04 비평 N9) 상판을 폭 ~2 널로 나눠 이음을 넣고 두 톤으로 — 긴 한 장 결이 늘어나 줄무늬(겹침)로 읽혔다
+    npl = max(1, int(round((x1 - x0 + 0.3) / 2.0)))
+    xa, wl = x0 - 0.15, (x1 - x0 + 0.3) / npl
+    for k in range(npl):
+        bx(g, top if k % 2 == 0 else "WoodFloor", xa + k * wl + (0.02 if k else 0.0), xa + (k + 1) * wl - (0.02 if k < npl - 1 else 0.0), y0 - 0.15, y1 + 0.1, zt - 0.3, zt)
     bx(g, trim, x0 - 0.17, x1 + 0.17, y0 - 0.19, y0 - 0.11, zt - 0.26, zt - 0.06)
     xc = (x0 + x1) / 2
     g[trim].hcyl(xc, y0 - 0.02, zt - 1.6, 0.62, 0.1, axis="y", seg=16)
     g[body].hcyl(xc, y0 - 0.06, zt - 1.6, 0.52, 0.06, axis="y", seg=16)
-    green_cross(g, xc, y0 - 0.09, zt - 1.6, s=0.62, depth=0.12, face=-1)    # 앞 녹십자 판(2026-11-28 하트 → 녹십자)
+    green_cross(g, xc, y0 - 0.09, zt - 1.6, s=0.62, depth=0.2, face=-1)     # 앞 녹십자 판(2026-11-28 하트 → 녹십자 · 11-30 두께 0.2)
     K.cbox(x0 - 0.15, x1 + 0.15, y0 - 0.15, y1 + 0.1, z0, zt)
     return zt
 
@@ -1205,7 +1213,11 @@ def drawer_counter(g, x0, x1, y0, y1, z0, frame="PaintGreen", front="Wood", top=
             bx(g, front, xa + 0.07, xa + cw - 0.07, y0 + 0.02, y0 + 0.12, za + 0.06, za + rh - 0.06)
             bx(g, "Paint", xa + cw / 2 - 0.28, xa + cw / 2 + 0.28, y0 - 0.01, y0 + 0.02, za + rh * 0.58, za + rh * 0.58 + 0.22)
             g[trim].box(xa + cw / 2, y0 - 0.04, za + rh * 0.3, 0.42, 0.12, 0.12)
-    bx(g, top, x0 - 0.15, x1 + 0.15, y0 - 0.15, y1 + 0.1, zt - 0.3, zt)
+    # (아트 2026-12-04 비평 N9) 상판을 폭 ~2 널로 나눠 이음을 넣고 두 톤으로 — 긴 한 장 결이 늘어나 줄무늬(겹침)로 읽혔다
+    npl = max(1, int(round((x1 - x0 + 0.3) / 2.0)))
+    xa, wl = x0 - 0.15, (x1 - x0 + 0.3) / npl
+    for k in range(npl):
+        bx(g, top if k % 2 == 0 else "WoodFloor", xa + k * wl + (0.02 if k else 0.0), xa + (k + 1) * wl - (0.02 if k < npl - 1 else 0.0), y0 - 0.15, y1 + 0.1, zt - 0.3, zt)
     bx(g, trim, x0 - 0.17, x1 + 0.17, y0 - 0.19, y0 - 0.11, zt - 0.26, zt - 0.06)
     K.cbox(x0 - 0.15, x1 + 0.15, y0 - 0.15, y1 + 0.1, z0, zt)
     return zt
