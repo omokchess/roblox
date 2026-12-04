@@ -250,7 +250,7 @@ def in_slit_zone(p, pad):
 WIN_W = 2.6
 WIN_LO, WIN_HI = (45, 135, 225, 315), (15, 75, 105, 165, 195, 225, 315, 345)
 LO_ZH, HI_ZH = (5.0, 5.0), (16.4, 5.4)
-R_ST, R_GAL, Z_GAL = 12.0, 11.0, 14.0
+R_ST, R_GAL, Z_GAL = 12.0, 10.4, 14.0       # R_GAL 11.0 → 10.4(2026-12-04: 위층 벽 가구 자리 — 망원경 닿는 10.12 와 0.28 띄움)
 A_FOOT, TREAD_A, LAND_A, NS1, NS2, RISE = 320.0, 4.0, 29.0, 7, 8, 0.8
 A_LAND = A_FOOT + (NS1 - 1) * TREAD_A                         # 중간 계단참 시작 각
 A_TOP = A_LAND + LAND_A + (NS2 - 1) * TREAD_A - 360.0         # 41 — 회랑 시작
@@ -325,7 +325,8 @@ def round_window(g, a_deg, z0, h):
 
 def _steps(g, a0, a1, top, runner=True):
     """돌 계단 한 단(부채꼴 R_ST..RI): 몸 · 띠돌 디딤(코 0.35°) · 가운데 깔개(폭 3, 챌판까지) · 충돌 둘(안·밖 반)"""
-    sector(g, "Stone", R_ST, RI, a0, a1, Z_FL, top - 0.25, n=2)
+    sector(g, "Brick", R_ST, RI, a0, a1, Z_FL, top - 0.25, n=2)          # 2026-12-04 M1: 통째 검은 돌덩이 → 벽돌 + 안쪽 나무 옆판
+    sector(g, "Wood", R_ST - 0.12, R_ST, a0, a1, Z_FL, top - 0.3, n=2)
     sector(g, "StoneTrim", R_ST, RI, a0 - 0.35, a1, top - 0.25, top, n=2)
     if runner:
         rm = (R_ST + RI) / 2
@@ -397,6 +398,76 @@ def obs_climb(g):
     _post(g, A_TOP, rg, Z_GAL, 2.95)
     S.tube(g, "Brass", (rg * math.cos(at), rg * math.sin(at), Z_GAL + 3.05), (rr * math.cos(at), rr * math.sin(at), Z_GAL + 3.05), 0.09, seg=6)
     C((rg + rr) / 2 * math.cos(at), (rg + rr) / 2 * math.sin(at), Z_GAL + 1.6, rr - rg + 0.3, 0.3, 3.2, at)
+
+
+def obs_upper(g):
+    """2026-12-04 비평 N6: 위층(회랑) 바깥 벽에 별지도 둘 · 책장 · 책상(펼친 책·등잔·지구의). 회랑 폭 9.2 → 벽에서 깊이 ≤ 1.1 만 내밀어 8 이상 지킨다.
+    각도는 위 창(75·105·165·195·225 도, 반폭 3.6)을 피한 빈 벽."""
+    def starmap_at(zc, rad, disc, rim="Brass"):
+        def fn(t):
+            L.transformed(t, Matrix.Rotation(math.pi / 2, 4, "X"), lambda q: (
+                q[disc].cyl(0, zc, -0.14, rad, rad, 0.14, seg=40),
+                S.ring(q, rim, 0, zc, -0.2, rad, rad + 0.35, 0.2, n=40)))
+            for k in range(30):
+                a = k * 2.399
+                rr = (rad - 0.4) * math.sqrt((k + 0.5) / 30)
+                t["Glow"].box(rr * math.cos(a), 0.16, zc + rr * math.sin(a), 0.14, 0.06, 0.14)
+            for k in range(4):
+                t["Iron"].obox(0, 0.14, zc, rad * 2 - 0.4, 0.03, 0.05, ry=k * math.pi / 4)
+        return fn
+    L.transformed(g, polar_m(90.0, RI - 0.05), starmap_at(19.2, 2.6, "Canvas"))
+    L.transformed(g, polar_m(180.0, RI - 0.05), starmap_at(19.2, 3.0, "PaintGreen", "Copper"))
+    # 책장(118..152 도): 등판 · 칸판 · 칸막이 · 짙은 책
+    a0, a1 = 118.0, 152.0
+    zt = Z_GAL + 8.4
+    arc_wall(g, "Wood", Z_GAL + 0.02, zt, RI - 0.2, RI - 0.05, a0, a1, n=10)
+    for z in (Z_GAL + 0.02, Z_GAL + 2.1, Z_GAL + 4.2, Z_GAL + 6.3, zt - 0.25):
+        arc_wall(g, "Wood", z, z + 0.25, RI - 0.6, RI - 0.2, a0, a1, n=10)
+    for k in range(8):
+        aa = a0 + (a1 - a0) * k / 7
+        L.transformed(g, polar_m(aa, RI - 0.4), lambda t: t["Wood"].box(0, 0, (Z_GAL + 0.02 + zt) / 2, 0.3, 0.4, zt - Z_GAL - 0.02))
+    cols = ["Banner", "Leather", "SignBlue", "PaintGreen", "DarkLog", "Copper"]
+    n = 0
+    for zb in (Z_GAL + 0.25, Z_GAL + 2.35, Z_GAL + 4.45, Z_GAL + 6.55):
+        aa = a0 + 1.2
+        while aa < a1 - 1.0:
+            hgt = 1.25 + 0.4 * ((n * 7) % 5) / 4
+            wid = 0.32 + 0.12 * ((n * 3) % 3)
+            tilt = 0.18 if n % 11 == 5 else 0.0
+            L.transformed(g, polar_m(aa, RI - 0.4), lambda t, c=cols[(n * 5) % len(cols)], w=wid, h=hgt, b=zb, tl=tilt:
+                          t[c].obox(0, 0, b + h / 2, w, 0.34, h, ry=tl))
+            aa += math.degrees((wid + 0.06) / (RI - 0.4)) * (1.6 if tilt else 1.0)
+            n += 1
+    # 책상(210 도): 윗판 · 다리 · 서랍 · 펼친 책 · 등잔 · 지구의
+    z0 = Z_GAL
+
+    def desk(t):                                      # x = 둘레, +y = 방 쪽, 원점 = 벽 안면
+        t["Wood"].box(0, 0.35, z0 + 3.0, 4.4, 0.7, 0.28)
+        for sx in (-1, 1):
+            for sy in (0.1, 0.6):
+                t["Wood"].box(sx * 2.0, sy, z0 + 1.43, 0.28, 0.28, 2.86)
+        t["Timber"].box(0, 0.35, z0 + 2.3, 3.7, 0.5, 0.9)                                  # 서랍 몸
+        t["Wood"].box(0, 0.63, z0 + 2.3, 3.3, 0.06, 0.7)
+        t["Brass"].box(0, 0.69, z0 + 2.3, 0.5, 0.06, 0.12)
+        zb = z0 + 3.14
+        t["Leather"].box(-0.5, 0.35, zb + 0.03, 1.7, 0.6, 0.06)                          # 펼친 책: 가죽 표지 + 두 쪽 + 글줄
+        for sd in (-1, 1):
+            t["Canvas"].obox(-0.5 + sd * 0.38, 0.35, zb + 0.1, 0.72, 0.55, 0.06, ry=-sd * 0.1)
+            for k in range(4):
+                t["Iron"].box(-0.5 + sd * 0.38, 0.35 + (k - 1.5) * 0.12, zb + 0.15, 0.5, 0.03, 0.01)
+        t["Brass"].box(1.4, 0.35, zb + 0.1, 0.4, 0.4, 0.2)                                 # 놋쇠 등잔: 받침 · 대 · 불빛 갓
+        t["Brass"].box(1.4, 0.35, zb + 0.6, 0.1, 0.1, 0.8)
+        t["Glow"].box(1.4, 0.35, zb + 1.2, 0.46, 0.46, 0.4)
+        t["Iron"].box(1.4, 0.35, zb + 1.46, 0.6, 0.6, 0.1)
+        t["LampPt"].box(1.4, 0.35, zb + 1.2, 0.2, 0.2, 0.2)
+        t["Brass"].box(-1.75, 0.35, zb + 0.1, 0.45, 0.45, 0.2)                            # 지구의: 받침 · 각진 구 · 놋쇠 고리
+        t["SignBlue"].box(-1.75, 0.35, zb + 0.62, 0.62, 0.62, 0.62)
+        t["SignBlue"].obox(-1.75, 0.35, zb + 0.62, 0.62, 0.62, 0.62, rz=math.pi / 4)
+        t["Brass"].box(-1.75, 0.35, zb + 0.62, 0.8, 0.06, 0.8)
+    L.transformed(g, polar_m(210.0, RI - 0.05), desk)
+    from build_steam_inside import C
+    _cc(210.0, RI - 0.7, RI, z0, z0 + 3.3, 12.0)
+    _cc_arc(a0, a1, RI - 0.6, RI, z0, zt)
 
 
 def observatory(g):
@@ -586,6 +657,8 @@ def observatory(g):
         a = 140.0 + 65.0 * (k + 0.5) / 4
         _cc(a, RI - 1.45, RI, Z_FL, 11.25, 65.0 / 4)
     obs_climb(g)
+    if not os.environ.get('NOUP'):
+        obs_upper(g)
 
 
 # ------------------------------------------------------------------ 돔(돈다)

@@ -63,7 +63,7 @@ local SKIN = {
 	WoodFloor = { RGB(126, 82, 50), M.Wood }, -- 1팀 2026-11-24 마루 널(Wood 와 한 톤 차)
 	CanvasDark = { RGB(110, 94, 72), M.Fabric }, -- 비행선 짙은 천(3팀 2026-11-24, 기낭 갈빗대·방향타)
 	FloorWood = { RGB(101, 70, 49), M.Wood },
-	CrossGreen = { RGB(40, 165, 75), M.Plastic }, -- 2026-11-30 아트: 녹십자(비평 S2)
+	CrossGreen = { RGB(22, 104, 50), M.SmoothPlastic }, -- 2026-11-30 아트: 녹십자(비평 S2)
 	Brew = { RGB(70, 170, 70), M.Neon }, -- 끓는 물약(비평 N2)
 	Steam = { RGB(240, 240, 245), M.SmoothPlastic }, -- 솥 김 덩이(반투명 0.6 + 작은 김 입자 — 비평 N2) -- 3판 널 마루 둘째 톤(2팀 2026-11-24, Timber 보다 한 톤 밝게)
 	-- 자연 키트(models/snow3/n_*.py, 2026-11-17 아트)

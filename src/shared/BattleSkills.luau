@@ -60,6 +60,8 @@ export type Skill = {
 		있으면 밸런스를 만지는 사람이 매번 소스를 열어야 한다.
 	]]
 	Description: string?,
+	-- 적·보스 스킬 한 줄 요약(어디가 맞는지 + 어떻게 하면 되는지). 보스 창이 Description 대신 먼저 보인다.
+	Short: string?,
 	Damage: number,
 	Range: SkillRange,
 	Shape: BattleGrid.Shape,
@@ -158,7 +160,7 @@ local enemySkills: { Skill } = {
 	{
 		Id = "SlimeTackle",
 		Name = "몸통 박치기",
-		Description = "통 튀어 올라 온몸으로 들이받는다.",
+		Description = "앞의 적을 공격한다.",
 		Damage = 12,
 		Range = "Melee",
 		Shape = { Kind = "Line", Radius = 2 },
@@ -166,7 +168,7 @@ local enemySkills: { Skill } = {
 	{
 		Id = "SlimeSpit",
 		Name = "산성 침",
-		Description = "볼을 부풀렸다가 산성 방울을 멀리 뱉는다.",
+		Description = "멀리 있는 적을 공격한다.",
 		Damage = 9,
 		Range = "Ranged",
 		Shape = { Kind = "Line", Radius = 3 },
@@ -181,9 +183,8 @@ local bossSkills: { Skill } = {
 	{
 		Id = "BreakpointBeam",
 		Name = "중단점 광선",
-		Description = "- 아군이 선 라인 하나를 통째로 꿰뚫는다.\n"
-			.. "- 막기 불가 — 회피만 된다.\n"
-			.. "- 라인을 비켜서면 맞지 않는다.",
+		Description = "- 아군이 선 줄 하나를 통째로 꿰뚫는다.",
+		Short = "예고된 줄이 통째로 맞는다. 그 줄을 비우면 된다.",
 		Damage = 12,
 		Range = "Ranged",
 		Shape = { Kind = "Row" },
@@ -206,6 +207,7 @@ local bossSkills: { Skill } = {
 			.. "  - 2턴 뒤 스테미나 −20.\n"
 			.. "- 검은 칸에서 턴을 마치면 다음 턴 [테스터]\n"
 			.. "  - [가하는 피해량] +3500%.",
+		Short = "검은 칸에서 턴을 끝내면 받는 피해가 3배가 된다.",
 		-- 피해 0: 회피 QTE 공격이 아니라 선택이다(과부하 도박 — GridBattle 이 턴 끝에 처리)
 		Damage = 0,
 		Range = "Melee",
@@ -217,7 +219,8 @@ local bossSkills: { Skill } = {
 	{
 		Id = "ForcedPatch",
 		Name = "강제 적용",
-		Description = "- 아군이 선 열을 위아래로 쓸어내린다.\n- 회피·막기 가능.",
+		Description = "- 아군이 선 열 전체를 친다.",
+		Short = "예고된 열이 통째로 맞는다. 그 열을 비우면 된다.",
 		Damage = 10,
 		Range = "Melee",
 		Shape = { Kind = "Column" },
@@ -227,7 +230,9 @@ local bossSkills: { Skill } = {
 	{
 		Id = "CoreDump",
 		Name = "코어 덤프",
-		Description = "- 아군 칸 전부를 덮친다.\n- 회피·막기 불가.\n- 버프 칸만 비켜 감.",
+		Description = "- 아군 칸 전부를 친다.\n"
+			.. "- 버프 칸은 맞지 않는다.",
+		Short = "모든 칸이 맞는다. 버프 칸에 서 있으면 맞지 않는다.",
 		Damage = 18,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
@@ -239,8 +244,8 @@ local bossSkills: { Skill } = {
 	{
 		Id = "NullPointer",
 		Name = "널 포인터",
-		Description = "- 아군이 선 라인 + 다른 라인 하나가 통째로 무너진다.\n"
-			.. "- 막기 불가 — 회피만 된다.",
+		Description = "- 아군이 선 줄과 다른 줄 하나, 두 줄이 통째로 맞는다.",
+		Short = "예고된 줄 두 개가 맞는다. 두 줄 밖으로 비킨다.",
 		Damage = 14,
 		Range = "Ranged",
 		Shape = { Kind = "Row" },
@@ -251,9 +256,9 @@ local bossSkills: { Skill } = {
 	{
 		Id = "MemoryLeak",
 		Name = "메모리 누수",
-		Description = "- 아군 칸 절반에 체크무늬로 쏟아진다.\n"
-			.. "  - 아군이 선 칸은 늘 포함된다.\n"
-			.. "- 회피·막기 가능.",
+		Description = "- 아군 칸 절반이 체크무늬로 맞는다.\n"
+			.. "  - 아군이 선 칸은 늘 포함된다.",
+		Short = "체크무늬 절반 칸이 맞는다. 예고되지 않은 칸으로 비킨다.",
 		Damage = 10,
 		Range = "Ranged",
 		Shape = { Kind = "Square", Radius = 1 },
@@ -266,8 +271,8 @@ local bossSkills: { Skill } = {
 	{
 		Id = "StackTrace",
 		Name = "스택 추적",
-		Description = "- 아군이 선 열(앞뒤 칸 셋)을 거슬러 올라가며 꿰뚫는다.\n"
-			.. "- 회피 불가 — 막기만 된다.",
+		Description = "- 아군이 선 열(앞뒤 칸 셋)을 꿰뚫는다.",
+		Short = "예고된 열이 통째로 맞는다. 그 열을 비우면 된다.",
 		GuardOnly = true,
 		Damage = 14,
 		Range = "Ranged",
@@ -279,7 +284,8 @@ local bossSkills: { Skill } = {
 	{
 		Id = "Watchpoint",
 		Name = "감시식",
-		Description = "- 보스 버프 [감시식]: 2턴 동안 보스 [가하는 피해량] +40%.\n- 피해 없음.",
+		Description = "- 보스 버프 [감시식]: 2턴 동안 보스 [가하는 피해량] +40%.",
+		Short = "보스의 피해가 2턴 동안 40% 늘어난다.",
 		Damage = 0,
 		Range = "Supporting",
 		Shape = { Kind = "Single" },
@@ -291,7 +297,9 @@ local bossSkills: { Skill } = {
 	{
 		Id = "BreakStorm",
 		Name = "중단점 폭풍",
-		Description = "- 아군 칸 전부에 중단점이 박힘.\n  - 무작위 안전 칸 2개만 비켜 감(예고에 보임).\n- 회피·막기 불가.",
+		Description = "- 아군 칸 전부에 중단점이 박힌다.\n"
+			.. "  - 무작위 안전 칸 2개만 맞지 않는다(예고에 보임).",
+		Short = "예고된 안전 칸 2개 말고는 모두 맞는다.",
 		Damage = 20,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
@@ -305,8 +313,8 @@ local bossSkills: { Skill } = {
 	{
 		Id = "ForceQuit",
 		Name = "강제 종료",
-		Description = "- 아군이 선 칸과 둘레 3×3을 지운다.\n"
-			.. "- 회피 불가 — 막기만 된다.",
+		Description = "- 아군이 선 칸과 둘레 3×3을 지운다.",
+		Short = "예고된 칸 둘레 3×3이 맞는다. 그 밖으로 비킨다.",
 		GuardOnly = true,
 		Damage = 15,
 		Range = "Melee",
@@ -318,9 +326,8 @@ local bossSkills: { Skill } = {
 	{
 		Id = "Sudo",
 		Name = "루트 권한",
-		Description = "- 보스 버프 [루트 권한]: 2턴 동안 보스 공격을 막을 수 없다.\n"
-			.. "  - 막기(가드)는 실패로 친다. 회피는 된다.\n"
-			.. "- 피해 없음.",
+		Description = "- 보스 버프 [루트 권한]: 2턴 동안 보스 공격을 막을 수 없다.",
+		Short = "2턴 동안 보스의 공격을 막을 수 없다. 피해야 한다.",
 		Damage = 0,
 		Range = "Supporting",
 		Shape = { Kind = "Single" },
@@ -333,6 +340,7 @@ local bossSkills: { Skill } = {
 		Id = "Format",
 		Name = "포맷",
 		Description = "- [충전] 1턴: 서브코어-삭제에 최대 체력 12% 피해를 주면 끊김.\n- 끊지 못하면 다음 [검수]는 6칸이 아니라 2칸만 남김.\n- 끊으면 서브코어-삭제 1턴 멈춤 · 보스 스테미나 −30.",
+		Short = "이번 턴에 서브코어-삭제를 때려 충전을 끊는다.",
 		Damage = 0,
 		Range = "Supporting",
 		Shape = { Kind = "Single" },
@@ -347,8 +355,8 @@ local bossSkills: { Skill } = {
 		Id = "Hotfix",
 		Name = "핫픽스",
 		Description = "- 보스 스테미나 +40.\n"
-			.. "- 보스 부위에 걸린 지속 피해·디버프를 모두 지운다.\n"
-			.. "- 피해 없음.",
+			.. "- 보스 부위에 걸린 지속 피해·디버프를 모두 지운다.",
+		Short = "보스가 스테미나를 얻고 걸린 디버프를 지운다.",
 		Damage = 0,
 		Range = "Supporting",
 		Shape = { Kind = "Single" },
@@ -360,9 +368,9 @@ local bossSkills: { Skill } = {
 	{
 		Id = "BugPlant",
 		Name = "버그 심기",
-		Description = "- 아군이 선 칸 + 무작위 칸 3개를 침.\n"
-			.. "- 맞은 칸은 [버그 칸]이 된다.\n"
-			.. "- 회피 불가 — 막기만 된다.",
+		Description = "- 아군이 선 칸 + 무작위 칸 3개를 친다.\n"
+			.. "- 맞은 칸은 [버그 칸]이 된다.",
+		Short = "예고된 칸 4개가 맞는다. 그 칸을 비운다.",
 		GuardOnly = true,
 		Damage = 12,
 		Range = "Ranged",
@@ -374,7 +382,8 @@ local bossSkills: { Skill } = {
 	{
 		Id = "DependencyHell",
 		Name = "의존성 지옥",
-		Description = "- 보스 버프 [의존성 지옥]: 2턴 동안 보스 스킬 스테미나 비용 −50%.\n- 피해 없음.",
+		Description = "- 보스 버프 [의존성 지옥]: 2턴 동안 보스 스킬 스테미나 비용 −50%.",
+		Short = "보스 스킬의 스테미나 비용이 2턴 동안 절반이 된다.",
 		Damage = 0,
 		Range = "Supporting",
 		Shape = { Kind = "Single" },
@@ -387,7 +396,8 @@ local bossSkills: { Skill } = {
 	{
 		Id = "Overclock",
 		Name = "오버클럭",
-		Description = "- 보스 버프 [오버클럭]: 3턴 동안 보스 [가하는 피해량] +25% · 스테미나 회복 +20.\n- 피해 없음.",
+		Description = "- 보스 버프 [오버클럭]: 3턴 동안 보스 [가하는 피해량] +25% · 스테미나 회복 +20.",
+		Short = "보스의 피해가 3턴 동안 25% 늘어난다.",
 		Damage = 0,
 		Range = "Supporting",
 		Shape = { Kind = "Single" },
@@ -399,7 +409,11 @@ local bossSkills: { Skill } = {
 	{
 		Id = "KernelPanic",
 		Name = "커널 패닉",
-		Description = "- [충전] 1턴: 코어에 최대 체력 10% 피해를 주면 끊김.\n  - 코어가 잠겨 있어도 준 피해는 셈.\n- 끊지 못하면 다음 턴 아군 칸 전부 큰 피해.\n  - 회피·막기 불가.\n- 끊으면 코어 1턴 멈춤 · 보스 스테미나 −30.",
+		Description = "- [충전] 1턴: 코어에 최대 체력 10% 피해를 주면 끊김.\n"
+			.. "  - 코어가 잠겨 있어도 준 피해는 셈.\n"
+			.. "- 끊지 못하면 다음 턴 아군 칸 전부 큰 피해.\n"
+			.. "- 끊으면 코어 1턴 멈춤 · 보스 스테미나 −30.",
+		Short = "이번 턴에 코어를 때려 끊는다. 못 끊으면 모든 칸이 맞는다.",
 		Damage = 0,
 		Range = "Supporting",
 		Shape = { Kind = "Single" },
@@ -413,7 +427,8 @@ local bossSkills: { Skill } = {
 	{
 		Id = "KernelPanicBurst",
 		Name = "커널 패닉",
-		Description = "- 충전이 끝남 — 아군 칸 전부.\n- 회피·막기 불가.",
+		Description = "- 충전이 끝난 커널 패닉. 아군 칸 전부를 친다.",
+		Short = "모든 칸이 맞는다. 피할 곳이 없다.",
 		Damage = 60,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
@@ -424,7 +439,8 @@ local bossSkills: { Skill } = {
 	{
 		Id = "InfiniteRecursion",
 		Name = "무한 재귀",
-		Description = "- 아군이 선 라인과 열을 동시에(십자) 침.\n- 회피·막기 불가.",
+		Description = "- 아군이 선 줄과 열을 동시에(십자) 친다.",
+		Short = "예고된 칸의 줄과 열이 함께 맞는다. 두 방향 모두 비킨다.",
 		Damage = 16,
 		Range = "Ranged",
 		Shape = { Kind = "Cross", Radius = 6 },
@@ -436,10 +452,10 @@ local bossSkills: { Skill } = {
 	{
 		Id = "BlueScreen",
 		Name = "블루스크린",
-		Description = "- 궁극기. 3턴째부터 쓴다.\n"
-			.. "- 아군 칸 전부 — 지금 체력의 20% 피해.\n"
-			.. "- 회피·막기 불가.\n"
+		Description = "- 3턴째부터 쓴다.\n"
+			.. "- 아군 칸 전부에 지금 체력의 20% 피해.\n"
 			.. "- 맞으면 3턴 동안 어떤 회복도 받지 못한다.",
+		Short = "모든 칸이 맞고 3턴 동안 회복할 수 없다.",
 		Damage = 0,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
@@ -462,10 +478,11 @@ local bossSkills: { Skill } = {
 		GuardOnly = true, -- 2026-11-06 사용자 답: 회피 → 가드 QTE
 		Gimmick = { Id = "Struck", Name = "맞받아치기", Reduce = 0.6, Text = "이번 턴 칼리스토에게 스킬 적중" },
 		Name = "세시 파라티리시",
-		Description = "- 유도기(줄): 쫓는 대상이 선 행 6칸. 옮겨도 따라오고 그 줄의 아군은 모두 맞는다.\n- 팔에서 나온 칼날로 벤다.\n"
+		Description = "- 쫓는 대상이 선 줄 6칸에 닿는다. 대상이 옮겨도 따라가며, 그 줄의 아군은 모두 맞는다.\n"
 			.. "- 맞으면 [성위] 2 · [화상] 4.\n"
 			.. "- 대상에게 [뭇별]이 있으면 [성위] 대신 [화상] 2를 더(화상 6).\n"
-			.. "- 가드 QTE(회피 불가). 기믹 [맞받아치기]: 이번 턴 칼리스토에게 스킬을 적중시키면 피해 −60% · [성위] 없음.",
+			.. "- 기믹 [맞받아치기]: 이번 턴 칼리스토에게 스킬을 적중시키면 피해 −60% · [성위] 없음.",
+		Short = "노린 사람의 줄이 맞는다. 칼리스토를 스킬로 맞히면 피해가 줄어든다.",
 		Damage = 15,
 		Range = "Melee",
 		Shape = { Kind = "Row" },
@@ -474,9 +491,9 @@ local bossSkills: { Skill } = {
 	{
 		Id = "CallistoPhoto",
 		Name = "파라티리시",
-		Description = "- 유도기(십자): 쫓는 대상 칸과 그 상하좌우(최대 5칸). 옮겨도 따라오고 모양 안 아군은 모두 맞는다.\n- 손목에서 나온 카메라로 찍는다. 피해 없음.\n"
-			.. "- 회피 불가.\n"
+		Description = "- 쫓는 대상 칸과 그 상하좌우(최대 5칸)에 닿는다. 대상이 옮겨도 따라가며, 모양 안 아군은 모두 맞는다.\n"
 			.. "- [고찰]과 [화상] 4 부여.",
+		Short = "노린 사람과 그 상하좌우가 [고찰]에 걸린다.",
 		Damage = 0,
 		Range = "Ranged",
 		Shape = { Kind = "Cross", Radius = 1 },
@@ -487,7 +504,11 @@ local bossSkills: { Skill } = {
 	{
 		Id = "CallistoTrohia",
 		Name = "트로히아",
-		Description = "- 유도기(3×3): 쫓는 대상 칸이 중심인 3×3(판 밖은 잘림). 옮겨도 따라오고 모양 안 아군은 모두 맞는다.\n- 팔등에서 나온 칼날로 몰아 베는 한 번의 공격(10).\n- 회피 QTE 한 번.\n- 맞으면 [성위] 1.\n- 대상에게 [뭇별]이 있으면 [성위] 대신 [화상] 3.",
+		Description = "- 쫓는 대상 칸이 중심인 3×3(판 밖은 잘림)에 닿는다. 대상이 옮겨도 따라가며, 모양 안 아군은 모두 맞는다.\n"
+			.. "- 피해 10.\n"
+			.. "- 맞으면 [성위] 1.\n"
+			.. "- 대상에게 [뭇별]이 있으면 [성위] 대신 [화상] 3.",
+		Short = "노린 사람 둘레 3×3이 맞는다. 별자리 칸에 서면 다른 사람이 맞는다.",
 		Damage = 5,
 		Range = "Melee",
 		Shape = { Kind = "Square", Radius = 1 },
@@ -497,10 +518,10 @@ local bossSkills: { Skill } = {
 	{
 		Id = "CallistoSymberasma",
 		Name = "심베라즈마",
-		Description = "- 유도기(십자): 쫓는 대상 칸과 그 상하좌우(최대 5칸). 옮겨도 따라오고 모양 안 아군은 모두 맞는다.\n- 대상에게 [고찰]이 있을 때만 쓴다. 피해 없음.\n"
-			.. "- 회피 불가 · [고찰]로 붙잡혀 어디 있든 닿는다.\n"
-			.. "- 멱살을 잡고 카메라로 찍은 뒤 내던진다.\n"
+		Description = "- 쫓는 대상 칸과 그 상하좌우(최대 5칸)에 닿는다. 대상이 옮겨도 따라가며, 모양 안 아군은 모두 맞는다.\n"
+			.. "- 대상에게 [고찰]이 있을 때만 쓴다. [고찰]로 붙잡혀 어디 있든 닿는다.\n"
 			.. "- [고찰]을 지우고 [심베라즈마](방어력 −20%, 3턴)를 부여.",
+		Short = "[고찰]에 걸린 사람과 그 상하좌우가 맞는다.",
 		Damage = 0,
 		Range = "Melee",
 		Shape = { Kind = "Cross", Radius = 1 },
@@ -512,7 +533,11 @@ local bossSkills: { Skill } = {
 		Id = "CallistoSynthesis",
 		Gimmick = { Id = "Stand", Name = "발 묶기", Reduce = 0.5, Text = "이번 턴 이동하지 않음" },
 		Name = "신데시 톤 아스트론",
-		Description = "- 유도기(줄): 쫓는 대상이 선 행 6칸. 옮겨도 따라오고 그 줄의 아군은 모두 맞는다.\n- 손을 칼날로 바꿔 찌르는 한 번의 공격(24).\n- 회피 QTE 한 번.\n- 대상에게 [성위]가 있으면 피해 +30% · [화상] 5.\n- 기믹 [발 묶기]: 이번 턴 이동하지 않으면 피해 −50%.",
+		Description = "- 쫓는 대상이 선 줄 6칸에 닿는다. 대상이 옮겨도 따라가며, 그 줄의 아군은 모두 맞는다.\n"
+			.. "- 피해 24.\n"
+			.. "- 대상에게 [성위]가 있으면 피해 +30% · [화상] 5.\n"
+			.. "- 기믹 [발 묶기]: 이번 턴 이동하지 않으면 피해 −50%.",
+		Short = "노린 사람의 줄이 맞는다. 이동하지 않으면 피해가 절반이 된다.",
 		Damage = 12,
 		Range = "Melee",
 		Shape = { Kind = "Row" },
@@ -522,11 +547,11 @@ local bossSkills: { Skill } = {
 	{
 		Id = "CallistoArktos",
 		Name = "미크리 아르크토스 하라시",
-		Description = "- 카메라 렌즈를 넓게 쏴 노린 아군이 선 열과 양옆 열(3열 9칸)을 태운다.\n"
-			.. "- 회피 불가 · 막기 가능.\n"
+		Description = "- 노린 아군이 선 열과 양옆 열(3열 9칸)을 태운다.\n"
 			.. "- 맞으면 [성위]를 바로 [뭇별]로 바꾼다.\n"
 			.. "- 이미 [뭇별]이 있으면 대신 80 피해.\n"
 			.. "- [작은 곰 자리]: [화상] 5 추가.",
+		Short = "예고된 3열이 맞는다. 그 밖의 열로 비킨다.",
 		Damage = 0,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
@@ -537,11 +562,11 @@ local bossSkills: { Skill } = {
 	{
 		Id = "CallistoAstro",
 		Name = "아스트로 세시",
-		Description = "- 강화 스킬. [작은 곰 자리]일 때만 쓴다.\n"
-			.. "- 고속으로 돌며 사방을 벤다(노린 아군 칸 둘레 3×3, 가장자리는 잘린다).\n"
-			.. "- 회피 불가.\n"
+		Description = "- [작은 곰 자리]일 때만 쓴다.\n"
+			.. "- 노린 아군 칸 둘레 3×3(가장자리는 잘림)을 벤다.\n"
 			.. "- 대상에게 [뭇별]이 있으면 피해 +40%.\n"
 			.. "- [성위]를 지닌 채 맞으면 [칼춤 상처](방어력 −15%, 3턴).",
+		Short = "노린 칸 둘레 3×3이 맞는다. 그 밖으로 비킨다.",
 		Damage = 30,
 		Range = "Melee",
 		Shape = { Kind = "All" },
@@ -552,7 +577,8 @@ local bossSkills: { Skill } = {
 	{
 		Id = "CallistoResonance",
 		Name = "공명적 성위",
-		Description = "- 유도기(줄): 쫓는 대상이 선 행 6칸. 옮겨도 따라오고 그 줄의 아군은 모두 맞는다.\n- 평타. 재사용 대기 없음.",
+		Description = "- 쫓는 대상이 선 줄 6칸에 닿는다. 대상이 옮겨도 따라가며, 그 줄의 아군은 모두 맞는다.",
+		Short = "노린 사람의 줄이 맞는다. 별자리 칸에 서면 다른 사람이 맞는다.",
 		Damage = 15,
 		Range = "Ranged",
 		Shape = { Kind = "Row" },
@@ -563,7 +589,10 @@ local bossSkills: { Skill } = {
 		GuardOnly = true,
 		Gimmick = { Id = "Edge", Name = "로프 기대기", Reduce = 0.5, Text = "맞는 순간 열 1 또는 6에 서 있음" },
 		Name = "인위적 별자리",
-		Description = "- 유도기(3×3): 쫓는 대상 칸이 중심인 3×3(판 밖은 잘림). 옮겨도 따라오고 모양 안 아군은 모두 맞는다.\n- 맞으면 [성위] 4.\n- 가드 QTE(회피 불가). 기믹 [로프 기대기]: 맞는 순간 열 1 또는 6에 서 있으면 피해 −50%.",
+		Description = "- 쫓는 대상 칸이 중심인 3×3(판 밖은 잘림)에 닿는다. 대상이 옮겨도 따라가며, 모양 안 아군은 모두 맞는다.\n"
+			.. "- 맞으면 [성위] 4.\n"
+			.. "- 기믹 [로프 기대기]: 맞는 순간 열 1 또는 6에 서 있으면 피해 −50%.",
+		Short = "노린 사람 둘레 3×3이 맞는다. 양 끝 열에 서면 피해가 절반이다.",
 		Damage = 20,
 		Range = "Ranged",
 		Shape = { Kind = "Square", Radius = 1 },
@@ -573,7 +602,10 @@ local bossSkills: { Skill } = {
 	{
 		Id = "CallistoShower",
 		Name = "쏟아지는 뭇별",
-		Description = "- 유도기(열): 쫓는 대상이 선 열 3칸. 옮겨도 따라오고 그 열의 아군은 모두 맞는다.\n- 별을 쏟아 한 번 때림(10). 회피 QTE 한 번.\n- 맞으면 [성위] 1.",
+		Description = "- 쫓는 대상이 선 열 3칸에 닿는다. 대상이 옮겨도 따라가며, 그 열의 아군은 모두 맞는다.\n"
+			.. "- 피해 10.\n"
+			.. "- 맞으면 [성위] 1.",
+		Short = "노린 사람의 열이 맞는다. 별자리 칸에 서면 다른 사람이 맞는다.",
 		Damage = 5,
 		Range = "Ranged",
 		Shape = { Kind = "Column" },
@@ -584,7 +616,11 @@ local bossSkills: { Skill } = {
 	{
 		Id = "CallistoKenos",
 		Name = "케노스 아스테리스모스",
-		Description = "- 피니셔(2턴). 3페이즈 칼리스토 체력 70%·30% 이하에서 1번씩(재사용 대기 없음, 30%는 강화판).\n- 턴 A: 도발(피해 없음) 뒤 탑로프로 올라감. 턴 B 끝: 다이브(80, 강화 90 · [성위] 4) → 맞으면 파워밤 +40.\n- 빛 칸(6칸, 강화판 4칸) 안은 무피해. 양 끝 열(1·6)은 로프: 다이브 −75% · 파워밤 없음.\n- 기믹 [핀 폴]: 턴 A·B 연속으로 칼리스토를 스킬로 적중(스킬 QTE 성공)하면 다이브 취소 · 칼리스토 최대 체력 3% 손실 · 다음 턴 스턴.",
+		Description = "- 2턴에 걸쳐 쓴다. 3페이즈 칼리스토 체력 70%·30% 이하에서 1번씩 나온다(30%는 강화판).\n"
+			.. "- 턴 A: 탑로프로 올라간다(피해 없음). 턴 B 끝: 다이브(80, 강화 90 · [성위] 4) → 맞으면 파워밤 +40.\n"
+			.. "- 빛 칸(6칸, 강화판 4칸) 안은 무피해. 양 끝 열(1·6)은 로프: 다이브 −75% · 파워밤 없음.\n"
+			.. "- 기믹 [핀 폴]: 턴 A·B 연속으로 칼리스토를 스킬로 적중하면 다이브 취소 · 칼리스토 최대 체력 3% 손실 · 다음 턴 스턴.",
+		Short = "빛 칸에 서면 낙하를 피한다. 연속으로 칼리스토를 스킬로 맞히면 취소된다.",
 		Damage = 0,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
@@ -593,7 +629,8 @@ local bossSkills: { Skill } = {
 	{
 		Id = "CallistoKenosDive",
 		Name = "케노스 — 다이브",
-		Description = "- 케노스 아스테리스모스의 낙하. 80(강화 90) · 맞으면 [성위] 4. 회피·막기 불가.",
+		Description = "- 케노스 아스테리스모스의 낙하. 80(강화 90) · 맞으면 [성위] 4.",
+		Short = "빛 칸 밖은 모두 맞는다. 빛 칸에 서야 한다.",
 		Damage = 40,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
@@ -603,7 +640,8 @@ local bossSkills: { Skill } = {
 	{
 		Id = "CallistoKenosBomb",
 		Name = "케노스 — 파워밤",
-		Description = "- 다이브에 맞은 대상에게만. +40. 회피·막기 불가.",
+		Description = "- 다이브에 맞은 대상에게만. +40.",
+		Short = "다이브에 맞은 사람만 추가로 맞는다.",
 		Damage = 20,
 		Range = "Melee",
 		Shape = { Kind = "All" },
@@ -613,10 +651,11 @@ local bossSkills: { Skill } = {
 	{
 		Id = "CallistoSubmerge",
 		Name = "뭇별 아래에 잠기리",
-		Description = "- 3페이즈 첫 턴에 바로 한 번만 쓴다.\n"
-			.. "- 아군·적 가리지 않는 장판(10턴) — 회피 불가.\n"
+		Description = "- 3페이즈 첫 턴에 한 번만 쓴다.\n"
+			.. "- 아군·적 가리지 않는 장판이 10턴 동안 깔린다.\n"
 			.. "- 장판 위 모두가 매 턴 최대 체력 5% 고정 피해.\n"
 			.. "- 칼리스토는 매 턴 최대 체력 10%를 고정으로 잃음([잊혀져가는 성위]).",
+		Short = "10턴 동안 판 위 모두가 매 턴 최대 체력 5%를 잃는다.",
 		Damage = 0,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
@@ -628,7 +667,8 @@ local bossSkills: { Skill } = {
 	{
 		Id = "CallistoBuried",
 		Name = "수많은 성위 아래 파묻혀",
-		Description = "- 유도기(줄): 쫓는 대상이 선 행 6칸. 옮겨도 따라오고 그 줄의 아군은 모두 맞는다.\n- 평타. 재사용 대기 없음.",
+		Description = "- 쫓는 대상이 선 줄 6칸에 닿는다. 대상이 옮겨도 따라가며, 그 줄의 아군은 모두 맞는다.",
+		Short = "노린 사람의 줄이 맞는다. 별자리 칸에 서면 다른 사람이 맞는다.",
 		Damage = 10,
 		Range = "Melee",
 		Shape = { Kind = "Row" },
@@ -637,10 +677,10 @@ local bossSkills: { Skill } = {
 	{
 		Id = "CallistoAlioth",
 		Name = "알리오스",
-		Description = "- 상대 필드 변화기.\n"
-			.. "- 판 전체(18칸)에 5턴 동안 남는 장판을 깖. 피할 칸이 없다.\n"
+		Description = "- 판 전체(18칸)에 5턴 동안 남는 장판을 깖. 피할 칸이 없다.\n"
 			.. "  - 턴이 지날 때마다 피해 10 · [두베] 1 · [성위] 2.\n"
 			.. "- [칠성군]: 쓰면 [성위 - 칠성] 1(`북두칠성` 전까지 이 스킬로 1번).",
+		Short = "5턴 동안 판 전체에서 매 턴 피해를 받는다.",
 		Damage = 5,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
@@ -651,11 +691,13 @@ local bossSkills: { Skill } = {
 		Id = "CallistoMegrez",
 		Gimmick = { Id = "TwinStruck", Name = "쌍둥이 겨누기", Reduce = 0.6, Text = "알코르(없으면 칼리스토)를 스킬로 적중" },
 		Name = "메그레즈",
-		Description = "- 유도기(십자): 쫓는 대상 칸과 그 상하좌우(최대 5칸). 옮겨도 따라오고 모양 안 아군은 모두 맞는다.\n- 대상에게 [알카이드]가 있을 때만 쓴다.\n"
+		Description = "- 쫓는 대상 칸과 그 상하좌우(최대 5칸)에 닿는다. 대상이 옮겨도 따라가며, 모양 안 아군은 모두 맞는다.\n"
+			.. "- 대상에게 [알카이드]가 있을 때만 쓴다.\n"
 			.. "- [알카이드] 1스택당 피해 +2%.\n"
 			.. "- 맞으면 [두베] 3.\n"
 			.. "- 기믹 [쌍둥이 겨누기]: 이번 턴 알코르(없으면 칼리스토)를 스킬로 적중시키면 피해 −60%.\n"
 			.. "- [칠성군]: 쓰면 [성위 - 칠성] 1(`북두칠성` 전까지 이 스킬로 1번).",
+		Short = "노린 사람과 상하좌우가 맞는다. 알코르를 스킬로 맞히면 피해가 줄어든다.",
 		Damage = 20,
 		Range = "Melee",
 		Shape = { Kind = "Cross", Radius = 1 },
@@ -665,7 +707,9 @@ local bossSkills: { Skill } = {
 	{
 		Id = "CallistoAlcor",
 		Name = "성위는 떠돌이, 갈 곳 잃은 아이를 바로잡아",
-		Description = "- 소환기.\n- 필드에 `알코르`를 불러내고 대상에게 [미자르].\n  - 그 턴에 `알코르`를 처치하지 못하면 다음 턴 [알카이드] 1.",
+		Description = "- 필드에 `알코르`를 불러내고 대상에게 [미자르].\n"
+			.. "  - 그 턴에 `알코르`를 처치하지 못하면 다음 턴 [알카이드] 1.",
+		Short = "알코르가 나온다. 이번 턴 처치하지 못하면 [알카이드]가 쌓인다.",
 		Damage = 0,
 		Range = "Ranged",
 		Shape = { Kind = "Single" },
@@ -675,10 +719,11 @@ local bossSkills: { Skill } = {
 	{
 		Id = "CallistoPhecda",
 		Name = "페크다",
-		Description = "- 유도기: 대상 하나를 쫓아 침(옮겨도 따라가고, 회피 QTE).\n"
+		Description = "- 대상 하나를 쫓아 친다(옮겨도 따라간다).\n"
 			.. "- 맞은 대상의 [성위]를 [뭇별]로 바꾼다.\n"
 			.. "- 이미 [뭇별]이 있으면 피해 +30%.\n"
 			.. "- [칠성군]: 쓰면 [성위 - 칠성] 1(`북두칠성` 전까지 이 스킬로 1번).",
+		Short = "노린 사람 하나가 맞는다. 별자리 칸에 서면 다른 사람이 맞는다.",
 		Damage = 20,
 		Range = "Melee",
 		Shape = { Kind = "Single" },
@@ -688,7 +733,11 @@ local bossSkills: { Skill } = {
 	{
 		Id = "CallistoMerak",
 		Name = "메라크",
-		Description = "- 유도기: 대상 하나를 쫓아 침(옮겨도 따라가고, 회피 QTE).\n- 맞으면 [알카이드] 3 · [두베] 1.\n  - 대상에게 [뭇별]이 있으면 [두베] 4 · [알카이드] 3 추가.\n- [칠성군]: 쓰면 [성위 - 칠성] 1(`북두칠성` 전까지 이 스킬로 1번).",
+		Description = "- 대상 하나를 쫓아 친다(옮겨도 따라간다).\n"
+			.. "- 맞으면 [알카이드] 3 · [두베] 1.\n"
+			.. "  - 대상에게 [뭇별]이 있으면 [두베] 4 · [알카이드] 3 추가.\n"
+			.. "- [칠성군]: 쓰면 [성위 - 칠성] 1(`북두칠성` 전까지 이 스킬로 1번).",
+		Short = "노린 사람 하나가 맞는다. 별자리 칸에 서면 다른 사람이 맞는다.",
 		Damage = 30,
 		Range = "Melee",
 		Shape = { Kind = "Single" },
@@ -698,7 +747,10 @@ local bossSkills: { Skill } = {
 	{
 		Id = "CallistoDipper",
 		Name = "북두칠성",
-		Description = "- 강화 스킬. [성위 - 칠성] 7스택이면 다음 턴 이 스킬로 고정([메갈리 아르크토스]). 2·3페이즈 모두 나온다.\n- 판 전체를 침. 재사용 대기 없음.\n- 대상의 [알카이드] 1스택당 피해 +5%(최대 20%).",
+		Description = "- [성위 - 칠성] 7스택이면 다음 턴 이 스킬로 고정([메갈리 아르크토스]). 2·3페이즈 모두 나온다.\n"
+			.. "- 판 전체를 친다.\n"
+			.. "- 대상의 [알카이드] 1스택당 피해 +5%(최대 20%).",
+		Short = "판 전체가 맞는다. 피할 곳이 없다.",
 		Damage = 50,
 		Range = "Melee",
 		Shape = { Kind = "All" },
@@ -728,7 +780,7 @@ local classSkills: { [string]: { Skill } } = {
 		{
 			Id = "ProtagonistStrike",
 			Name = "평타",
-			Description = "- 앞의 적을 벤다. (직업·스킬은 미정)",
+			Description = "- 앞의 적을 공격한다.",
 			Damage = 14,
 			Range = "Melee",
 			Shape = { Kind = "Line", Radius = 1 },
@@ -841,10 +893,10 @@ local classSkills: { [string]: { Skill } } = {
 			Description = "- 가진 [질량]을 전부 소모\n"
 				.. "- 소모한 스택 1당 [가하는 피해량] +1%(20스택까지)\n"
 				.. "- 이 스킬의 피해량 −50%\n"
-				.. "- 소모량에 따라 3단계로 연출과 범위가 달라진다.\n"
-				.. "  - 1단계(1~7스택): 검을 소환해 내려찍는다. 범위 `(n+1,n)`, 피해 10\n"
-				.. "  - 2단계(8~14스택): 큰 에너지 검을 소환해 빔을 쏜 뒤 내려찍는다. 범위 `(n+1,n) + (n+1,n±1)`, 피해 12\n"
-				.. "  - 3단계(15~20스택): 거대한 에너지 검을 소환해 빔과 파동으로 내려찍는다. 범위 `(n+1,n) ~ (n+3,n±1)`, 피해 14",
+				.. "- 소모량에 따라 3단계로 범위가 달라진다.\n"
+				.. "  - 1단계(1~7스택): 범위 `(n+1,n)`, 피해 10\n"
+				.. "  - 2단계(8~14스택): 범위 `(n+1,n) + (n+1,n±1)`, 피해 12\n"
+				.. "  - 3단계(15~20스택): 범위 `(n+1,n) ~ (n+3,n±1)`, 피해 14",
 			-- 2026-10-03 사용자: 풀세팅 한 방 25만·2턴 쿨 — 딜탱 본분에 맞게 극 너프(18 → 10, 질량 1당 3% → 1%·20까지, 재사용 4 → 5)
 			Damage = 10,
 			Range = "Melee",
@@ -1130,7 +1182,7 @@ local classSkills: { [string]: { Skill } } = {
 		{
 			Id = "ScabbardStrike",
 			Name = "검집 타격",
-			Description = "- 검집으로 상대를 친다.\n"
+			Description = "- 앞의 적을 공격한다.\n"
 				.. "- [집중력]이 있으면 `집중 베기`로 바뀐다.",
 			Damage = 27, -- 2026-10-30 사용자: 청의 검사 기본 피해 +50%(옛 18)
 			Range = "Melee",
@@ -1141,8 +1193,7 @@ local classSkills: { [string]: { Skill } } = {
 		{
 			Id = "TrueIaido",
 			Name = "진 발도술",
-			Description = "- 등에서 검을 뽑아 강하게 내리베고 검기를 날린다.\n"
-				.. "- 대상 행 전체: 검기가 한 번 베고, 칼을 꽂는 순간 검기를 따라간 선이 한 번 더 벤다.\n"
+			Description = "- 대상 행 전체를 벤다.\n"
 				.. "- 4 / 6 비율로 2연타(합은 한 방의 1.2배)",
 			Damage = 33, -- 2026-10-30 사용자: 청의 검사 기본 피해 +50%(옛 22)
 			Range = "Melee",
@@ -1241,7 +1292,7 @@ local classSkills: { [string]: { Skill } } = {
 			Id = "Constrict",
 			Name = "옥죄임",
 			Description = "- 가로줄 모든 대상에게 실을 두 번 할퀴고(7 × 2),\n"
-				.. "  범위 내 자신과 가장 가까운 대상을 앞열로 끌어와 점점 옥죄어 2 × 4 + 8 피해(보스는 안 끌린다)\n"
+				.. "  범위 내 자신과 가장 가까운 대상을 앞열로 끌어와 2 × 4 + 8 피해(보스는 안 끌린다)\n"
 				.. "- [실] 1당 이 스킬의 피해량 +30%\n"
 				.. "- 마지막 타수는 필드의 [마리오네트] 1당 +10%",
 			Damage = 7,
@@ -1254,7 +1305,7 @@ local classSkills: { [string]: { Skill } } = {
 		{
 			Id = "RevelDance",
 			Name = "환락의 춤",
-			Description = "- 적 진형 전체를 현란히 할퀸다(3 × 12), 5턴 [출혈]\n"
+			Description = "- 적 진형 전체를 할퀸다(3 × 12), 5턴 [출혈]\n"
 				.. "- [실] 1당 이 스킬의 피해량 +50%\n"
 				.. "- 최종 피해 = 필드의 [마리오네트] 1당 +12.5%. 그 증가분의 절반만큼 자신과 퍼펫의 체력을 회복한다\n"
 				.. "- 퍼펫이 있으면 퍼펫이 추가로 두 번 더 공격한다",
@@ -1277,7 +1328,7 @@ local focusSkills: { Skill } = {
 		Id = "FocusCut",
 		Name = "집중 베기",
 		Description = "- [집중력]이 있을 때 `검집 타격`이 바뀌는 스킬\n"
-			.. "- 앞에 있는 적들을 작게 벤다.",
+			.. "- 앞에 있는 적들을 벤다.",
 		Damage = 33, -- 2026-10-30 사용자: 청의 검사 기본 피해 +50%(옛 22)
 		Range = "Melee",
 		Shape = { Kind = "Line", Radius = 2, Cells = { { X = 0, Y = 0 }, { X = 1, Y = 0 } } },
@@ -1289,7 +1340,7 @@ local focusSkills: { Skill } = {
 		Id = "SpaceCut",
 		Name = "공간의 이해",
 		Description = "- [집중력]이 있을 때 `발도술의 절정`이 바뀌는 스킬\n"
-			.. "- 눈에 보이지 않게 17번 블링크하며 적진 곳곳에 잔상과 검흔을 남기고, 제자리로 돌아와 칼을 꽂으면 검흔이 하나씩 터지며 필드 전체를 17번 벤다.\n"
+			.. "- 필드 전체를 17번 벤다.\n"
 			.. "- 적의 방어와 상관없는 고정 피해(트루 피해)\n"
 			.. "- 이 스킬의 피해량 +200%\n"
 			.. "- [집중력]을 전부 소모",
@@ -1490,8 +1541,7 @@ local upgradeSkills: { Skill } = {
 		Id = "Provoke",
 		Name = "도발",
 		Description = "- 자신에게 [집중력] 1을 준다.\n"
-			.. "  - 얻고 2턴이 지나면 사라진다.\n"
-			.. "- 피해 없음",
+			.. "  - 얻고 2턴이 지나면 사라진다.",
 		Damage = 0,
 		Range = "Melee",
 		Shape = { Kind = "Line", Radius = 1, TargetSide = "Ally" },

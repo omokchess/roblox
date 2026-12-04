@@ -22,7 +22,10 @@ import hanok_lib as L  # noqa: E402
 import build_steam as S  # noqa: E402
 from build_steam_obs import sphere, cone, arc_wall  # noqa: E402
 from build_steam_inside import C, PROP, job, box2, lantern, arch_top, door_leaf_in, DOORWAY, CLEAR, fire_logs, half_ring  # noqa: E402
-from build_steam_school import chair, bookcase, books_row, green_lamp, BOOKS  # noqa: E402
+import build_steam_school as _SCH  # noqa: E402
+from build_steam_school import chair, bookcase, books_row, green_lamp  # noqa: E402
+# 2026-12-04 비평 서고 책: 분홍·형광 연두·노랑이 장난감 같다 → 짙은 적·녹·청·갈색 가죽 톤만(학교의 같은 이름 표도 이 빌드 동안 바꿔 bookcase 가 쓴다)
+BOOKS = _SCH.BOOKS = ("Banner", "PaintGreen", "Leather", "WoodFloor", "SignBlue", "DarkLog")
 from build_steam_under import hang_chandelier as _hang  # noqa: E402
 
 R = math.radians
@@ -627,8 +630,16 @@ def great_hall(g):
         for k, y in enumerate(((PYS[0] + PYS[1]) / 2, ym, (PYS[2] + PYS[3]) / 2)):
             xb_ = s * (GIN - 0.9)
             g["Brass"].box(xb_, y, ZS - 0.6, 0.2, 3.6, 0.2)
-            g[("Banner", "SignBlue", "SignPurple")[k]].box(xb_, y, ZS - 4.9, 0.1, 3.0, 8.6)
-            g["SignGold"].box(xb_ - s * 0.06, y, ZS - 3.6, 0.05, 1.4, 1.4)
+            g["SignPurple"].box(xb_, y, ZS - 4.9, 0.1, 3.0, 8.6)             # 2026-12-04 N7: 세 장 모두 같은 보라 천 + 양면 같은 문장
+            g["Brass"].box(xb_, y - 1.9, ZS - 0.6, 0.34, 0.34, 0.34)             # 막대 끝 장식(양쪽)
+            g["Brass"].box(xb_, y + 1.9, ZS - 0.6, 0.34, 0.34, 0.34)
+            for sd in (-1, 1):
+                xe = xb_ + sd * 0.07
+                g["SignGold"].box(xe, y, ZS - 3.6, 0.05, 1.4, 1.4)
+                g["SignGold"].box(xe, y - 1.35, ZS - 5.0, 0.04, 0.12, 6.4)       # 가장자리 금테
+                g["SignGold"].box(xe, y + 1.35, ZS - 5.0, 0.04, 0.12, 6.4)
+                for dy in (-1.0, 0.0, 1.0):                                      # 아래 술
+                    g["SignGold"].box(xe, y + dy, ZS - 9.4, 0.05, 0.5, 0.7)
     # 뒤 접수대(뒤 회랑 밑): 단 + 둥근 앞판 계산대(놋쇠 윗판) + 뒤 직원 칸 4 + 문장 벽 + 장부·종·등
     yp0 = yb + 2.9                                    # 2026-11-29: 단 앞 = 뒤 기둥 줄(yb)에서 1.8(기둥 받침 바깥) — 사이 틈 없앰
     box2(g, "Stone", -10.0, 10.0, yp0, hy1, ZF, ZF + 0.6)

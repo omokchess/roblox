@@ -56,7 +56,7 @@ local cards: { Card } = {
 	{
 		Id = "Florist_R_Mimosa",
 		Name = "미모사",
-		Description = "`flos - Phedimus`의 조건이 \"자신\"에서 \"아군 누구나\"가 된다 — 체력이 30% 이하가 된 그 아군이 받는다(전투당 {1}회).",
+		Description = "`flos - Phedimus`의 조건이 \"자신\"에서 \"아군 누구나\"가 된다. 체력이 30% 이하가 된 그 아군이 받는다(전투당 {1}회).",
 		Levels = { { 1, 1, 1, 2, 2, 2 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,

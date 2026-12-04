@@ -7,7 +7,7 @@
 	                      레벨 숫자가 이전 → 새 값으로 올라가며, 얻은 스탯 포인트 띠가 붙는다. 반짝이가 흩어진다.
 	  2. 고르기           제목이 위로 올라가 작아지고, 가운데로 카드가 한 장씩 솟아오른다.
 	                      왼쪽: 스탯 포인트 찍기   오른쪽: 내 빌드(축별 장수 + 보유 카드)
-	                      카드를 누르면 **선택만** 된다. "이 카드 받기" 로 확정(잘못 눌러 날리지 않게).
+	                      카드를 누르면 **선택만** 된다. "받기" 로 확정(잘못 눌러 날리지 않게).
 	                      다시 뽑기(코스트) · 건너뛰기
 	  3. 다 고르면 "계속" → 닫힘
 
@@ -265,7 +265,7 @@ function LevelUpUi:_build()
 	end
 	self.rerollButton = barButton("다시 뽑기", C(36, 92, 170), 1, 180)
 	self.skipButton = barButton("건너뛰기", C(60, 62, 74), 2, 130)
-	self.takeButton = barButton("이 카드 받기", C(40, 140, 84), 3, 220)
+	self.takeButton = barButton("받기", C(40, 140, 84), 3, 220)
 	self.continueButton = barButton("계속", C(150, 110, 30), 4, 240)
 	self.rerollButton.Activated:Connect(function()
 		BattleStore.Send({ Kind = "Reroll" })
@@ -604,10 +604,10 @@ function LevelUpUi:_refreshPick()
 	if offer then
 		local essential = offer.Cards[1] and offer.Cards[1].Grade == "Essential"
 		self.subtitle.Text = if essential
-			then string.format('<font color="rgb(214,160,255)">전직 카드</font> — 빌드의 방향을 정합니다  ·  남은 선택 <font color="rgb(255,205,90)">%d</font>  ·  코스트 %d', offer.Remaining, offer.Cost)
-			else string.format("카드를 고르세요  ·  남은 선택 <font color=\"rgb(255,205,90)\">%d</font>  ·  코스트 %d", offer.Remaining, offer.Cost)
+			then string.format('<font color="rgb(214,160,255)">전직 카드</font>  남은 선택 <font color="rgb(255,205,90)">%d</font>  ·  코스트 %d', offer.Remaining, offer.Cost)
+			else string.format("남은 선택 <font color=\"rgb(255,205,90)\">%d</font>  ·  코스트 %d", offer.Remaining, offer.Cost)
 	else
-		self.subtitle.Text = "선택을 마쳤습니다"
+		self.subtitle.Text = ""
 	end
 
 	-- 카드: 구성이 바뀔 때만 새로 깐다(스탯만 찍었는데 카드가 다시 솟으면 어지럽다)

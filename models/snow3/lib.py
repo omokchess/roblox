@@ -86,7 +86,7 @@ PAL.update({"WoodFloor": "#7E5232"})      # 1팀 2026-11-24 새 재질: 마루 �
 PAL.update({"CanvasDark": "#6E5E48"})     # (3팀 2026-11-24) 비행선 짙은 천(기낭 갈빗대·방향타) — SKIN 에도 한 줄
 PAL.update({"FloorWood": "#654631"})      # (2팀 2026-11-24) 널 마루 둘째 톤 — Timber(#5A3E2C)보다 한 톤 밝게(비평 1차: 줄무늬 없이 널 이음만 보이게). SKIN 에도 한 줄
 # (아트 2026-11-30, 비평 설원3_스튜디오_1차) 새 재질 셋 — tools/Snow_Town3Kit.luau SKIN 에도 같은 줄. Steel 은 강철 회색으로(연노랑·청회색으로 읽혔다)
-NEW3 = {"CrossGreen": "#28A54B",          # 녹십자 진한 초록(Plastic, Neon 금지 — S2)
+NEW3 = {"CrossGreen": "#166832",          # 녹십자 진한 초록(Plastic, Neon 금지 — S2)
         "Brew": "#46AA46",                # 끓는 물약(약한 Neon — N2)
         "Steam": "#F0F0F5"}               # 솥 김 덩이(Studio 반투명 0.6 + 작은 김 입자 — 건물마다 한 자리만, 메시 상자 전체에서 입자가 난다)
 PAL.update(NEW3)

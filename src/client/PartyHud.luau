@@ -432,7 +432,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	else
 		self.banner.Visible = true
 		local name = if ui.Acting and ui.Acting ~= "Enemy" and units[ui.Acting] then units[ui.Acting].Name else nil
-		self.banner.Text = if ui.Acting == "Enemy" then "적의 행동" elseif name then "행동 중 — " .. name else "턴 진행 중"
+		self.banner.Text = if ui.Acting == "Enemy" then "적의 행동" else name or ""
 	end
 
 	-- 아래 창(준비 단계에서만): [왼쪽] 고른 유닛 스탠딩·상태 / [오른쪽] 행동 목록·유도·턴 시작
@@ -480,9 +480,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	local left = make("Frame", { Name = "Left", Size = UDim2.fromOffset(LEFT_W, PANEL_H), BackgroundColor3 = INK, BackgroundTransparency = 0.06, BorderSizePixel = 0 }, self.panel)
 	table.insert(self.shown, left)
 	stroke(left, BONE, 0.6)
-	if not selMember or not selUnit then
-		label(left, "아군 칸을 눌러 유닛을 고른다. 고르지 않은 유닛은 기본 공격을 쓴다.", UDim2.fromOffset(12, 12), UDim2.new(1, -24, 0, 60), { TextWrapped = true, TextColor3 = BODY, TextSize = 14, TextYAlignment = Enum.TextYAlignment.Top })
-	else
+	if selMember and selUnit then
 		-- 스탠딩: 무대의 인형을 복제해 정면 3/4 에서 비춘다(스탠딩 그림 파일이 없다)
 		local stand = make("ViewportFrame", { Name = "Stand", Position = UDim2.fromOffset(6, 6), Size = UDim2.fromOffset(112, PANEL_H - 12), BackgroundColor3 = INK_2, BackgroundTransparency = 0.3, BorderSizePixel = 0 }, left)
 		self:_fillStand(stand, selected :: string, ui.Stand)
@@ -608,11 +606,11 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		BackgroundColor3 = if picking then Color3.fromRGB(96, 72, 18) elseif attached then Color3.fromRGB(52, 40, 18) else INK,
 		BackgroundTransparency = if picking then 0 else 0.06,
 		BorderSizePixel = 0,
-		Text = if selUnit == nil then "유닛을 고르면 유도를 붙일 수 있다"
-			elseif picking then "적을 고르세요 (Esc 취소)"
+		Text = if selUnit == nil then "유도"
+			elseif picking then "적을 고른다"
 			elseif attached then (if targetName then "유도 떼기 → " .. targetName else "유도 떼기")
-			elseif left2 > 0 then string.format("고른 유닛에 유도 붙이기 (남은 칩 %d)", left2)
-			else "유도 칩을 다 썼다",
+			elseif left2 > 0 then string.format("유도 붙이기 (%d)", left2)
+			else "유도 없음",
 		TextColor3 = if picking then Color3.fromRGB(255, 240, 190) elseif usable then (if attached then GOLD else BONE) else MUTED,
 		Font = Enum.Font.GothamBold,
 		TextSize = 14,
@@ -639,7 +637,6 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 			selMemberPick = m
 		end
 	end
-	local guideX = 348
 	if selMemberPick and self.callbacks.ActorPick then
 		local actorOn = ui.ActorPicking == selected
 		local actor = make("TextButton", {
@@ -649,7 +646,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 			AutoButtonColor = false,
 			BackgroundColor3 = if actorOn then Color3.fromRGB(96, 72, 18) else Color3.fromRGB(52, 40, 70),
 			BorderSizePixel = 0,
-			Text = if actorOn then "아군을 고르세요 (Esc 취소)" else "배우 선택 (실로 묶기)",
+			Text = if actorOn then "아군을 고른다" else "배우 선택",
 			TextColor3 = BONE,
 			Font = Enum.Font.GothamBold,
 			TextSize = 13,
@@ -661,10 +658,8 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 			local pick = self.callbacks.ActorPick :: (string?) -> ()
 			pick(if actorOn then nil else selected)
 		end)
-		guideX = 348 + 158
 	end
-	-- 아래 줄: 안내 · 턴 시작
-	label(right, "칸·유닛을 눌러 고르기 · 끌어서 옮기기/맞바꾸기 · 스킬에 마우스를 올리면 설명과 범위 미리보기", UDim2.fromOffset(guideX, SLOT_H + 24), UDim2.new(1, -guideX - 214, 0, 44), { TextSize = 11, TextColor3 = MUTED, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+	-- 아래 줄: 턴 시작
 	local begin = make("TextButton", {
 		Name = "BeginTurn",
 		AnchorPoint = Vector2.new(1, 0),

@@ -998,6 +998,32 @@ def wainscot(g, axis, c, a0, a1, s):
         B("Wood", u - 1.1, u + 1.1, 0.15, 0.21, ZU + 0.6, ZU + 3.1)
 
 
+def round_table(g, x, y):
+    """2026-12-04 비평 M6: 도박장 앞 빈 바닥 → 가운데 길 양옆(x ±10, y 40 — 폭 8 길 검사 통과 자리)에 작은 둥근 칩 탁자 둘: 돌림 기둥 · 가죽 테 · 펠트 · 놋쇠 띠 · 칩 · 카드 · 걸상 둘 · 위 등"""
+    zt = ZU + 2.5
+    r = 1.9
+    g["DarkLog"].cyl(x, y, ZU, 0.9, 0.7, 0.4, seg=10)
+    g["DarkLog"].cyl(x, y, ZU + 0.4, 0.55, 0.55, 1.9, seg=10)
+    g["Brass"].cyl(x, y, ZU + 1.2, 0.7, 0.7, 0.15, seg=10)
+    g["DarkLog"].cyl(x, y, ZU + 2.3, r, r, 0.2, seg=20)
+    g["Leather"].cyl(x, y, zt, r, r, 0.3, seg=20)
+    g["Felt"].cyl(x, y, zt + 0.3, r - 0.4, r - 0.4, 0.05, seg=20)
+    S.ring(g, "Brass", x, y, zt + 0.1, r, r + 0.05, 0.12, n=20)
+    zf = zt + 0.35
+    for k in range(4):
+        a = 2 * PI * k / 4 + 0.4
+        px, py = x + 1.1 * math.cos(a), y + 1.1 * math.sin(a)
+        S.ring(g, "Paint", px, py, zf, 0.25, 0.3, 0.012, n=10)
+        chips(g, px, py, zf, 3 + k % 3, ("SignGold", "SignBlue", "SignRed")[k % 3], r=0.12)
+        g["Marble"].obox(x + 0.5 * math.cos(a), y + 0.5 * math.sin(a), zf + 0.01, 0.34, 0.5, 0.02, rz=a + 1.2)
+    chips(g, x, y, zf, 6, "SignGold", r=0.16)
+    for sd in (-1, 1):
+        stool(g, x + sd * 2.9, y, ZU)
+    pendant(g, x, y, ZM, ZU + 8.0)
+    for th in (15.0, 45.0, 75.0):                       # 둥근 판 충돌: 내접 네모 셋
+        CB(x - r * math.cos(R(th)), x + r * math.cos(R(th)), y - r * math.sin(R(th)), y + r * math.sin(R(th)), ZU, ZU + 2.9)
+
+
 def main_hall(g):
     # 바닥(돌 판 + 마루 널) · 벽 · 천장(우물 반자)
     bx(g, "Stone", -26.0, 26.0, MY0, MY1 + 1.0, ZB, ZU - 0.1)
@@ -1064,6 +1090,8 @@ def main_hall(g):
     bar(g)
     stage(g)
     fortune_wheel(g)
+    for sx in (-1, 1):
+        if not os.environ.get("NOTAB"): round_table(g, sx * 10.0, 40.0)
     # 샹들리에 셋 · 선풍기 둘 · 벽 그림 · 벽등
     for y in (37.0, 47.0, 57.0):
         chandelier(g, 0.0, y, ZM, ZU + 9.6, 2.8, n=10)

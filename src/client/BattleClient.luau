@@ -268,7 +268,7 @@ function BattleClient:_buildUi()
 					return
 				end
 				self.partyActorPicking = id
-				self.hud:SetLog(if id then "실로 묶을 아군(자신 포함)을 누른다 (Esc 취소)" else "배우 선택을 취소했다")
+				self.hud:SetLog(if id then "실로 묶을 아군을 고른다" else "배우 선택을 취소했다")
 				self:_refreshParty()
 			end,
 			-- 유도 칸: 유닛을 주면 '적 고르기'(적을 누르면 붙는다), nil 이면 취소
@@ -277,7 +277,7 @@ function BattleClient:_buildUi()
 					return
 				end
 				self.partyPicking = id
-				self.hud:SetLog(if id then "유도할 적을 누른다 (Esc 취소)" else "유도 고르기를 취소했다")
+				self.hud:SetLog(if id then "유도할 적을 고른다" else "유도 고르기를 취소했다")
 				self:_refreshParty()
 				self:_paintTiles()
 			end,
@@ -789,9 +789,9 @@ end
 	보스 연출(공전·자전·이펙트 크기)은 DebugBoss.Phase 로 페이즈만큼 커진다.
 ]]
 local PHASE_FLASH = {
-	[2] = { "2페이즈", "ERROR 0x02 — 최적화 · 부위마다 새 스킬" },
-	[3] = { "3페이즈", "ERROR 0x03 — 멀티스레드 · 부위마다 두 번 행동" },
-	[4] = { "4페이즈", "FATAL — 커널 모드 · 가하는 피해 +30%" },
+	[2] = { "2페이즈", "부위마다 새 기술을 쓴다" },
+	[3] = { "3페이즈", "부위마다 두 번 행동한다" },
+	[4] = { "4페이즈", "가하는 피해 +30%" },
 }
 --[[
 	칼리스토 알림(2026-10-31): 처음 · 페이즈가 바뀔 때 · [작은 곰 자리]를 얻을 때 · 장판을 깔 때 한 번씩 화면 가운데 글.
@@ -930,7 +930,7 @@ function BattleClient:_callistoAlerts(snapshot: any)
 		-- 처음 본 페이즈는 컷신 없이 그대로(1페이즈면 등장 컷신이 따로)
 		self.callistoShown = view.Page
 		self:_callistoLook(view.UnitId)
-		self.hud:Flash("칼리스토 — " .. view.PageName, "큰곰자리의 천문학자 · 몸을 누르면 정보", CALLISTO_FLASH)
+		self.hud:Flash(view.PageName, nil, CALLISTO_FLASH)
 		if (snapshot.Turn or 1) <= 1 then
 			self.callistoCutscene = { Id = view.UnitId, Skill = "CallistoIntro", Page = 1 }
 		end
@@ -940,10 +940,10 @@ function BattleClient:_callistoAlerts(snapshot: any)
 	if view.Page ~= seen.Page then
 		seen.Page = view.Page
 		self.callistoCutscene = { Id = view.UnitId, Skill = if view.Page >= 3 then "CallistoPhase3" else "CallistoPhase2", Page = view.Page }
-		self.hud:Flash(string.format("%d페이즈 — %s", view.Page, view.PageName), if view.Page >= 3 then "10턴 동안 장판을 버텨라 · 체력 1% 이하면 시험 종료" else nil, CALLISTO_FLASH)
+		self.hud:Flash(view.PageName, if view.Page >= 3 then "체력을 1%까지 깎으면 끝난다" else nil, CALLISTO_FLASH)
 	end
 	if view.UrsaMinor and not seen.Ursa then
-		self.hud:Flash("작은 곰 자리", "아들을 위한 자리 — 아스트로 세시가 열렸다", Color3.fromRGB(236, 186, 78))
+		self.hud:Flash("작은 곰 자리", "아스트로 세시가 열렸다", Color3.fromRGB(236, 186, 78))
 	end
 	seen.Ursa = view.UrsaMinor
 	if (view.Field or 0) > 0 and (seen.Field or 0) == 0 then
@@ -952,7 +952,7 @@ function BattleClient:_callistoAlerts(snapshot: any)
 	seen.Field = view.Field
 	-- 2페이즈
 	if view.Chilseong and not seen.Chilseong then
-		self.hud:Flash("칠성군", "칼리스토 체력 65% 미만 — 일곱 별이 [성위 - 칠성]을 모은다", Color3.fromRGB(255, 224, 138))
+		self.hud:Flash("칠성군", "[성위 - 칠성]을 모은다", Color3.fromRGB(255, 224, 138))
 	end
 	seen.Chilseong = view.Chilseong
 	if view.Dipper and not seen.Dipper then
@@ -1275,7 +1275,7 @@ function BattleClient:_pumpThreat()
 	self.threatWaiting = false
 	-- 회피·가드 불가 공격: QTE 없이 그대로 맞는다(판정은 서버가 강제)
 	if self.pendingThreat and self.pendingThreat.Unavoidable then
-		self.hud:SetLog(string.format("%s — 피할 수도 막을 수도 없다!", self.pendingThreat.SkillName or "공격"))
+		self.hud:SetLog(string.format("%s", self.pendingThreat.SkillName or "공격"))
 		self.hud:Flash("회피 불가", self.pendingThreat.SkillName, BattleHud.Colors.Red)
 		self:_submitGrade("Dodge", "Fail")
 		return
@@ -2892,7 +2892,7 @@ function BattleClient:_partyRelease()
 		if enemyId then
 			self:_partyPickEnemy(enemyId)
 		elseif overEnemyTile then
-			self.hud:SetLog("적이 선 칸을 고르세요")
+			self.hud:SetLog("그 칸에는 적이 없다")
 		else
 			self.partyPicking = nil
 			self.hud:SetLog("유도 고르기를 취소했다")
@@ -3067,7 +3067,7 @@ function BattleClient:_refreshParty()
 				self.partyActorPicking = member.Id
 				self.partySelected = member.Id
 				selected = member.Id
-				self.hud:SetLog("배우 선택 — 실로 묶을 아군(자신 포함)을 누른다 (Esc 취소)")
+				self.hud:SetLog("실로 묶을 아군을 고른다")
 				break
 			end
 		end

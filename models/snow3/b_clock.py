@@ -166,14 +166,14 @@ def town_map(g):
         bx(g, m, I1 - d1, I1 - d0, yc - u1 * k, yc - u0 * k, zc - v1 * k, zc - v0 * k)
 
     bx(g, "DarkLog", I1 - 0.3, I1, -4.5, 3.5, FZ + 2.7, FZ + 9.3)
-    bx(g, "Canvas", I1 - 0.4, I1 - 0.3, -4.1, 3.1, FZ + 3.1, FZ + 8.9)
+    bx(g, "Dial", I1 - 0.4, I1 - 0.3, -4.1, 3.1, FZ + 3.1, FZ + 8.9)
     for z0, z1 in ((FZ + 2.95, FZ + 3.1), (FZ + 8.9, FZ + 9.05)):
         bx(g, "Brass", I1 - 0.45, I1 - 0.3, -4.1, 3.1, z0, z1)
-    slab("DarkStone", -40, 40, -40, 40, 0.4, 0.43)                # 시계 광장
+    slab("DarkLog", -40, 40, -40, 40, 0.4, 0.43)                # 시계 광장
     for u0, u1, v in MAP_H:
-        slab("DarkStone", u0, u1, v - 5, v + 5, 0.4, 0.45)
+        slab("DarkLog", u0, u1, v - 5, v + 5, 0.4, 0.45)
     for u, v0, v1 in MAP_V:
-        slab("DarkStone", u - 5, u + 5, v0, v1, 0.4, 0.47)
+        slab("DarkLog", u - 5, u + 5, v0, v1, 0.4, 0.47)
     for u, v, w, d, m in MAP_B:
         slab(m, u - w / 2, u + w / 2, v - d / 2, v + d / 2, 0.4, 0.62)
         slab("SnowCap", u - w / 2 + 3, u + w / 2 - 3, v - d / 2 + 3, v, 0.62, 0.68)      # 지붕 눈

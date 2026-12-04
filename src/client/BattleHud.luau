@@ -1613,14 +1613,35 @@ local function firstRow(body: string): string
 	return if rows[1] then rows[1].Text else ""
 end
 
+-- 펼친 글 첫 줄: 피해 · 재사용 · 피하거나 막을 수 있나
+local function moveStats(skill: any): string?
+	local out = {}
+	if (skill.Damage or 0) > 0 then
+		table.insert(out, "피해 " .. skill.Damage)
+	end
+	if (skill.BossCooldown or 0) > 0 then
+		table.insert(out, string.format("재사용 %d턴", skill.BossCooldown))
+	end
+	if skill.Unavoidable then
+		table.insert(out, "피하거나 막을 수 없음")
+	elseif skill.GuardOnly then
+		table.insert(out, "피할 수 없음")
+	elseif skill.DodgeOnly then
+		table.insert(out, "막을 수 없음")
+	end
+	return if #out > 0 then table.concat(out, ", ") else nil
+end
+
 -- 기술 한 줄: 이름 + 어디가 맞고 어떻게 하면 되나(Short). 펼치면 설명 전부
 local function moveItem(move: any, planned: { [string]: boolean }, head: string?): any
 	local skill = if move.Id then BattleSkills.ById(move.Id) :: any else nil
 	local body = (if skill then skill.Description else move.Description) or ""
+	local more = rowsFrom(body, if skill and skill.Short then 1 else 2)
+	local stats = if skill then moveStats(skill) else nil
 	return {
 		Name = if skill then skill.Name else move.Name or "",
 		Text = if skill and skill.Short then skill.Short else firstRow(body),
-		More = if skill and skill.Short then rowsFrom(body, 1) else rowsFrom(body, 2),
+		More = if stats and more then stats .. "\n" .. more else stats or more,
 		Now = move.Id ~= nil and planned[move.Id] == true,
 		Head = head,
 	}
@@ -1825,7 +1846,7 @@ function BattleHud:SetCallisto(snapshot: any?)
 	if #plans > 0 then
 		local skill = BattleSkills.ById(plans[1].SkillId)
 		if skill then
-			add(string.format("이번 턴: %s%s", skill.Name, if #plans > 1 then string.format(" ×%d (한 번씩 회피)", #plans) else ""), RED)
+			add(string.format("이번 턴: %s%s", skill.Name, if #plans > 1 then string.format(" ×%d", #plans) else ""), RED)
 		end
 	end
 	if unit.Stunned then

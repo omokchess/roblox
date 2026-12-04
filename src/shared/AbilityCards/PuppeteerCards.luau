@@ -19,7 +19,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_E_Mass",
 		Name = "불량품 대량생산",
-		Description = "[마리오네트] 2 이상이어도 `모조`가 열린다. `모조`의 재사용 대기 2턴, 퍼펫이 두 마리씩 생긴다(퍼펫은 최대 4마리 — 넘으면 가장 오래된 퍼펫이 무너진다).\n대신 퍼펫의 피해량·회복량 감소가 50%에서 80%가 된다.",
+		Description = "[마리오네트] 2 이상이어도 `모조`가 열린다. `모조`의 재사용 대기 2턴, 퍼펫이 두 마리씩 생긴다(퍼펫은 최대 4마리, 넘으면 가장 오래된 퍼펫이 무너진다).\n대신 퍼펫의 피해량·회복량 감소가 50%에서 80%가 된다.",
 		Excludes = { "Puppeteer_E_Masterpiece" },
 		Grade = "Essential",
 		ClassId = CLASS_ID,
