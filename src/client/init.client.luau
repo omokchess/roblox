@@ -46,6 +46,7 @@ end
 task.spawn(function()
 	local ok, err = pcall(function()
 		require(script.FirstPersonCamera).Start()
+		require(script.ClickFeedback).Start()
 	end)
 	if not ok then
 		warn("FirstPersonCamera:", err)

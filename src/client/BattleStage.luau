@@ -8,6 +8,7 @@
 	칸 색(미리보기·위협·놓을 곳)은 Paint 로 바꾼다.
 ]]
 
+local TweenService = game:GetService("TweenService")
 local BattleArena = require(game:GetService("ReplicatedStorage").Shared.BattleArena)
 
 local BattleStage = {}
@@ -68,6 +69,56 @@ end
 ]]
 function BattleStage.Paint(part: BasePart, color: Color3, active: boolean?)
 	setMark(part, color, if active then 0.05 else 0.45, color, if active then 0.45 else 0.9)
+end
+
+-- 마우스가 올라간 칸(2026-12-04 사용자 "호버하고 있는 칸을 알려주고"): 굵은 흰 테두리 하나를 옮겨 쓴다. nil = 숨김
+local hoverGui: SurfaceGui? = nil
+function BattleStage.Hover(part: BasePart?)
+	if hoverGui and not hoverGui.Parent then
+		hoverGui = nil -- 판이 치워지면서 같이 사라졌다
+	end
+	if not part then
+		if hoverGui then
+			hoverGui.Enabled = false
+		end
+		return
+	end
+	local gui = hoverGui
+	if not gui then
+		gui = Instance.new("SurfaceGui")
+		gui.Name = "HoverMark"
+		gui.Face = Enum.NormalId.Top
+		gui.LightInfluence = 0
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 24
+		gui.ZOffset = 1
+		local fill = Instance.new("Frame")
+		fill.Name = "Fill"
+		fill.Size = UDim2.fromScale(1, 1)
+		fill.BackgroundColor3 = Color3.new(1, 1, 1)
+		fill.BackgroundTransparency = 0.82
+		fill.BorderSizePixel = 0
+		fill.Parent = gui
+		local line = Instance.new("UIStroke")
+		line.Thickness = 7
+		line.Color = Color3.new(1, 1, 1)
+		line.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		line.Parent = fill
+		hoverGui = gui
+	end
+	local g = gui :: SurfaceGui
+	g.Adornee = part
+	g.Parent = part
+	g.Enabled = true
+end
+
+-- 칸을 눌렀을 때 한 번 번쩍
+function BattleStage.PressHover()
+	local fill = hoverGui and hoverGui.Enabled and hoverGui:FindFirstChild("Fill") :: Frame?
+	if fill then
+		fill.BackgroundTransparency = 0.25
+		TweenService:Create(fill, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 0.82 }):Play()
+	end
 end
 
 --[[
@@ -221,7 +272,6 @@ BattleStage.BOARD_TAG = { Buff = "▲ 버프", Debuff = "▼ 버그", Heal = "�
 	  Gone     검정 판 위로 검정·청록 화소가 깜박이며 흩어진다(지워진 데이터)
 	효과는 광선에 안 맞는다(드래그 판정 그대로). 같은 칸 묶음이면 다시 짓지 않는다.
 ]]
-local TweenService = game:GetService("TweenService")
 local GROUP_LABEL = { Pending = "검수 준비중", Gone = "검수됨!" }
 
 local function components(keys: { [string]: boolean }): { { { number } } }

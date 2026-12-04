@@ -139,6 +139,9 @@ function BattleClient.new(remotes: Folder, plazaUi: any?)
 	self.partyActing = nil :: string?
 	self.partySelected = nil :: string?
 	self.partyPress = nil :: any
+	self.partyHeld = nil :: string? -- 집어 든 유닛
+	self.partyHoldCell = nil :: any
+	self.hoverPart = nil :: BasePart?
 	self.partyHover = nil :: string?
 	self.partyClick = false
 	self.partyPickHover = nil :: string?
@@ -1372,6 +1375,7 @@ function BattleClient:_setupBattle()
 	self.partyActing = nil
 	self.partySelected = nil
 	self.partyPress = nil
+	self.partyHeld = nil
 	self.partyHover = nil
 	self.partyPicking = nil
 	self.partyBusyShown = false
@@ -1429,6 +1433,8 @@ function BattleClient:_teardownBattle()
 	self.partyQueue = {}
 	self.partyActing = nil
 	self.partyPress = nil
+	self.partyHeld = nil
+	self.hoverPart = nil
 	self.dolls = {}
 	if self.partyHud then
 		self.partyHud:SetActive(false)
@@ -2273,7 +2279,8 @@ function BattleClient:_bindInput()
 			-- 파티 전투: 누른 칸·유닛을 기억해 뒀다가 뗄 때 정한다(_partyRelease). 드래그 집기는 쓰지 않는다
 			if self.partyMode then
 				local cell, id = self:_partyCursorCell()
-				self.partyPress = if cell then { Cell = cell, Id = id } else nil
+				self.partyPress = if cell then { Cell = cell, Id = id, At = os.clock() } else nil
+				BattleStage.PressHover()
 				-- 화면(GUI)이 먹지 않은 누름만 놓을 때 처리한다 — 유도 단추를 누른 그 클릭의 놓음이 적 고르기 모드를 바로 취소하던 것을 막는다
 				self.partyClick = true
 				return
@@ -2398,6 +2405,8 @@ function BattleClient:_bindInput()
 		if self.qte then
 			self:_tickQte()
 		end
+		self:_hoverTile()
+		self:_partyDrag()
 		self:_pumpThreat()
 		self:_pumpParty()
 		self:_callistoHold()
@@ -2676,7 +2685,8 @@ local TILE_SELECT = Color3.fromRGB(236, 186, 78)
 -- 연출이 끝나지 않았나: 연출기가 움직이는 중 · 아직 안 튼 행동이 대기열에 있음 · 행동 사이 짧은 틈
 function BattleClient:_busy(): boolean
 	local director = self.director
-	if director and director:IsBusy() then
+	-- 준비 중 유닛을 내려놓는 짧은 연출은 바쁜 것으로 치지 않는다(행동 창이 깜빡이지 않게)
+	if director and director:IsBusy() and os.clock() >= (self.partyDropUntil or 0) then
 		return true
 	end
 	local queue = self.partyQueue
@@ -2702,7 +2712,7 @@ function BattleClient:_allyUnderCursor(): string?
 	local models: { Instance } = {}
 	local idOf: { [Instance]: string } = {}
 	for id, unit in snapshot.Units do
-		if unit.Side == "Ally" and unit.ClassId and unit.Alive and not unit.Summon then
+		if unit.Side == "Ally" and unit.ClassId and unit.Alive and not unit.Summon and id ~= self.partyHeld then
 			local model = director:Model(id)
 			if model and model.Parent then
 				table.insert(models, model)
@@ -2787,6 +2797,72 @@ function BattleClient:_partySend(request: { [string]: any })
 	self.Remotes.GridAction:FireServer(request)
 end
 
+-- 누른 유닛을 다른 칸으로 끌거나 잠깐 누르고 있으면 집어 든다 → 공중에 뜬 채 들림(Held) 모션으로 커서 칸을 따라간다
+-- (2026-12-04 사용자 "캐릭터 띄워졌을 때 모션도 다시 나오게" — 솔로 전투에만 있던 것을 파티에도)
+function BattleClient:_partyDrag()
+	local press, director = self.partyPress, self.director
+	if not self.partyMode or not director then
+		return
+	end
+	if not press or not press.Id or self.partyPicking or self.partyActorPicking then
+		self:_partyLetGo(nil)
+		return
+	end
+	local over = self:_partyCursorCell()
+	if not self.partyHeld then
+		local moved = over and (over.X ~= press.Cell.X or over.Y ~= press.Cell.Y)
+		local unit = self.snapshot and self.snapshot.Units[press.Id]
+		if not (moved or os.clock() - press.At > 0.18) or not unit or not unit.ClassId or unit.Summon or not self:_partyCanEdit() or not director:Has(press.Id) then
+			return
+		end
+		self.partyHeld = press.Id
+		self.partyHoldCell = press.Cell
+		director:Grab(press.Id)
+	end
+	self.partyHoldCell = over or self.partyHoldCell
+	director:HoldAt(self.partyHeld, self:_home("Ally", self.partyHoldCell.X, self.partyHoldCell.Y).Position + Vector3.new(0, 2.2, 0))
+end
+
+-- 들고 있던 유닛을 cell(nil = 제자리)에 내려놓는다. 서버가 거절하면 0.6초 뒤 서버 자리로 맞춘다
+function BattleClient:_partyLetGo(cell: any?)
+	local id = self.partyHeld
+	if not id then
+		return
+	end
+	self.partyHeld = nil
+	self.partyHoldCell = nil
+	local unit = self.snapshot and self.snapshot.Units[id]
+	local at = cell or (if unit and unit.X then unit else nil)
+	if self.director and self.layout and at then
+		self.partyDropUntil = os.clock() + 0.6
+		self.director:Drop(id, self:_home("Ally", at.X, at.Y))
+		task.delay(0.6, function()
+			if self.active then
+				self:_renderUnits()
+				self:_paintTiles()
+			end
+		end)
+	end
+end
+
+-- 마우스가 가리키는 칸(아군·적)에 테두리. 몸을 가리키면 그 유닛이 선 칸
+function BattleClient:_hoverTile()
+	local part: BasePart? = nil
+	if self.tiles and self.snapshot then
+		local cell = self:_partyCursorCell()
+		if cell then
+			part = self.tiles.Ally[cell.Y][cell.X]
+		elseif not self.snapshot.Boss then
+			local _, _, foe = self:_enemyUnderCursor()
+			part = if foe then self.tiles.Enemy[foe.Y][foe.X] else nil
+		end
+	end
+	if part ~= self.hoverPart then
+		self.hoverPart = part
+		BattleStage.Hover(part)
+	end
+end
+
 -- 마우스를 놓았다: 유닛을 끌어 놓았으면 옮기기/맞바꾸기, 그 자리에서 뗐으면 고르기(고른 채 빈 칸을 누르면 거기로 옮김)
 function BattleClient:_partyRelease()
 	local press = self.partyPress
@@ -2829,10 +2905,16 @@ function BattleClient:_partyRelease()
 		return
 	end
 	local cell, id = self:_partyCursorCell()
+	if self.partyHeld then
+		cell = self.partyHoldCell
+	end
 	if not cell or not self:_partyCanEdit() then
+		self:_partyLetGo(nil)
 		return
 	end
-	if press.Id and (cell.X ~= press.Cell.X or cell.Y ~= press.Cell.Y) then
+	local moved = cell.X ~= press.Cell.X or cell.Y ~= press.Cell.Y
+	self:_partyLetGo(if moved then cell else nil)
+	if press.Id and moved then
 		self.partySelected = press.Id
 		self:_partySend({ Kind = "Place", Id = press.Id, X = cell.X, Y = cell.Y })
 	elseif cell.X == press.Cell.X and cell.Y == press.Cell.Y then
@@ -2846,8 +2928,8 @@ function BattleClient:_partyRelease()
 	self:_paintTiles()
 end
 
--- 커서 아래 적: 적 몸(광선) → 적 칸 순서로 찾는다. 돌려주는 값: 적 Id
-function BattleClient:_enemyUnderCursor(): (string?, boolean)
+-- 커서 아래 적: 적 몸(광선) → 적 칸 순서로 찾는다. 돌려주는 값: 적 Id, 적 칸 위인가, 그 칸
+function BattleClient:_enemyUnderCursor(): (string?, boolean, any?)
 	local director, camera, snapshot = self.director, workspace.CurrentCamera, self.snapshot
 	if not director or not camera or not snapshot or not self.tiles then
 		return nil, false
@@ -2873,7 +2955,8 @@ function BattleClient:_enemyUnderCursor(): (string?, boolean)
 		local node: Instance? = hit and hit.Instance
 		while node do
 			if idOf[node] then
-				return idOf[node], true
+				local unit = snapshot.Units[idOf[node]]
+				return idOf[node], true, if unit.X and unit.Y and unit.GridSide ~= "Ally" then { X = unit.X, Y = unit.Y } else nil
 			end
 			node = node.Parent
 		end
@@ -2895,12 +2978,12 @@ function BattleClient:_enemyUnderCursor(): (string?, boolean)
 				if unit.Side == "Enemy" and unit.Alive and not unit.Twin and unit.GridSide ~= "Ally" then
 					for _, c in unit.Cells or { { unit.X, unit.Y } } do
 						if c[1] == tonumber(x) and c[2] == tonumber(y) then
-							return id, true
+							return id, true, { X = tonumber(x), Y = tonumber(y) }
 						end
 					end
 				end
 			end
-			return nil, true -- 빈 적 칸
+			return nil, true, { X = tonumber(x), Y = tonumber(y) } -- 빈 적 칸
 		end
 	end
 	return nil, false
@@ -3167,7 +3250,9 @@ function BattleClient:_renderPartyAllies()
 		end
 		local home = self:_home("Ally", unit.X, unit.Y)
 		if director:Has(id) then
-			director:SetHome(id, home)
+			if not director:IsHeld(id) then
+				director:SetHome(id, home)
+			end
 		else
 			local doll = self.dolls[id] or self:_makeUnitLook(id, unit.ClassId)
 			if doll then
