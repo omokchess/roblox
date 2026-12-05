@@ -1603,6 +1603,51 @@ function BattleHud:ShowBossInfo(snapshot: any, pick: number?)
 	})
 end
 
+--[[
+	파티 아래 창 왼쪽 '보스 기믹' 판(2026-12-05 사용자 그림): 지금 페이즈에 걸린 기믹(살아 있는 부위 것만) + 살아 있는 부위의 부위 파괴.
+	{ Key(아이콘), Name, Head(부위 이름), Desc(설명 장 글) }. 보스가 없으면 빈 표. 보스 정보 창의 '기믹' 탭과 같은 거르기
+]]
+function BattleHud:GimmickItems(snapshot: any): { any }
+	local out = {}
+	if not snapshot then
+		return out
+	end
+	self.barSnapshot = snapshot
+	local function add(entry: any, head: string?)
+		local item = traitItem(entry, head)
+		table.insert(out, { Key = item.Key, Name = item.Name, Head = head, Desc = dashed(item.Text) })
+	end
+	if snapshot.Boss then
+		local def = EnemyDefinitions.Get(snapshot.Boss.Id) :: any
+		local phase = snapshot.Boss.Phase or 1
+		local alive: { [string]: boolean } = {}
+		for _, unit in snapshot.Units or {} do
+			if unit.Part and unit.Alive then
+				alive[unit.Part] = true
+			end
+		end
+		local partName: { [string]: string } = {}
+		for _, part in def.Parts or {} do
+			partName[part.Key] = part.Name
+		end
+		for _, entry in def.Gimmicks or {} do
+			if (not entry.Part or alive[entry.Part]) and (entry.Phase or 1) <= phase then
+				add(entry, entry.Part and partName[entry.Part])
+			end
+		end
+		for _, part in def.Parts or {} do
+			if alive[part.Key] and part.Break then
+				add({ Key = "부위 파괴", Name = "부위 파괴", Description = part.Break }, part.Name)
+			end
+		end
+	elseif snapshot.Callisto then
+		for _, entry in (EnemyDefinitions.Get("Callisto") :: any).Gimmicks or {} do
+			add(entry)
+		end
+	end
+	return out
+end
+
 --=== 칼리스토(2026-10-31 히든 보스) — 체력바 · 정보 창 ===--
 
 --[[

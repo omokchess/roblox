@@ -1058,7 +1058,8 @@ do
 					self:_renderUnits()
 					self:_paintTiles()
 				end
-			until not self:_busy() or now - t0 > 60
+			-- 턴 재생(_busy) 뿐 아니라 그 밖의 연출(디버그로 쓰러뜨린 유닛의 쓰러짐 등)도 끝날 때까지 — 준비 단계 연출은 _busy 가 세지 않는다(2026-12-05)
+			until (not self:_busy() and not director:IsBusy()) or now - t0 > 60
 			self:_pumpParty() -- 한가해진 다음 프레임(치워진 배우의 인형 정리·화면 다시 그리기)
 			if self:_busy() then
 				table.insert(failures, string.format("%s: %.0f초가 지나도 연출이 안 끝남", what, now - t0))

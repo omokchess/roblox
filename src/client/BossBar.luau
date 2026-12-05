@@ -233,7 +233,9 @@ function BossBar.Show(self: BossBar, view: View, scale: number)
 		TextTransparency = 0.45,
 		TextXAlignment = Enum.TextXAlignment.Right,
 	})
-	local bar = track(root, { Size = UDim2.new(1, 0, 0, 16), LayoutOrder = 2 }, ratio, RED)
+	-- 체력바 뒤 검은 상자(바보다 사방 5 큼) — 2026-12-05 사용자 "보스 체력바 아래로 체력바보다 약간 더 큰 박스를 놔서 체력바가 조금 더 잘 보이게"
+	local backing = make("Frame", { Name = "HpBox", Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = Color3.fromRGB(10, 8, 7), BackgroundTransparency = 0.05, BorderSizePixel = 0, LayoutOrder = 2 }, root)
+	local bar = track(backing, { Position = UDim2.fromOffset(5, 5), Size = UDim2.new(1, -10, 1, -10) }, ratio, RED)
 	for _, at in view.Marks do
 		make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(at, 0, 0, -4), Size = UDim2.new(0, 4, 1, 8), BackgroundColor3 = INK, BorderSizePixel = 0, ZIndex = 2 }, bar)
 		make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(at, 0, 0, -4), Size = UDim2.new(0, 2, 1, 8), BackgroundColor3 = BONE, BorderSizePixel = 0, ZIndex = 3 }, bar)

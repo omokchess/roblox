@@ -1375,6 +1375,7 @@ function BattleClient:_setupBattle()
 	self.pendingRender = false
 	-- 파티 전투: 대기열·고른 유닛을 비우고 화면을 파티용으로(솔로는 스킬 바 판)
 	self.partyQueue = {}
+	self.partyPlaying = false
 	self.partyGapUntil = 0
 	self.partyActing = nil
 	self.partySelected = nil
@@ -1435,6 +1436,7 @@ function BattleClient:_teardownBattle()
 	self:_showAvatar()
 	self:_clearPartyMarks()
 	self.partyQueue = {}
+	self.partyPlaying = false
 	self.partyActing = nil
 	self.partyPress = nil
 	self.partyHeld = nil
@@ -2686,15 +2688,14 @@ local PARTY_GAP = 0.25
 local PARTY_ORANGE = Color3.fromRGB(255, 150, 40)
 local TILE_SELECT = Color3.fromRGB(236, 186, 78)
 
--- 연출이 끝나지 않았나: 연출기가 움직이는 중 · 아직 안 튼 행동이 대기열에 있음 · 행동 사이 짧은 틈
+--[[
+	턴 행동을 트는 중인가: 서버 사건이 대기열에 들어온 뒤 · 대기열이 빌 때까지 · 마지막 연출이 끝날 때까지(partyPlaying) · 행동 사이 짧은 틈.
+	2026-12-05 사용자 "유닛 칸을 옮기고나면 잠깐동안 스킬 고르는 창이 사라지는 버그": 전에는 연출기가 움직이기만 하면(내려놓기·맞바꾼
+	유닛이 걸어가기) 바쁘다고 쳐 행동 창을 숨겼다 — 이제 준비 단계 자리 옮김 연출은 세지 않는다.
+]]
 function BattleClient:_busy(): boolean
-	local director = self.director
-	-- 준비 중 유닛을 내려놓는 짧은 연출은 바쁜 것으로 치지 않는다(행동 창이 깜빡이지 않게)
-	if director and director:IsBusy() and os.clock() >= (self.partyDropUntil or 0) then
-		return true
-	end
 	local queue = self.partyQueue
-	return (queue ~= nil and #queue > 0) or os.clock() < (self.partyGapUntil or 0)
+	return self.partyPlaying == true or (queue ~= nil and #queue > 0) or os.clock() < (self.partyGapUntil or 0)
 end
 
 -- 그 칸에 선 살아 있는 아군 유닛 Id
@@ -2838,7 +2839,6 @@ function BattleClient:_partyLetGo(cell: any?)
 	local unit = self.snapshot and self.snapshot.Units[id]
 	local at = cell or (if unit and unit.X then unit else nil)
 	if self.director and self.layout and at then
-		self.partyDropUntil = os.clock() + 0.6
 		self.director:Drop(id, self:_home("Ally", at.X, at.Y))
 		task.delay(0.6, function()
 			if self.active then
@@ -3112,6 +3112,7 @@ function BattleClient:_refreshParty()
 			Threatened = threatened,
 			Picking = self.partyPicking,
 			ActorPicking = self.partyActorPicking,
+			Gimmicks = self.hud:GimmickItems(snapshot),
 		})
 	end
 	self:_updatePartyInfo()
@@ -3609,6 +3610,9 @@ function BattleClient:_consumePartyEvents(snapshot: any)
 			table.insert(queue, { Kind = "Cast", Event = ev })
 		end
 	end
+	if #queue > 0 then
+		self.partyPlaying = true
+	end
 end
 
 -- 대기열 맨 앞 행동을 튼다
@@ -3727,6 +3731,10 @@ function BattleClient:_pumpParty()
 		self:_refreshParty()
 		self:_paintTiles()
 		return
+	end
+	-- 대기열이 비고 마지막 연출까지 끝났다 → 턴 재생 끝
+	if self.partyPlaying and #queue == 0 and not director:IsBusy() and os.clock() >= (self.partyGapUntil or 0) then
+		self.partyPlaying = false
 	end
 	local busy = self:_busy()
 	if busy ~= self.partyBusyShown then
