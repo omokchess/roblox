@@ -42,10 +42,12 @@ do
 	watch(workspace)
 end
 
--- 필드 1인칭 고정(전투 UI 를 만드는 코드가 먼저 멈춰도 카메라는 걸리도록 맨 앞에 둔다)(ALT 로 커서, 회전 관성). 전투·컷신이 카메라를 Scriptable 로 잡는 동안은 비킨다
+-- 카메라: 필드는 3인칭, 건물 문으로 들어가면 1인칭(BuildingDoors → Indoors). 전투 UI 를 만드는 코드가 먼저 멈춰도 카메라는 걸리도록 맨 앞에 둔다.
+-- 전투·컷신이 카메라를 Scriptable 로 잡는 동안은 비킨다
 task.spawn(function()
 	local ok, err = pcall(function()
 		require(script.FirstPersonCamera).Start()
+		require(script.BuildingDoors).Start()
 		require(script.ClickFeedback).Start()
 	end)
 	if not ok then

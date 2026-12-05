@@ -266,6 +266,7 @@ def ground_walls(g):
     A.airship_icon(g, 0.0, -LEG - 0.4, F0 + 9.45, face=-1, s=0.28)
     bx(g, "StoneTrim", -dh + 0.3, dh - 0.3, -LEG - 0.45, -LEG + 0.45, F0 - 0.05, F0 + 0.03)
     Q.door_mark("x", -LEG, 0.0, 2 * dh - 0.6, 9.0, F0, -1)
+    K.door_leaves(g, "x", -LEG, 0.0, 2 * dh - 0.6, 9.0, F0, -1)   # 2026-12-05 닫힌 문
     # 문 앞 디딤: 둘레 돌 밑단 판(splay — 높이 1.0) 앞 계단 2단
 
 

@@ -16,7 +16,8 @@
 ]]
 local HS = game:GetService("HttpService")
 local SS = game:GetService("ServerStorage")
-local KITS = { "JeolhwaKit", "JeolhwaProps", "RomanKit", "RuinsKit", "SnowKit", "SwampKit" }
+-- 2026-12-05: 부르는 쪽이 _G.KitSwapKits 로 몇 키트만 고를 수 있다(설원 문 닫기 = { "SnowKit", "SnowKit3" })
+local KITS = _G.KitSwapKits or { "JeolhwaKit", "JeolhwaProps", "RomanKit", "RuinsKit", "SnowKit", "SnowKit3", "SwampKit" }
 local USER = { Rig = true, Building_Hall = true, Fetra = true, MotionStudio = true }
 local COPY = { "Name", "Color", "Material", "MaterialVariant", "Transparency", "Reflectance", "CanCollide", "CanQuery",
 	"CanTouch", "CastShadow", "Anchored", "Locked", "Massless", "CollisionGroup" }

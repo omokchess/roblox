@@ -32,6 +32,7 @@ R = math.radians
 PI = math.pi
 ZU = -28.0                     # 땅 밑 바닥 윗면
 ZB = ZU - 1.5                  # 바닥 판 밑
+GATE_CLOSED = True             # 2026-12-05 쇠창살 문 닫음(드나들기는 Studio 상호작용)
 Z_LAND = 0.4                   # 정자 바닥(받침 윗면)
 NR = 32                        # 계단 전체 단 수(가운데 9 · 양옆 3 · 바깥 20)
 RISE = (Z_LAND - ZU) / NR      # 0.8875
@@ -291,26 +292,29 @@ def casino_gate(g):
     g["Glow"].cyl(0, 0, zc, 0.7, 0.7, 1.2, seg=10)
     g["Iron"].cyl(0, 0, zc + 2.6, 0.1, 0.1, 2.0, seg=6)
     S.gear(g, "Brass", 0, 0, zc + 4.0, 0.8, 10, 0.12)
-    # 문: 돌 문틀(쐐기돌) + 바깥으로 활짝 연 쇠창살 문짝 둘(경첩 쇠) + 간판 + 문등 둘
+    # 문: 돌 문틀(쐐기돌) + 쇠창살 문짝 둘(경첩 쇠) + 간판 + 문등 둘
+    # 2026-12-05 사용자 "도박장 입구는 철문으로 닫혀있어야 하는거 아니야?" — 쇠창살 문을 닫는다(가운데에서 만나게 창살 8·가로대 4.6).
+    # 드나들기는 Studio 문 막이 + 상호작용(tools/Snow_Doors.luau · src/client/BuildingDoors.luau)
+    nbar, rail = (8, 4.6) if GATE_CLOSED else (7, 4.25)
     for s in (-1, 1):
         g["StoneTrim"].box(s * 5.2, -GO - 0.15, (Z_LAND + ZDOOR) / 2, 0.8, 0.3, ZDOOR - Z_LAND)
         hx = s * WA
-        beta = R(110.0)
+        beta = R(0.0 if GATE_CLOSED else 110.0)
         ux, uy = -s * math.cos(beta), -math.sin(beta)
         rz = math.atan2(uy, ux)
         for zz in (1.6, 6.6):
             g["Iron"].cyl(hx + ux * 0.05, -GO - 0.35, Z_LAND + zz, 0.12, 0.12, 0.5, seg=6)
             g["Iron"].box(hx + s * 0.35 + ux * 0.05, -GO - 0.2, Z_LAND + zz + 0.25, 0.7, 0.3, 0.2)
         ox, oy = hx + ux * 0.15, -GO - 0.35
-        for k in range(7):
+        for k in range(nbar):
             d = 0.25 + k * 0.62
             g["Iron"].box(ox + ux * d, oy + uy * d, Z_LAND + 0.1 + 3.9, 0.1, 0.1, 7.7)
             if k % 2 == 0:
                 g["Brass"].box(ox + ux * d, oy + uy * d, Z_LAND + 8.0, 0.24, 0.24, 0.24)
         for zz in (0.25, 3.6, 7.7):
-            g["Iron"].obox(ox + ux * 2.12, oy + uy * 2.12, Z_LAND + zz, 4.25, 0.12, 0.16, rz=rz)
-        g["Brass"].obox(ox + ux * 2.12, oy + uy * 2.12, Z_LAND + 5.65, 4.25, 0.14, 0.3, rz=rz)
-        S.gear(g, "Brass", ox + ux * 2.12, oy + uy * 2.12, Z_LAND + 5.65, 0.5, 10, 0.18, axis="z")
+            g["Iron"].obox(ox + ux * rail / 2, oy + uy * rail / 2, Z_LAND + zz, rail, 0.12, 0.16, rz=rz)
+        g["Brass"].obox(ox + ux * rail / 2, oy + uy * rail / 2, Z_LAND + 5.65, rail, 0.14, 0.3, rz=rz)
+        S.gear(g, "Brass", ox + ux * rail / 2, oy + uy * rail / 2, Z_LAND + 5.65, 0.5, 10, 0.18, axis="z")
     g["StoneTrim"].box(0, -GO - 0.15, ZDOOR + 0.35, 2 * 5.6, 0.3, 0.7)
     g["TrimB"].box(0, -GO - 0.25, ZDOOR + 0.35, 0.9, 0.5, 1.1)
     g["Brass"].box(0, -GO - 0.15, 10.3, 6.6, 0.3, 1.2)

@@ -19,6 +19,8 @@ build_steam_obs.py — 2026-10-09. 슈네라이히 천문대 2판(들어가는 �
         Play_Dome(오르기 돔), Park_Bench(무쇠 벤치), Snowman(눈사람), Sled(썰매)
 원점 = 바닥 가운데, 앞 = -y.
 """
+CLOSED_BY_STUDIO = True  # 2026-12-05 문짝은 Studio 파트 닫힌 널문(tools/Snow_Doors.luau)
+
 import math
 import os
 import sys
@@ -500,7 +502,7 @@ def observatory(g):
         round_window(g, a, *LO_ZH)
     for a in WIN_HI:
         round_window(g, a, *HI_ZH)
-    # ── 문: 돌 문틀 + 반달 불빛창(문 위) + 활짝 연 쌍여닫이
+    # ── 문: 돌 문틀 + 반달 불빛창(문 위) + (닫힌 문짝은 Studio 파트)
     fr = polar_m(DOOR_A, RO)
 
     def doorway(t):
@@ -516,7 +518,8 @@ def observatory(g):
             a = math.pi * (k + 1) / 6
             t["Iron"].obox(1.9 * math.cos(a), -0.7, DOOR_TOP + 0.7 + 1.9 * math.sin(a), 0.16, 0.12, 3.6, ry=-(math.pi / 2 - a))
         # 문짝: 경첩(x ±3.95)에서 바깥으로 105 도 활짝 연다(닫힌 방향 = 가운데 쪽 -s·x) — 문짝 폭 4.0(문 8)
-        for s in (-1, 1):
+        # 2026-12-05 문은 닫는다: 닫힌 널문은 Studio 파트(tools/Snow_Doors.luau OLD) — 메시 문짝은 짓지 않는다
+        for s in (() if CLOSED_BY_STUDIO else (-1, 1)):
             beta = R(105.0)
             dx, dy = -s * math.cos(beta), -math.sin(beta)
             hx, hy = s * 3.95, -0.6

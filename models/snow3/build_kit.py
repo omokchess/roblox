@@ -65,9 +65,9 @@ def main():
         mine, tris, (zm, zl) = K.build_model(m)
         objs += mine
         base, allb, top = footprint(mine)
-        doors = [{"x": round(-p[0], 2), "z": round(p[1], 2), "width": w, "height": h,
+        doors = [{"x": round(-p[0], 2), "z": round(p[1], 2), "y": round(z0, 2), "width": w, "height": h,
                   "facing": ("-Z" if f < 0 else "+Z") if ax == "x" else ("+X" if f < 0 else "-X")}
-                 for p, w, h, f, ax in K.DOOR_INFO.get(m.NAME, [])]
+                 for (p, w, h, f, ax), z0 in zip(K.DOOR_INFO.get(m.NAME, []), K.DOOR_Z.get(m.NAME, []))]
         kit[m.NAME] = {"prefix": m.PREFIX, "variant": getattr(m, "VARIANT", None),
                        "base": dict(zip(("x0", "x1", "z0", "z1"), base)), "all": dict(zip(("x0", "x1", "z0", "z1"), allb)),
                        "size_base": [round(base[1] - base[0], 2), round(base[3] - base[2], 2)],
@@ -88,6 +88,17 @@ def main():
                              axis_forward="-Z", axis_up="Y", object_types={"MESH"}, mesh_smooth_type="FACE", use_mesh_modifiers=True,
                              bake_space_transform=False)
     print("objects %d  FBX: %s" % (len(objs) + 1, fbx))
+    if only:
+        # 일부만 지어도 json 의 문 자리(문 밑 높이 y 포함)는 고쳐 둔다(2026-12-05 tools/Snow_Doors.luau 가 읽는다)
+        jp = os.path.join(ROOT, "tools", "snow3_kit.json")
+        with open(jp, encoding="utf-8") as fh:
+            old = json.load(fh)
+        for name, v in kit.items():
+            if name in old["models"]:
+                old["models"][name]["doors"] = v["doors"]
+        with open(jp, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(old, fh, ensure_ascii=False, indent=1)
+        print("json 문 자리만 고침: %s" % ", ".join(kit))
     if not only:
         K.I.emit_luau(os.path.join(ROOT, "tools", "Snow_Inside3_data.luau"))
         with open(os.path.join(ROOT, "tools", "snow3_kit.json"), "w", encoding="utf-8", newline="\n") as fh:

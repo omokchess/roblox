@@ -191,7 +191,7 @@ def build(g):
         A.gable_x(g, R, x)
     A.roof_x(g, R)
     # 쇠 띠 널문(바깥으로 활짝 — 문기둥 채 앞면에 붙음) · 문설주 · 문 비울 자리
-    K.door_open(g, "x", YF, 0.0, PASS_W, PASS_H, 0.0, face=-1, open_deg=172.0)
+    K.door_open(g, "x", YF, 0.0, PASS_W, PASS_H, 0.0, face=-1, open_deg=172.0, closed=False)   # 마을 문 통로는 열어 둠
     # 통로 판석 + 통로 등(인방에 매닮)
     x0p, x1p = -XIN + T / 2, XIN - T / 2                                         # (2팀 2차) 두 색 큰 돌판 3×3 + 짙은 줄눈 + 앞뒤 문턱 돌
     nx, ny = 4, 2

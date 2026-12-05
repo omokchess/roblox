@@ -101,6 +101,8 @@ def G(prefix):
     return L.new_groups(prefix, PAL)
 
 
+CLOSE_DOORS = True  # 2026-12-05: 건물 문은 닫아 둔다(동문 통로·비행선 미닫이는 부르는 쪽에서 closed=False / door_mark)
+DOOR_Z = {}         # 모델 이름 → [문 밑 높이(블렌더 z = 로블록스 y)] — DOOR_INFO 와 같은 순서(2026-12-05 문 막이 자리)
 DOOR_INFO = {}      # 모델 이름 → [(문 가운데 블렌더 x, y, 폭, 높이, 바라보는 쪽)] — build_kit 이 json 에 적는다
 
 
@@ -638,10 +640,12 @@ def chimney(g, x0, x1, y0, y1, ztop, mat="Stone", coll=True, z0=0.0, vent=True):
 
 
 # ------------------------------------------------------------------ 6. 마감
-def door_open(g, ax, c, u, w, h, z0, face=-1, t=LOG, open_deg=95.0, leaves=2, outward=True):
+def door_open(g, ax, c, u, w, h, z0, face=-1, t=LOG, open_deg=95.0, leaves=2, outward=True, closed=None):
     """
     문틀(문설주 0.6 · 인방 · 문지방) + 열어 둔 널문(겉 띠 3줄·Z 가새·쇠 경첩). 문은 바깥으로 열어 벽에 붙인다(길을 막지 않게).
     ax = 벽 축, c = 벽 가운데, u = 문 가운데, face = 바깥 쪽 부호. 문 비울 자리(DOORWAY)·json 문 정보 등록
+    closed(기본 CLOSE_DOORS): 2026-12-05 사용자 "건물들의 문은 다 닫고, 닫은 문에 상호작용" — 문짝을 문틀 안에 닫아 둔다(door_leaves).
+    들어가기·나가기는 Studio 의 문 막이(BuildingDoor 태그) + 서버 BuildingDoors 가 한다.
     """
     a, b = u - w / 2, u + w / 2
     # 문설주·인방(벽 두께 + 0.2)
@@ -649,12 +653,15 @@ def door_open(g, ax, c, u, w, h, z0, face=-1, t=LOG, open_deg=95.0, leaves=2, ou
         wbox(g, "Timber", ax, c, t + 0.2, e0, e1, z0, z0 + h + 0.6)
     wbox(g, "Timber", ax, c, t + 0.2, a - 0.6, b + 0.6, z0 + h, z0 + h + 0.6)
     wbox(g, "Timber", ax, c, t + 0.2, a, b, z0, z0 + 0.12)            # 문지방(0.12 — 걸리지 않는 높이)
+    if CLOSE_DOORS if closed is None else closed:
+        door_leaves(g, ax, c, u, w, h, z0, face, leaves)
+        leaves = 0
     # 널문: 경첩 = 문설주 바깥 모서리, 열린 각도만큼 돌림
-    lw = w / leaves
+    lw = w / max(leaves, 1)
     sgn_out = face if outward else -face
     ang = math.radians(open_deg)
     for side in (-1, 1):
-        if leaves == 1 and side > 0:
+        if leaves == 0 or leaves == 1 and side > 0:
             break
         hu = a if side < 0 else b                     # 경첩 자리(벽을 따라)
         # 닫힌 문짝 방향 d0(경첩 → 문 가운데), 바깥 법선 nn. 연 각 ang 만큼 바깥으로 돌린다(0 = 닫힘, 90 = 벽에 직각)
@@ -672,9 +679,31 @@ def door_open(g, ax, c, u, w, h, z0, face=-1, t=LOG, open_deg=95.0, leaves=2, ou
     else:
         DOORWAY(c - t / 2 - 0.1, c + t / 2 + 0.1, a, b, z0, h)
     DOOR_INFO.setdefault(_name(), []).append(((u, c) if ax == "x" else (c, u), w, h, face, ax))
+    DOOR_Z.setdefault(_name(), []).append(z0)
 
 
-def _leaf(g, cx, cy, rz, z0, w, h):
+def door_leaves(g, ax, c, u, w, h, z0, face=-1, leaves=2):
+    """닫힌 널문(2026-12-05): 문틀 안 벽 가운데 면에 문짝을 세운다. 앞면(띠·쇠 경첩) = 바깥(face), 뒷면(Z 가새·빗장) = 안,
+    빗장은 두 문짝이 만나는 쪽. 문 자리 등록은 하지 않는다(door_open · door_mark 가 한다)"""
+    a = u - w / 2
+    lw = w / leaves
+    for i in range(leaves):
+        mid = a + lw * (i + 0.5)                      # 문짝 가운데(벽을 따라)
+        meet = 1.0 if (leaves == 1 or i == 0) else -1.0  # 만나는 쪽(+u / -u)
+        if ax == "x":
+            cx, cy = mid, c
+            rz = math.pi if face < 0 else 0.0        # 법선 (-sin rz, cos rz) = (0, face)
+            du = (math.cos(rz), math.sin(rz))
+            flip = 1.0 if du[0] * meet > 0 else -1.0
+        else:
+            cx, cy = c, mid
+            rz = -face * math.pi / 2                  # 법선 = (face, 0)
+            du = (math.cos(rz), math.sin(rz))
+            flip = 1.0 if du[1] * meet > 0 else -1.0
+        _leaf(g, cx, cy, rz, z0 + 0.15, lw - 0.1, h - 0.3, flip)
+
+
+def _leaf(g, cx, cy, rz, z0, w, h, flip=1.0):
     """널문 한 짝: 가운데 (cx, cy), 문짝 폭 방향 각 rz. 세로 널(두 색 번갈아, 틈 0) + 앞면 가로 띠 셋 + 쇠 경첩 띠 /
     뒷면(2026-11-27 비평 1팀 2차 사소 10: 열어 둔 문짝 안쪽이 민짜) 가로 띠 둘 · Z 가새 · 놋쇠 빗장"""
     cr, sr = math.cos(rz), math.sin(rz)
@@ -692,9 +721,9 @@ def _leaf(g, cx, cy, rz, z0, w, h):
         O("Timber", 0, -0.3, zz, w - 0.1, 0.25, 0.6)
     dz, du = zb - za - 0.6, w - 0.7
     O("Timber", 0, -0.3, (za + zb) / 2, math.hypot(du, dz), 0.22, 0.5, ry=-math.atan2(dz, du))
-    O("Brass", w / 2 - 0.55, -0.23, z0 + h * 0.5, 0.9, 0.1, 0.24)              # 빗장(2026-11-28 playcheck: 문짝 뒷면에서 0.25 떠 있었다 → 면에 붙임)
-    O("Brass", w / 2 - 0.25, -0.33, z0 + h * 0.5 + 0.18, 0.14, 0.14, 0.32)
-    O("Iron", w / 2 - 0.95, -0.22, z0 + h * 0.5, 0.16, 0.12, 0.5)               # 빗장 걸쇠
+    O("Brass", flip * (w / 2 - 0.55), -0.23, z0 + h * 0.5, 0.9, 0.1, 0.24)              # 빗장(2026-11-28 playcheck: 문짝 뒷면에서 0.25 떠 있었다 → 면에 붙임)
+    O("Brass", flip * (w / 2 - 0.25), -0.33, z0 + h * 0.5 + 0.18, 0.14, 0.14, 0.32)
+    O("Iron", flip * (w / 2 - 0.95), -0.22, z0 + h * 0.5, 0.16, 0.12, 0.5)               # 빗장 걸쇠
 
 
 def window(g, ax, c, u, z0, w=WIN_W, h=WIN_H, face=-1, t=LOG, frame="Paint", shutters=True, sill_snow=True):

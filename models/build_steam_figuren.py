@@ -342,8 +342,7 @@ def gate_tower(g):
         g["Iron"].box(x, GY0 + t + 0.1, ZF + 7.6, 0.12, 0.12, 0.4)
     for zz in (ZF + 8.4, ZF + 10.0, ZF + 11.6):
         g["Iron"].box(0, GY0 + t + 0.1, zz, 8.2, 0.16, 0.16)
-    for s in (-1, 1):
-        door_leaf_in(g, s * (aw - 0.1), GY0 + t + 0.6, ZF, 3.8, 8.6, 100.0, -s)
+    # 2026-12-05 문은 닫는다: 안으로 연 문짝 대신 Studio 파트 닫힌 널문(tools/Snow_Doors.luau OLD)
     for k, (yy, zz) in enumerate(((GY0 - 1.6, (ZB + 0.2) * 2 / 3), (GY0 - 3.2, (ZB + 0.2) / 3), (GY0 - 4.8, 0.2))):
         g["Stone"].box(0, yy, zz / 2, 12.0 + k * 1.6, 1.6, zz)
         C(0, yy, zz / 2, 12.0 + k * 1.6, 1.6, zz)
