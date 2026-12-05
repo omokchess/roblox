@@ -231,7 +231,7 @@ local okRun, errRun = pcall(function()
 		f.Parent = T3
 		return f
 	end
-	local fTer, fStep, fPath, fRock, fSlab, fBld, fProp = sub("단"), sub("넓은단"), sub("길"), sub("바위"), sub("판"), sub("건물"), sub("소품")
+	local fTer, fStep, fPath, fRock, fStone, fSlab, fBld, fProp = sub("단"), sub("넓은단"), sub("길"), sub("바위"), sub("돌"), sub("판"), sub("건물"), sub("소품")
 
 	local cnt, nParts = {}, 0
 	local rnd = Random.new(20261113) -- 고정 씨앗: 다시 돌려도 같은 흔들기
@@ -278,7 +278,8 @@ local okRun, errRun = pcall(function()
 		local e = function()
 			return 0.15 + jit()
 		end
-		box(kind, name .. "_눈", x0 - e(), x1 + e(), top - 0.6, top, z0 - e(), z1 + e(), snowCol, parent)
+		-- 낮은 판은 눈을 두껍게(1.2) — 얕은 턱에 검은 바위 줄이 길게 안 남게(2026-12-05)
+		box(kind, name .. "_눈", x0 - e(), x1 + e(), top - (if top - BOTTOM <= 4.1 then 1.2 else 0.6), top, z0 - e(), z1 + e(), snowCol, parent)
 		return body
 	end
 
@@ -302,6 +303,13 @@ local okRun, errRun = pcall(function()
 	for _, r in ipairs(D.ROCKS) do
 		local er = ERRATIC[r[7]]
 		rockSnow("바위", string.format("%s%s", er and "표석" or "바위", r[6] and ("_" .. r[6]) or ""), r[1], r[2], r[3], r[4], r[5], fRock, true, er and erraticCol or nil)
+	end
+	-- 돌 겹(2026-12-05 "돌을 해서 불규칙하게 올라가되, 한겹 한겹") — 반짝임은 자료에서 이미 풀었으니 흔들지 않는다
+	local STONE_TONE = { 0.86, 1.00, 1.14 }
+	for _, r in ipairs(D.STONES) do
+		local c, f = rockCol[1], STONE_TONE[r[7]]
+		local col = if f then { Color3.new(math.min(c.R * f, 1), math.min(c.G * f, 1), math.min(c.B * f, 1)), rockCol[2] } else snowCol
+		box("돌", if f then "돌" else "돌_눈", r[1], r[2], r[5], r[6], r[3], r[4], col, fStone)
 	end
 	for _, s in ipairs(D.SLABS) do
 		box("판", "눈판", s[1] - jit(), s[2] + jit(), BOTTOM - jit(), s[5], s[3] - jit(), s[4] + jit(), snowCol, fSlab)
@@ -721,7 +729,7 @@ local okRun, errRun = pcall(function()
 	end
 
 	--==================================================================== f. 보고
-	local order = { "단", "넓은단", "바위", "판", "길", "충돌", "자리표시" }
+	local order = { "단", "넓은단", "바위", "돌", "판", "길", "충돌", "자리표시" }
 	local parts = {}
 	for _, k in ipairs(order) do
 		parts[#parts + 1] = string.format("%s %d", k, cnt[k] or 0)

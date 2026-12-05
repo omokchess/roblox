@@ -10,7 +10,7 @@
 
 local UiSkin = require(script.Parent.UiSkin)
 
-export type Item = { Key: string, Name: string, Text: string, Area: string?, Now: boolean?, Head: string? }
+export type Item = { Key: string, Name: string, Text: string, Area: string?, Homing: boolean?, Now: boolean?, Head: string? }
 export type View = {
 	Art: string, -- UiSkin 그림 이름 뒤(BossPlate_<Art> · BossTitle_<Art>)
 	Name: string,
@@ -328,7 +328,8 @@ end
 
 -- 공격 범위: 아군 칸 6×3, 맞는 칸은 붉게(이름 오른쪽 끝)
 local CELL, GAP = 28, 4
-function BossPage._area(self: BossPage, parent: Instance, area: string)
+-- 유도 기술은 노린 사람이 선 칸(4, 2)에 흰 점
+function BossPage._area(self: BossPage, parent: Instance, area: string, homing: boolean?)
 	local board = make("Frame", {
 		Name = "Area",
 		AnchorPoint = Vector2.new(1, 1),
@@ -346,6 +347,15 @@ function BossPage._area(self: BossPage, parent: Instance, area: string)
 				BackgroundTransparency = if hit then 0 else 0.86,
 				BorderSizePixel = 0,
 			}, board)
+			if homing and x == 4 and y == 2 then
+				make("Frame", {
+					Position = UDim2.fromOffset((x - 1) * (CELL + GAP) + 8, (y - 1) * (CELL + GAP) + 8),
+					Size = UDim2.fromOffset(CELL - 16, CELL - 16),
+					BackgroundColor3 = BONE,
+					BorderSizePixel = 0,
+					ZIndex = 2,
+				}, board)
+			end
 		end
 	end
 end
@@ -374,7 +384,7 @@ function BossPage._item(self: BossPage, body: Instance, item: Item, order: numbe
 		TextYAlignment = Enum.TextYAlignment.Bottom,
 	})
 	if item.Area then
-		self:_area(top, item.Area)
+		self:_area(top, item.Area, item.Homing)
 	end
 	local lines = make("Frame", { Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 2 }, box)
 	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 3) }, lines)

@@ -164,18 +164,28 @@ export type Row = { Level: number, Text: string, Bullet: boolean, Head: boolean 
 	스킬 설명을 줄 단위로 쪼갠다. "- " 글머리와 앞 칸(두 칸 = 한 단계)을 걷어 내고,
 	아래에 더 깊은 줄을 거느린 줄은 소제목(Head)으로 표시한다(예: "약재 3 소모").
 ]]
+-- 앞줄에 딸린 조건(이미 ~가 있으면 · 없으면 · 끊지 못하면): 앞줄 아래로 들여 쓴다
+local CONDITION = { "^이미 ", "^[^.,:]-있으면 ", "^[^.,:]-없으면 ", "^끊지 못하면 ", "^끊으면 " }
+
 function BattleHud.ParseDescription(text: string): { Row }
 	local rows: { Row } = {}
 	for line in (text .. "\n"):gmatch("(.-)\n") do
 		local spaces, body = line:match("^( *)(.-)%s*$")
 		if body and body ~= "" then
 			local bullet = body:sub(1, 2) == "- "
-			table.insert(rows, {
-				Level = math.floor(#(spaces :: string) / 2),
-				Text = if bullet then body:sub(3) else body,
-				Bullet = bullet,
-				Head = false,
-			})
+			local level = math.floor(#(spaces :: string) / 2)
+			local content = if bullet then body:sub(3) else body
+			for _, pattern in CONDITION do
+				if bullet and level == 0 and #rows > 0 and content:find(pattern) then
+					level = 1
+				end
+			end
+			-- "[이름]: 내용" 은 이름과 내용을 두 줄로
+			local head, rest = content:match("^([^%[%]:]*%[[^%]]+%]): (.+)$")
+			table.insert(rows, { Level = level, Text = head or content, Bullet = bullet, Head = false })
+			if rest then
+				table.insert(rows, { Level = level + 1, Text = rest, Bullet = true, Head = false })
+			end
 		end
 	end
 	for i, row in rows do
@@ -1631,8 +1641,9 @@ local function moveItem(move: any, planned: { [string]: boolean }, head: string?
 		table.insert(stats, string.format("피해 %d", skill.Damage * (power or 1)))
 		table.insert(stats, if skill.Unavoidable then "회피·막기 불가" elseif skill.GuardOnly then "회피 불가" elseif skill.DodgeOnly then "막기 불가" else nil)
 	end
-	if body:find("쫓") then
-		table.insert(stats, "옮겨도 따라감")
+	local homing = body:find("쫓") ~= nil
+	if homing then
+		table.insert(stats, "[유도]")
 	end
 	if #stats > 0 then
 		table.insert(lines, table.concat(stats, ", "))
@@ -1641,6 +1652,10 @@ local function moveItem(move: any, planned: { [string]: boolean }, head: string?
 		local range = false
 		for _, pattern in RANGE do
 			range = range or (skill ~= nil and skill.Area ~= nil and row.Level == 0 and row.Text:find(pattern) ~= nil)
+		end
+		-- 범위 말고 다른 정보가 든 줄은 남긴다(체력의 20% 피해 · 5턴 동안 · 무작위)
+		if not row.Text:find("^피해") and (row.Text:find("%%") or row.Text:find("턴") or row.Text:find("무작위") or row.Text:find("다른 줄")) then
+			range = false
 		end
 		if not range then
 			table.insert(lines, string.rep("      ", row.Level) .. row.Text)
@@ -1651,6 +1666,7 @@ local function moveItem(move: any, planned: { [string]: boolean }, head: string?
 		Name = if skill then skill.Name else move.Name or "",
 		Text = table.concat(lines, "\n"),
 		Area = if skill then skill.Area else nil,
+		Homing = homing,
 		Now = move.Id ~= nil and planned[move.Id] == true,
 		Head = head,
 	}
@@ -1684,6 +1700,17 @@ function BattleHud:HideBossInfo()
 	self.bossPage:Hide()
 end
 
+-- 볼 페이즈: 고른 것 → 보던 것 → 지금 페이즈. 싸우는 페이즈가 바뀌면 새 페이즈로 따라간다
+function BattleHud:_pickPhase(id: string, current: number, pick: number?)
+	local seen = id .. current
+	if pick then
+		self.bossPick = pick
+	elseif not self.bossPage:IsOpen() or self.bossSeen ~= seen then
+		self.bossPick = current
+	end
+	self.bossSeen = seen
+end
+
 -- 부위 보스(디버그)
 function BattleHud:ShowBossInfo(snapshot: any, pick: number?)
 	local boss = snapshot and snapshot.Boss
@@ -1692,7 +1719,7 @@ function BattleHud:ShowBossInfo(snapshot: any, pick: number?)
 	end
 	local def = EnemyDefinitions.Get(boss.Id) :: any
 	local current = boss.Phase or 1
-	self.bossPick = pick or (self.bossPage:IsOpen() and self.bossPick) or current
+	self:_pickPhase(boss.Id, current, pick)
 	local phase = self.bossPick
 	local alive: { [string]: any } = {}
 	for _, unit in snapshot.Units or {} do
@@ -1888,7 +1915,7 @@ function BattleHud:ShowCallistoInfo(snapshot: any, pick: number?)
 		return
 	end
 	local def = EnemyDefinitions.Get("Callisto") :: any
-	self.bossPick = pick or (self.bossPage:IsOpen() and self.bossPick) or view.Page
+	self:_pickPhase("Callisto", view.Page, pick)
 	local page = (def.Pages or {})[self.bossPick]
 	if not page then
 		return

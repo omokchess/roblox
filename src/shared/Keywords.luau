@@ -880,11 +880,28 @@ local LIST: { Keyword } = {
 		Unit = "",
 		Color = "#a89cc0",
 	},
+	{
+		Id = "Homing",
+		Name = "유도",
+		Kind = "Neutral",
+		Description = "- 유닛 자리를 옮겨도 범위가 따라감",
+		Scalable = false,
+		Unit = "",
+		Color = "#f0c75e",
+	},
 }
 
 local byId: { [string]: Keyword } = {}
 local byName: { [string]: Keyword } = {}
 for _, keyword in LIST do
+	-- 설명은 줄마다 '-' 로 시작한다(빠뜨린 줄은 여기서 붙인다)
+	local lines = keyword.Description:split("\n")
+	for i, line in lines do
+		if line ~= "" and not line:match("^%s*%- ") then
+			lines[i] = "- " .. line
+		end
+	end
+	keyword.Description = table.concat(lines, "\n")
 	byId[keyword.Id] = keyword
 	byName[keyword.Name] = keyword
 end

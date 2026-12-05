@@ -251,7 +251,7 @@ def rock_snow(body_rows, snow_rows, x0, x1, z0, z1, top):
         snow_rows.append((x0, x1, BOT, top, z0, z1))
         return
     body_rows.append((x0, x1, BOT, top - 0.2, z0, z1))
-    snow_rows.append((x0 - 0.15, x1 + 0.15, top - 0.6, top, z0 - 0.15, z1 + 0.15))
+    snow_rows.append((x0 - 0.15, x1 + 0.15, top - (1.2 if top - BOT <= 4.1 else 0.6), top, z0 - 0.15, z1 + 0.15))
 
 
 for nm, u0, u1, v0, v1, h, mat in P.TERRACES:
@@ -281,6 +281,9 @@ for t_, rows_ in enumerate(by_t):
     S.boxes("rock", rows_, tuple(min(255, int(round(c_ * TONE[t_]))) for c_ in ROCK))
 S.boxes("snowcap", rock_s, SNOW)
 S.boxes("step", [(CX + s[1], CX + s[2], BOT, BASE + s[5], CZ + s[3], CZ + s[4]) for s in P.STEPS], ROCK)
+for t_, k_ in ((0, 0), (1, 0.86), (2, 1.0), (3, 1.14)):     # 돌 겹(2026-12-05) — 톤은 Studio 빌더와 같게
+    S.boxes("rock" if t_ else "snowcap", [(CX + p[0], CX + p[1], BASE + p[4], BASE + p[5], CZ + p[2], CZ + p[3]) for p in P.STONE_PARTS if p[6] == t_],
+            tuple(int(round(c_ * k_)) for c_ in ROCK) if t_ else SNOW)
 S.boxes("slab", [(CX + s[0], CX + s[1], BOT, BASE + s[4], CZ + s[2], CZ + s[3]) for s in P.SLABS], SNOW)
 for nm, w, x0, z0, x1, z1, top in P.path_pieces(g):
     ln = math.hypot(x1 - x0, z1 - z0)

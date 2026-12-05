@@ -565,6 +565,9 @@ do
 			hud:ShowCallistoInfo({ Callisto = { Page = n, UnitId = "c" }, Units = { c = { Alive = true, Plans = { { SkillId = moves[1].Id } } } } })
 			table.insert(views, page.view)
 		end
+		for n = 2, 4 do
+			assert(views[n].Phase == n - 1, "페이즈가 넘어가면 창도 따라간다")
+		end
 		for i, view in views do
 			assert(#view.Tabs[1].Items >= 3 and #view.Tabs[2].Items >= 1, "보스 낱장 내용 " .. i)
 			for _, item in view.Tabs[1].Items do
