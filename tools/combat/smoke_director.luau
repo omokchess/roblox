@@ -568,7 +568,13 @@ do
 		for i, view in views do
 			assert(#view.Tabs[1].Items >= 3 and #view.Tabs[2].Items >= 1, "보스 낱장 내용 " .. i)
 			for _, item in view.Tabs[1].Items do
-				assert(item.Name ~= "" and item.Text ~= "", "보스 기술 글 빔")
+				assert(item.Name ~= "", "보스 기술 이름 빔")
+				assert(not item.Area or item.Area:match("^[#.]+|[#.]+|[#.]+$") and #item.Area == 20, "범위 그림 " .. item.Name)
+				local skill = fakeRequire(shared.BattleSkills).ById(item.Key)
+				local want = skill and ({ Row = 6, Column = 3 })[skill.Shape.Kind]
+				if want and item.Key ~= "NullPointer" then
+					assert(select(2, item.Area:gsub("#", "")) == want, "범위 칸 수 " .. item.Name)
+				end
 			end
 		end
 		local icons = fakeRequire(client.BossIcons).Index

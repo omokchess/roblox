@@ -1619,33 +1619,30 @@ end
 
 --=== 보스 설명 낱장(BossPage) ===--
 
--- 첫 줄(범위 · 피해)이 이미 말한 것을 설명에서 되풀이하지 않는다
--- (딸린 줄은 들여 쓴다)
-local REPEAT = { "^쫓는 ", "^아군이 선 ", "^아군 칸 ", "^노린 아군", "^대상 하나를", "^판 전체", "^피해 %d+%.$" }
+-- 범위는 판 그림(Area)이 보여 주므로 범위를 말하는 줄은 뺀다(딸린 줄은 들여 쓴다)
+local RANGE = { "^쫓는 ", "^아군이 선 ", "^아군 칸 ", "^노린 아군", "^대상 하나를", "^판 전체", "^피해 %d+%.$" }
 
--- 기술: 맞는 범위 · 피해 한 줄 + 나머지 효과. power = 피해 배율(칼리스토는 정의의 두 배가 들어간다)
+-- 기술: 피해 한 줄 + 나머지 효과. power = 피해 배율(칼리스토는 정의의 두 배가 들어간다)
 local function moveItem(move: any, planned: { [string]: boolean }, head: string?, power: number?): any
 	local skill = if move.Id then BattleSkills.ById(move.Id) :: any else nil
-	local lines = {}
-	local rows = BattleHud.ParseDescription((if skill then skill.Description else move.Description) or "")
-	local function again(row: any): boolean
-		for _, pattern in REPEAT do
-			if row.Level == 0 and row.Text:find(pattern) then
-				return true
-			end
-		end
-		return false
+	local body = (if skill then skill.Description else move.Description) or ""
+	local lines, stats = {}, {}
+	if skill and (skill.Damage or 0) > 0 then
+		table.insert(stats, string.format("피해 %d", skill.Damage * (power or 1)))
+		table.insert(stats, if skill.Unavoidable then "회피·막기 불가" elseif skill.GuardOnly then "회피 불가" elseif skill.DodgeOnly then "막기 불가" else nil)
 	end
-	if skill and skill.Short and ((skill.Damage or 0) > 0 or (rows[1] and again(rows[1]))) then
-		local first = skill.Short
-		if (skill.Damage or 0) > 0 then
-			first ..= string.format(", 피해 %d", skill.Damage * (power or 1))
-			first ..= if skill.Unavoidable then ", 회피·막기 불가" elseif skill.GuardOnly then ", 회피 불가" elseif skill.DodgeOnly then ", 막기 불가" else ""
-		end
-		table.insert(lines, first)
+	if body:find("쫓") then
+		table.insert(stats, "옮겨도 따라감")
 	end
-	for _, row in rows do
-		if not (#lines > 0 and again(row)) then
+	if #stats > 0 then
+		table.insert(lines, table.concat(stats, ", "))
+	end
+	for _, row in BattleHud.ParseDescription(body) do
+		local range = false
+		for _, pattern in RANGE do
+			range = range or (skill ~= nil and skill.Area ~= nil and row.Level == 0 and row.Text:find(pattern) ~= nil)
+		end
+		if not range then
 			table.insert(lines, string.rep("      ", row.Level) .. row.Text)
 		end
 	end
@@ -1653,6 +1650,7 @@ local function moveItem(move: any, planned: { [string]: boolean }, head: string?
 		Key = move.Id or move.Name,
 		Name = if skill then skill.Name else move.Name or "",
 		Text = table.concat(lines, "\n"),
+		Area = if skill then skill.Area else nil,
 		Now = move.Id ~= nil and planned[move.Id] == true,
 		Head = head,
 	}

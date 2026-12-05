@@ -2,7 +2,7 @@
 --[[
 	BossPage — 보스 설명 창(2026-12-05 사용자 그림대로).
 
-	화면 오른쪽을 위아래로 꽉 채운다. 항목마다: 왼쪽 네모 아이콘 · 아이콘 밑단에 맞춘 이름 · 그 아래 전체 폭 설명, 항목 사이는 긴 선.
+	화면 오른쪽을 위아래로 꽉 채운다. 항목마다: 왼쪽 네모 아이콘 · 아이콘 밑단에 맞춘 이름 · 오른쪽 6×3 공격 범위 · 그 아래 전체 폭 설명, 항목 사이는 긴 선.
 	위에서 페이즈를, 그 아래에서 기술 · 패시브 · 기믹을 고른다. 이번 턴에 쓰는 기술만 붉다. 조언하는 글을 넣지 않는다.
 	설명은 줄마다 '-' 로 시작한다. 색 있는 낱말(상태이상·기술 이름)에 마우스를 올리거나 누르면 왼쪽에 설명이 뜬다.
 	그림은 UiSkin 번호표와 BossIcons(아이콘 한 장).
@@ -10,7 +10,7 @@
 
 local UiSkin = require(script.Parent.UiSkin)
 
-export type Item = { Key: string, Name: string, Text: string, Now: boolean?, Head: string? }
+export type Item = { Key: string, Name: string, Text: string, Area: string?, Now: boolean?, Head: string? }
 export type View = {
 	Art: string, -- UiSkin 그림 이름 뒤(BossPlate_<Art> · BossTitle_<Art>)
 	Name: string,
@@ -326,6 +326,30 @@ function BossPage._line(self: BossPage, parent: Instance, row: string, order: nu
 	plain(body:sub(from))
 end
 
+-- 공격 범위: 아군 칸 6×3, 맞는 칸은 붉게(이름 오른쪽 끝)
+local CELL, GAP = 28, 4
+function BossPage._area(self: BossPage, parent: Instance, area: string)
+	local board = make("Frame", {
+		Name = "Area",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.fromScale(1, 1),
+		Size = UDim2.fromOffset(6 * (CELL + GAP) - GAP, 3 * (CELL + GAP) - GAP),
+		BackgroundTransparency = 1,
+	}, parent)
+	for y, row in area:split("|") do
+		for x = 1, 6 do
+			local hit = row:sub(x, x) == "#"
+			make("Frame", {
+				Position = UDim2.fromOffset((x - 1) * (CELL + GAP), (y - 1) * (CELL + GAP)),
+				Size = UDim2.fromOffset(CELL, CELL),
+				BackgroundColor3 = if hit then RED else BONE,
+				BackgroundTransparency = if hit then 0 else 0.86,
+				BorderSizePixel = 0,
+			}, board)
+		end
+	end
+end
+
 -- 항목 하나: [아이콘] 이름(아이콘 밑단) / 설명(전체 폭)
 function BossPage._item(self: BossPage, body: Instance, item: Item, order: number)
 	local box = make("Frame", { Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order }, body)
@@ -345,10 +369,13 @@ function BossPage._item(self: BossPage, body: Instance, item: Item, order: numbe
 	text(top, name, 37, if item.Now then RED else BONE, true, {
 		AutomaticSize = Enum.AutomaticSize.None,
 		Position = UDim2.fromOffset(x, 0),
-		Size = UDim2.new(1, -x, 1, 0),
+		Size = UDim2.new(1, -x - (if item.Area then 6 * (CELL + GAP) + 16 else 0), 1, 0),
 		LineHeight = 1.05,
 		TextYAlignment = Enum.TextYAlignment.Bottom,
 	})
+	if item.Area then
+		self:_area(top, item.Area)
+	end
 	local lines = make("Frame", { Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 2 }, box)
 	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 3) }, lines)
 	for i, row in item.Text:split("\n") do
