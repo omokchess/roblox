@@ -15,6 +15,7 @@ local UiSkin = {}
 
 UiSkin.Images = {
 	BossPage = "rbxassetid://117235529842060", -- 보스 낱장 바탕 560×640
+	Dock = "rbxassetid://117235529842060", -- 전투 아래 판 · 순서 띠(보스 낱장과 같은 종이, 9칸 늘리기)
 	BossPlate_Callisto = "rbxassetid://135005090570650", -- 보스 삽화 420×420
 	BossPlate_Debug = "rbxassetid://134004383786006",
 	BossTitle_Callisto = "rbxassetid://130169044933458", -- 보스 이름 264×70
@@ -22,7 +23,7 @@ UiSkin.Images = {
 	Brush = "rbxassetid://101779869946492", -- 고른 낱말 밑 붓줄(흰색 — 게임에서 물들인다)
 } :: { [string]: string }
 
-UiSkin.Slice = {} :: { [string]: Rect }
+UiSkin.Slice = { Dock = Rect.new(24, 24, 872, 1000) } :: { [string]: Rect }
 
 -- 번호가 적혀 있나
 function UiSkin.Has(name: string?): boolean

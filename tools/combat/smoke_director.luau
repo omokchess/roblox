@@ -232,6 +232,7 @@ local function fakeRequire(target)
 		Vector2 = roblox.Vector2,
 		Color3 = roblox.Color3,
 		UDim2 = roblox.UDim2,
+		Rect = roblox.Rect,
 		UDim = roblox.UDim,
 		Enum = roblox.Enum,
 		NumberSequence = roblox.NumberSequence,
