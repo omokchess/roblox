@@ -20,6 +20,7 @@ UiSkin.Images = {
 	BossPlate_Debug = "rbxassetid://134004383786006",
 	BossTitle_Callisto = "rbxassetid://130169044933458", -- 보스 이름 264×70
 	BossTitle_Debug = "rbxassetid://81652248326429", -- 196×70
+	TurnStart = "rbxassetid://137701092881195", -- 턴 시작 도장 240×72
 	Brush = "rbxassetid://101779869946492", -- 고른 낱말 밑 붓줄(흰색 — 게임에서 물들인다)
 } :: { [string]: string }
 

@@ -19,7 +19,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_E_Mass",
 		Name = "불량품 대량생산",
-		Description = "[마리오네트] 2 이상이어도 `모조`가 열린다. `모조`의 재사용 대기 2턴, 퍼펫이 두 마리씩 생긴다(퍼펫은 최대 4마리, 넘으면 가장 오래된 퍼펫이 무너진다).\n대신 퍼펫의 피해량·회복량 감소가 50%에서 80%가 된다.",
+		Description = "[마리오네트] 2 이상이어도 `모조`가 열림. `모조`의 재사용 대기 2턴, 퍼펫이 두 마리씩 생김(퍼펫은 최대 4마리, 넘으면 가장 오래된 퍼펫이 무너짐).\n대신 퍼펫의 피해량·회복량 감소가 50%에서 80%가 됨.",
 		Excludes = { "Puppeteer_E_Masterpiece" },
 		Grade = "Essential",
 		ClassId = CLASS_ID,
@@ -29,7 +29,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_E_Masterpiece",
 		Name = "단 하나의 걸작",
-		Description = "퍼펫은 최대 1마리, `모조`의 재사용 대기 10턴. 대신 퍼펫의 모든 페널티가 사라지고 최대 체력 +50%, 공격력 +50%(본뜬 대상의 코스트가 3 이하일 때만), 스킬을 쓸 때 [출혈] 2를 얻는다. 퍼펫은 강화 스킬을 쓰지 않는다.\n※ 퍼펫이 [마리오네트]를 얻는 것은 아직 구현되지 않았다.",
+		Description = "퍼펫은 최대 1마리, `모조`의 재사용 대기 10턴. 대신 퍼펫의 모든 페널티가 사라지고 최대 체력 +50%, 공격력 +50%(본뜬 대상의 코스트가 3 이하일 때만), 스킬을 쓸 때 [출혈] 2를 얻음. 퍼펫은 강화 스킬을 쓰지 않음.\n※ 퍼펫이 [마리오네트]를 얻는 것은 아직 구현되지 않았음.",
 		Excludes = { "Puppeteer_E_Mass", "Puppeteer_R_PerfectCopy" },
 		Grade = "Essential",
 		ClassId = CLASS_ID,
@@ -39,7 +39,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_E_Glaze",
 		Name = "덧칠한 유약",
-		Description = "최대 체력이 {20}% 늘어난다. [마리오네트]가 있는 동안 매 턴 시작에 [보호막](최대 체력의 {8}%)을 얻는다.",
+		Description = "최대 체력이 {20}% 늘어남. [마리오네트]가 있는 동안 매 턴 시작에 [보호막](최대 체력의 {8}%)을 얻음.",
 		Levels = { { 20, 30 }, { 8, 12 } },
 		Grade = "Essential",
 		ClassId = CLASS_ID,
@@ -50,7 +50,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_R_Applause",
 		Name = "인형의 박수",
-		Description = "필드의 퍼펫 한 마리당 아군 [가하는 피해량]·[명중률]이 {1}% 오른다.",
+		Description = "필드의 퍼펫 한 마리당 아군 [가하는 피해량]·[명중률]이 {1}% 오름.",
 		Levels = { { 2.5, 2.8, 3.1, 3.4, 3.7, 4 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
@@ -59,7 +59,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_R_Padding",
 		Name = "덧대는 솜",
-		Description = "`모조`를 쓸 때마다 퍼펫의 최대 체력이 {1}% 늘어난다(최대 50%).",
+		Description = "`모조`를 쓸 때마다 퍼펫의 최대 체력이 {1}% 늘어남(최대 50%).",
 		Levels = { { 5, 5, 6, 7, 7, 8 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
@@ -68,7 +68,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_R_SpinningNight",
 		Name = "실 잣는 밤",
-		Description = "전투 시작 시 [실] 1을 얻는다.",
+		Description = "전투 시작 시 [실] 1을 얻음.",
 		Grade = "Rare",
 		ClassId = CLASS_ID,
 		Tags = { "Chain" },
@@ -76,7 +76,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_R_NoUnderstudy",
 		Name = "대역 없는 무대",
-		Description = "전투당 1회, 자신이 치명 피해를 받으면 퍼펫 하나가 대신 무너지고 자신은 최대 체력의 {1}%로 버틴다(퍼펫이 없으면 일어나지 않는다).",
+		Description = "전투당 1회, 자신이 치명 피해를 받으면 퍼펫 하나가 대신 무너지고 자신은 최대 체력의 {1}%로 버팀(퍼펫이 없으면 일어나지 않음).",
 		Levels = { { 20, 23, 26, 29, 32, 35 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
@@ -85,7 +85,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_R_Bond",
 		Name = "끊을 수 없는 인연",
-		Description = "[마리오네트]가 행동 불가를 받으면 [퍼펫티어]의 \"전투당 1회 행동 불가 무시\"를 그 아군이 대신 쓴다(합쳐서 전투당 {1}회).",
+		Description = "[마리오네트]가 행동 불가를 받으면 [퍼펫티어]의 \"전투당 1회 행동 불가 무시\"를 그 아군이 대신 씀(합쳐서 전투당 {1}회).",
 		Levels = { { 1, 1, 1, 2, 2, 2 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
@@ -103,7 +103,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_R_FaithThread",
 		Name = "신앙의 실",
-		Description = "신앙심 {1}마다 [실]의 가하는 피해량·방어력 보너스가 1%p 오른다(최대 {2}%p).",
+		Description = "신앙심 {1}마다 [실]의 가하는 피해량·방어력 보너스가 1%p 오름(최대 {2}%p).",
 		Levels = { { 10, 9, 8, 7, 6, 6 }, { 5, 6, 7, 8, 9, 10 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
@@ -112,7 +112,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_R_SecondDebut",
 		Name = "두 번째 첫 무대",
-		Description = "`배우 선택`으로 끌어온 아군은 [마리오네트] {1}스택을 가진 채로 시작한다(`모조`가 빨리 열린다).",
+		Description = "`배우 선택`으로 끌어온 아군은 [마리오네트] {1}스택을 가진 채로 시작함(`모조`가 빨리 열림).",
 		Levels = { { 1, 1, 1, 2, 2, 2 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
@@ -121,7 +121,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_R_PerfectCopy",
 		Name = "완벽한 모방",
-		Description = "퍼펫의 피해량·회복량 감소가 50%에서 {1}%가 된다.\n대가: 퍼펫이 쓰러지면 자신이 최대 체력의 {2}% 피해를 입는다(이걸로 죽을 수 있다).",
+		Description = "퍼펫의 피해량·회복량 감소가 50%에서 {1}%가 됨.\n대가: 퍼펫이 쓰러지면 자신이 최대 체력의 {2}% 피해를 입음(이걸로 죽을 수 있음).",
 		Levels = { { 30, 28, 26, 24, 22, 20 }, { 30, 29, 28, 27, 26, 25 } },
 		Excludes = { "Puppeteer_E_Masterpiece" },
 		Grade = "Rare",
@@ -131,7 +131,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_R_ThirdString",
 		Name = "세 번째 줄",
-		Description = "[실]의 최대가 3이 되고, [마리오네트]로 지정할 수 있는 아군이 최대 3명이 된다(공유량은 1/4).\n대가: [실] 1스택당 자신의 최대 체력이 {1}% 줄어든다.",
+		Description = "[실]의 최대가 3이 되고, [마리오네트]로 지정할 수 있는 아군이 최대 3명이 됨(공유량은 1/4).\n대가: [실] 1스택당 자신의 최대 체력이 {1}% 줄어듦.",
 		Levels = { { 10, 10, 9, 9, 8, 8 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
@@ -142,7 +142,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_C_Prayer",
 		Name = "무대에 서는 기도",
-		Description = "[퍼펫티어]를 얻을 때마다 신앙심이 {1} 오른다.",
+		Description = "[퍼펫티어]를 얻을 때마다 신앙심이 {1} 오름.",
 		Levels = { { 10, 12, 14, 16, 18, 20 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -151,7 +151,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_C_Stitch",
 		Name = "실밥 꿰매기",
-		Description = "[출혈]을 걸 때마다 퍼펫과 [마리오네트]의 체력이 {1}% 회복된다(턴당 최대 {2}회).",
+		Description = "[출혈]을 걸 때마다 퍼펫과 [마리오네트]의 체력이 {1}% 회복됨(턴당 최대 {2}회).",
 		Levels = { { 5, 6, 6, 7, 7, 8 }, { 2, 2, 2, 3, 3, 3 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -160,7 +160,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_C_Price",
 		Name = "끊어진 실의 값",
-		Description = "자신이 [마리오네트]의 효과로 체력 피해를 받을 때마다 받은 피해의 {1}%만큼 신앙심이 오른다.",
+		Description = "자신이 [마리오네트]의 효과로 체력 피해를 받을 때마다 받은 피해의 {1}%만큼 신앙심이 오름.",
 		Levels = { { 50, 56, 62, 68, 74, 80 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -169,7 +169,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_C_CurseDoll",
 		Name = "저주 인형",
-		Description = "저주 속성 스킬에 맞은 적은 2턴 동안 저주 속성 [받는 피해량]이 {1}% 늘어난다(겹치지 않는다).",
+		Description = "저주 속성 스킬에 맞은 적은 2턴 동안 저주 속성 [받는 피해량]이 {1}% 늘어남(겹치지 않음).",
 		Levels = { { 4, 5, 6, 6, 7, 8 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -178,7 +178,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_C_TunedString",
 		Name = "조율된 줄",
-		Description = "[마리오네트]가 스킬을 쓸 때마다 신앙심이 {1} 오른다.",
+		Description = "[마리오네트]가 스킬을 쓸 때마다 신앙심이 {1} 오름.",
 		Levels = { { 2, 2, 3, 3, 4, 4 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -187,7 +187,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_C_Stage",
 		Name = "무대 장치",
-		Description = "`배우 선택`으로 끌어온 아군이 [보호막] {1}을 얻는다.",
+		Description = "`배우 선택`으로 끌어온 아군이 [보호막] {1}을 얻음.",
 		Levels = { { 6, 8, 10, 12, 13, 14 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -196,7 +196,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_C_Understudy",
 		Name = "대역 배우",
-		Description = "퍼펫이 생길 때 퍼펫이 [도발] {1}을 얻는다(본체 대신 맞는다).",
+		Description = "퍼펫이 생길 때 퍼펫이 [도발] {1}을 얻음(본체 대신 맞음).",
 		Levels = { { 2, 2, 3, 3, 4, 4 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -205,7 +205,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_C_Stuffing",
 		Name = "솜 채우기",
-		Description = "퍼펫이 생길 때 퍼펫이 [보호막](본뜬 대상 최대 체력의 {1}%)을 얻는다.",
+		Description = "퍼펫이 생길 때 퍼펫이 [보호막](본뜬 대상 최대 체력의 {1}%)을 얻음.",
 		Levels = { { 10, 12, 14, 16, 18, 20 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -214,7 +214,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_C_Stitching",
 		Name = "바늘땀",
-		Description = "[출혈]이 있는 적을 칠 때 [마리오네트]의 체력이 {1} 회복된다(턴당 최대 {2}).",
+		Description = "[출혈]이 있는 적을 칠 때 [마리오네트]의 체력이 {1} 회복됨(턴당 최대 {2}).",
 		Levels = { { 2, 2, 3, 3, 4, 4 }, { 8, 9, 10, 11, 12, 12 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -223,7 +223,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_C_Untied",
 		Name = "풀린 매듭",
-		Description = "`풀기`로 풀린 아군의 디버프 {1}개를 제거하고 [보호막] {2}을 준다.",
+		Description = "`풀기`로 풀린 아군의 디버프 {1}개를 제거하고 [보호막] {2}을 줌.",
 		Levels = { { 1, 1, 1, 2, 2, 2 }, { 5, 6, 7, 8, 9, 10 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -232,7 +232,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_C_Curtain",
 		Name = "커튼콜",
-		Description = "[마리오네트]가 되돌아올 때 자신이 받는 피해가 최대 체력의 20%에서 {1}%가 된다.",
+		Description = "[마리오네트]가 되돌아올 때 자신이 받는 피해가 최대 체력의 20%에서 {1}%가 됨.",
 		Levels = { { 16, 15, 14, 13, 12, 10 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -241,7 +241,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_C_Encore",
 		Name = "앙코르 박수",
-		Description = "`환락의 춤`의 회복이 피해량 증가분의 50%에서 {1}%가 된다.",
+		Description = "`환락의 춤`의 회복이 피해량 증가분의 50%에서 {1}%가 됨.",
 		Levels = { { 60, 64, 68, 72, 76, 80 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -259,7 +259,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_C_Callus",
 		Name = "손끝 굳은살",
-		Description = "[실] 1스택당 자신의 최대 체력이 {1}% 늘어난다.",
+		Description = "[실] 1스택당 자신의 최대 체력이 {1}% 늘어남.",
 		Levels = { { 4, 5, 6, 6, 7, 8 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -268,7 +268,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_C_Tears",
 		Name = "인형의 눈물",
-		Description = "퍼펫이 쓰러지면 아군 전체의 체력이 {1} 회복된다.",
+		Description = "퍼펫이 쓰러지면 아군 전체의 체력이 {1} 회복됨.",
 		Levels = { { 4, 5, 6, 6, 7, 8 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -277,7 +277,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_C_Trace",
 		Name = "따라 그리기",
-		Description = "퍼펫의 패시브·스킬 발동 확률이 50%에서 {1}%가 된다.\n※ 퍼펫의 발동 확률 감소가 아직 구현되지 않아 효과가 없다.",
+		Description = "퍼펫의 패시브·스킬 발동 확률이 50%에서 {1}%가 됨.\n※ 퍼펫의 발동 확률 감소가 아직 구현되지 않아 효과가 없음.",
 		Levels = { { 60, 63, 66, 69, 72, 75 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -286,7 +286,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_C_ThinThread",
 		Name = "얇은 실",
-		Description = "[마리오네트]의 최대 체력 감소가 50%에서 {1}%가 된다.",
+		Description = "[마리오네트]의 최대 체력 감소가 50%에서 {1}%가 됨.",
 		Levels = { { 45, 43, 41, 39, 37, 35 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -295,7 +295,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_C_NameTag",
 		Name = "이름표",
-		Description = "[숙달] 목록에 이름이 오를 때마다 아군 전체가 [보호막] {1}을 얻는다(숙달 자체는 그대로 효과 없음).",
+		Description = "[숙달] 목록에 이름이 오를 때마다 아군 전체가 [보호막] {1}을 얻음(숙달 자체는 그대로 효과 없음).",
 		Levels = { { 4, 5, 6, 6, 7, 8 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -304,7 +304,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_C_TornStage",
 		Name = "찢어진 무대",
-		Description = "`실과 본능`·`옥죄임`의 [가하는 피해량]이 {1}% 오른다.\n대가: 쓸 때마다 자신이 [출혈] {2}을 얻는다.",
+		Description = "`실과 본능`·`옥죄임`의 [가하는 피해량]이 {1}% 오름.\n대가: 쓸 때마다 자신이 [출혈] {2}을 얻음.",
 		Levels = { { 20, 23, 26, 29, 32, 35 }, { 2, 2, 2, 1, 1, 1 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -313,7 +313,7 @@ local cards: { Card } = {
 	{
 		Id = "Puppeteer_C_BloodThread",
 		Name = "피 묻은 실",
-		Description = "거는 [출혈]이 1 늘어난다.\n대가: 자신의 [받는 회복량]이 {1}% 줄어든다.",
+		Description = "거는 [출혈]이 1 늘어남.\n대가: 자신의 [받는 회복량]이 {1}% 줄어듦.",
 		Levels = { { 30, 28, 26, 24, 22, 20 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,

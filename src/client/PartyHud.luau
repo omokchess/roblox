@@ -628,17 +628,18 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		end)
 	end
 	-- 아래 줄: 턴 시작
-	local begin = make("TextButton", {
+	local begin = make("ImageButton", {
 		Name = "BeginTurn",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -18, 0, SLOT_H + 34),
-		Size = UDim2.fromOffset(220, 66),
-		AutoButtonColor = false,
-		BackgroundTransparency = 1,
-		Text = "",
+		Position = UDim2.new(1, -20, 0, SLOT_H + 32),
+		Size = UDim2.fromOffset(236, 71),
+		AutoButtonColor = true,
+		BackgroundColor3 = RED,
+		BorderSizePixel = 0,
 	}, right)
-	brush(begin, UDim2.fromOffset(0, 4), UDim2.new(1, 0, 1, -8), RED)
-	label(begin, "턴 시작", UDim2.new(), UDim2.fromScale(1, 1), { Font = Enum.Font.GothamBlack, TextSize = 30, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 2 })
+	if not UiSkin.Set(begin, "TurnStart") then
+		label(begin, "턴 시작", UDim2.new(), UDim2.fromScale(1, 1), { Font = Enum.Font.GothamBlack, TextSize = 30, TextXAlignment = Enum.TextXAlignment.Center })
+	end
 	onClick(self, begin, function()
 		self.callbacks.Begin()
 	end)

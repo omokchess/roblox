@@ -549,7 +549,10 @@ do
 		local BossPage = fakeRequire(client.BossPage)
 		local shared = game:GetService("ReplicatedStorage").Shared
 		local EnemyDefinitions = fakeRequire(shared.EnemyDefinitions)
-		local page = BossPage.new(Instance.new("ScreenGui"), BattleHud.Markup)
+		local page = BossPage.new(Instance.new("ScreenGui"), BattleHud.Markup, function(name)
+			local keyword = fakeRequire(shared.Keywords).ByName(name)
+			return keyword and { Color = "#ffffff", Text = keyword.Description }
+		end)
 		local hud = setmetatable({ bossPage = page }, BattleHud)
 		local parts = {}
 		for _, part in EnemyDefinitions.Get("Debug").Parts do
@@ -572,9 +575,16 @@ do
 		for _, view in views do
 			for t, tab in view.Tabs do
 				for _, item in tab.Items do
-					assert(t == 4 or icons[item.Key], "아이콘 없음: " .. item.Key)
+					assert(icons[item.Key], "아이콘 없음: " .. item.Key)
 				end
 			end
+		end
+		hud:ShowBossInfo({ Boss = { Id = "Debug", Phase = 1 }, Units = parts }, 4)
+		assert(page.view.Phase == 4 and page.view.Current == 1 and #page.view.Tabs[1].Items > #views[1].Tabs[1].Items, "4페이즈 보기")
+		assert(page:_find("알코르") == nil, "디버그 창엔 알코르가 없다")
+		hud:ShowCallistoInfo({ Callisto = { Page = 1, UnitId = "c" }, Units = {} }, 2)
+		for _, name in { "알카이드", "알코르", "북두칠성" } do
+			assert(page:_find(name), "낱말 설명 " .. name)
 		end
 		page.tab = "패시브"
 		page:_draw()

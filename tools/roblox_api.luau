@@ -60,6 +60,11 @@ local function load()
 	end
 	-- 덤프에 없지만 스튜디오에 있는 항목(extra.json)
 	local extra = serde.decode("json", fs.readFile("tools/roblox_api/extra.json"))
+	for class, props in extra.Props or {} do
+		for _, prop in props do
+			classes[class].Props[prop] = classes[class].Props[prop] or { Write = "None" }
+		end
+	end
 	for enumName, list in extra.EnumItems or {} do
 		enums[enumName] = enums[enumName] or {}
 		for _, item in list do

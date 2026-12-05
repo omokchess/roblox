@@ -188,6 +188,26 @@ def word(text, size):
     return [f'<text x="8" y="{size * 0.98:.0f}" font-family="Noto Serif KR" font-weight="900" font-size="{size}" letter-spacing="{-size * 0.055:.1f}" fill="{BONE}">{text}</text>'], w, int(size * 1.3)
 
 
+def seal(text, w, h, size):
+    """붉은 도장: 거칠게 찍힌 붉은 판에서 글자와 안쪽 테두리를 파냈다. 잉크가 덜 묻은 자리가 드문드문 있다"""
+    def rough(m, j, step=13):
+        p = [(x, m + R.uniform(0, j)) for x in range(m + 3, w - m - 3, step)] + [(w - m - R.uniform(0, j), y) for y in range(m + 3, h - m - 3, step)]
+        return p + [(x, h - m - R.uniform(0, j)) for x in range(w - m - 3, m + 3, -step)] + [(m + R.uniform(0, j), y) for y in range(h - m - 3, m + 3, -step)]
+
+    def pts(p):
+        return " ".join(f"{x:.1f},{y:.1f}" for x, y in p)
+
+    s = [f'<polygon points="{pts(rough(2, 2.4))}" fill="{RED}"/>', f'<polygon points="{pts(rough(8, 1.2, 17))}" fill="none" stroke="{INK}" stroke-width="1.8"/>']
+    for x0, side in ((16, 1), (w - 16, -1)):                                  # 양옆에 파낸 빗금
+        for k in range(6):
+            s.append(line(x0 + side * k * 5.2, 15 + k * 1.2, x0 + side * k * 5.2, h - 15 - k * 1.2, 2.6 - k * 0.3, INK))
+    s.append(f'<text x="{w / 2}" y="{h / 2 + size * 0.355:.0f}" text-anchor="middle" font-family="Noto Serif KR" font-weight="900" font-size="{size}" letter-spacing="1" fill="{BONE}">{text}</text>')
+    for _ in range(46):                                                       # 덜 찍힌 자리
+        x, y = R.uniform(6, w - 6), R.choice((R.uniform(3, 12), R.uniform(h - 12, h - 3), R.uniform(6, h - 6)))
+        s.append(line(x, y, x + R.uniform(3, 11), y + R.uniform(-0.6, 0.6), R.uniform(0.7, 1.7), INK))
+    return s, w, h
+
+
 ITEMS = {  # 이름: (그림, 배율, 거칠기)
     "BossPage": (page(560, 640), 1.6, 0),
     "BossPlate_Callisto": (plate_callisto(), 2, 2),
@@ -195,6 +215,7 @@ ITEMS = {  # 이름: (그림, 배율, 거칠기)
     "BossTitle_Callisto": (word("칼리스토", 72), 2, 2),
     "BossTitle_Debug": (word("디버그", 72), 2, 2),
     "Brush": (brush(), 2, 0),
+    "TurnStart": (seal("턴 시작", 240, 72, 38), 3, 1.1),
 }
 
 

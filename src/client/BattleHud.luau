@@ -137,8 +137,15 @@ local NUMBER = '<font color="#fff2d2"><b>%0</b></font>'
 function BattleHud.Markup(text: string): string
 	local out = {}
 	local last = 1
+	-- `기술 이름` 은 기호를 빼고 하늘색 굵은 글씨로
 	local function plain(s: string)
-		table.insert(out, (escape(s):gsub("[%+%-]?%d+%%?", NUMBER)))
+		local from = 1
+		for start, name, stop in s:gmatch("()`([^`]+)`()") do
+			table.insert(out, (escape(s:sub(from, (start :: any) - 1)):gsub("[%+%-]?%d+%%?", NUMBER)))
+			table.insert(out, string.format('<font color="#9cc4f0"><b>%s</b></font>', escape(name)))
+			from = stop :: any
+		end
+		table.insert(out, (escape(s:sub(from)):gsub("[%+%-]?%d+%%?", NUMBER)))
 	end
 	for start, name, stop in text:gmatch("()%[([^%]]+)%]()") do
 		plain(text:sub(last, (start :: any) - 1))
@@ -194,24 +201,15 @@ local function describe(parent: Instance, text: string, accent: Color3, firstOrd
 		local top = if row.Level == 0 and i > 1 then 5 else 0
 		local left = row.Level * 16
 		if row.Bullet then
-			-- 글머리: 첫 단계는 종류 색 마름모, 그 아래는 짧은 줄표
-			if row.Level == 0 then
-				make("Frame", {
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.fromOffset(left + 4, top + 10),
-					Size = UDim2.fromOffset(6, 6),
-					Rotation = 45,
-					BackgroundColor3 = if dim then MUTED else accent,
-					BorderSizePixel = 0,
-				}, line)
-			else
-				make("Frame", {
-					Position = UDim2.fromOffset(left, top + 9),
-					Size = UDim2.fromOffset(7, 2),
-					BackgroundColor3 = MUTED,
-					BorderSizePixel = 0,
-				}, line)
-			end
+			make("TextLabel", {
+				Position = UDim2.fromOffset(left, top),
+				Size = UDim2.fromOffset(12, 20),
+				BackgroundTransparency = 1,
+				Text = "-",
+				TextColor3 = if dim or row.Level > 0 then MUTED else accent,
+				Font = Enum.Font.GothamBold,
+				TextSize = 15,
+			}, line)
 			left += 15
 		end
 		make("TextLabel", {
@@ -260,7 +258,10 @@ function BattleHud.new(gui: ScreenGui, callbacks: Callbacks)
 	self:_buildQte()
 	self:_buildCallistoExtras()
 	self:_buildTop()
-	self.bossPage = BossPage.new(self.gui, BattleHud.Markup)
+	self.bossPage = BossPage.new(self.gui, BattleHud.Markup, function(name)
+		local keyword = Keywords.ByName(name) :: any
+		return if keyword then { Color = keyword.Color or hex(GOLD), Text = keyword.Description } else nil
+	end)
 
 	local camera = workspace.CurrentCamera
 	if camera then
@@ -755,7 +756,26 @@ local function comma(n: number): string
 end
 
 local BOSS_BAR_W = 660
+-- 보스 체력바를 눌러도 보스 설명 창이 열린다(다시 누르면 닫힘)
+function BattleHud:_openOnClick(bar: any, show: string)
+	local ok, signal = pcall(function()
+		return bar.InputBegan
+	end)
+	if ok then
+		signal:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				if self:IsBossInfoOpen() then
+					self:HideBossInfo()
+				else
+					self[show](self, self.barSnapshot)
+				end
+			end
+		end)
+	end
+end
+
 function BattleHud:SetBoss(snapshot: any?)
+	self.barSnapshot = snapshot or self.barSnapshot
 	local bossSnap = snapshot and snapshot.Boss
 	if not self.bossBar then
 		self.bossBar = make("Frame", {
@@ -767,12 +787,14 @@ function BattleHud:SetBoss(snapshot: any?)
 			BackgroundColor3 = INK,
 			BackgroundTransparency = 0.18,
 			BorderSizePixel = 0,
+			Active = true,
 			Visible = false,
 		}, self.gui)
 		stroke(self.bossBar, CRIMSON, 0.55)
 		make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }, self.bossBar)
 		make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 5) }, self.bossBar)
 		self.bossBarScale = make("UIScale", {}, self.bossBar)
+		self:_openOnClick(self.bossBar, "ShowBossInfo")
 	end
 	local bar = self.bossBar
 	bar.Visible = self.active and bossSnap ~= nil
@@ -1599,7 +1621,7 @@ end
 
 -- 첫 줄(범위 · 피해)이 이미 말한 것을 설명에서 되풀이하지 않는다
 -- (딸린 줄은 들여 쓴다)
-local REPEAT = { "^쫓는 ", "^아군이 선 ", "^아군 칸 ", "^노린 아군", "^대상 하나를", "^판 전체를 친다", "^피해 %d+%.$" }
+local REPEAT = { "^쫓는 ", "^아군이 선 ", "^아군 칸 ", "^노린 아군", "^대상 하나를", "^판 전체", "^피해 %d+%.$" }
 
 -- 기술: 맞는 범위 · 피해 한 줄 + 나머지 효과. power = 피해 배율(칼리스토는 정의의 두 배가 들어간다)
 local function moveItem(move: any, planned: { [string]: boolean }, head: string?, power: number?): any
@@ -1665,16 +1687,18 @@ function BattleHud:HideBossInfo()
 end
 
 -- 부위 보스(디버그)
-function BattleHud:ShowBossInfo(snapshot: any)
+function BattleHud:ShowBossInfo(snapshot: any, pick: number?)
 	local boss = snapshot and snapshot.Boss
 	if not boss then
 		return
 	end
 	local def = EnemyDefinitions.Get(boss.Id) :: any
-	local phase = boss.Phase or 1
+	local current = boss.Phase or 1
+	self.bossPick = pick or (self.bossPage:IsOpen() and self.bossPick) or current
+	local phase = self.bossPick
 	local alive: { [string]: any } = {}
 	for _, unit in snapshot.Units or {} do
-		if unit.Part and unit.Alive then
+		if unit.Part and (unit.Alive or phase ~= current) then
 			alive[unit.Part] = unit
 		end
 	end
@@ -1683,23 +1707,26 @@ function BattleHud:ShowBossInfo(snapshot: any)
 	local partName: { [string]: string } = {}
 	for _, part in def.Parts or {} do
 		partName[part.Key] = part.Name
-		if alive[part.Key] then
+		if alive[part.Key] and phase == current then
 			markPlanned(alive[part.Key], planned)
 		end
 	end
-	for _, part in def.Parts or {} do
-		if alive[part.Key] then
-			for _, move in part.Moves or {} do
-				if (move.Phase or 1) <= phase then
+	-- 그 페이즈에 새로 생긴 것부터, 이어서 앞 페이즈에서 이어지는 것
+	for _, fresh in { true, false } do
+		for _, part in def.Parts or {} do
+			for _, move in (alive[part.Key] and part.Moves) or {} do
+				local from = move.Phase or 1
+				if from <= phase and (from == phase) == fresh then
 					table.insert(moves, moveItem(move, planned, part.Name))
 				end
 			end
 		end
-	end
-	for _, pair in { { def.Passives or {}, passives }, { def.Gimmicks or {}, gimmicks } } do
-		for _, entry in pair[1] do
-			if not entry.Part or alive[entry.Part] then
-				table.insert(pair[2], traitItem(entry, entry.Part and partName[entry.Part]))
+		for _, pair in { { def.Passives or {}, passives }, { def.Gimmicks or {}, gimmicks } } do
+			for _, entry in pair[1] do
+				local from = entry.Phase or 1
+				if (not entry.Part or alive[entry.Part]) and from <= phase and (from == phase) == fresh then
+					table.insert(pair[2], traitItem(entry, entry.Part and partName[entry.Part]))
+				end
 			end
 		end
 	end
@@ -1711,7 +1738,12 @@ function BattleHud:ShowBossInfo(snapshot: any)
 	self.bossPage:Show({
 		Art = def.Id,
 		Name = def.Name,
-		Sub = string.format("%d페이즈", phase),
+		Phases = { "1페이즈", "2페이즈", "3페이즈", "4페이즈" },
+		Phase = phase,
+		Current = current,
+		PickPhase = function(n: number)
+			self:ShowBossInfo(snapshot, n)
+		end,
 		Tabs = { { Name = "기술", Items = moves }, { Name = "패시브", Items = passives }, { Name = "기믹", Items = gimmicks } },
 	})
 end
@@ -1739,6 +1771,7 @@ local STARLIGHT = Color3.fromRGB(150, 190, 255)
 	snapshot.Callisto 가 없으면 숨긴다. 체력은 맞는 순간마다 줄어드는 보이는 값(BattleClient._hpView).
 ]]
 function BattleHud:SetCallisto(snapshot: any?)
+	self.barSnapshot = snapshot or self.barSnapshot
 	local view = snapshot and snapshot.Callisto
 	if not self.callistoBar then
 		self.callistoBar = make("Frame", {
@@ -1750,12 +1783,14 @@ function BattleHud:SetCallisto(snapshot: any?)
 			BackgroundColor3 = INK,
 			BackgroundTransparency = 0.18,
 			BorderSizePixel = 0,
+			Active = true,
 			Visible = false,
 		}, self.gui)
 		stroke(self.callistoBar, STARLIGHT, 0.5)
 		make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }, self.callistoBar)
 		make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 5) }, self.callistoBar)
 		self.callistoBarScale = make("UIScale", {}, self.callistoBar)
+		self:_openOnClick(self.callistoBar, "ShowCallistoInfo")
 	end
 	local bar = self.callistoBar
 	local unit = view and snapshot.Units and snapshot.Units[view.UnitId]
@@ -1849,21 +1884,21 @@ function BattleHud:SetCallisto(snapshot: any?)
 	end
 end
 
--- 칼리스토: 지금 페이즈만 보여 준다
-function BattleHud:ShowCallistoInfo(snapshot: any)
+function BattleHud:ShowCallistoInfo(snapshot: any, pick: number?)
 	local view = snapshot and snapshot.Callisto
 	if not view then
 		return
 	end
 	local def = EnemyDefinitions.Get("Callisto") :: any
-	local page = (def.Pages or {})[view.Page]
+	self.bossPick = pick or (self.bossPage:IsOpen() and self.bossPick) or view.Page
+	local page = (def.Pages or {})[self.bossPick]
 	if not page then
 		return
 	end
 	local planned: { [string]: boolean } = {}
-	local moves, passives, gimmicks, story = {}, {}, {}, {}
+	local moves, passives, gimmicks = {}, {}, {}
 	local unit = snapshot.Units and snapshot.Units[view.UnitId]
-	if unit then
+	if unit and self.bossPick == view.Page then
 		markPlanned(unit, planned)
 	end
 	local seen: { [string]: boolean } = {}
@@ -1878,14 +1913,16 @@ function BattleHud:ShowCallistoInfo(snapshot: any)
 			table.insert(pair[2], traitItem(entry))
 		end
 	end
-	for _, entry in def.Lore or {} do
-		table.insert(story, traitItem(entry))
-	end
 	self.bossPage:Show({
 		Art = def.Id,
 		Name = def.Name,
-		Sub = (page.Name:gsub(" " .. def.Name .. "$", "")),
-		Tabs = { { Name = "기술", Items = moves }, { Name = "패시브", Items = passives }, { Name = "기믹", Items = gimmicks }, { Name = "이야기", Items = story } },
+		Phases = { "1페이즈", "2페이즈", "3페이즈" },
+		Phase = self.bossPick,
+		Current = view.Page,
+		PickPhase = function(n: number)
+			self:ShowCallistoInfo(snapshot, n)
+		end,
+		Tabs = { { Name = "기술", Items = moves }, { Name = "패시브", Items = passives }, { Name = "기믹", Items = gimmicks } },
 	})
 end
 

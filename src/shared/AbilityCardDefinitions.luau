@@ -33,7 +33,7 @@
 	수치 기준 (요청: "수치 변화가 들어가는 게 있으면 다 써줘 / 레벨당 값도")
 
 	설명에 **초기값과 레벨당 증가치를 반드시 함께** 적는다.
-	  예) "보호막 획득량이 8% 늘어납니다. (레벨당 +3%)"
+	  예) "보호막 획득량이 8% 늘어남. (레벨당 +3%)"
 
 	기준으로 삼은 기존 수치 (추가&수정.md `## 육성 시스템`, CharacterDefinitions)
 	  1레벨 기본 체력 60 · 매 턴 최대 체력 5% 회복
@@ -65,7 +65,7 @@ export type AbilityCard = {
 	--[[
 		설명. 레벨에 따라 달라지는 수치는 `{1}`, `{2}` 자리표시자로 적는다.
 
-		예) "보유한 [꽉 찬 병] 1개당 가하는 피해량이 {1}% 증가한다."
+		예) "보유한 [꽉 찬 병] 1개당 가하는 피해량이 {1}% 증가함."
 
 		실제로 화면에 뿌릴 때는 `Describe(card, level)`을 쓴다. 자리표시자가 없는
 		카드는 레벨과 무관하게 같은 글이 나온다.
@@ -90,7 +90,7 @@ export type AbilityCard = {
 	--[[
 		각 사다리가 **어떤 키워드의 값인지**. `Levels`와 같은 순서다.
 
-		  Description   = "가하는 피해량이 {1}% 증가한다."
+		  Description   = "가하는 피해량이 {1}% 증가함."
 		  Levels        = { { 3, 4, 5, 6, 7, 8 } }
 		  LevelKeywords = { "DamageDealt" }
 
@@ -103,7 +103,7 @@ export type AbilityCard = {
 		--------------------------------------------------------------------------
 		한 슬롯에 낱말을 **여럿** 이을 수 있다(요청).
 
-		  Description   = "가하는 피해량과 받는 피해량이 각각 {1}% 오른다."
+		  Description   = "가하는 피해량과 받는 피해량이 각각 {1}% 오름."
 		  Levels        = { { 3, 4, 5, 6, 7, 8 } }
 		  LevelKeywords = { "DamageDealt,DamageTaken" }
 
@@ -359,7 +359,7 @@ function AbilityCardDefinitions.RegisterClassCards(classId: string, cards: { Abi
 		if count ~= AbilityCardDefinitions.ExpectedCount(classId, grade) then
 			warn(
 				string.format(
-					"[AbilityCard] %s 직업의 %s 카드가 %d종입니다. 사양은 %d종입니다.",
+					"[AbilityCard] %s 직업의 %s 카드가 %d종임. 사양은 %d종임.",
 					classId,
 					grade,
 					count,
