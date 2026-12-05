@@ -862,6 +862,7 @@ end
 
 -- 칼리스토가 주는 모든 피해 배율(2026-11-08 사용자: "긴장감이 없다" — 2배). 체력 배율은 그대로. callistoBase·알카이드·두베 …가 곱하는 PowerScale 에 처음부터 들어간다
 local CALLISTO_DAMAGE_MULT = 2
+GridBattle.CallistoDamage = CALLISTO_DAMAGE_MULT -- 보스 설명 창이 실제 피해를 적을 때 쓴다
 
 local function spawnBoss(state: State, def: EnemyDefinitions.EnemyDefinition, healthScale: number, powerScale: number)
 	local boss: BossState = {

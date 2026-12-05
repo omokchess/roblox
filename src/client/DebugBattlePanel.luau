@@ -32,6 +32,7 @@ local UserInputService = game:GetService("UserInputService")
 local AbilityCardDefinitions = require(ReplicatedStorage.Shared.AbilityCardDefinitions)
 local AbilityCards = require(ReplicatedStorage.Shared.AbilityCards)
 local BattleGrid = require(ReplicatedStorage.Shared.BattleGrid)
+local EnemyDefinitions = require(ReplicatedStorage.Shared.EnemyDefinitions)
 local ClassResources = require(ReplicatedStorage.Shared.ClassResources)
 local Keywords = require(ReplicatedStorage.Shared.Keywords)
 local PartyBalance = require(ReplicatedStorage.Shared.PartyBalance)
@@ -529,6 +530,12 @@ end
 
 local function patch(config: { [string]: any })
 	send({ Kind = "SetConfig", Config = config })
+end
+
+-- 혼자 서는 적(부위 보스 · 칼리스토)
+local function isBoss(id: string): boolean
+	local def = EnemyDefinitions.Get(id)
+	return def.Parts ~= nil or def.Solo == true
 end
 
 function DebugBattlePanel:_setupTab(section: (string?, number?) -> Frame)
@@ -1166,7 +1173,7 @@ function DebugBattlePanel:_buildParty()
 	end)
 
 	-- 왼쪽: 직업 목록 + 코스트 근거
-	local left = make("Frame", { Position = UDim2.fromOffset(10, 48), Size = UDim2.new(0, 236, 1, -224), BackgroundTransparency = 1 }, win)
+	local left = make("Frame", { Position = UDim2.fromOffset(10, 48), Size = UDim2.new(0, 236, 1, -258), BackgroundTransparency = 1 }, win)
 	pw.ClassList = make("ScrollingFrame", {
 		Size = UDim2.new(1, 0, 1, -168),
 		BackgroundColor3 = CARD,
@@ -1198,7 +1205,7 @@ function DebugBattlePanel:_buildParty()
 	make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }, pw.Tip)
 
 	-- 가운데: 6×3 아군 격자
-	local mid = make("Frame", { Position = UDim2.fromOffset(256, 48), Size = UDim2.new(1, -636, 1, -224), BackgroundTransparency = 1 }, win)
+	local mid = make("Frame", { Position = UDim2.fromOffset(256, 48), Size = UDim2.new(1, -636, 1, -258), BackgroundTransparency = 1 }, win)
 	make("TextLabel", {
 		Size = UDim2.new(0.5, 0, 0, 20),
 		BackgroundTransparency = 1,
@@ -1267,7 +1274,7 @@ function DebugBattlePanel:_buildParty()
 	pw.Editor = make("ScrollingFrame", {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -10, 0, 48),
-		Size = UDim2.new(0, 360, 1, -224),
+		Size = UDim2.new(0, 360, 1, -258),
 		BackgroundColor3 = CARD,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 5,
@@ -1280,7 +1287,7 @@ function DebugBattlePanel:_buildParty()
 	make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 10) }, pw.Editor)
 
 	-- 아래: 프리셋 줄
-	local bottom = make("Frame", { Position = UDim2.new(0, 10, 1, -166), Size = UDim2.new(1, -20, 0, 156), BackgroundTransparency = 1 }, win)
+	local bottom = make("Frame", { Position = UDim2.new(0, 10, 1, -200), Size = UDim2.new(1, -20, 0, 190), BackgroundTransparency = 1 }, win)
 	pw.Persist = make("TextLabel", {
 		Size = UDim2.new(1, -430, 0, 18),
 		BackgroundTransparency = 1,
@@ -1336,12 +1343,14 @@ function DebugBattlePanel:_buildParty()
 	button(actions, "지우기", 130, nil, function()
 		self:_partyDelete()
 	end, 3)
-	pw.Start = button(make("Frame", { Position = UDim2.fromOffset(0, 66), Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1 }, controls), "파티 전투 시작", 420, BAD, function()
+	pw.Foes = make("Frame", { Position = UDim2.fromOffset(0, 66), Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1 }, controls)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, pw.Foes)
+	pw.Start = button(make("Frame", { Position = UDim2.fromOffset(0, 100), Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1 }, controls), "파티 전투 시작", 420, BAD, function()
 		self:_partyStart()
 	end, 1)
 	-- 안내·오류 글(예시 설명이 길어서 스크롤)
 	local msgBox = make("ScrollingFrame", {
-		Position = UDim2.fromOffset(0, 100),
+		Position = UDim2.fromOffset(0, 134),
 		Size = UDim2.new(1, 0, 0, 56),
 		BackgroundColor3 = CARD,
 		BorderSizePixel = 0,
@@ -1578,6 +1587,7 @@ function DebugBattlePanel:_partyRefresh()
 	local data = p.Data
 	pw.Persist.Text = if not data then "저장: 불러오는 중…" elseif data.Persistent then "저장: DataStore (DebugPartyPresets)" else '<font color="rgb(255,190,110)">저장: 이 서버 메모리만</font> — 서버를 닫으면 사라집니다'
 
+	self:_partyFoes()
 	self:_partyClasses()
 	self:_partyGrid()
 	self:_partyEditor()
@@ -2059,6 +2069,40 @@ function DebugBattlePanel:_partyDelete()
 	p.Confirm = nil
 	p.PresetKey = nil
 	self:_presetCall({ Op = "Delete", Name = entry.Name }, string.format("'%s' 지웠습니다.", entry.Name))
+end
+
+-- 상대 고르기(2026-12-05 사용자 "보스 선택을 못하게 됐으니까 이것도 편집할 수 있게"): 보스는 하나만 서고, 보통 적은 마릿수를 바꾼다
+function DebugBattlePanel:_partyFoes()
+	local holder, config = self.pw.Foes, self.state.Config
+	for _, child in holder:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local current = config.Enemies[1] or "Slime"
+	local function pick(id: string, count: number)
+		local list = {}
+		for _ = 1, count do
+			table.insert(list, id)
+		end
+		patch({ Enemies = list, Cells = {} })
+	end
+	local types = self.state.EnemyTypes or {}
+	for i, enemy in types do
+		button(holder, enemy.Name, 92, if enemy.Id == current then BAD else nil, function()
+			pick(enemy.Id, if isBoss(enemy.Id) then 1 else 3)
+		end, i)
+	end
+	if not isBoss(current) then
+		local count = #config.Enemies
+		button(holder, "−", 30, nil, function()
+			pick(current, math.max(1, count - 1))
+		end, 100)
+		label(holder, tostring(count) .. "마리", 48, 101, TEXT)
+		button(holder, "+", 30, nil, function()
+			pick(current, math.min(BattleGrid.DEFAULT_WIDTH * BattleGrid.DEFAULT_HEIGHT, count + 1))
+		end, 102)
+	end
 end
 
 -- 서버에 파티 전투 시작을 부탁한다(적 편성·배율·무적 등은 편성 탭 설정 그대로)

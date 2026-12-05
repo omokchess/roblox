@@ -261,7 +261,6 @@ function BattleHud.new(gui: ScreenGui, callbacks: Callbacks)
 	self:_buildCallistoExtras()
 	self:_buildTop()
 	self.bossPage = BossPage.new(self.gui, BattleHud.Markup)
-	self.bossScale = self.bossPage.Scale
 
 	local camera = workspace.CurrentCamera
 	if camera then
@@ -736,7 +735,8 @@ function BattleHud:_rescale()
 	local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
 	local need = self.dock.Size.X.Offset + 40
 	self.scale = math.clamp(math.min(view.X / need, view.Y / 700), 0.6, 1)
-	for _, s in { self.dockScale, self.tipScale, self.glossScale, self.qteScale, self.effectPopScale, self.bossScale } do
+	self.bossPage:Fit(view)
+	for _, s in { self.dockScale, self.tipScale, self.glossScale, self.qteScale, self.effectPopScale } do
 		s.Scale = self.scale
 	end
 end
@@ -1597,42 +1597,51 @@ end
 
 --=== 보스 설명 낱장(BossPage) ===--
 
--- 설명 글에서 from 째 줄부터(글머리를 떼고 들여쓰기만 남긴다)
-local function rowsFrom(body: string, from: number): string?
-	local out = {}
-	for i, row in BattleHud.ParseDescription(body) do
-		if i >= from then
-			table.insert(out, string.rep("    ", row.Level) .. row.Text)
+-- 첫 줄(범위 · 피해)이 이미 말한 것을 설명에서 되풀이하지 않는다
+-- (딸린 줄은 들여 쓴다)
+local REPEAT = { "^쫓는 ", "^아군이 선 ", "^아군 칸 ", "^노린 아군", "^대상 하나를", "^판 전체를 친다", "^피해 %d+%.$" }
+
+-- 기술: 맞는 범위 · 피해 한 줄 + 나머지 효과. power = 피해 배율(칼리스토는 정의의 두 배가 들어간다)
+local function moveItem(move: any, planned: { [string]: boolean }, head: string?, power: number?): any
+	local skill = if move.Id then BattleSkills.ById(move.Id) :: any else nil
+	local lines = {}
+	local rows = BattleHud.ParseDescription((if skill then skill.Description else move.Description) or "")
+	local function again(row: any): boolean
+		for _, pattern in REPEAT do
+			if row.Level == 0 and row.Text:find(pattern) then
+				return true
+			end
+		end
+		return false
+	end
+	if skill and skill.Short and ((skill.Damage or 0) > 0 or (rows[1] and again(rows[1]))) then
+		local first = skill.Short
+		if (skill.Damage or 0) > 0 then
+			first ..= string.format(", 피해 %d", skill.Damage * (power or 1))
+			first ..= if skill.Unavoidable then ", 회피·막기 불가" elseif skill.GuardOnly then ", 회피 불가" elseif skill.DodgeOnly then ", 막기 불가" else ""
+		end
+		table.insert(lines, first)
+	end
+	for _, row in rows do
+		if not (#lines > 0 and again(row)) then
+			table.insert(lines, string.rep("      ", row.Level) .. row.Text)
 		end
 	end
-	return if #out > 0 then table.concat(out, "\n") else nil
-end
-
-local function firstRow(body: string): string
-	local rows = BattleHud.ParseDescription(body)
-	return if rows[1] then rows[1].Text else ""
-end
-
--- 기술 한 줄: 이름 · 맞는 범위(Short) · 피해. 누르면 설명
-local function moveItem(move: any, planned: { [string]: boolean }, head: string?): any
-	local skill = if move.Id then BattleSkills.ById(move.Id) :: any else nil
-	local body = (if skill then skill.Description else move.Description) or ""
-	local line = if skill and skill.Short then skill.Short else firstRow(body)
-	if skill and (skill.Damage or 0) > 0 then
-		line ..= if skill.Unavoidable then ", 회피·막기 불가" elseif skill.GuardOnly then ", 회피 불가" elseif skill.DodgeOnly then ", 막기 불가" else ""
-	end
 	return {
+		Key = move.Id or move.Name,
 		Name = if skill then skill.Name else move.Name or "",
-		Text = line,
-		Number = if skill and (skill.Damage or 0) > 0 then tostring(skill.Damage) else nil,
-		More = rowsFrom(body, if skill and skill.Short then 1 else 2),
+		Text = table.concat(lines, "\n"),
 		Now = move.Id ~= nil and planned[move.Id] == true,
 		Head = head,
 	}
 end
 
-local function traitItem(entry: any): any
-	return { Name = entry.Name, Text = firstRow(entry.Description), More = rowsFrom(entry.Description, 2) }
+local function traitItem(entry: any, head: string?): any
+	local lines = {}
+	for _, row in BattleHud.ParseDescription(entry.Description) do
+		table.insert(lines, string.rep("      ", row.Level) .. row.Text)
+	end
+	return { Key = entry.Key or entry.Name, Name = entry.Name, Text = table.concat(lines, "\n"), Head = head }
 end
 
 -- 이번 턴에 쓰는 기술 표시
@@ -1670,8 +1679,10 @@ function BattleHud:ShowBossInfo(snapshot: any)
 		end
 	end
 	local planned: { [string]: boolean } = {}
-	local moves, traits = {}, {}
+	local moves, passives, gimmicks = {}, {}, {}
+	local partName: { [string]: string } = {}
 	for _, part in def.Parts or {} do
+		partName[part.Key] = part.Name
 		if alive[part.Key] then
 			markPlanned(alive[part.Key], planned)
 		end
@@ -1685,18 +1696,23 @@ function BattleHud:ShowBossInfo(snapshot: any)
 			end
 		end
 	end
-	for _, list in { def.Gimmicks or {}, def.Passives or {} } do
-		for _, entry in list do
+	for _, pair in { { def.Passives or {}, passives }, { def.Gimmicks or {}, gimmicks } } do
+		for _, entry in pair[1] do
 			if not entry.Part or alive[entry.Part] then
-				table.insert(traits, traitItem(entry))
+				table.insert(pair[2], traitItem(entry, entry.Part and partName[entry.Part]))
 			end
+		end
+	end
+	for _, part in def.Parts or {} do
+		if alive[part.Key] and part.Break then
+			table.insert(gimmicks, traitItem({ Key = "부위 파괴", Name = "부위 파괴", Description = part.Break }, part.Name))
 		end
 	end
 	self.bossPage:Show({
 		Art = def.Id,
 		Name = def.Name,
 		Sub = string.format("%d페이즈", phase),
-		Tabs = { { Name = "기술", Items = moves }, { Name = "특성", Items = traits } },
+		Tabs = { { Name = "기술", Items = moves }, { Name = "패시브", Items = passives }, { Name = "기믹", Items = gimmicks } },
 	})
 end
 
@@ -1845,7 +1861,7 @@ function BattleHud:ShowCallistoInfo(snapshot: any)
 		return
 	end
 	local planned: { [string]: boolean } = {}
-	local moves, traits, story = {}, {}, {}
+	local moves, passives, gimmicks, story = {}, {}, {}, {}
 	local unit = snapshot.Units and snapshot.Units[view.UnitId]
 	if unit then
 		markPlanned(unit, planned)
@@ -1854,22 +1870,22 @@ function BattleHud:ShowCallistoInfo(snapshot: any)
 	for _, move in page.Moves do
 		if not seen[move.Id] then
 			seen[move.Id] = true
-			table.insert(moves, moveItem(move, planned))
+			table.insert(moves, moveItem(move, planned, nil, GridBattle.CallistoDamage))
 		end
 	end
-	for _, list in { page.Passives, def.Passives or {}, def.Gimmicks or {} } do
-		for _, entry in list do
-			table.insert(traits, traitItem(entry))
+	for _, pair in { { page.Passives, passives }, { def.Passives or {}, passives }, { def.Gimmicks or {}, gimmicks } } do
+		for _, entry in pair[1] do
+			table.insert(pair[2], traitItem(entry))
 		end
 	end
 	for _, entry in def.Lore or {} do
-		table.insert(story, { Name = entry.Name, Text = rowsFrom(entry.Description, 1) or "" })
+		table.insert(story, traitItem(entry))
 	end
 	self.bossPage:Show({
 		Art = def.Id,
 		Name = def.Name,
 		Sub = (page.Name:gsub(" " .. def.Name .. "$", "")),
-		Tabs = { { Name = "기술", Items = moves }, { Name = "특성", Items = traits }, { Name = "이야기", Items = story } },
+		Tabs = { { Name = "기술", Items = moves }, { Name = "패시브", Items = passives }, { Name = "기믹", Items = gimmicks }, { Name = "이야기", Items = story } },
 	})
 end
 

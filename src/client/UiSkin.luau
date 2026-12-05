@@ -9,6 +9,8 @@
 	(Slice 에 같은 이름으로 늘어나지 않을 가운데 네모를 적으면 9칸 늘리기).
 ]]
 
+local BossIcons = require(script.Parent.BossIcons)
+
 local UiSkin = {}
 
 UiSkin.Images = {
@@ -41,6 +43,22 @@ function UiSkin.Set(image: ImageLabel | ImageButton, name: string): boolean
 		label.ScaleType = Enum.ScaleType.Slice
 		label.SliceCenter = slice
 	end
+	return true
+end
+
+-- 보스 기술·패시브·기믹 아이콘. Images 에 ["Icon_<이름>"] 이 있으면 그 그림, 없으면 BossIcons 한 장에서 잘라 쓴다
+function UiSkin.Icon(image: ImageLabel, key: string): boolean
+	if UiSkin.Set(image, "Icon_" .. key) then
+		return true
+	end
+	local n = BossIcons.Index[key]
+	if not n or BossIcons.Sheet == "" then
+		return false
+	end
+	local cell = BossIcons.Cell
+	image.Image = BossIcons.Sheet
+	image.ImageRectSize = Vector2.new(cell, cell)
+	image.ImageRectOffset = Vector2.new(n % BossIcons.Cols, n // BossIcons.Cols) * cell
 	return true
 end
 

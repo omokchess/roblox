@@ -567,10 +567,17 @@ do
 				assert(item.Name ~= "" and item.Text ~= "", "보스 기술 글 빔")
 			end
 		end
-		page.tab = "기술"
-		page.open["기술" .. page.view.Tabs[1].Items[1].Name] = true
+		local icons = fakeRequire(client.BossIcons).Index
+		for _, view in views do
+			for t, tab in view.Tabs do
+				for _, item in tab.Items do
+					assert(t == 4 or icons[item.Key], "아이콘 없음: " .. item.Key)
+				end
+			end
+		end
+		page.tab = "패시브"
 		page:_draw()
-		assert(page.tab == "기술" and page:IsOpen(), "기술 장")
+		assert(page.tab == "패시브" and page:IsOpen(), "패시브 장")
 		hud:HideBossInfo()
 		assert(not hud:IsBossInfoOpen(), "닫기")
 		print("보스 낱장 통과")
