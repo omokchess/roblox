@@ -312,7 +312,7 @@ function PartyHud.new(gui: ScreenGui, callbacks: Callbacks)
 	self.panel = make("Frame", {
 		Name = "PartyPanel",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -16),
+		Position = UDim2.new(0.5, 0, 1, -6),
 		Size = UDim2.fromOffset(PANEL_W, PANEL_H),
 		BackgroundTransparency = 1,
 		Visible = false,
@@ -361,11 +361,11 @@ function PartyHud:_clear()
 	end
 end
 
--- 화면이 좁으면 아래 판을 줄인다(BattleHud 와 같은 규칙)
+-- 아래 판을 화면 폭에 꽉 차게(2026-12-05 사용자 "못해도 화면을 가득 채울 정도는 돼야") — 그림의 1000 폭 = 화면 폭. 세로는 화면의 75% 까지
 function PartyHud:_rescale(width: number)
 	local camera = workspace.CurrentCamera
 	local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-	self.panelScale.Scale = math.clamp(math.min(view.X / (width + 40), view.Y / 700), 0.6, 1)
+	self.panelScale.Scale = math.max(0.4, math.min(view.X / width, view.Y * 0.75 / PANEL_H))
 end
 
 --[[
@@ -597,17 +597,19 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		-- 이 턴에 쓸 행동: 고른 것은 붉게, 고르지 않았으면 기본 공격에 흰 줄
 		local default = not selUnit.Chosen and basicId == skill.Id
 		local small = size == "Common"
-		local nameH = if small then h - 18 else if size == "Upgrade" then 26 else 32
-		local nameLabel = label(button, skill.Name, UDim2.fromOffset(8, 4), UDim2.new(1, -14, 0, nameH), {
+		local nameH = if small then h - 18 else if size == "Upgrade" then 30 else 40
+		-- 글자 크기는 이름 길이로 고른다(TextScaled 는 판 배율 UIScale 과 엇갈려 작게 나온다)
+		local long = (utf8.len(skill.Name) or #skill.Name) > (if small then 4 elseif size == "Upgrade" then 8 else 9)
+		label(button, skill.Name, UDim2.fromOffset(8, 4), UDim2.new(1, -14, 0, nameH), {
 			Font = Enum.Font.GothamBlack,
-			TextScaled = true,
+			TextSize = if small then (if long then 13 else 16) elseif size == "Upgrade" then (if long then 14 else 18) else (if long then 15 else 20),
 			TextWrapped = true,
+			TextTruncate = Enum.TextTruncate.AtEnd,
 			TextXAlignment = if small then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left,
 			TextYAlignment = Enum.TextYAlignment.Bottom,
 			TextColor3 = if chosen then RED else BONE,
 			TextTransparency = if why then 0.6 else 0,
 		})
-		make("UITextSizeConstraint", { MinTextSize = 10, MaxTextSize = if small then 15 else 18 }, nameLabel)
 		if chosen or default then
 			brush(button, UDim2.fromOffset(6, nameH + 5), UDim2.new(1, -14, 0, 5), if chosen then RED else BONE)
 		end
@@ -615,9 +617,9 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 			label(button, why, UDim2.fromOffset(8, h - 20), UDim2.new(1, -14, 0, 16), { TextSize = 12, TextColor3 = RED, TextXAlignment = if small then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left })
 		elseif not small then
 			-- 피해는 크게, 스테미나는 그 밑에 · 오른쪽 아래 작은 범위 그림
-			local y = nameH + 12
+			local y = nameH + 10
 			if (skill.Damage or 0) > 0 then
-				label(button, tostring(skill.Damage), UDim2.fromOffset(8, y), UDim2.fromOffset(60, 24), { TextSize = 22, Font = Enum.Font.GothamBlack, TextColor3 = if chosen then RED else BONE })
+				label(button, tostring(skill.Damage), UDim2.fromOffset(8, y), UDim2.fromOffset(60, 24), { TextSize = if size == "Upgrade" then 18 else 22, Font = Enum.Font.GothamBlack, TextColor3 = if chosen then RED else BONE })
 			end
 			if (skill.StaminaCost or 0) > 0 then
 				label(button, "스테미나 " .. skill.StaminaCost, UDim2.fromOffset(8, h - 18), UDim2.new(1, -14, 0, 14), { TextSize = 12, TextColor3 = MUTED })
