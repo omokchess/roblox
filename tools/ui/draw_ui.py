@@ -175,12 +175,62 @@ def brush():
     return [f'<polygon points="{" ".join(up + dn[::-1])}" fill="#fff"/>'], w, h          # 흰색으로 뽑아 게임에서 물들인다
 
 
-def page(w, h, j=2.6, step=34):
-    p = [(x, R.uniform(1, 1 + j)) for x in range(2, w - 2, step)] + [(w - 1 - R.uniform(0, j), y) for y in range(2, h - 2, step)]
-    p += [(x, h - 1 - R.uniform(0, j * 2.2)) for x in range(w - 2, 2, -step)] + [(1 + R.uniform(0, j), y) for y in range(h - 2, 2, -step)]
-    pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in p)
-    return [f'<clipPath id="pg"><polygon points="{pts}"/></clipPath><polygon points="{pts}" fill="{INK}"/>'
-            f'<rect width="{w}" height="{h}" clip-path="url(#pg)" filter="url(#grain)" opacity=".16"/>'], w, h
+def planks(x, y, w, h, rows, nails, shape=None):
+    """나무 간판: 같은 두께 널을 가지런히 잇고 양 끝에 못을 줄 맞춰 박는다. nails = 못 자리 x 들. shape = 바깥 모양(없으면 네모)"""
+    out, ph = [], h / rows
+    for r in range(rows):
+        y0 = y + r * ph
+        tone = ("#2b2018", "#33271d", "#261c15", "#2f231a")[(r * 3 + 1) % 4]
+        out.append(f'<rect x="{x}" y="{y0:.1f}" width="{w}" height="{ph + 0.5:.1f}" fill="{tone}"/>')
+        for k in range(max(5, int(ph / 5))):                               # 나뭇결: 길고 얇은 파낸 선
+            yy = y0 + 4 + (ph - 8) * (k + R.uniform(0.1, 0.9)) / max(5, int(ph / 5))
+            xx = x + R.uniform(-0.1, 0.5) * w
+            out.append(line(xx, yy, xx + R.uniform(0.35, 0.8) * w, yy + R.uniform(-1.2, 1.2), R.uniform(1.3, 3.8), R.choice(("#150f0b", "#150f0b", "#150f0b", "#46362a"))))
+        if rows > 2 and r % 3 == 1:                                         # 옹이
+            kx, ky = x + R.uniform(0.2, 0.8) * w, y0 + ph * R.uniform(0.4, 0.6)
+            for q in range(3):
+                out.append(f'<ellipse cx="{kx:.1f}" cy="{ky:.1f}" rx="{5 + q * 5.5}" ry="{2.4 + q * 2.5}" fill="none" stroke="#150f0b" stroke-width="{2.6 - q * 0.5}"/>')
+        if r:                                                              # 널 사이 틈
+            out.append(f'<rect x="{x}" y="{y0 - 1.5:.1f}" width="{w}" height="3" fill="#0b0806"/><rect x="{x}" y="{y0 + 1.5:.1f}" width="{w}" height="1.1" fill="#463628"/>')
+        for nx in nails:
+            for ny in ((y0 + ph * 0.28, y0 + ph * 0.72) if ph > 44 else (y0 + ph / 2,)):
+                out.append(f'<circle cx="{nx}" cy="{ny:.1f}" r="3.6" fill="#0b0806"/><path d="M{nx - 2.4},{ny - 0.6:.1f} A2.6,2.6 0 0 1 {nx + 1.8},{ny - 1.7:.1f}" fill="none" stroke="#b9ad97" stroke-width="1.3"/>')
+    clip = shape or f"M{x},{y} h{w} v{h} h{-w}z"
+    return [f'<clipPath id="pk"><path d="{clip}"/></clipPath><g clip-path="url(#pk)">{"".join(out)}</g><path d="{clip}" fill="none" stroke="#0b0806" stroke-width="5"/><path d="{clip}" fill="none" stroke="#4a392b" stroke-width="1.4"/>']
+
+
+def sign_page():
+    return planks(3, 3, 774, 894, 12, (21, 759)), 780, 900
+
+
+def sign_wood():
+    """크기가 변하는 판의 바탕: 사방으로 이어 붙는 무늬(512×208, 널 4장). 늘리지 않으니 어떤 크기에서도 안 깨진다"""
+    w, ph, out = 512, 52, []
+    for r in range(4):
+        y0 = r * ph
+        out.append(f'<rect x="-512" y="{y0}" width="1536" height="{ph}" fill="{("#2c2119", "#31261c", "#291e17", "#2f241b")[r]}"/>')
+        grain = []
+        for k in range(11):                                                 # 나뭇결: 가늘고 긴 선(글자가 위에 놓이므로 옅게)
+            yy, xx = y0 + 6 + (ph - 12) * (k + R.uniform(0.1, 0.9)) / 11, R.uniform(0, w)
+            grain.append(line(xx, yy, xx + R.uniform(0.3, 0.8) * w, yy + R.uniform(-0.8, 0.8), R.uniform(0.9, 2.0), R.choice(("#1d1510", "#1d1510", "#1d1510", "#3e3024"))))
+        g = "".join(grain)
+        out += [g, f'<g transform="translate(-{w},0)">{g}</g>']
+        out.append(f'<rect x="-512" y="{y0}" width="1536" height="1.5" fill="#463628"/><rect x="-512" y="{y0 + ph - 2}" width="1536" height="2" fill="#0f0a07"/>')
+    return out, w, 208
+
+
+def sign_rim():
+    """판 테두리 + 네 모서리 못(가운데는 비어 있다, 9칸 늘리기)"""
+    out = ['<rect x="1.5" y="1.5" width="93" height="93" fill="none" stroke="#0b0806" stroke-width="3"/><rect x="4" y="4" width="88" height="88" fill="none" stroke="#54412f" stroke-width="1.4"/>']
+    for nx in (13, 83):
+        for ny in (13, 83):
+            out.append(f'<circle cx="{nx}" cy="{ny}" r="3.6" fill="#0b0806"/><path d="M{nx - 2.4},{ny - 0.6} A2.6,2.6 0 0 1 {nx + 1.8},{ny - 1.7}" fill="none" stroke="#b9ad97" stroke-width="1.3"/>')
+    return out, 96, 96
+
+
+def sign_arrow():
+    d = "M3,3 H134 L157,24 L134,45 H3Z"
+    return planks(3, 3, 154, 42, 1, (13, 133), d), 160, 48
 
 
 def word(text, size):
@@ -209,7 +259,10 @@ def seal(text, w, h, size):
 
 
 ITEMS = {  # 이름: (그림, 배율, 거칠기)
-    "BossPage": (page(560, 640), 1.6, 0),
+    "SignPage": (sign_page(), 1.13, 0),
+    "SignWood": (sign_wood(), 2, 0),
+    "SignArrow": (sign_arrow(), 3, 0),
+    "SignRim": (sign_rim(), 3, 0),
     "BossPlate_Callisto": (plate_callisto(), 2, 2),
     "BossPlate_Debug": (plate_debug(), 2, 1.6),
     "BossTitle_Callisto": (word("칼리스토", 72), 2, 2),
@@ -230,7 +283,7 @@ def shoot(name, svg, w, h, k, rough):
         png = os.path.join(OUT, name + ".png")
         # 창이 너무 작으면 크롬이 키우므로 넉넉히 찍고 자른다
         subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--force-device-scale-factor={k}", "--default-background-color=00000000",
-                        "--window-size=700,760", "--user-data-dir=" + os.path.join(tmp, "p"), "--screenshot=" + png, "file:///" + src.replace("\\", "/")],
+                        "--window-size=820,940", "--user-data-dir=" + os.path.join(tmp, "p"), "--screenshot=" + png, "file:///" + src.replace("\\", "/")],
                        capture_output=True, timeout=90, check=True)
     im = Image.open(png).convert("RGBA").crop((0, 0, int(w * k), int(h * k)))
     if name.startswith("BossTitle"):

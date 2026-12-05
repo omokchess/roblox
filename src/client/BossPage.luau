@@ -9,6 +9,7 @@
 ]]
 
 local UiSkin = require(script.Parent.UiSkin)
+local WordTip = require(script.Parent.WordTip)
 
 export type Item = { Key: string, Name: string, Text: string, Area: string?, Homing: boolean?, Now: boolean?, Head: string? }
 export type View = {
@@ -23,7 +24,7 @@ export type View = {
 
 -- 화면 높이를 900 으로 보고 그린다(Fit 이 화면에 맞춰 키운다)
 local W, H = 780, 900
-local LEFT, TOP = 44, 286
+local LEFT, TOP = 50, 286
 local ICON = 108
 local INK = Color3.fromRGB(21, 17, 15)
 local BONE = Color3.fromRGB(235, 226, 205)
@@ -76,8 +77,8 @@ local BossPage = {}
 BossPage.__index = BossPage
 
 -- markup: 설명 글 → RichText([키워드]·숫자 색). BattleHud 것을 받는다(서로 require 하지 않게)
--- word: 상태이상 이름 → { Color, Text }(사전에 없으면 nil)
-function BossPage.new(gui: Instance, markup: (string) -> string, word: ((string) -> { Color: string, Text: string }?)?)
+-- words: 낱말 설명 창(BattleHud 가 만들어 체력바와 같이 쓴다)
+function BossPage.new(gui: Instance, markup: (string) -> string, words: WordTip.WordTip)
 	local root = make("Frame", {
 		Name = "BossInfo",
 		AnchorPoint = Vector2.new(1, 0),
@@ -89,32 +90,12 @@ function BossPage.new(gui: Instance, markup: (string) -> string, word: ((string)
 		Visible = false,
 		ZIndex = 30,
 	}, gui)
-	-- 종이 가장자리는 왼쪽만 보이게 나머지 세 변은 화면 밖으로 민다
-	local paper = make("ImageLabel", { Position = UDim2.fromOffset(0, -10), Size = UDim2.new(1, 12, 1, 20), BackgroundColor3 = INK, BorderSizePixel = 0 }, root)
+	local paper = make("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BorderSizePixel = 0 }, root)
 	UiSkin.Set(paper, "BossPage")
-	-- 낱말 설명(창 왼쪽 바깥). 종이는 창과 같다
-	local tip = make("ImageLabel", {
-		Name = "BossWord",
-		AnchorPoint = Vector2.new(1, 0),
-		Size = UDim2.fromOffset(420, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = INK,
-		BorderSizePixel = 0,
-		Visible = false,
-		ZIndex = 31,
-	}, gui)
-	UiSkin.Set(tip, "Dock")
-	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }, tip)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 24), PaddingRight = UDim.new(0, 22), PaddingTop = UDim.new(0, 18), PaddingBottom = UDim.new(0, 22) }, tip)
 	local self = setmetatable({
 		Root = root,
-		Tip = tip,
-		TipScale = make("UIScale", {}, tip) :: UIScale,
-		TipName = text(tip, "", 28, BONE, true, { LayoutOrder = 1 }),
-		TipBody = text(tip, "", 22, BONE, false, { LayoutOrder = 2 }),
+		words = words,
 		drawn = "",
-		high = 720,
-		word = word,
 		Scale = make("UIScale", {}, root) :: UIScale,
 		markup = markup,
 		tab = "",
@@ -124,13 +105,11 @@ function BossPage.new(gui: Instance, markup: (string) -> string, word: ((string)
 	return self
 end
 
-export type BossPage = typeof(BossPage.new(Instance.new("Folder"), tostring))
+export type BossPage = typeof(BossPage.new(Instance.new("Folder"), tostring, (nil :: any) :: WordTip.WordTip))
 
 -- 화면 높이에 맞춘다(좁은 화면에서는 폭의 6할을 넘지 않게)
 function BossPage.Fit(self: BossPage, view: Vector2)
 	self.Scale.Scale = math.min(view.Y / H, view.X * 0.6 / W)
-	self.TipScale.Scale = self.Scale.Scale
-	self.high = view.Y
 	self.Root.Size = UDim2.fromOffset(W, view.Y / self.Scale.Scale)
 end
 
@@ -249,31 +228,17 @@ function BossPage._hero(self: BossPage, page: Frame, view: View, names: { string
 	end
 end
 
--- 낱말 설명 띄우기(name = nil 이면 거둔다). 상태이상은 사전에서, 기술·패시브 이름은 이 창의 항목에서 찾는다
-function BossPage._find(self: BossPage, name: string): { Color: string, Text: string }?
-	local found = if self.word then self.word(name) else nil
-	if found then
-		return found
-	end
-	for _, tab in (self.view :: View).Tabs do
-		for _, item in tab.Items do
-			if item.Name == name then
-				return { Color = "#9cc4f0", Text = item.Text }
-			end
-		end
-	end
-	return nil
+-- 낱말 설명 띄우기(name = nil 이면 거둔다). 창 왼쪽 바깥에, 그 설명에 나오는 낱말까지 한 단계
+function BossPage._find(self: BossPage, name: string): WordTip.Info?
+	return self.words.find(name)
 end
 
 function BossPage._tip(self: BossPage, name: string?, at: GuiObject?)
-	local info = if name then self:_find(name) else nil
-	self.Tip.Visible = info ~= nil
-	if not info or not at then
-		return
+	if name and at then
+		self.words:Show(name, at, nil, nil, nil, self.Root)
+	else
+		self.words:Hide()
 	end
-	self.TipName.Text = string.format('<font color="%s">%s</font>', info.Color, name :: string)
-	self.TipBody.Text = self.markup(info.Text)
-	self.Tip.Position = UDim2.fromOffset(self.Root.AbsolutePosition.X - 10, math.min(at.AbsolutePosition.Y - 20, self.high * 0.62))
 end
 
 -- 설명 한 줄: '-' + 낱말들. [상태이상]·`기술 이름` 은 색 있는 단추라 올리거나 누르면 설명이 뜬다
@@ -422,7 +387,7 @@ function BossPage._draw(self: BossPage)
 	self:_hero(page, view, names)
 	local body = make("ScrollingFrame", {
 		Position = UDim2.fromOffset(LEFT, TOP),
-		Size = UDim2.new(1, -LEFT - 14, 1, -TOP),
+		Size = UDim2.new(1, -LEFT - 30, 1, -TOP - 12),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		CanvasSize = UDim2.new(),
@@ -432,7 +397,7 @@ function BossPage._draw(self: BossPage)
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 	}, page)
 	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 20) }, body)
-	make("UIPadding", { PaddingRight = UDim.new(0, 30), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 40) }, body)
+	make("UIPadding", { PaddingRight = UDim.new(0, 16), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 40) }, body)
 	for i, item in items :: { Item } do
 		rule(body, i * 2 - 1)
 		self:_item(body, item, i * 2)

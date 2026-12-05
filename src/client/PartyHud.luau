@@ -34,9 +34,9 @@ local RED = Color3.fromRGB(216, 57, 44)
 
 local SLOT_W, SLOT_H, SLOT_GAP = 122, 88, 8
 local MAX_SLOTS = 7
-local LEFT_W = 330
-local CARD_W, CARD_H = 116, 48
-local PANEL_H = 204
+local LEFT_W = 350
+local CARD_W, CARD_H = 158, 48
+local PANEL_H = 208
 
 -- 직업 색(카드 띠 · 무대 인형 몸 색)
 local CLASS_COLORS: { [string]: Color3 } = {
@@ -138,11 +138,11 @@ local function onClick(self: any, button: any, handler: () -> ())
 end
 
 -- 검은 목판 한 장(가장자리가 거친 판). 2026-12-05: 상자·테두리 대신 판 위에 글자와 선만 둔다
-local function board(parent: Instance, props: { [string]: any }): any
+local function board(parent: Instance, props: { [string]: any }, skin: string?): any
 	props.BackgroundColor3 = props.BackgroundColor3 or INK
 	props.BorderSizePixel = 0
 	local image = make("ImageLabel", props, parent)
-	UiSkin.Set(image, "Dock")
+	UiSkin.Set(image, skin or "Dock")
 	return image
 end
 
@@ -368,14 +368,14 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		local unit = units[id]
 		local active = ui.Acting == id
 		local done = ui.Acting == "Enemy" or (actingIndex ~= nil and index < actingIndex)
-		local card = board(self.strip, { Name = "Card" .. index, Size = UDim2.fromOffset(CARD_W, CARD_H), LayoutOrder = index * 2 - 1, ImageTransparency = if done then 0.45 else 0 })
-		label(card, tostring(index), UDim2.fromOffset(12, 2), UDim2.fromOffset(26, CARD_H - 6), {
+		local card = board(self.strip, { Name = "Card" .. index, Size = UDim2.fromOffset(CARD_W, CARD_H), LayoutOrder = index * 2 - 1, ImageTransparency = if done then 0.45 else 0 }, "OrderSign")
+		label(card, tostring(index), UDim2.fromOffset(24, 2), UDim2.fromOffset(26, CARD_H - 6), {
 			Font = Enum.Font.GrenzeGotisch,
 			TextSize = 36,
 			TextColor3 = if active then RED else BONE,
 			TextTransparency = if done then 0.5 else 0,
 		})
-		label(card, if unit then unit.Name else id, UDim2.fromOffset(40, 7), UDim2.new(1, -46, 0, 20), {
+		label(card, if unit then unit.Name else id, UDim2.fromOffset(52, 7), UDim2.new(1, -84, 0, 20), {
 			TextSize = 16,
 			TextColor3 = if active then RED else BONE,
 			TextTruncate = Enum.TextTruncate.AtEnd,
@@ -391,10 +391,10 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		elseif unit then
 			sub = string.format("%d / %d", math.ceil(unit.Health), unit.MaxHealth)
 		end
-		label(card, sub, UDim2.fromOffset(40, 28), UDim2.new(1, -46, 0, 16), { TextSize = 13, TextColor3 = subColor, TextTruncate = Enum.TextTruncate.AtEnd })
+		label(card, sub, UDim2.fromOffset(52, 27), UDim2.new(1, -84, 0, 16), { TextSize = 13, TextColor3 = subColor, TextTruncate = Enum.TextTruncate.AtEnd })
 	end
 	-- 끝: 적
-	local foe = board(self.strip, { Name = "FoeCard", Size = UDim2.fromOffset(64, CARD_H), LayoutOrder = #order * 2 + 1 })
+	local foe = board(self.strip, { Name = "FoeCard", Size = UDim2.fromOffset(84, CARD_H), LayoutOrder = #order * 2 + 1 }, "OrderSign")
 	label(foe, "적", UDim2.new(), UDim2.fromScale(1, 1), {
 		Font = Enum.Font.GothamBlack,
 		TextSize = 22,
@@ -425,7 +425,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	local skills = if selMember then selMember.Skills else {}
 	-- 행동 목록(스킬 수) — 아래 줄(유도 칩·유도 단추·안내·턴 시작)이 들어가게 최소 폭 640
 	local rightW = math.max(math.min(#skills, MAX_SLOTS) * (SLOT_W + SLOT_GAP) - SLOT_GAP, 640)
-	local width = LEFT_W + 8 + rightW + 24
+	local width = LEFT_W + 8 + rightW + 56
 	self.panel.Size = UDim2.fromOffset(width, PANEL_H)
 	self:_rescale(width)
 
@@ -439,7 +439,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 			Position = UDim2.fromOffset((index - 1) * 46, 0),
 			Size = UDim2.fromOffset(42, 34),
 			AutoButtonColor = false,
-			BackgroundColor3 = INK,
+			BackgroundColor3 = Color3.fromRGB(43, 32, 24),
 			BorderSizePixel = 0,
 			Text = tostring(index),
 			TextColor3 = if isSel then RED else BONE,
@@ -456,14 +456,14 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	table.insert(self.shown, left)
 	if selMember and selUnit then
 		-- 스탠딩: 무대의 인형을 복제해 정면 3/4 에서 비춘다(스탠딩 그림 파일이 없다)
-		local stand = make("ViewportFrame", { Name = "Stand", Position = UDim2.fromOffset(6, 6), Size = UDim2.fromOffset(112, PANEL_H - 12), BackgroundTransparency = 1 }, left)
+		local stand = make("ViewportFrame", { Name = "Stand", Position = UDim2.fromOffset(24, 8), Size = UDim2.fromOffset(108, PANEL_H - 16), BackgroundTransparency = 1 }, left)
 		self:_fillStand(stand, selected :: string, ui.Stand)
-		local x0 = 126
-		label(left, selUnit.Name, UDim2.fromOffset(x0, 12), UDim2.new(1, -x0 - 10, 0, 26), { Font = Enum.Font.GothamBlack, TextSize = 22, TextTruncate = Enum.TextTruncate.AtEnd })
+		local x0 = 138
+		label(left, selUnit.Name, UDim2.fromOffset(x0, 12), UDim2.new(1, -x0 - 26, 0, 26), { Font = Enum.Font.GothamBlack, TextSize = 22, TextTruncate = Enum.TextTruncate.AtEnd })
 		local function bar(y: number, ratio: number, color: Color3, text: string)
-			label(left, text, UDim2.fromOffset(x0, y), UDim2.new(1, -x0 - 12, 0, 18), { TextSize = 15 })
-			make("Frame", { Position = UDim2.fromOffset(x0, y + 20), Size = UDim2.new(1, -x0 - 14, 0, 5), BackgroundColor3 = BONE, BackgroundTransparency = 0.8, BorderSizePixel = 0 }, left)
-			make("Frame", { Position = UDim2.fromOffset(x0, y + 20), Size = UDim2.new(math.clamp(ratio, 0, 1), -(x0 + 14) * math.clamp(ratio, 0, 1), 0, 5), BackgroundColor3 = color, BorderSizePixel = 0 }, left)
+			label(left, text, UDim2.fromOffset(x0, y), UDim2.new(1, -x0 - 26, 0, 18), { TextSize = 15 })
+			make("Frame", { Position = UDim2.fromOffset(x0, y + 20), Size = UDim2.new(1, -x0 - 28, 0, 5), BackgroundColor3 = BONE, BackgroundTransparency = 0.8, BorderSizePixel = 0 }, left)
+			make("Frame", { Position = UDim2.fromOffset(x0, y + 20), Size = UDim2.new(math.clamp(ratio, 0, 1), -(x0 + 28) * math.clamp(ratio, 0, 1), 0, 5), BackgroundColor3 = color, BorderSizePixel = 0 }, left)
 		end
 		bar(42, selUnit.Health / math.max(selUnit.MaxHealth, 1), RED, string.format("체력  %d / %d", math.ceil(selUnit.Health), selUnit.MaxHealth))
 		bar(72, (selMember.Stamina or 0) / math.max(selMember.MaxStamina or 1, 1), BONE, string.format("스테미나  %d / %d", math.floor(selMember.Stamina or 0), selMember.MaxStamina or 0))
@@ -498,9 +498,9 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	end
 
 	-- 오른쪽 칸: 행동 목록(스킬·가드·호흡) + 맨 끝에 늘 보이는 [유도] 칸
-	local right = board(self.panel, { Name = "Right", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(rightW + 24, PANEL_H) })
+	local right = board(self.panel, { Name = "Right", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(rightW + 56, PANEL_H) })
 	table.insert(self.shown, right)
-	local slotRow = make("Frame", { Name = "Slots", Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, SLOT_H + 10), BackgroundTransparency = 1 }, right)
+	local slotRow = make("Frame", { Name = "Slots", Position = UDim2.fromOffset(28, 8), Size = UDim2.new(1, -56, 0, SLOT_H + 10), BackgroundTransparency = 1 }, right)
 	if selMember and selUnit then
 		local basicId = if snapshot.Preview and snapshot.Preview[selected :: string] then snapshot.Preview[selected :: string].SkillId else nil
 		for index, skill in skills do
@@ -569,11 +569,11 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	local picking = ui.Picking ~= nil and ui.Picking == selected
 	local usable = selUnit ~= nil and (attached or picking or left2 > 0)
 
-	make("Frame", { Position = UDim2.fromOffset(16, SLOT_H + 24), Size = UDim2.new(1, -32, 0, 2), BackgroundColor3 = BONE, BackgroundTransparency = 0.72, BorderSizePixel = 0 }, right)
+	-- 위아래 칸은 널 사이 틈(높이 104)이 가른다
 	local targetName = if attached and selUnit.HomingTarget and units[selUnit.HomingTarget] then units[selUnit.HomingTarget].Name else nil
 	local homing = make("TextButton", {
 		Name = "HomingButton",
-		Position = UDim2.fromOffset(16, SLOT_H + 36),
+		Position = UDim2.fromOffset(34, SLOT_H + 36),
 		Size = UDim2.fromOffset(300, 64),
 		AutoButtonColor = false,
 		BackgroundTransparency = 1,
@@ -631,7 +631,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	local begin = make("ImageButton", {
 		Name = "BeginTurn",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -20, 0, SLOT_H + 32),
+		Position = UDim2.new(1, -36, 0, SLOT_H + 32),
 		Size = UDim2.fromOffset(236, 71),
 		AutoButtonColor = true,
 		BackgroundColor3 = RED,

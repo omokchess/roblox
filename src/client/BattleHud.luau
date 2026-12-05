@@ -29,6 +29,7 @@ local QteDefinitions = require(ReplicatedStorage.Shared.QteDefinitions)
 
 local BossBar = require(script.Parent.BossBar)
 local BossPage = require(script.Parent.BossPage)
+local WordTip = require(script.Parent.WordTip)
 local UiSkin = require(script.Parent.UiSkin)
 
 local BattleHud = {}
@@ -270,16 +271,17 @@ function BattleHud.new(gui: ScreenGui, callbacks: Callbacks)
 	self:_buildQte()
 	self:_buildCallistoExtras()
 	self:_buildTop()
+	-- 낱말·아이콘 설명(보스 창의 색 낱말·보스 체력바 아이콘·효과 아이콘이 같이 쓴다)
+	self.words = WordTip.new(self.gui, BattleHud.Markup, function(name: string)
+		return self:_word(name)
+	end)
 	self.bossBar = BossBar.new(self.gui, "BossBar", function()
 		self:_toggleBossInfo()
-	end)
+	end, self.words)
 	self.callistoBar = BossBar.new(self.gui, "CallistoBar", function()
 		self:_toggleBossInfo()
-	end)
-	self.bossPage = BossPage.new(self.gui, BattleHud.Markup, function(name)
-		local keyword = Keywords.ByName(name) :: any
-		return if keyword then { Color = keyword.Color or hex(GOLD), Text = keyword.Description } else nil
-	end)
+	end, self.words)
+	self.bossPage = BossPage.new(self.gui, BattleHud.Markup, self.words)
 
 	local camera = workspace.CurrentCamera
 	if camera then
@@ -431,53 +433,6 @@ function BattleHud:_buildDock()
 	}, self.effectRow)
 	self.effectIcons = {}
 
-	-- 효과 설명 말풍선(아이콘 위)
-	local pop = make("Frame", {
-		Name = "EffectTip",
-		AnchorPoint = Vector2.new(0, 1),
-		Size = UDim2.fromOffset(300, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = INK,
-		BackgroundTransparency = 0.03,
-		BorderSizePixel = 0,
-		Visible = false,
-		ZIndex = 12,
-	}, self.gui)
-	self.effectPopScale = make("UIScale", {}, pop)
-	local inner = make("Frame", { Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, pop)
-	make("UIPadding", {
-		PaddingLeft = UDim.new(0, 18),
-		PaddingRight = UDim.new(0, 16),
-		PaddingTop = UDim.new(0, 14),
-		PaddingBottom = UDim.new(0, 16),
-	}, inner)
-	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4) }, inner)
-	self.effectPopName = make("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 20),
-		BackgroundTransparency = 1,
-		Text = "",
-		RichText = true,
-		TextColor3 = BONE,
-		Font = Enum.Font.GothamBlack,
-		TextSize = 16,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		LayoutOrder = 1,
-	}, inner)
-	self.effectPopDesc = make("TextLabel", {
-		Size = UDim2.fromScale(1, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		Text = "",
-		RichText = true,
-		TextWrapped = true,
-		TextColor3 = BODY,
-		Font = Enum.Font.GothamMedium,
-		TextSize = 14,
-		LineHeight = 1.1,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		LayoutOrder = 2,
-	}, inner)
-	self.effectPop = pop
 end
 
 --[[
@@ -631,23 +586,12 @@ end
 -- 효과(상태이상·자원) 설명 말풍선. 솔로 효과 줄과 파티 아래 창이 같이 쓴다
 function BattleHud:ShowEffectTip(e: any, icon: GuiObject)
 	self.effectShown = e.Id
-	self.effectPopName.Text = string.format(
-		'<font color="%s">%s</font>%s',
-		hex(e.Color),
-		escape(e.Name),
-		if e.Count then string.format('  <font color="%s" size="14">%s</font>', hex(MUTED), tostring(e.Count)) else ""
-	)
-	self.effectPopDesc.Text = BattleHud.Markup(e.Desc or "")
-	local camera = workspace.CurrentCamera
-	local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-	local x = math.clamp(icon.AbsolutePosition.X, 12, view.X - 12 - 300 * self.scale)
-	self.effectPop.Position = UDim2.fromOffset(x, icon.AbsolutePosition.Y - 8)
-	self.effectPop.Visible = true
+	self.words:Show(e.Name, icon, { Color = hex(e.Color), Text = e.Desc or "" }, nil, if e.Count then tostring(e.Count) else nil)
 end
 
 function BattleHud:HideEffectTip()
 	self.effectShown = nil
-	self.effectPop.Visible = false
+	self.words:Hide()
 end
 
 function BattleHud:HideSkillTipSoon(key: any)
@@ -657,7 +601,7 @@ end
 function BattleHud:_hideEffect(id: string)
 	if self.effectShown == id then
 		self.effectShown = nil
-		self.effectPop.Visible = false
+		self.words:Hide()
 	end
 end
 
@@ -746,7 +690,7 @@ function BattleHud:_rescale()
 	local need = self.dock.Size.X.Offset + 40
 	self.scale = math.clamp(math.min(view.X / need, view.Y / 700), 0.6, 1)
 	self.bossPage:Fit(view)
-	for _, s in { self.dockScale, self.tipScale, self.glossScale, self.qteScale, self.effectPopScale } do
+	for _, s in { self.dockScale, self.tipScale, self.glossScale, self.qteScale } do
 		s.Scale = self.scale
 	end
 end
@@ -766,17 +710,15 @@ end
 
 -- 몸에 걸린 상태이상(지속 피해 넷 + 스택): 이름 수치, 사전 색
 local DOTS = { { "Bleed", "출혈" }, { "Poison", "독" }, { "Burn", "화상" }, { "Oil", "기름" } }
+-- 체력바 아이콘: 걸린 상태이상(아이콘 키 = 사전 이름)
 local function statusWords(unit: any?): { any }
 	local out = {}
 	if not unit then
 		return out
 	end
-	local function add(name: string, keyword: any?, count: number)
-		table.insert(out, { Text = string.format("%s %d", name, count), Color = if keyword and keyword.Color then Color3.fromHex(keyword.Color) else GOLD })
-	end
 	for _, dot in DOTS do
 		if (unit[dot[1]] or 0) > 0 then
-			add(dot[2], Keywords.ByName(dot[2]), unit[dot[1]])
+			table.insert(out, { Name = dot[2], Count = tostring(unit[dot[1]]) })
 		end
 	end
 	local ids = {}
@@ -788,25 +730,25 @@ local function statusWords(unit: any?): { any }
 	table.sort(ids)
 	for _, id in ids do
 		local keyword = Keywords.Get(id)
-		add(if keyword then keyword.Name else id, keyword, unit.Stacks[id])
+		table.insert(out, { Name = if keyword then keyword.Name else id, Count = tostring(unit.Stacks[id]) })
 	end
 	return out
 end
 
--- 이번 턴에 쓰는 기술 이름(같은 이름은 ×n)
+-- 이번 턴에 쓰는 기술(아이콘 키 = 기술 Id, 같은 기술은 ×n)
 local function plannedWords(unit: any?, out: { any })
 	local count: { [string]: number }, order = {}, {}
 	for _, plan in (unit and unit.Alive and (unit.Plans or (unit.Plan and { unit.Plan }))) or {} do
 		local skill = BattleSkills.ById(plan.SkillId)
 		if skill and not plan.Canceled then
-			if not count[skill.Name] then
-				table.insert(order, skill.Name)
+			if not count[skill.Id] then
+				table.insert(order, skill)
 			end
-			count[skill.Name] = (count[skill.Name] or 0) + 1
+			count[skill.Id] = (count[skill.Id] or 0) + 1
 		end
 	end
-	for _, name in order do
-		table.insert(out, { Text = if count[name] > 1 then string.format("%s ×%d", name, count[name]) else name, Hot = true })
+	for _, skill in order do
+		table.insert(out, { Name = skill.Name, Icon = skill.Id, Count = if count[skill.Id] > 1 then "×" .. count[skill.Id] else nil, Hot = true })
 	end
 end
 
@@ -852,30 +794,32 @@ function BattleHud:SetBoss(snapshot: any?)
 			Words = if unit and unit.Alive then statusWords(unit) else {},
 		})
 	end
-	local function add(text: string, hot: boolean?)
-		table.insert(words, { Text = text, Hot = hot })
+	local function add(word: any)
+		table.insert(words, word)
 	end
 	local charge = boss.Charge
 	if charge and not charge.Broken and charge.Stage ~= "Release" then
 		local skill = BattleSkills.ById(charge.SkillId)
-		add(string.format("%s 끊기 %s / %s", if skill then skill.Name else "충전", comma(charge.Dealt or 0), comma(charge.Need or 0)), true)
+		add({ Name = if skill then skill.Name else "충전", Icon = charge.SkillId, Count = string.format("끊기 %s / %s", comma(charge.Dealt or 0), comma(charge.Need or 0)), Hot = true })
 	end
-	add(string.format("스테미나 %d / %d", math.floor(boss.Stamina or 0), math.max(1, boss.MaxStamina or 100)))
+	add({ Name = "보스 스테미나", Count = string.format("%d / %d", math.floor(boss.Stamina or 0), math.max(1, boss.MaxStamina or 100)) })
 	if boss.Overheat then
-		add("과부하, 받는 피해 +50%", true)
+		add({ Name = "과부하", Hot = true, Text = "- 이번 턴 공격하지 않음(칸 기믹만).\n- 받는 피해 +50%." })
 	end
 	if (boss.NoHeal or 0) > 0 then
-		add(string.format("회복 불가 %d턴", boss.NoHeal), true)
+		add({ Name = "회복 불가", Count = boss.NoHeal .. "턴", Hot = true })
 	end
 	for _, buff in boss.Buffs or {} do
-		add(buff.Name .. (if (buff.Turns or -1) > 0 then string.format(" %d턴", buff.Turns) else ""))
+		add({ Name = buff.Name, Count = if (buff.Turns or -1) > 0 then buff.Turns .. "턴" else nil })
 	end
 	if (boss.AdaptCount or 0) > 0 then
 		local skill = BattleSkills.ById(boss.AdaptSkill or "")
-		add(string.format("%s 피해 −%d%%", if skill then skill.Name else "적응형 패치", math.floor(GridBattle.ADAPT_CUT * boss.AdaptCount * 100 + 0.5)))
+		add({ Name = "적응형 패치", Count = string.format("%s −%d%%", if skill then skill.Name else "", math.floor(GridBattle.ADAPT_CUT * boss.AdaptCount * 100 + 0.5)) })
 	end
+	-- 다음 턴 연계 예고: "이름: 내용"
 	for _, note in boss.ComboNotes or {} do
-		add(note)
+		local name, rest = note:match("^(.-):%s*(.+)$")
+		add({ Name = name or note, Text = "- " .. (rest or note), Hot = true })
 	end
 	local note = ""
 	for _, v in GridBattle.BOSS_VARIANTS do
@@ -912,7 +856,7 @@ function BattleHud:SetActive(on: boolean)
 	if not on then
 		self.log.Visible = false
 		self.effectPinned = nil
-		self.effectPop.Visible = false
+		self.words:Hide()
 		self:_hideTip()
 		self:HideBossInfo()
 		self:QteClose()
@@ -1365,6 +1309,7 @@ function BattleHud:ShowSkillTip(skill: any, anchor: GuiObject, key: any)
 			BorderSizePixel = 0,
 			LayoutOrder = shown,
 		}, self.gloss)
+		box = make("Frame", { Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, box)
 		make("UIPadding", {
 			PaddingLeft = UDim.new(0, 18),
 			PaddingRight = UDim.new(0, 14),
@@ -1528,7 +1473,76 @@ function BattleHud:_pickPhase(id: string, current: number, pick: number?)
 end
 
 -- 부위 보스(디버그)
+-- 보스 창 항목 글(들여쓰기 6칸, '-' 없음) → 설명 장 글(줄마다 '-', 들여쓰기 3칸)
+local function dashed(body: string): string
+	local out = {}
+	for _, row in body:split("\n") do
+		local pad, rest = row:match("^(%s*)(.*)$")
+		table.insert(out, string.rep("   ", #(pad :: string) // 6) .. "- " .. (rest :: string))
+	end
+	return table.concat(out, "\n")
+end
+
+-- 낱말 설명(WordTip): 상태이상 사전 → 지금 싸우는 보스의 기술·패시브·기믹 → 보스 버프·판 변주. 모르면 nil
+function BattleHud:_word(name: string): any?
+	local keyword = Keywords.ByName(name) :: any
+	if keyword then
+		return { Color = keyword.Color or hex(GOLD), Text = keyword.Description }
+	end
+	local snapshot = self.barSnapshot
+	local id = if snapshot and snapshot.Boss then snapshot.Boss.Id elseif snapshot and snapshot.Callisto then "Callisto" else nil
+	if not id or not EnemyDefinitions.IsValid(id) then
+		return nil
+	end
+	local def = EnemyDefinitions.Get(id) :: any
+	local sources = { def }
+	for _, list in { def.Parts or {}, def.Pages or {} } do
+		for _, source in list do
+			table.insert(sources, source)
+		end
+	end
+	for _, source in sources do
+		for _, move in source.Moves or {} do
+			local skill = if move.Id then BattleSkills.ById(move.Id) else nil
+			if (if skill then skill.Name else move.Name) == name then
+				return { Color = "#9cc4f0", Text = dashed(moveItem(move, {}, nil, if id == "Callisto" then GridBattle.CallistoDamage else nil).Text) }
+			end
+		end
+		for _, list in { source.Passives or {}, source.Gimmicks or {} } do
+			for _, entry in list do
+				if entry.Name == name then
+					return { Color = "#9cc4f0", Text = dashed(traitItem(entry).Text) }
+				end
+			end
+		end
+	end
+	for _, buff in GridBattle.BOSS_BUFFS do
+		if buff.Name == name then
+			local lines = {}
+			for _, row in { { buff.Damage, "- 가하는 피해 +%d%%." }, { buff.Regen, "- 스테미나 회복 +%d." }, { buff.CostCut, "- 스킬 비용 −%d%%." } } do
+				if row[1] then
+					table.insert(lines, string.format(row[2], math.floor(row[1] * (if row[1] < 1 then 100 else 1) + 0.5)))
+				end
+			end
+			if buff.NoGuard then
+				table.insert(lines, "- 가드로 막을 수 없음.")
+			end
+			table.insert(lines, if buff.Turns == math.huge then "- 전투 끝까지." else string.format("- %d턴 동안.", buff.Turns))
+			return { Text = table.concat(lines, "\n") }
+		end
+	end
+	for _, list in { GridBattle.BOSS_VARIANTS, GridBattle.BOSS_LAST_STANDS } do
+		for _, v in list do
+			if v.Name == name then
+				return { Text = "- " .. v.Text }
+			end
+		end
+	end
+	return nil
+end
+
 function BattleHud:ShowBossInfo(snapshot: any, pick: number?)
+	self.barSnapshot = snapshot or self.barSnapshot
 	local boss = snapshot and snapshot.Boss
 	if not boss then
 		return
@@ -1604,32 +1618,33 @@ function BattleHud:SetCallisto(snapshot: any?)
 		return
 	end
 	local words: { any } = {}
-	local function add(text: string, hot: boolean?)
-		table.insert(words, { Text = text, Hot = hot })
+	local function add(word: any)
+		table.insert(words, word)
 	end
 	plannedWords(unit, words)
 	if view.Dipper then
-		add("다음 턴 북두칠성", true)
+		local skill = BattleSkills.ById("CallistoDipper")
+		add({ Name = if skill then skill.Name else "북두칠성", Icon = "CallistoDipper", Count = "다음 턴", Hot = true })
 	end
 	if unit.Stunned then
-		add("그로기")
+		add({ Name = "그로기" })
 	end
 	if view.UrsaMinor then
-		add("작은 곰 자리")
+		add({ Name = "작은 곰 자리" })
 	end
 	if (view.Field or 0) > 0 then
-		add(string.format("뭇별 아래에 잠기리 %d턴", view.Field))
+		add({ Name = "뭇별 아래에 잠기리", Icon = "CallistoSubmerge", Count = view.Field .. "턴" })
 	end
 	if view.Page >= 2 then
-		add(string.format("칠성 %d / 7", view.Seven or 0))
+		add({ Name = "성위 - 칠성", Count = string.format("%d / 7", view.Seven or 0) })
 		if (view.Aliot or 0) > 0 then
-			add(string.format("알리오스 %d턴", view.Aliot))
+			add({ Name = "알리오스", Icon = "CallistoAlioth", Count = view.Aliot .. "턴" })
 		end
 		if view.AlcorId then
-			add("알코르")
+			add({ Name = "알코르" })
 		end
 		if (view.Blink or 0) > 0 then
-			add(string.format("점멸 %d", view.Blink))
+			add({ Name = "성위 - 점멸", Count = tostring(view.Blink) })
 		end
 	end
 	for _, word in statusWords(unit) do
@@ -1651,6 +1666,7 @@ function BattleHud:SetCallisto(snapshot: any?)
 end
 
 function BattleHud:ShowCallistoInfo(snapshot: any, pick: number?)
+	self.barSnapshot = snapshot or self.barSnapshot
 	local view = snapshot and snapshot.Callisto
 	if not view then
 		return

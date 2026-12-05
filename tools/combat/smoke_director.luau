@@ -549,11 +549,12 @@ do
 		local BossPage = fakeRequire(client.BossPage)
 		local shared = game:GetService("ReplicatedStorage").Shared
 		local EnemyDefinitions = fakeRequire(shared.EnemyDefinitions)
-		local page = BossPage.new(Instance.new("ScreenGui"), BattleHud.Markup, function(name)
-			local keyword = fakeRequire(shared.Keywords).ByName(name)
-			return keyword and { Color = "#ffffff", Text = keyword.Description }
+		local hud = setmetatable({}, BattleHud)
+		local words = fakeRequire(client.WordTip).new(Instance.new("ScreenGui"), BattleHud.Markup, function(name)
+			return hud:_word(name)
 		end)
-		local hud = setmetatable({ bossPage = page }, BattleHud)
+		local page = BossPage.new(Instance.new("ScreenGui"), BattleHud.Markup, words)
+		hud.bossPage = page
 		local parts = {}
 		for _, part in EnemyDefinitions.Get("Debug").Parts do
 			parts["boss_" .. part.Key] = { Part = part.Key, Alive = true, Plans = if part.Moves and part.Moves[1] and part.Moves[1].Id then { { SkillId = part.Moves[1].Id } } else {} }
@@ -568,6 +569,11 @@ do
 		for n = 2, 4 do
 			assert(views[n].Phase == n - 1, "페이즈가 넘어가면 창도 따라간다")
 		end
+		-- 낱말 설명: 첫 장 + 그 설명에 나오는 낱말 한 단계(칠성군 → 성위 - 칠성 · 두베 · 북두칠성 …)
+		words:Show("칠성군", Instance.new("Frame"))
+		assert(#words.cards >= 4, "연계 낱말이 같이 뜬다 " .. #words.cards)
+		words:Hide()
+		assert(#words.cards == 0, "거두면 비운다")
 		for i, view in views do
 			assert(#view.Tabs[1].Items >= 3 and #view.Tabs[2].Items >= 1, "보스 낱장 내용 " .. i)
 			for _, item in view.Tabs[1].Items do

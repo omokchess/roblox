@@ -193,39 +193,85 @@ ICONS = {
     "발걸음": "".join(ring(x, y, 9, 1, BONE, BONE, 1.7, rot) + disc(x + (3 if rot > 0 else -3), y + 21, 6) for x, y, rot in ((34, 58, -8), (66, 26, 8))),
 }
 
+# 둘째 장: 보스에게 걸리는 상태이상(체력바에서 32픽셀로 보이므로 테두리 없이 굵고 단순하게)
+_state = R.getstate()
+
+
+def zig(pts, w, c=BONE):
+    return f'<polyline points="{" ".join(f"{x},{y}" for x, y in pts)}" fill="none" stroke="{c}" stroke-width="{w}" stroke-linejoin="miter"/>'
+
+
+BOLT = [(58, 10), (24, 54), (46, 54), (38, 90), (76, 42), (53, 42), (66, 10)]
+NAIL = [(30, 14), (70, 14), (70, 24), (56, 24), (50, 88), (44, 24), (30, 24)]
+STATUS = {
+    "출혈": P([(x, y * 1.12 - 6) for x, y in DROP], RED, BONE, 4) + S(18, 30, 40, 12, 5) + S(62, 88, 84, 70, 5),
+    "독": P([(40, 12), (60, 12), (60, 36), (84, 82), (16, 82), (40, 36)], INK, BONE, 5) + P([(34, 56), (66, 56), (77, 77), (23, 77)], RED) + disc(44, 44, 4) + disc(56, 30, 4),
+    "화상": P([(50 + (x - 50) * 1.2, 50 + (y - 50) * 1.08) for x, y in FLAME], RED, BONE, 4.5) + P([(50, 48), (60, 64), (56, 80), (44, 80), (40, 64)]),
+    "기름": P([(x, y - 8) for x, y in DROP], BONE) + ring(50, 80, 34, 5, sq=0.26) + path("M42,42 C36,52 38,60 44,62", 4, INK),
+    "중력": ring(50, 70, 18, 4, BONE, RED) + "".join(S(x, 10, x, 34, 6) + P([(x - 9, 30), (x + 9, 30), (x, 44)]) for x in (22, 50, 78)),
+    "감극": path("M24,84 L24,46 C24,10 76,10 76,46 L76,84", 15) + P([(14, 70), (34, 70), (34, 86), (14, 86)], RED) + P([(66, 70), (86, 70), (86, 86), (66, 86)], RED) + zig([(50, 4), (42, 18), (58, 26), (48, 44)], 5, INK),
+    "광신": rays(50, 58, 34, 50, 9, 6, -pi) + path("M14,62 C32,36 68,36 86,62 C68,86 32,86 14,62Z", 4.6, BONE, INK) + disc(50, 62, 12, RED),
+    "낙인": ring(50, 50, 35, 7, RED) + P([(50, 22), (58, 44), (80, 50), (58, 56), (50, 78), (42, 56), (20, 50), (42, 44)], BONE),
+    "파상풍": P(NAIL, BONE) + "".join(disc(x, y, r, RED) for x, y, r in ((50, 34, 6), (46, 48, 4), (53, 58, 4))) + S(16, 60, 32, 66, 5, RED) + S(84, 60, 68, 66, 5, RED),
+    "쇼크": P(BOLT, RED, BONE, 4),
+    "경련": zig([(8, 50), (24, 50), (34, 20), (48, 80), (62, 24), (72, 56), (80, 50), (92, 50)], 7),
+    "그로기": path("M50,56 C56,50 48,42 42,50 C34,62 56,72 66,58 C76,38 46,24 32,40 C16,64 50,90 76,74", 6) + "".join(star(x, y, 13) for x, y in ((20, 20), (78, 22))),
+    "융해": P([(38, 8), (62, 8), (62, 42), (70, 62), (64, 70), (58, 60), (54, 78), (46, 78), (42, 58), (34, 72), (28, 62), (38, 42)]) + disc(50, 89, 6, RED) + disc(30, 84, 4.5, RED) + disc(68, 82, 4.5, RED),
+    "묶임": P([(36, 10), (64, 10), (64, 90), (36, 90)], INK, BONE, 4) + "".join(S(24, y + 12, 76, y - 4, 8, RED) for y in (28, 50, 72)),
+    "꽃가루": "".join(ring(x, y, 13, 3, INK, BONE) for x, y in reg(5, 50, 48, 20)) + disc(50, 48, 11, RED) + "".join(disc(x, y, 4) for x, y in ((14, 80), (30, 90), (70, 90), (88, 78), (50, 94))),
+    "과부하": path("M42,58 L42,20 C42,8 58,8 58,20 L58,58", 5, BONE, INK) + disc(50, 72, 19) + disc(50, 72, 13, RED) + S(50, 72, 50, 26, 7, RED) + "".join(S(68, y, 80, y, 4.6) for y in (20, 34, 48)),
+    "도발": P([(40, 10), (60, 10), (56, 60), (44, 60)], RED) + disc(50, 76, 9, RED) + path("M22,24 C10,42 10,58 22,76", 5) + path("M78,24 C90,42 90,58 78,76", 5),
+    "과다 회복": P([(40, 22), (60, 22), (60, 42), (80, 42), (80, 62), (60, 62), (60, 82), (40, 82), (40, 62), (20, 62), (20, 42), (40, 42)]) + path("M24,90 L24,76 M50,96 L50,88 M76,90 L76,76", 6, RED) + path("M26,12 L34,22 M74,12 L66,22", 5, RED),
+    "보호막": P(SHIELD, INK, BONE, 6) + path("M50,26 L50,74 M30,44 L70,44", 6),
+    "점멸": star(62, 40, 30) + path("M34,56 L10,80 M46,66 L26,88 M26,42 L10,56", 5, RED),
+}
+R.setstate(_state)
+
+
 # 패시브·기믹 이름 → 위 그림(기술 그림을 같이 쓰기도 한다)
 ALIAS = {
     "코어 보호": "방패", "화염 저항": "불막이", "4페이즈": "계단", "최적화": "톱니", "멀티스레드": "실", "커널 모드": "Sudo", "적응형 패치": "패치 적용",
     "원한": "금 간 가면", "눈먼 분노": "감은 눈", "백업 복원": "되돌림", "무결성 붕괴": "끊긴 고리", "보스 스테미나": "힘통", "포맷": "Format", "커널 패닉": "KernelPanic",
     "검수 칸": "DeleteCells", "후유증": "해골", "취약": "깨진 방패", "회복 불가": "회복 막힘", "판 변주": "주사위", "버그 자국": "BreakpointBeam", "확정 검수": "ForceQuit", "감염": "BugPlant",
     "마지막 발악": "터짐", "부위 파괴": "터짐",
+    "감시식": "Watchpoint", "루트 권한": "Sudo", "오버클럭": "Overclock", "의존성 지옥": "DependencyHell", "과열 체질": "과부하", "코어 폭주": "과부하",
+    "오염 추적": "패치 적용", "강제 회수": "DeleteCells", "버그 연쇄": "BugPlant",
+    "작은 곰 자리": "작은 곰", "성위 - 칠성": "일곱 별", "성위 - 점멸": "점멸", "북두칠성": "CallistoDipper", "알리오스": "CallistoAlioth", "뭇별 아래에 잠기리": "CallistoSubmerge",
     "뭇별의 시선": "별 품은 눈", "아들을 위한 자리": "작은 곰", "성위 품은 자": "일곱 별", "타들어가는 성위": "타는 별", "칠성군": "CallistoDipper", "메갈리 아르크토스": "곰 발",
     "잊혀져가는 성위": "스러지는 별", "시험 종료": "모래시계", "그날의 기억": "Hotfix", "성위 → 뭇별": "CallistoBuried", "칸 이동": "발걸음", "페이즈": "계단", "알코르": "CallistoAlcor",
 }
 
 
-def main():
-    names = list(ICONS)
-    assert len(names) <= COLS * COLS, len(names)
+def sheet(name, icons, rows):
     svg = []
-    for i, name in enumerate(names):
+    for i, art in enumerate(icons):
         x, y = (i % COLS) * 64, (i // COLS) * 64
         e = [(4 + R.uniform(0, 1.6), 4 + R.uniform(0, 1.6)), (50, 4 + R.uniform(0, 1.2)), (96 - R.uniform(0, 1.6), 4 + R.uniform(0, 1.6)), (96 - R.uniform(0, 1.2), 50),
              (96 - R.uniform(0, 1.6), 96 - R.uniform(0, 1.6)), (50, 96 - R.uniform(0, 1.2)), (4 + R.uniform(0, 1.6), 96 - R.uniform(0, 1.6)), (4 + R.uniform(0, 1.2), 50)]
-        svg.append(f'<g transform="translate({x},{y}) scale(.64)"><g transform="translate(50,50) scale(.86) translate(-50,-50)">{ICONS[name]}</g>{P(e, "none", BONE, 2.6)}</g>')
-    n = COLS * 64
-    print(D.shoot("BossIcons", svg, n, n, 2, 0.7))
-    index = {k: i for i, k in enumerate(names)}
+        inner = f'<g transform="translate(50,50) scale(.86) translate(-50,-50)">{art}</g>{P(e, "none", BONE, 2.6)}' if name == "BossIcons" else art
+        svg.append(f'<g transform="translate({x},{y}) scale(.64)">{inner}</g>')
+    print(name, len(icons), D.shoot(name, svg, COLS * 64, rows * 64, 2, 0.7))
+
+
+def main():
+    assert len(ICONS) <= COLS * COLS and len(STATUS) <= COLS * 3
+    sheet("BossIcons", list(ICONS.values()), COLS)
+    sheet("StatusIcons", list(STATUS.values()), 3)
+    index = {k: i for i, k in enumerate(ICONS)}
+    index.update({k: COLS * COLS + i for i, k in enumerate(STATUS)})      # 64번부터 둘째 장
     for k, v in ALIAS.items():
         index[k] = index[v]
     root = os.path.dirname(os.path.dirname(D.HERE))
     out = os.path.join(root, "src", "client", "BossIcons.luau")
-    sheet = re.search(r'Sheet = "([^"]*)"', open(out, encoding="utf-8").read()).group(1) if os.path.exists(out) else ""
-    rows = "".join('		["%s"] = %d,\n' % (k, v) for k, v in index.items())
+    old = open(out, encoding="utf-8").read()
+    ids = []
+    for key in ("Sheet", "Status"):
+        m = re.search(key + r' = "([^"]*)"', old)
+        ids.append(m.group(1) if m else "")
+    rows = "".join('\t\t["%s"] = %d,\n' % (k, v) for k, v in index.items())
     open(out, "w", encoding="utf-8", newline="\n").write(
-        "--!strict\n-- tools/ui/draw_icons.py 가 만든 표(Index 는 손대지 말 것). Sheet = 올린 그림 번호, 한 칸 128×128 · 한 줄 8칸\nreturn {\n"
-        f'	Sheet = "{sheet}",\n	Cell = 128,\n	Cols = {COLS},\n	Index = {{\n{rows}	}} :: {{ [string]: number }},\n}}\n')
-    print(len(names), "칸")
+        "--!strict\n-- tools/ui/draw_icons.py 가 만든 표(Index 는 손대지 말 것). 올린 그림 번호: Sheet = 기술·패시브·기믹(0~63), Status = 상태이상(64~). 한 칸 128×128 · 한 줄 8칸\nreturn {\n"
+        f'\tSheet = "{ids[0]}",\n\tStatus = "{ids[1]}",\n\tCell = 128,\n\tCols = {COLS},\n\tIndex = {{\n{rows}\t}} :: {{ [string]: number }},\n}}\n')
 
 
 if __name__ == "__main__":
