@@ -914,6 +914,10 @@ function BattleClient:_syncTiles()
 			end
 		end
 	end
+	-- 2026-12-05: 보스 부위마다 큰 칸 하나(부위 정의의 Cells)
+	local boss = snapshot and snapshot.Boss
+	local parts = boss and EnemyDefinitions.IsValid(boss.Id) and EnemyDefinitions.Get(boss.Id).Parts
+	BattleStage.SetPartTiles(tiles, self.layout, GRID_WIDTH, GRID_HEIGHT, self.rayParams, parts or nil, snapshot and snapshot.Units)
 end
 
 function BattleClient:_callistoAlerts(snapshot: any)

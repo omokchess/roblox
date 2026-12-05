@@ -697,6 +697,95 @@ function BattleStage.SetSideVisible(tiles: { [string]: { { BasePart } } }, side:
 	end
 end
 
+-- 2026-12-05 사용자: 디버그 보스전은 칸 18개 대신 부위마다 큰 칸 하나(위치·크기 = 부위 정의의 Cells), 맨 아래에 깐다.
+-- 칸 파트는 그대로(광선·자리 계산용)이고 이 판은 광선에 안 맞는다. 부위가 부서지면 회색.
+local PART_TILE_COLOR: { [string]: Color3 } = {
+	DeleteArm = Color3.fromRGB(255, 48, 60),
+	Head = Color3.fromRGB(50, 170, 210),
+	PatchArm = Color3.fromRGB(60, 235, 100),
+	Core = Color3.fromRGB(255, 70, 200),
+}
+
+-- parts = EnemyDefinitions 의 Parts, units = snapshot.Units. 부위가 살았는지 죽었는지가 바뀔 때만 다시 짓는다. 보스가 없으면(parts nil) 지운다.
+function BattleStage.SetPartTiles(tiles: { [string]: { { BasePart } } }, layout: BattleArena.Layout, width: number, height: number, rayParams: RaycastParams?, parts: { any }?, units: { [string]: any }?)
+	local first = tiles.Enemy[1] and tiles.Enemy[1][1]
+	if not first or not first.Parent then
+		return
+	end
+	local old = first.Parent:FindFirstChild("PartTiles")
+	local dead: { [string]: boolean } = {}
+	for _, u in units or {} do
+		if u.Part and not u.Alive then
+			dead[u.Part] = true
+		end
+	end
+	local sig = ""
+	for _, part in parts or {} do
+		sig ..= part.Key .. (if dead[part.Key] then "0" else "1")
+	end
+	if old and old:GetAttribute("Sig") == sig then
+		return
+	end
+	if old then
+		old:Destroy()
+	end
+	if not parts then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "PartTiles"
+	folder:SetAttribute("Sig", sig)
+	folder.Parent = first.Parent
+	local pitch = BattleArena.TileSize(layout)
+	for _, part in parts do
+		local lo, hi
+		for _, c in part.Cells do
+			lo = lo or c
+			hi = hi or c
+			if c[1] + c[2] * 100 < lo[1] + lo[2] * 100 then
+				lo = c
+			end
+			if c[1] + c[2] * 100 > hi[1] + hi[2] * 100 then
+				hi = c
+			end
+		end
+		local a = BattleArena.CellWorldCFrame(layout, "Enemy", lo[1], lo[2], width, height, rayParams)
+		local b = BattleArena.CellWorldCFrame(layout, "Enemy", hi[1], hi[2], width, height, rayParams)
+		local d = a:VectorToObjectSpace(b.Position - a.Position)
+		local isDead = dead[part.Key] == true
+		local color = if isDead then Color3.fromRGB(110, 110, 116) else PART_TILE_COLOR[part.Key] or part.Color
+		local slab = fxPart("PartTile_" .. part.Key, a.Rotation + (a.Position + b.Position) / 2 + Vector3.new(0, 0.2, 0), Vector3.new(math.abs(d.X) + pitch.X - 0.2, 0.05, math.abs(d.Z) + pitch.Z - 0.2), Color3.fromRGB(14, 14, 20), 0.35, folder)
+		slab.Material = Enum.Material.SmoothPlastic
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Top
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.LightInfluence = 0
+		gui.AutoLocalize = false
+		gui.Parent = slab
+		local box = Instance.new("Frame")
+		box.Size = UDim2.fromScale(1, 1)
+		box.BackgroundTransparency = 1
+		box.BorderMode = Enum.BorderMode.Inset
+		box.BorderSizePixel = 12 -- 0.3 스터드
+		box.BorderColor3 = color
+		box.Parent = gui
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.GothamBlack
+		label.TextScaled = true
+		label.TextColor3 = color
+		label.TextStrokeTransparency = 0.3
+		label.AutoLocalize = false
+		label.Text = part.Name
+		local pad = Instance.new("UIPadding")
+		pad.PaddingTop, pad.PaddingBottom, pad.PaddingLeft, pad.PaddingRight = UDim.new(0.25, 0), UDim.new(0.25, 0), UDim.new(0.1, 0), UDim.new(0.1, 0)
+		pad.Parent = label
+		label.Parent = box
+	end
+end
+
 -- 구경용(2026-09-29 요청: 남이 싸울 때 그 칸에 무슨 기능이 있는지 보이게): 보스 판만 칠하고 글자를 단다.
 -- 검수 칸(Pending·Gone)은 칸 글자 대신 묶음 표시(GroupMarks)
 function BattleStage.PaintBoard(tiles: { [string]: { { BasePart } } }, board: any)
