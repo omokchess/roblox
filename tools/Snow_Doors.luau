@@ -22,7 +22,15 @@ local SKIP = { Sn3_Gate = true, Sn3_Airship = true, Sn3_AirDoor = true, Sn3_AirP
 -- 옛 키트: 로블록스 로컬 문 가운데 x·z, 문 밑 y, 폭, 높이, 벽 두께(바깥 = -Z)
 local OLD = {
 	-- 기물군 본부: 아치 문(곧은 높이 8.7 + 반원 4.3). 2026-12-05 사용자 "기물군쪽 문 위에 이거 곡선형 나무 문짝으로" — 널을 아치 곡선까지(올린 쇠창살은 안쪽에 가려짐)
-	Figuren_HQ = { x = 0, z = -33.4, y = 2.2, w = 8.6, h = 8.7, t = 1.2, arch = 4.3, embed = 0.6 },
+	Figuren_HQ = { x = 0, z = -33.4, y = 2.2, w = 8.6, h = 8.7, t = 1.2, arch = 4.3, embed = 0.6,
+		-- 2026-12-06 사용자 "의미 없는 문들 … 의미 있는 문들로": 옆문 둘(날개 방 → 홀 문과 한 줄)·뒷문(접수대 직원 출입문).
+		-- 문짝은 메시(build_steam_figuren closed_door — 겉·안 두 면)라 막이만. facing = 바깥 방향(로컬)
+		extra = {
+			{ x = -37.4, z = -1.0, y = 2.2, w = 4.4, h = 6.5, t = 1.2, facing = "-X" }, -- 블렌더 +x 옆
+			{ x = 37.4, z = -1.0, y = 2.2, w = 4.4, h = 6.5, t = 1.2, facing = "+X" }, -- 블렌더 -x 옆
+			{ x = 0, z = 31.4, y = 2.2, w = 8.0, h = 7.0, t = 1.2, facing = "+Z" }, -- 뒷문
+		},
+	},
 	-- 천문대 문짝 자리 = 바깥 돌 문틀 안(경첩 x ±3.95, 바깥 면 반지름 22.5 + 0.4), 문 윗변 DOOR_TOP 11.7. 벽이 두꺼워 안으로 4.5 들인다
 	Observatory = { x = 0, z = -22.9, y = 1.7, w = 7.9, h = 9.9, t = 1.0, step = 4.5 },
 	-- 지하 카지노: 2026-12-05 사용자 "도박장 입구는 철문으로" — 메시의 쇠창살 문을 닫았다(build_steam_under GATE_CLOSED) → 널문 없이 막이만, 창살 면(-GO - 0.35)에
@@ -185,7 +193,12 @@ local ok, err = pcall(function()
 				end
 			end
 			n += 1
-			say("%s 문 1 (%s)", model.Name, if spec.plain then "메시 문" else "파트 널문")
+			for _, e in spec.extra or {} do
+				local ecf = pivot * CFrame.new(e.x, e.y, e.z) * CFrame.Angles(0, FACING[e.facing], 0)
+				blocker(model, folder, ecf, e.w, e.h, e.t, label, e.step)
+				n += 1
+			end
+			say("%s 문 %d (%s)", model.Name, 1 + #(spec.extra or {}), if spec.plain then "메시 문" else "파트 널문")
 		else
 			for _, d in kit[model.Name].doors do
 				assert(d.y, model.Name .. " 문 밑 높이 y 가 json 에 없다 — build_kit 다시")

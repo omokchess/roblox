@@ -43,6 +43,10 @@ DY0, DY1 = -5.2, 3.2                                        # 아래층 홀 ↔ 
 UY0, UY1 = 19.6, 28.0                                       # 위층 계단참 ↔ 홀 뒤 회랑 새 문(8.4 × 9) — 뒤 모서리 탑 몸(y 24.9~) 앞을 지나 계단 머리로
 SF, ST, NS = 4.6, 19.6, 16                                  # 계단 발치 y · 머리(계단참 앞 끝) y · 단 수 → 계단참 깊이 11.2
 SA = 10.0                                                   # 위층 날개 방 바닥 끝 y(그 밑 계단 머리 위 7 넘게) — 끝에 난간
+# 2026-12-06 사용자 "의미 없는 문들(계단에 막힌 문 …) → 의미 있는 문들로": 옆문 y 14(안이 계단) → 홀↔날개 문(DY0..DY1) 가운데와 한 줄.
+# 옆문 → 날개 방 → 큰 홀로 곧게. 문 양옆 버팀벽은 옛 옆문처럼 문 가운데 ±4(등이 버팀벽 앞) — 옛 -6·2 → -5·3
+SIDE_DOOR_Y = (DY0 + DY1) / 2                               # -1.0
+SIDE_BUTT = (-14.0, SIDE_DOOR_Y - 4.0, SIDE_DOOR_Y + 4.0, 10.0, 18.0)
 
 
 def wall_holes(g, mat, axis, f0, f1, a0, a1, z0, z1, holes, coll=True):
@@ -125,7 +129,7 @@ def figuren_shell(g):
         g["StoneTrim"].box(x, Y0 - 0.35, ZW - 1.2, 0.5, 0.7, 0.6)
     # 버팀벽(옆벽, 창 사이)
     for s in (-1, 1):
-        for y in (-14.0, -6.0, 2.0, 10.0, 18.0):
+        for y in SIDE_BUTT:
             g["StoneTrim"].box(s * (X1 + 0.6), y, ZB + 10.0, 1.2, 1.6, 20.0)
             g["StoneTrim"].obox(s * (X1 + 0.35), y, ZB + 20.8, 0.7, 1.6, 2.4, ry=s * 0.4)
     # 흉벽(날개 지붕 둘레) + 지붕판(눈)
@@ -185,7 +189,7 @@ def figuren_shell(g):
     for s in (-1, 1):
         for y in (-18.0, -10.0, -2.0, 6.0, 14.0, 21.0):
             for z0, h in ((ZF + 2.4, 6.4), (Z1 + 2.0, 7.0)):
-                if z0 < Z1 and y > 3.0:    # 아래층 계단(y 4..22) 뒤 창은 비운다
+                if z0 < Z1 and (y > 3.0 or abs(y - SIDE_DOOR_Y) < 2.0):    # 아래층 계단(y 4..22) 뒤 창은 비운다 · y -2 아래 창 자리 = 옆문(2026-12-06)
                     continue
                 S.window(g, s * X1, y, z0, 2.8, h, face="+x" if s > 0 else "-x", cross=True, frame="Timber")
                 S.window(g, s * IX1, y, z0, 2.8, h, face="-x" if s > 0 else "+x", cross=True, frame="Timber", sill=False)
@@ -204,7 +208,7 @@ BACK_WIN = (-21.0, -15.5, 15.5, 21.0)          # 뒤 홀 벽 새 창(아래·위
 BACK_LOW10 = (-10.0, 10.0)                     # 뒤 큰 창(위) 밑 아래 창
 FRONT_BUTT = (-23.75, -17.0, 17.0, 23.75)      # 앞 버팀벽(창 ±14·±20·±27.5 사이)
 BACK_BUTT = (-24.25, -18.25, -12.75, 12.75, 18.25, 24.25)
-SIDE_BLIND = (21.0,)                           # 옆 아래 뒤쪽(계단 뒤라 창을 못 낸 자리) 막힌 창 — 겉면에만(y 6 = 증기 장치, y 14 = 옆문 — 2026-11-27)
+SIDE_BLIND = (14.0, 21.0)                      # 옆 아래 뒤쪽(계단 뒤라 창을 못 낸 자리) 막힌 창 — 겉면에만(y 6 = 증기 장치 · y 14 = 옛 옆문 자리, 2026-12-06 옆문은 y -1 로)
 HALL_LANCET_B = (-18.0, -12.0, 12.0, 18.0)     # 홀 뒷벽 위(장미창 양옆) 좁은 창
 HALL_LANCET_F = (-19.5, -14.5, 14.5, 19.5)     # 홀 앞벽 위(로비 지붕 위, 관문 탑 양옆) 좁은 창
 
@@ -408,6 +412,11 @@ def figuren_in(g):
         xa, xb = sorted((s * (HX + 0.5), s * IX1))
         CLEAR(xa + 1.6, xb - 1.6, SF - 2.4, SF - 0.3, ZF + 0.15, ZF + 5.8)        # 계단 발치 앞(아래층 — 바깥벽 찬장·무기 걸이 1.3 띠는 뺀다)
         CLEAR(xa + 0.7, xb - 0.7, ST + 0.15, ST + 2.4, Z1 + 0.15, Z1 + 5.8)       # 계단 머리 뒤(계단참)
+        # 2026-12-06 옆문 안팎 문 앞(문 폭 + 양옆 0.5 · 깊이 2.5 — 문짝·문설주 0.75 밖부터)
+        for xf, f in ((s * IX1, -s), (s * X1, s)):
+            CLEAR(*sorted((xf + f * 0.75, xf + f * 2.5)), SIDE_DOOR_Y - 2.7, SIDE_DOOR_Y + 2.7, ZF + 0.15, ZF + 5.8)
+    CLEAR(-4.5, 4.5, IY1 - 2.5, IY1 - 0.75, ZF + 0.75, ZF + 6.4)          # 뒷문(접수대 직원 출입문) 안 — 단(0.6) 위
+    CLEAR(-4.5, 4.5, Y1 + 0.75, Y1 + 2.5, ZF + 0.15, ZF + 5.8)            # 뒷문 밖
 
 
 def hang_chandelier(g, x, y, ztop, zl, r):
@@ -639,7 +648,9 @@ def great_hall(g):
                 g["SignGold"].box(xe, y + 1.35, ZS - 5.0, 0.04, 0.12, 6.4)
                 for dy in (-1.0, 0.0, 1.0):                                      # 아래 술
                     g["SignGold"].box(xe, y + dy, ZS - 9.4, 0.05, 0.5, 0.7)
-    # 뒤 접수대(뒤 회랑 밑): 단 + 둥근 앞판 계산대(놋쇠 윗판) + 뒤 직원 칸 4 + 문장 벽 + 장부·종·등
+    # 뒤 접수대(뒤 회랑 밑): 단 + 둥근 앞판 계산대(놋쇠 윗판) + 뒤 직원 출입문(뒷문 안쪽 짝) + 장 둘 + 좁은 현수막 둘 + 장부·종·등.
+    # 2026-12-06 사용자 "로비 카운터 뒤쪽 현수막에 막혀서 열리지 않는 문": 문장 벽(현수막 12×13 · 큰 톱니)을 걷고 그 자리에 뒷문 안쪽 문짝 —
+    # 직원 칸 옆판(±7.6)을 없애 뒷문으로 들어온 사람이 계산대 뒤(계산대 ~ 장 5.75)로 옆으로 돌아 단(0.6) 끝에서 홀로 나간다
     yp0 = yb + 2.9                                    # 2026-11-29: 단 앞 = 뒤 기둥 줄(yb)에서 1.8(기둥 받침 바깥) — 사이 틈 없앰
     box2(g, "Stone", -10.0, 10.0, yp0, hy1, ZF, ZF + 0.6)
     zr = ZF + 0.6
@@ -649,21 +660,22 @@ def great_hall(g):
     for k in range(7):
         g["Timber"].box(-6.0 + k * 2.0, dy - 0.72, zr + 1.5, 1.6, 0.06, 2.4)
     C(0, dy, zr + 1.5, 14.4, 1.7, 3.0)
-    for s in (-1, 1):
-        g["Wood"].box(s * 7.6, dy + 3.05, zr + 1.5, 1.4, 4.4, 3.0)
-        C(s * 7.6, dy + 3.05, zr + 1.5, 1.4, 4.4, 3.0)
     sphere(g, "Brass", (-3.0, dy, zr + 3.4), 0.25, sub=1)
     g["Leather"].obox(2.0, dy, zr + 3.25, 1.4, 1.0, 0.18, rz=0.15)
     green_lamp(g, 5.0, dy, zr + 3.16)
-    g["Banner"].box(0, hy1 - 0.15, ZF + 7.6, 12.0, 0.15, 13.0)
-    S.gear(g, "Brass", 0, hy1 - 0.3, ZF + 9.5, 3.0, 20, 0.3, axis="y")
-    g["SignGold"].box(0, hy1 - 0.35, ZF + 9.5, 1.8, 0.06, 1.8)
-    for s in (-1, 1):
-        g["Wood"].box(s * 6.5, hy1 - 0.6, zr + 3.0, 4.0, 1.0, 6.0)
+    # 직원 출입문: 바깥 뒷문(폭 8 · 7 + 반원 4)과 같은 아치 높이 — 단 위라 곧은 높이 6.4. 이맛돌에 작은 길드 톱니(옛 큰 톱니 문장)
+    closed_door(g, "y", hy1, -1, 0.0, 8.0, 6.4, z0=zr, inner=True)
+    zk = zr + 6.4 + 4.0 + 0.5                         # 이맛돌 가운데(앞면 hy1 - 1.0)
+    S.gear(g, "Brass", 0, hy1 - 1.075, zk, 0.8, 12, 0.15, axis="y")
+    g["SignGold"].box(0, hy1 - 1.17, zk, 0.45, 0.04, 0.45)
+    for s in (-1, 1):                                 # 장 둘(문설주 바깥 5.0 ~ 뒤 창 틀 앞 8.5) + 그 위 좁은 현수막(문장)
+        sx = s * 6.8
+        g["Wood"].box(sx, hy1 - 0.45, zr + 3.0, 3.4, 0.8, 6.0)
         for zz in (1.0, 2.6, 4.2):
             for k in range(4):
-                g["Brass"].box(s * 6.5 - 1.4 + k * 0.95, hy1 - 1.12, zr + zz + 0.5, 0.6, 0.04, 0.5)
-        C(s * 6.5, hy1 - 0.6, zr + 3.0, 4.0, 1.0, 6.0)
+                g["Brass"].box(sx - 1.2 + k * 0.8, hy1 - 0.87, zr + zz + 0.5, 0.6, 0.04, 0.5)
+        C(sx, hy1 - 0.45, zr + 3.0, 3.4, 0.8, 6.0)
+        banner(g, "y", hy1, -1, s * 6.9, ZS - 1.1, 5.0, w=2.4, d=0.55, emblem=1.2)
     # 옆벽 의뢰판 둘(회랑 밑, 홀↔날개 문 y 2..10 피해 y 12..22)
     for s in (-1, 1):
         xw = s * (HX - 0.62)
@@ -799,19 +811,21 @@ def sideboard(g, s, y0, y1, z0):
     xc = xo - s * d / 2
     g["DarkLog"].box(xc, (y0 + y1) / 2, z0 + 1.4, d, y1 - y0, 2.8)
     g["Wood"].box(xc - s * 0.05, (y0 + y1) / 2, z0 + 2.9, d + 0.1, y1 - y0 + 0.2, 0.2)
-    nd = 4
+    short = y1 - y0 < 4.0                       # 2026-12-06 옆문 옆 짧은 찬장
+    nd = 2 if short else 4
     for k in range(nd):
         y = y0 + (k + 0.5) * (y1 - y0) / nd
         g["Wood"].box(xc - s * (d / 2 + 0.03), y, z0 + 1.45, 0.06, (y1 - y0) / nd - 0.2, 2.3)
         g["BrassB"].box(xc - s * (d / 2 + 0.08), y + (0.4 if k % 2 else -0.4), z0 + 1.6, 0.06, 0.1, 0.4)
-    for k, y in enumerate((y0 + 0.8, y0 + 1.4, y0 + 2.0)):
+    for k, y in enumerate((y0 + 0.45, y0 + 0.95) if short else (y0 + 0.8, y0 + 1.4, y0 + 2.0)):
         g[("SignRed", "Felt", "Glass")[k]].cyl(xc, y, z0 + 3.0, 0.22, 0.22, 0.7, seg=8)
         g[("SignRed", "Felt", "Glass")[k]].cyl(xc, y, z0 + 3.7, 0.08, 0.08, 0.3, seg=6)
-    for y in (y1 - 2.6, y1 - 1.6):
+    for y in (() if short else (y1 - 2.6, y1 - 1.6)):
         g["Marble"].cyl(xc, y, z0 + 3.0, 0.45, 0.45, 0.06, seg=12)
-    g["BrassB"].cyl(xc, y1 - 0.6, z0 + 3.0, 0.25, 0.3, 0.12, seg=8)
-    g["BrassB"].cyl(xc, y1 - 0.6, z0 + 3.12, 0.05, 0.05, 0.9, seg=6)
-    g["Glow"].box(xc, y1 - 0.6, z0 + 4.15, 0.12, 0.12, 0.3)
+    yc_ = y1 - (0.45 if short else 0.6)
+    g["BrassB"].cyl(xc, yc_, z0 + 3.0, 0.25, 0.3, 0.12, seg=8)
+    g["BrassB"].cyl(xc, yc_, z0 + 3.12, 0.05, 0.05, 0.9, seg=6)
+    g["Glow"].box(xc, yc_, z0 + 4.15, 0.12, 0.12, 0.3)
     C(xc, (y0 + y1) / 2, z0 + 1.5, d, y1 - y0, 3.0)
 
 
@@ -951,21 +965,22 @@ def piece_case(g, x, y_wall, z0):
     C(x, y, z0 + 2.6, 1.7, 1.0, 5.3)
 
 
-def weapon_rack(g, xh, y0, y1, z0, s):
-    """훈련장 무기 걸이(홀 벽 면 xh 에 붙음, 얼굴 = 날개 쪽): 기둥 셋 · 가로대 셋 · 못 · 칼 셋(날 + 등줄 + 코등이 + 손잡이) · 창 둘"""
+def weapon_rack(g, xh, y0, y1, z0, s, swords=(0.9, 1.7, 2.5), spears=(1.4, 0.7), guard=1.0):
+    """훈련장 무기 걸이(홀 벽 면 xh 에 붙음, 얼굴 = 날개 쪽): 기둥 셋(짧으면 둘) · 가로대 셋 · 못 · 칼(날 + 등줄 + 코등이 + 손잡이, y0 에서 swords) ·
+    창(y1 에서 spears)"""
     xf = xh + s * 0.3
-    for y in (y0, (y0 + y1) / 2, y1):
+    for y in ((y0, (y0 + y1) / 2, y1) if y1 - y0 > 3.0 else (y0, y1)):
         g["Timber"].box(xf, y, z0 + 3.5, 0.4, 0.4, 7.0)
     for zz in (z0 + 1.2, z0 + 3.6, z0 + 6.4):
         g["Wood"].box(xf + s * 0.15, (y0 + y1) / 2, zz, 0.25, y1 - y0 + 0.4, 0.3)
-    for k, y in enumerate((y0 + 0.9, y0 + 1.7, y0 + 2.5)):
+    for k, y in enumerate(y0 + d for d in swords):
         xb = xf + s * 0.3
         g["Steel"].box(xb, y, z0 + 4.4, 0.08, 0.3, 3.0)
         g["Iron"].box(xb + s * 0.05, y, z0 + 4.4, 0.04, 0.06, 2.8)
-        g["Brass"].box(xb, y, z0 + 2.8, 0.15, 1.0, 0.18)
+        g["Brass"].box(xb, y, z0 + 2.8, 0.15, guard, 0.18)
         g["Leather"].box(xb, y, z0 + 2.3, 0.18, 0.18, 0.9)
         g["Brass"].box(xb, y, z0 + 1.75, 0.22, 0.22, 0.2)
-    for y in (y1 - 1.4, y1 - 0.7):
+    for y in (y1 - d for d in spears):
         g["Timber"].box(xf + s * 0.3, y, z0 + 3.5, 0.14, 0.14, 7.0)
         g["Steel"].obox(xf + s * 0.3, y, z0 + 7.4, 0.1, 0.3, 0.9, rx=0.0)
     C(xf + s * 0.3, (y0 + y1) / 2, z0 + 3.5, 1.0, y1 - y0 + 0.4, 7.0)
@@ -1052,9 +1067,13 @@ def wing(g, s):
         wall_bench(g, s, yt, FY - 3.0, ZF)
         for y in (-8.4, -5.35):                # 둘째 C 끝 -4.45 → 계단 발치까지 9.05 · 무기 걸이까지 2.85(틈 3~9 없음)
             dummy(g, X(10.9), y, ZF)
-        weapon_rack(g, xo, -1.6, SF - 0.2, ZF, -s)
-        for k in range(3):
-            PROP("Steam_Rifle", xo - s * 0.75, 1.5 + k * 0.5, ZF + 4.2 + (k % 2) * 1.6, 90.0 * s, 1.0)
+        # 2026-12-06 옆문(y -1, 문설주 -4.2..2.2)이 생겨 무기 걸이(옛 y -1.6..4.4)는 문 뒤 ~ 계단 발치 짧은 걸이(칼 둘 · 창 하나)로.
+        # 장총(길이 7.7 — 짧은 걸이에 못 건다)은 하나만 옆문 위에 가로로(놋쇠 걸이 둘), 둘은 뺐다
+        weapon_rack(g, xo, SIDE_DOOR_Y + 3.45, SF - 0.2, ZF, -s, swords=(0.5, 1.05), spears=(0.45,), guard=0.5)
+        zr_ = ZF + 10.15                       # 이맛돌 윗면 ZF + 9.9 위
+        PROP("Steam_Rifle", xo - s * 0.75, SIDE_DOOR_Y, zr_, 90.0 * s, 1.0)
+        for dy in (-2.3, 2.3):
+            box2(g, "BrassB", *sorted((xo, xo - s * 0.95)), SIDE_DOOR_Y + dy - 0.12, SIDE_DOOR_Y + dy + 0.12, zr_ + 0.18, zr_ + 0.42, coll=False)
         g["Banner"].box(X(4.8), -11.0, ZF + 0.08, 7.0, 12.0, 0.12)
         g["SignGold"].box(X(4.8), -11.0, ZF + 0.15, 5.6, 0.25, 0.02)
         g["Timber"].hcyl(X(6.0), IY0 + 0.5, ZF + 5.0, 2.0, 0.3, axis="y", seg=20)
@@ -1065,7 +1084,8 @@ def wing(g, s):
         armchair(g, X(11.0), -18.9, ZF, math.pi)
         armchair(g, X(11.0), -9.1, ZF, 0.0)
         g["Banner"].box(X(7.0), FY, ZF + 0.04, 5.0, 9.0, 0.06)
-        x, y = X(11.0), -5.75                 # C 끝 -4.45 → 계단 발치까지 9.05 · 찬장까지 2.85
+        # 2026-12-06 옆문 앞(y -3.7..1.7) 비움: 의자를 탁자 밑으로 당겨(±1.45) 안락의자 등(-7.95) ~ 문 앞 사이에 — 탁자 x 는 문설주 면(36.1)에서 0.05 비킴
+        x, y = X(10.95), SIDE_DOOR_Y - 4.82
         g["Wood"].cyl(x, y, ZF + 2.6, 1.3, 1.3, 0.2, seg=16)
         g["Wood"].cyl(x, y, ZF, 0.25, 0.25, 2.6, seg=8)
         g["Wood"].cyl(x, y, ZF, 0.8, 0.7, 0.2, seg=12)
@@ -1076,8 +1096,8 @@ def wing(g, s):
             PROP("Chess_" + kind, x - 0.4 + k * 0.4, y - 0.2 + (k % 2) * 0.4, ZF + 2.83, 0.0, 0.12, col=col)
         C(x, y, ZF + 1.4, 2.6, 2.6, 2.8)
         for sy in (-1, 1):
-            chair(g, x, y + sy * 2.0, ZF, rz=0.0 if sy > 0 else math.pi, mat="Leather")
-        sideboard(g, s, -1.6, SF - 0.1, ZF)
+            chair(g, x, y + sy * 1.45, ZF, rz=0.0 if sy > 0 else math.pi, mat="Leather")
+        sideboard(g, s, SIDE_DOOR_Y + 3.35, SF - 0.1, ZF)
     # ── 위층
     z0 = Z1
     if s < 0:
@@ -1259,20 +1279,22 @@ def wall_lamp(g, ax, c, sgn, u, z, d=0.0):
     g["LampPt"].box(x2, y2, z + 0.2, 0.3, 0.3, 0.3)
 
 
-def closed_door(g, ax, c, sgn, u, w, h, steps=2, lamp_u=None, lamp_d=0.0, step_w=None):
+def closed_door(g, ax, c, sgn, u, w, h, steps=2, lamp_u=None, lamp_d=0.0, step_w=None, z0=ZF, inner=False):
     """닫힌 바깥 문(벽 앞에 붙임 — 뒤는 막힌 벽, 안 동선은 그대로): 짙은 나무 문짝 둘 · 놋쇠 띠 셋 · 고리 손잡이 ·
-    돌 문설주 + 반원 쐐기돌 아치(이맛돌) · 반원 쇠살 채광 · 문턱 · 계단(받침 끝에서 땅까지) · 양옆 등"""
+    돌 문설주 + 반원 쐐기돌 아치(이맛돌) · 반원 쇠살 채광 · 문턱 · 계단(받침 끝에서 땅까지) · 양옆 등.
+    2026-12-06 사용자 "의미 없는 문들 … 의미 있는 문들로": 문은 E 로 반대편에 옮겨 주는 닫힌 문이라 구멍 없이 안쪽 면에도 같은 자리에 짝을 단다
+    (inner = 문턱·계단·등 없이 문짝·문설주·아치만). z0 = 문 밑(안 바닥이 높으면 h 를 그만큼 줄여 아치 높이를 바깥과 맞춘다)"""
     r = w / 2
-    zc = ZF + h                                   # 반원 가운데
+    zc = z0 + h                                   # 반원 가운데
     for e in (-1, 1):                             # 문짝 둘(가운데 틈 0.1) + 놋쇠 띠 셋 + 고리
         uc = u + e * (r / 2 + 0.025)
-        _bxy(g, "Timber", ax, c, sgn, uc, 0.2, ZF + h / 2, r - 0.05, 0.2, h)     # 2026-11-27 비평 2차 3번: 회색 쇠문처럼 보임 → 나무 문짝 + 널 틈
+        _bxy(g, "Timber", ax, c, sgn, uc, 0.2, z0 + h / 2, r - 0.05, 0.2, h)     # 2026-11-27 비평 2차 3번: 회색 쇠문처럼 보임 → 나무 문짝 + 널 틈
         for k in (-1, 0, 1):
-            _bxy(g, "Char", ax, c, sgn, uc + k * (r - 0.05) / 3, 0.31, ZF + h / 2, 0.08, 0.03, h - 0.1)
+            _bxy(g, "Char", ax, c, sgn, uc + k * (r - 0.05) / 3, 0.31, z0 + h / 2, 0.08, 0.03, h - 0.1)
         for f in (0.15, 0.5, 0.85):
-            _bxy(g, "BrassB", ax, c, sgn, uc, 0.33, ZF + h * f, r - 0.25, 0.06, 0.28)
+            _bxy(g, "BrassB", ax, c, sgn, uc, 0.33, z0 + h * f, r - 0.25, 0.06, 0.28)
         x, y = _pt(ax, c, sgn, u + e * 0.55, 0.42)
-        g["BrassB"].hcyl(x, y, ZF + h * 0.45, 0.3, 0.08, axis="y" if ax == "y" else "x", seg=12)
+        g["BrassB"].hcyl(x, y, z0 + h * 0.45, 0.3, 0.08, axis="y" if ax == "y" else "x", seg=12)
     x, y = _pt(ax, c, sgn, u, 0.06)
     g["Soot"].hcyl(x, y, zc, r, 0.12, axis="y" if ax == "y" else "x", seg=20)          # 반원 채광(짙은 바탕)
     for k in range(5):                                                                  # 쇠살(부챗살)
@@ -1281,13 +1303,15 @@ def closed_door(g, ax, c, sgn, u, w, h, steps=2, lamp_u=None, lamp_d=0.0, step_w
         L.transformed(g, Matrix.Translation((*_pt(ax, c, sgn, u, 0.16), zc)) @ Matrix.Rotation(0 if ax == "y" else math.pi / 2, 4, "Z")
                       @ Matrix.Translation((r * 0.475 * math.cos(a), 0, r * 0.475 * math.sin(a))), _rot)
     for e in (-1, 1):                                                                   # 문설주
-        _bxy(g, "TrimB", ax, c, sgn, u + e * (r + 0.5), 0.35, ZF + h / 2, 1.0, 0.7, h)
+        _bxy(g, "TrimB", ax, c, sgn, u + e * (r + 0.5), 0.35, z0 + h / 2, 1.0, 0.7, h)
     half = [((r + 0.5) * math.cos(math.pi * k / 10), (r + 0.5) * math.sin(math.pi * k / 10)) for k in range(11)]
     for (a0, b0), (a1, b1) in zip(half, half[1:]):                                       # 쐐기돌 아치
         def vous(q, a0=a0, b0=b0, a1=a1, b1=b1):
             q["TrimB"].obox((a0 + a1) / 2, 0, (b0 + b1) / 2, math.hypot(a1 - a0, b1 - b0) + 0.1, 0.7, 1.0, ry=-math.atan2(b1 - b0, a1 - a0))
         L.transformed(g, Matrix.Translation((*_pt(ax, c, sgn, u, 0.35), zc)) @ Matrix.Rotation(0 if ax == "y" else math.pi / 2, 4, "Z"), vous)
     _bxy(g, "TrimB", ax, c, sgn, u, 0.5, zc + r + 0.5, 1.2, 1.0, 1.4)                  # 이맛돌
+    if inner:
+        return
     sw = step_w or w + 4.0
     _bxy(g, "TrimB", ax, c, sgn, u, 0.6, (ZB + ZF) / 2, w + 1.0, 1.2, ZF - ZB)          # 문턱
     for k in range(steps):                                                              # 계단: 받침 끝(1.2)에서 땅까지
@@ -1298,6 +1322,21 @@ def closed_door(g, ax, c, sgn, u, w, h, steps=2, lamp_u=None, lamp_d=0.0, step_w
         C(x, y, top / 2, (sw + 1.2 * k) if ax == "y" else d1 - d0, (d1 - d0) if ax == "y" else (sw + 1.2 * k), top)
     for e in (-1, 1):
         wall_lamp(g, ax, c, sgn, u + e * (lamp_u or r + 2.4), ZF + h - 0.6, lamp_d)
+
+
+def door_holes(u, w, h, z0=ZF):
+    """closed_door 자리의 방 벽 마감(finish_wall) 구멍: 문설주까지 네모 + 아치 바깥 반지름 안 계단꼴(0.5 켜) + 이맛돌.
+    켜마다 폭 = 그 켜 윗변의 아치 바깥 반폭 - 0.05(빈 벽이 안 보이게) ≥ 아랫변의 아치 안 반폭(겉판이 채광 앞으로 안 나오게)"""
+    r = w / 2
+    ro, zc = r + 0.95, z0 + h
+    out, a = [(u - ro, u + ro, z0 - 0.5, zc)], 0.0
+    while a + 0.5 <= ro:
+        hw = math.sqrt(ro * ro - (a + 0.5) ** 2) - 0.05
+        assert hw >= math.sqrt(max(r * r - a * a, 0.0)), (u, w, a)
+        out.append((u - hw, u + hw, zc + a, zc + a + 0.5))
+        a += 0.5
+    out.append((u - 0.55, u + 0.55, zc + a, zc + r + 1.15))
+    return out
 
 
 def banner(g, ax, c, sgn, u, z_top, ln, w=3.4, d=0.55, emblem=1.6):
@@ -1528,12 +1567,15 @@ def back_face(g):
 
 
 def side_faces(g):
-    """옆(±x): 가운데 뒤 칸(y 14) 닫힌 옆문 + 계단 + 등 둘(버팀벽 앞) · 그 양옆 버팀벽에 현수막 둘 · 앞 칸(y 6) 증기 장치 + 벽 구리 통"""
+    """옆(±x): 옆문(y SIDE_DOOR_Y — 날개 방 → 홀 문과 한 줄) + 계단 + 등 둘(버팀벽 앞) · 안쪽 면 같은 자리 닫힌 문짝 ·
+    y 10·18 버팀벽에 현수막 둘(사이 y 14 = 옛 옆문 자리 막힌 창) · 증기 장치 + 벽 구리 통.
+    관: 옛 y 3.6 은 옮긴 버팀벽(y 3) 자리 → 위 창(y 6) 창턱(~7.9)과 현수막 걸쇠(8.6) 사이 y 8.3 으로 올리고, 통은 관 앞(-y)으로"""
     for s in (-1, 1):
-        closed_door(g, "x", s * X1, s, 14.0, 4.4, 6.5, steps=2, lamp_u=4.0, lamp_d=1.2, step_w=7.0)
+        closed_door(g, "x", s * X1, s, SIDE_DOOR_Y, 4.4, 6.5, steps=2, lamp_u=4.0, lamp_d=1.2, step_w=7.0)
+        closed_door(g, "x", s * IX1, -s, SIDE_DOOR_Y, 4.4, 6.5, inner=True)
         for y in (10.0, 18.0):
             banner(g, "x", s * X1, s, y, ZW - 1.6, 12.6, w=2.4, d=1.45, emblem=1.2)
-        steam_set(g, "x", s * X1, s, 6.4, d=0.75, ur=3.6, tank=4.6)
+        steam_set(g, "x", s * X1, s, 6.4, d=0.75, ur=8.3, tank=7.3)
 
 
 def exterior3(g):
@@ -1562,9 +1604,9 @@ def exterior3(g):
     ashlar(g, "y", Y1, 1, -HX - 0.5, HX + 0.5, _zs(ZW + 0.2, ZH - 0.8, 5), hb, seed=6)
     # 옆(±x)
     for s in (-1, 1):
-        hs = _cuts(g, "x", s * X1) + b((-14.0, -6.0, 2.0, 10.0, 18.0)) + [(18.9, 23.1, ZF + 1.4, ZF + 9.4), (11.0, 17.0, ZB, ZF + 10.0),
-                                                                           (3.0, 6.2, 8.9, 11.1)]
-        _ext_face(g, "x", s * X1, s, -21.2, 25.2, hs, gaps=((11.0, 17.0),), seed=8 + s)
+        dg = (SIDE_DOOR_Y - 3.0, SIDE_DOOR_Y + 3.0)
+        hs = _cuts(g, "x", s * X1) + b(SIDE_BUTT) + [(y - 2.1, y + 2.1, ZF + 1.4, ZF + 9.4) for y in SIDE_BLIND] + [dg + (ZB, ZF + 10.0), (5.7, 8.9, 8.9, 11.1)]
+        _ext_face(g, "x", s * X1, s, -21.2, 25.2, hs, gaps=(dg,), seed=8 + s)
         # 홀 위 옆벽(날개 지붕 위)
         ashlar(g, "x", s * (HX + 0.5), s, HY0 - 0.5, Y1, _zs(ZW + 0.2, ZH - 0.8, 5), _cuts(g, "x", s * (HX + 0.5)), seed=11 + s)
     # 홀 앞 위벽(로비 지붕 위)
@@ -1733,7 +1775,8 @@ def interior3(g):
         box2(g, "TrimB", *sorted((s * (HX - 0.5), xh)), DY0, DY1, ZB, ZF + 0.02)
         stack = [(FY - 3.05, FY + 3.05, ZF - 1, Z2 + 1)]
         for z0, z1, doors in ((ZF, ZS, ((-25.8, -17.4), (DY0, DY1))), (Z1, Z2, ((-25.8, -17.4), (-2.2, 6.2)))):
-            finish_wall(g, "x", xo, -s, IY0, SA, z0, z1, _cuts(g, "x", xo, pad_in) + stack, seed=20 + s)
+            finish_wall(g, "x", xo, -s, IY0, SA, z0, z1, _cuts(g, "x", xo, pad_in) + stack + (door_holes(SIDE_DOOR_Y, 4.4, 6.5) if z0 == ZF else []),
+                        seed=20 + s)
             finish_wall(g, "x", xh, s, IY0, SA, z0, z1, [(d0 - 0.4, d1 + 0.4, z0 - 0.5, z0 + 9.9) for d0, d1 in doors], seed=23 + s)
             finish_wall(g, "y", IY0, 1, xs[0], xs[1], z0, z1, _cuts(g, "y", IY0, pad_in), seed=26 + s)
             bulge_finish(g, s * 36.0, -26.0, z0, z1, seed=3 + s + (z0 > ZF))
@@ -1801,6 +1844,10 @@ def hall3(g):
         finish_wall(g, "x", s * (HX - 0.5), -s, HY0 + 0.5, IY1, ZF, ZS - 0.1, [(DY0 - 0.4, DY1 + 0.4, ZF - 0.5, ZF + 9.9), (12.2, 21.8, ZF + 2.4, ZF + 9.4)],
                     seed=45 + s, jm="StoneB")
     finish_wall(g, "y", IY1, -1, -HX + 0.5, HX - 0.5, ZF, ZS - 0.1, [(-8.7, 8.7, ZF - 0.5, ZS)] + _cuts(g, "y", IY1, pad_in), seed=47, jm="StoneB")
+    # 접수대 뒤(단 위 ZF + 0.6 부터 — 판벽 윗테는 양옆과 같은 ZF + 4): 직원 출입문·장 둘 자리 비움(2026-12-06 옛 문장 현수막 자리)
+    finish_wall(g, "y", IY1, -1, -8.7, 8.7, ZF + 0.6, ZS - 0.1,
+                door_holes(0.0, 8.0, 6.4, ZF + 0.6) + [(e * 6.8 - 1.7, e * 6.8 + 1.7, ZF, ZF + 6.6) for e in (-1, 1)] + _cuts(g, "y", IY1, pad_in),
+                wain=3.4, seed=47, jm="StoneB")
     finish_wall(g, "y", HY0 + 0.5, 1, -HX + 0.5, HX - 0.5, ZF, ZS - 0.1, [(-5.9, 5.9, ZF - 0.5, ZF + 11.0)], seed=48, jm="StoneB")
     ashlar(g, "y", IY1, -1, -HX + 0.5, HX - 0.5, _zs(Z1 + 0.4, ZH - 1.2, 9), _cuts(g, "y", IY1, (0.45, 0.45, 1.6)), hm="DarkStone", vm="DarkStone", tone=None, blk=4.8, seed=41)
     ashlar(g, "y", HY0 + 0.5, 1, -HX + 0.5, HX - 0.5, _zs(Z1 + 0.4, ZH - 1.2, 9), _cuts(g, "y", HY0 + 0.5, pad_in) + [(-4.6, 4.6, Z1, Z1 + 9.9)],
