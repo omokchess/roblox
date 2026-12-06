@@ -98,22 +98,14 @@ local function leaves(folder, cf, w, h, arch)
 	end
 end
 
--- 아치 문 윗부분 앞면 띠: 반원(가운데 = 문 밑 + h, 반지름 arch)을 따라 나무 띠 + 쇠 띠 조각들
+-- 아치 문 윗부분(가운데 = 문 밑 + h, 반지름 arch) 널의 가로 띠
 local function archBand(folder, cf, h, arch)
-	local r, n = arch - 0.45, 9
-	local step = math.pi / n
-	for k = 0, n - 1 do
-		local a = step * (k + 0.5)
-		local seg = 2 * r * math.sin(step / 2) + 0.06
-		local at = cf * CFrame.new(math.cos(a) * r, h + math.sin(a) * r, 0) * CFrame.Angles(0, 0, a + math.pi / 2)
-		part(folder, "ArchBand", at * CFrame.new(0, 0, -0.3), Vector3.new(seg, 0.55, 0.25), TIMBER, Enum.Material.WoodPlanks)
-		part(folder, "ArchStrap", at * CFrame.new(0, 0, -0.45), Vector3.new(seg, 0.24, 0.06), IRON, Enum.Material.Metal)
-	end
 	-- 아치 안 널에도 아래 문짝과 같은 가로 띠(나무 띠 + 쇠 띠)를 문짝마다(2026-12-06 사용자 "아치에도 그냥 아래에 있는 것처럼 작대기 올려줘",
 	-- "아래쪽 띠 간격이랑 똑같이"). 간격은 leaves() 와 같다: 앞 띠 = 널 높이 hh 의 18·50·82% → 0.32hh 씩 위로, 뒤 띠 = 22·78% → 0.56hh 씩.
-	-- 박자를 깨던 아치 밑 가로 띠(ArchSill)는 뺐다. 곡선 띠 안쪽(반지름 arch - 0.5)에 드는 줄만, 길이 = 그 높이의 아치 폭에서 가운데 틈 0.03 까지
+	-- 박자를 깨던 아치 밑 가로 띠(ArchSill)·아치를 따라 돈 곡선 띠는 뺐다("곡선 띠 없이 그냥 작대기만"). 돌 문틀 안쪽(반지름 arch - 0.15)에 드는 줄만,
+	-- 길이 = 그 높이의 아치 폭에서 가운데 틈 0.03 까지
 	local hh = h - 0.2
-	local inner = arch - 0.5
+	local inner = arch - 0.15
 	local rows = {}
 	for k = 3, 6 do
 		table.insert(rows, { 0.1 + hh * (0.18 + 0.32 * k) - h, true })
