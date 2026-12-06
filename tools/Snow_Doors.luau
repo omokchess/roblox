@@ -111,6 +111,25 @@ local function archBand(folder, cf, h, arch)
 	end
 	-- 아치 밑 가로 띠(문짝 위 끝 — 반원과 곧은 몸을 가른다)
 	part(folder, "ArchSill", cf * CFrame.new(0, h - 0.25, -0.3), Vector3.new(2 * arch - 0.2, 0.5, 0.25), TIMBER, Enum.Material.WoodPlanks)
+	-- 아치 안 널에도 아래 문짝과 같은 가로 띠(나무 띠 + 쇠 띠)를 문짝마다(2026-12-06 사용자 "아치에도 그냥 아래에 있는 것처럼 작대기 올려줘").
+	-- 길이 = 그 높이의 아치 폭(곡선 안쪽 0.5)에서 가운데 틈 0.03 까지. 뒤(안)에도 한 줄
+	local inner = arch - 0.5
+	for _, row in { { 1.6, true }, { 3.1, true }, { 2.2, false } } do
+		local dy, front = row[1], row[2]
+		local half = math.sqrt(math.max(inner * inner - dy * dy, 0))
+		local bw = half - 0.03
+		if bw > 0.6 then
+			for _, side in { -1, 1 } do
+				local at = cf * CFrame.new(side * (0.03 + bw / 2), h + dy, 0)
+				if front then
+					part(folder, "ArchBand", at * CFrame.new(0, 0, -0.3), Vector3.new(bw, 0.6, 0.25), TIMBER, Enum.Material.WoodPlanks)
+					part(folder, "ArchStrap", at * CFrame.new(0, 0, -0.45), Vector3.new(bw * 0.7, 0.28, 0.06), IRON, Enum.Material.Metal)
+				else
+					part(folder, "ArchBackBand", at * CFrame.new(0, 0, 0.3), Vector3.new(bw - 0.1, 0.6, 0.25), TIMBER, Enum.Material.WoodPlanks)
+				end
+			end
+		end
+	end
 end
 
 -- 문 막이 하나: cf = 문 밑 가운데(LookVector = 바깥)
