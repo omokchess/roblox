@@ -23,6 +23,10 @@ local RegionAtmosphere = {}
 local RGB = Color3.fromRGB
 local SMOKE = "rbxassetid://275871881"
 local SPARK = "rbxassetid://1084970835"
+local SNOW_SOFT = "rbxassetid://118641183"
+local SNOW_CRYSTAL = "rbxassetid://8163218169"
+local SNOW_CLUMP = "rbxassetid://320426443"
+local SNOW_STREAK = "rbxassetid://341774729"
 
 -- { 이름, 중심 x, 중심 z, 반지름 } — 섬 모양이 길면 점을 둘로
 local REGIONS: { { any } } = {
@@ -34,14 +38,24 @@ local REGIONS: { { any } } = {
 	{ "오염지대", -2660, -1280, 900 },
 	{ "화산", -1260, -2880, 880 },
 	{ "광산", 1260, -3120, 800 },
-	{ "설원", -4700, -2620, 750 },
-	{ "설원", -3300, -2620, 700 },
+	-- 설원 땅은 아래 SNOW_BOX 상자로 판정(옛 원 둘은 섬을 옮기기 전 자리라 마을이 '바다'로 잡혔다)
 	-- 설원 안쪽 방(공중 방 모음)
 	{ "설원", -7600, -2470, 400 },
 }
 
+--[[
+	설원 눈보라(2026-12-07 사용자 "설원 전역에 눈보라가 강하게 치는 느낌을 줘. 마을쪽에는 잔잔하게 내리는 눈 효과를 주고.
+	마을쪽으로 갈수록 서서히 바뀌게 해줘" + "시야가 많이 가려지는 것도 연출해줘").
+	설원 필드 4판 격자(x -5520..-2620, z -4460..-2270)에 바닷가 100 을 더한 상자 안이면 설원. 마을 광장(-4933, -3818)에서
+	CALM_R 안은 잔잔한 눈(b = 0), STORM_R 밖은 눈보라(b = 1), 그 사이는 smoothstep 으로 섞는다.
+	b 가 안개·빛(STORM 쪽으로)과 입자(Calm 은 1 - b, Storm 은 b 배)를 함께 움직인다. 건물 안(Indoors)은 b = 0·입자 없음.
+]]
+local SNOW_BOX = { -5620, -2520, -4560, -2170 } -- x0, x1, z0, z1
+local TOWN_X, TOWN_Z = -4933, -3818
+local CALM_R, STORM_R = 280, 760
+
 export type Particle = {
-	Where: "Air" | "Ground",
+	Where: "Air" | "Ground" | "Wind", -- Wind = 카메라 바람 위쪽(+X) 작은 상자: 눈보라가 카메라를 뚫고 지나가게
 	Texture: string,
 	Color: Color3,
 	Size: { number },
@@ -54,6 +68,8 @@ export type Particle = {
 	Light: number?,
 	Rot: { number }?,
 	Dir: Enum.NormalId?,
+	Blend: ("Calm" | "Storm")?, -- 설원 눈보라 세기 b 에 따라: Calm = Rate × (1 - b), Storm = Rate × b
+	Angle: { number }?, -- 처음 돌림(도). 없으면 0~360 — 눈 줄기처럼 가로로 눕혀야 하는 텍스처만
 }
 
 export type Mood = {
@@ -154,13 +170,23 @@ local MOOD: { [string]: Mood } = {
 			{ Where = "Air", Texture = SPARK, Color = RGB(214, 196, 150), Size = { 0.14, 0.1 }, Alpha = { 0.4, 0.8 }, Life = { 4, 7 }, Rate = 14, Speed = { 0.3, 1 }, Spread = 180 },
 		},
 	},
-	-- 설원: 차갑고 푸른 안개, 내리는 눈
+	-- 설원(마을 = 잔잔한 눈): 차갑고 푸른 안개, 천천히 내리는 눈. 마을에서 멀어지면 아래 STORM 으로 섞인다
 	["설원"] = {
 		Brightness = 3.0, Ambient = RGB(128, 142, 158), Outdoor = RGB(182, 200, 216),
 		Density = 0.38, Offset = 0.05, Fog = RGB(214, 228, 242), Decay = RGB(146, 166, 196), Haze = 1.9, Glare = 0.6,
 		Tint = RGB(236, 246, 255), Saturation = -0.1, Contrast = 0.14, Bloom = 1.25, Rays = 0.18, RaySpread = 0.8,
+		-- 눈 텍스처는 크리에이터 상점 무료 눈 팩에서 찾은 것(2026-12-07 사용자 "재탕하지 말고 새로 효과 찾아서", "눈만 해서 넣어도 돼"):
+		-- SNOW_SOFT 부드러운 눈송이(Snow Effect Emitter Pack), SNOW_CRYSTAL 육각 결정(Snow Maker But Better),
+		-- SNOW_CLUMP 뭉친 눈(Snow Effects Winter Kit), SNOW_STREAK 바람에 날리는 눈 줄기(Blizzard Particle Effects)
 		Particles = {
-			{ Where = "Air", Texture = SPARK, Color = RGB(255, 255, 255), Size = { 0.3, 0.25 }, Alpha = { 0.1, 0.4 }, Life = { 7, 10 }, Rate = 90, Speed = { 3, 6 }, Accel = Vector3.new(1.2, -0.6, 0.4), Spread = 30, Dir = Enum.NormalId.Bottom, Rot = { -90, 90 } },
+			-- 마을: 천천히 흔들리며 내리는 눈 + 가끔 눈앞을 지나는 결정
+			{ Where = "Air", Texture = SNOW_SOFT, Color = RGB(255, 255, 255), Size = { 0.35, 0.3 }, Alpha = { 0.1, 0.3 }, Life = { 8, 12 }, Rate = 110, Speed = { 2, 3.5 }, Accel = Vector3.new(0.6, -0.4, 0.3), Spread = 25, Dir = Enum.NormalId.Bottom, Rot = { -40, 40 }, Blend = "Calm" },
+			{ Where = "Air", Texture = SNOW_CRYSTAL, Color = RGB(255, 255, 255), Size = { 0.6, 0.5 }, Alpha = { 0.15, 0.4 }, Life = { 8, 12 }, Rate = 14, Speed = { 1.5, 3 }, Accel = Vector3.new(0.4, -0.3, 0.2), Spread = 30, Dir = Enum.NormalId.Bottom, Rot = { -60, 60 }, Blend = "Calm" },
+			-- 눈보라: 바람(-X)을 따라 옆으로 쏟아지는 눈송이·눈 줄기·눈덩이, 땅을 쓸고 가는 눈 줄기
+			{ Where = "Wind", Texture = SNOW_SOFT, Color = RGB(255, 255, 255), Size = { 0.5, 0.4 }, Alpha = { 0, 0.15 }, Life = { 1.2, 2 }, Rate = 1100, Speed = { 50, 80 }, Accel = Vector3.new(0, -8, 5), Spread = 10, Dir = Enum.NormalId.Left, Rot = { -200, 200 }, Blend = "Storm" },
+			{ Where = "Wind", Texture = SNOW_STREAK, Color = RGB(250, 252, 255), Size = { 8, 12 }, Alpha = { 0.1, 0.4 }, Life = { 1, 1.8 }, Rate = 220, Speed = { 70, 100 }, Spread = 8, Dir = Enum.NormalId.Left, Angle = { -6, 6 }, Blend = "Storm" },
+			{ Where = "Wind", Texture = SNOW_CLUMP, Color = RGB(255, 255, 255), Size = { 1.4, 1.1 }, Alpha = { 0.05, 0.3 }, Life = { 1, 1.8 }, Rate = 160, Speed = { 55, 85 }, Accel = Vector3.new(0, -6, 0), Spread = 14, Dir = Enum.NormalId.Left, Rot = { -300, 300 }, Blend = "Storm" },
+			{ Where = "Ground", Texture = SNOW_STREAK, Color = RGB(250, 252, 255), Size = { 5, 10 }, Alpha = { 0.35, 0.7 }, Life = { 1.5, 2.5 }, Rate = 60, Speed = { 35, 55 }, Accel = Vector3.new(0, 0.5, 0), Spread = 5, Dir = Enum.NormalId.Left, Angle = { -4, 4 }, Blend = "Storm" },
 		},
 	},
 	-- 우주(칼리스토 2·3페이즈 — Combat/CallistoSpace 가 전투 칸 위의 그 사람 화면에만 덮는다): 하늘을 어두운 남색 연무로 가리고
@@ -180,11 +206,38 @@ local MOOD: { [string]: Mood } = {
 		Particles = {},
 	},
 }
+-- 설원 눈보라 끝(b = 1): 짙은 흰 안개로 멀리가 안 보이고, 해가 가려 빛이 퍼지며 색이 빠진다
+local STORM = {
+	Brightness = 2.2, Ambient = RGB(158, 168, 182), Outdoor = RGB(176, 188, 204),
+	Density = 0.74, Offset = 0, Fog = RGB(222, 230, 240), Decay = RGB(196, 206, 222), Haze = 4, Glare = 0,
+	Tint = RGB(230, 238, 248), Saturation = -0.35, Contrast = -0.05, Bloom = 0.6, Rays = 0, RaySpread = 0.8,
+}
+
+local STORM_CLOUDS = { Cover = 0.95, Density = 0.85, Color = RGB(196, 204, 214) }
+
 RegionAtmosphere.MOOD = MOOD
 RegionAtmosphere.REGIONS = REGIONS
+RegionAtmosphere.STORM = STORM
+RegionAtmosphere.STORM_CLOUDS = STORM_CLOUDS
+
+local function inSnow(x: number, z: number): boolean
+	return x >= SNOW_BOX[1] and x <= SNOW_BOX[2] and z >= SNOW_BOX[3] and z <= SNOW_BOX[4]
+end
+
+-- 이 자리의 눈보라 세기 0(마을·설원 밖) ~ 1(마을에서 STORM_R 밖)
+function RegionAtmosphere.StormAt(x: number, z: number): number
+	if not inSnow(x, z) then
+		return 0
+	end
+	local t = math.clamp((math.sqrt((x - TOWN_X) ^ 2 + (z - TOWN_Z) ^ 2) - CALM_R) / (STORM_R - CALM_R), 0, 1)
+	return t * t * (3 - 2 * t)
+end
 
 -- 이 자리의 지역 이름(바다 = 어디에도 안 듦)
 function RegionAtmosphere.RegionAt(x: number, z: number): string
+	if inSnow(x, z) then
+		return "설원"
+	end
 	local best, bestW = "바다", 0
 	for _, r in REGIONS do
 		local w = r[4] - math.sqrt((x - r[2]) ^ 2 + (z - r[3]) ^ 2)
@@ -220,7 +273,7 @@ local function makeEmitter(spec: Particle, parent: BasePart): ParticleEmitter
 	e.LightEmission = spec.Light or 0
 	e.LightInfluence = if (spec.Light or 0) > 0.5 then 0 else 1
 	e.RotSpeed = range(spec.Rot or { 0, 0 })
-	e.Rotation = NumberRange.new(0, 360)
+	e.Rotation = range(spec.Angle or { 0, 360 })
 	e.EmissionDirection = spec.Dir or Enum.NormalId.Top
 	e.Shape = Enum.ParticleEmitterShape.Box
 	e.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
@@ -229,6 +282,7 @@ local function makeEmitter(spec: Particle, parent: BasePart): ParticleEmitter
 	e.Parent = parent
 	return e
 end
+RegionAtmosphere.MakeEmitter = makeEmitter -- 편집 모드 미리보기(tools/swamp/_stormpreview.luau)도 같은 입자로
 
 local function anchorPart(name: string, size: Vector3): BasePart
 	local p = Instance.new("Part")
@@ -272,22 +326,42 @@ function RegionAtmosphere.Start()
 
 	local air = anchorPart("RegionAir", Vector3.new(140, 60, 140))
 	local ground = anchorPart("RegionGround", Vector3.new(160, 4, 160))
+	local wind = anchorPart("RegionWind", Vector3.new(80, 40, 80))
+	local boxes = { Air = air, Ground = ground, Wind = wind }
+	-- 눈보라 하늘: 구름이 하늘을 덮는다(지형 구름이 없으면 덮개 0 으로 하나 만들어 둔다 — 눈보라 밖에선 보이지 않음)
+	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
+	if not clouds then
+		clouds = Instance.new("Clouds")
+		clouds.Cover = 0
+		clouds.Parent = workspace.Terrain
+	end
+	local cloud0 = { Cover = clouds.Cover, Density = clouds.Density, Color = clouds.Color }
 	-- 지역마다 입자를 한 벌씩 만들어 두고 Rate 만 올리고 내린다
-	local emitters: { [string]: { { Emitter: ParticleEmitter, Rate: number } } } = {}
+	local emitters: { [string]: { { Emitter: ParticleEmitter, Rate: number, Blend: string? } } } = {}
 	for name, mood in MOOD do
 		local list = {}
 		for _, spec in mood.Particles do
-			table.insert(list, { Emitter = makeEmitter(spec, if spec.Where == "Ground" then ground else air), Rate = spec.Rate })
+			table.insert(list, { Emitter = makeEmitter(spec, boxes[spec.Where]), Rate = spec.Rate, Blend = spec.Blend })
 		end
 		emitters[name] = list
 	end
 
-	local info = TweenInfo.new(2.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local slow = TweenInfo.new(2.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out) -- 지역이 바뀔 때
+	local fast = TweenInfo.new(0.6, Enum.EasingStyle.Linear) -- 설원 안에서 눈보라 세기만 바뀔 때(0.5초마다)
 	local current: string? = nil
-	local function apply(name: string)
-		local m = MOOD[name]
+	local curStorm, curIndoors = 0, false
+	-- b = 눈보라 세기(설원만), indoors = 건물 안(입자를 모두 끈다)
+	local function apply(name: string, b: number, indoors: boolean, info: TweenInfo)
+		local m: any = MOOD[name]
 		if not m then
 			return
+		end
+		if b > 0 then
+			local mixed = table.clone(m)
+			for k, v in STORM do
+				mixed[k] = if typeof(v) == "Color3" then m[k]:Lerp(v, b) else m[k] + (v - m[k]) * b
+			end
+			m = mixed
 		end
 		TweenService:Create(Lighting, info, { Brightness = m.Brightness, Ambient = m.Ambient, OutdoorAmbient = m.Outdoor }):Play()
 		TweenService:Create(atmo, info, { Density = m.Density, Offset = m.Offset, Color = m.Fog, Decay = m.Decay, Haze = m.Haze, Glare = m.Glare }):Play()
@@ -300,9 +374,15 @@ function RegionAtmosphere.Start()
 		if rays then
 			TweenService:Create(rays, info, { Intensity = m.Rays, Spread = m.RaySpread }):Play()
 		end
+		TweenService:Create(clouds, info, {
+			Cover = cloud0.Cover + (STORM_CLOUDS.Cover - cloud0.Cover) * b,
+			Density = cloud0.Density + (STORM_CLOUDS.Density - cloud0.Density) * b,
+			Color = cloud0.Color:Lerp(STORM_CLOUDS.Color, b),
+		}):Play()
 		for region, list in emitters do
 			for _, item in list do
-				TweenService:Create(item.Emitter, info, { Rate = if region == name then item.Rate else 0 }):Play()
+				local w = if region ~= name or indoors then 0 elseif item.Blend == "Calm" then 1 - b elseif item.Blend == "Storm" then b else 1
+				TweenService:Create(item.Emitter, info, { Rate = item.Rate * w }):Play()
 			end
 		end
 	end
@@ -310,8 +390,8 @@ function RegionAtmosphere.Start()
 	-- 덮어 쓰기가 바뀌면 다음 판정을 기다리지 않고 곧바로(풀면 지역 판정이 다시 고른다)
 	applyNow = function(name: string)
 		if name ~= "" then
-			current = name
-			apply(name)
+			current, curStorm = name, 0
+			apply(name, 0, curIndoors, slow)
 		else
 			current = nil
 		end
@@ -328,6 +408,7 @@ function RegionAtmosphere.Start()
 		end
 		local pos = camera.CFrame.Position
 		air.CFrame = CFrame.new(pos + Vector3.new(0, 6, 0))
+		wind.CFrame = CFrame.new(pos + Vector3.new(36, 4, 0))
 		local now = os.clock()
 		if now - lastRay > 0.5 then
 			lastRay = now
@@ -338,9 +419,14 @@ function RegionAtmosphere.Start()
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local at = if root then root.Position else pos
 			local name = override or RegionAtmosphere.RegionAt(at.X, at.Z)
+			local indoors = Players.LocalPlayer:GetAttribute("Indoors") ~= nil
+			local b = if override or indoors then 0 else RegionAtmosphere.StormAt(at.X, at.Z)
 			if name ~= current then
-				current = name
-				apply(name)
+				current, curStorm, curIndoors = name, b, indoors
+				apply(name, b, indoors, slow)
+			elseif indoors ~= curIndoors or math.abs(b - curStorm) > 0.02 or (b ~= curStorm and (b == 0 or b == 1)) then
+				curStorm, curIndoors = b, indoors
+				apply(name, b, indoors, fast)
 			end
 		end
 		ground.CFrame = CFrame.new(pos.X, groundY + 3, pos.Z)
