@@ -9,7 +9,7 @@ b_general.py — 2026-11-14. 설원 마을 3판: 잡화점(사고팔기, 발자�
 배치(블렌더, 앞 = -y, 바닥 FZ = 2):
   벽 가운데 선 x ±12 · y ±10.5 → 안 22.8 × 19.8, 천장 11. 앞 돌 마루(깊이 2) + 계단 폭 12.
   정문 x ±5.2 높이 10(널문은 안쪽으로 90° 열어 벽에 직각 — 진열창을 가리지 않게) · 양옆 진열창 4.4×6(창턱 FZ+1.6)
-  오른 뒤: 카운터 x 0..10 · y 4..6.5, NPC (5, 7.7), 뒷벽 선반 전체 · 카운터 앞 빈 바닥 x 0..10 · y -6.15..3.85
+  오른 뒤: 카운터 x 0..10 · y 4.2..6.7, NPC (5, 7.3), 뒷벽 선반 전체 · 카운터 앞 빈 바닥 x 0..10 · y -4.35..4.05 (2026-12-06 앞으로 1.6)
   왼: 유리 진열 카운터(왼 벽) · 가운데 왼 무쇠 난로(-4.5, -1.5, 진짜 불) → 연통이 지붕을 뚫음 · 걸상 둘 · 통
   진열창 안: 낮은 진열 단(물건) · 바깥: 오른 앞 모서리 쇠 팔 자루 간판, 앞 마루 상자·통, 뒤 증기 통
 """
@@ -228,28 +228,29 @@ def checkers_barrel(g, x, y):
 
 def inside(g):
     """잡화점 안(G1 앤더슨 상점 · G2 유리 진열 카운터 · G3 식료품점 서랍 벽): 문에서 보면 물건 가득한 뒷벽 선반 + 오른쪽 계산대가 초점"""
+    CY = -1.6   # 2026-12-06 사용자 "잡화점도 1.6" — 계산대·위 물건·NPC 를 문 쪽(-y)으로(뒷벽 서랍장과 사이가 넓어짐)
     # 계산대 + NPC + 위 물건(등록기 · 천칭 · 사탕 단지 셋 · 종이 두루마리 걸이 · 장부 · 동전 접시)
-    zt = general_counter(g, 0.0, 10.0, 5.8, 8.3)
+    zt = general_counter(g, 0.0, 10.0, 5.8 + CY, 8.3 + CY)
     P.plank_floor(g, -XI, XI, YFI, YI, FZ)               # 널 마루(폭 1.6 · 틈 0 · 한 톤 차 · 이음 엇갈림 — 충돌 없음)
-    K.SVC.cash_register(g, 7.6, 7.1, zt)
-    P.scale(g, 2.3, 6.9, zt)
+    K.SVC.cash_register(g, 7.6, 7.1 + CY, zt)
+    P.scale(g, 2.3, 6.9 + CY, zt)
     for x, liq in ((3.7, "SignRed"), (4.45, "SignGold"), (5.2, "PaintGreen")):
-        P.bottle(g, x, 6.7, zt, liquid=liq, h=1.35, r=0.36, label=None)
+        P.bottle(g, x, 6.7 + CY, zt, liquid=liq, h=1.35, r=0.36, label=None)
     # (아트 2026-12-04 비평 N4) 천 두루마리 걸이: 굵은 나무 받침(0.4 기둥 둘 + 밑판 + 앞 막대) 위에 색 다른 천 세 롤(밑 둘 · 위 하나)
-    bx(g, "DarkLog", 0.25, 1.85, 6.15, 7.65, zt, zt + 0.12)
+    bx(g, "DarkLog", 0.25, 1.85, 6.15 + CY, 7.65 + CY, zt, zt + 0.12)
     for xx in (0.2, 1.9):
-        bx(g, "Timber", xx - 0.15, xx + 0.15, 6.2, 7.6, zt + 0.12, zt + 1.25)
-        bx(g, "Brass", xx - 0.19, xx + 0.19, 6.18, 7.62, zt + 1.25, zt + 1.35)
-    bx(g, "Iron", 0.3, 1.8, 6.15, 6.25, zt + 0.12, zt + 0.5)               # 앞 막대(롤이 구르지 않게)
+        bx(g, "Timber", xx - 0.15, xx + 0.15, 6.2 + CY, 7.6 + CY, zt + 0.12, zt + 1.25)
+        bx(g, "Brass", xx - 0.19, xx + 0.19, 6.18 + CY, 7.62 + CY, zt + 1.25, zt + 1.35)
+    bx(g, "Iron", 0.3, 1.8, 6.15 + CY, 6.25 + CY, zt + 0.12, zt + 0.5)               # 앞 막대(롤이 구르지 않게)
     for yy, mat in ((6.65, "Banner"), (7.15, "SignBlue")):
-        g[mat].hcyl(1.05, yy, zt + 0.5, 0.26, 1.4, axis="x", seg=10)
-        g["Wood"].hcyl(1.05, yy, zt + 0.5, 0.09, 1.6, axis="x", seg=6)
-    g["Felt"].hcyl(1.05, 6.9, zt + 0.93, 0.26, 1.4, axis="x", seg=10)
-    g["Wood"].hcyl(1.05, 6.9, zt + 0.93, 0.09, 1.6, axis="x", seg=6)
-    bx(g, "Leather", 8.9, 9.7, 6.3, 7.3, zt, zt + 0.18)
-    g["Brass"].cyl(9.3, 7.7, zt, 0.32, 0.38, 0.08, seg=10)
-    P.coin_stack(g, 9.3, 7.7, zt + 0.08, n=2, r=0.14)
-    NPC(5.0, 8.9, FZ, 0.0)
+        g[mat].hcyl(1.05, yy + CY, zt + 0.5, 0.26, 1.4, axis="x", seg=10)
+        g["Wood"].hcyl(1.05, yy + CY, zt + 0.5, 0.09, 1.6, axis="x", seg=6)
+    g["Felt"].hcyl(1.05, 6.9 + CY, zt + 0.93, 0.26, 1.4, axis="x", seg=10)
+    g["Wood"].hcyl(1.05, 6.9 + CY, zt + 0.93, 0.09, 1.6, axis="x", seg=6)
+    bx(g, "Leather", 8.9, 9.7, 6.3 + CY, 7.3 + CY, zt, zt + 0.18)
+    g["Brass"].cyl(9.3, 7.7 + CY, zt, 0.32, 0.38, 0.08, seg=10)
+    P.coin_stack(g, 9.3, 7.7 + CY, zt + 0.08, n=2, r=0.14)
+    NPC(5.0, 8.9 + CY, FZ, 0.0)
     # 뒷벽: 왼 열린 선반(손 표 물건) · 오른 서랍장(계산대 뒤)
     tops = P.shelf(g, "x", YI, -11.2, -0.4, FZ, 6.8, depth=1.1, levels=4, face=-1, bay=3.6)
     for z, row in zip(tops, SHELF_L):
@@ -348,15 +349,15 @@ def build(g):
     inside(g)
     outside(g)
     CLEAR(-4.8, 4.8, YF + T / 2 + 0.2, -4.35, FZ + 0.15, FZ + 5.4)
-    CLEAR(0.0, 10.0, -4.35, 5.65, FZ + 0.15, FZ + 5.4)
+    CLEAR(0.0, 10.0, -4.35, 4.05, FZ + 0.15, FZ + 5.4)
 
 
 INFO = {
     "variant": VARIANT,
     "floor": FZ,
     "ceiling": CEIL,
-    "counter": (0.0, 10.0, 5.8, 8.3),
-    "free": (0.0, 10.0, -4.35, 5.65),
+    "counter": (0.0, 10.0, 4.2, 6.7),
+    "free": (0.0, 10.0, -4.35, 4.05),
     "walk": ((0.0, YF - 1.5), (5.0, 0.0)),
     "inside": (-XI, XI, YF - T / 2 - 1.5, YI),
     "forge_look": STOVE,
