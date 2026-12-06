@@ -208,12 +208,13 @@ def half_ring(g, mat, x, y, z, r0, r1, t, n=14):
     g[mat].add_mesh(v, f)
 
 
-def arch_top(g, x, y, z, r, t, frame="Brass", cut=None):
+def arch_top(g, x, y, z, r, t, frame="Brass", cut=None, pane=True):
     """-y 를 보는 벽(겉면 y, 두께 t)의 네모 창 위(창 윗변 높이 z) 반원 채광창: 원통 구멍(아래 반은 창 구멍과 겹친다) + 반원 유리 + 안팎 반원 테"""
     c = cut or t     # 둥근 벽은 휘어서 더 깊게 판다(테는 벽 두께 t 에 붙인다)
     g["Cut"].hcyl(x, y + c / 2, z, r, c + 0.04, axis="y", seg=16)
-    L.transformed(g, Matrix.Translation((x, y + t / 2, z)) @ Matrix.Rotation(math.pi / 2, 4, "Z"),
-                  lambda q: S.half_disc(q, "Pane", 0, 0, 0, r, 0.08))
+    if pane:    # pane=False: 아래 네모 창 유리를 위로 늘려(window up) 반원을 채운다 — 겹친 유리 두 장 막기
+        L.transformed(g, Matrix.Translation((x, y + t / 2, z)) @ Matrix.Rotation(math.pi / 2, 4, "Z"),
+                      lambda q: S.half_disc(q, "Pane", 0, 0, 0, r, 0.08))
     half_ring(g, frame, x, y + t / 2, z, r - 0.05, r + 0.3, 0.24)       # 벽 두께 가운데 한 겹(2026-10-18 사용자: 창이 두 겹)
 
 

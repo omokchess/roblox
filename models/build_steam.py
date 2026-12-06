@@ -216,24 +216,24 @@ WIN_OUT = 0.1
 CUT_T = None
 
 
-def hole(g, cx, cy, zc, w, h, face, t, pane=True, pane_at=None):
+def hole(g, cx, cy, zc, w, h, face, t, pane=True, pane_at=None, up=0.0):
     """벽 겉면 한 점(cx, cy)에서 안으로 t 깊이 네모 구멍 + 유리. 벽이 t 보다 얇으면 뚫리고, 두꺼우면 움푹한 방(벽감)이 된다"""
     s = -1 if face[0] == "-" else 1
 
-    def B(mat, dn, sn):
+    def B(mat, dn, sn, du=0.0):
         if face[1] == "y":
-            g[mat].box(cx, cy + s * dn, zc, w, sn, h)
+            g[mat].box(cx, cy + s * dn, zc + du / 2, w, sn, h + du)
         else:
-            g[mat].box(cx + s * dn, cy, zc, sn, w, h)
+            g[mat].box(cx + s * dn, cy, zc + du / 2, sn, w, h + du)
     B("Cut", -t / 2, t + 0.04)
     if pane:    # 뚫린 벽은 벽 가운데(안팎 짝 창이 같은 유리 한 장), 벽감은 pane_at(겉에서 안쪽 거리)
-        B("Pane", -(t / 2 if pane_at is None else pane_at), 0.08)
+        B("Pane", -(t / 2 if pane_at is None else pane_at), 0.08, up)     # up: 아치 창 유리를 반원 머리 속으로(넘친 데는 벽 속)
 
 
 _WIN_SEEN = set()     # 뚫린 창 틀 자리(안팎 짝 창을 한 번만 짓는다) — apply_cuts 가 건물마다 비운다
 
 
-def window(g, cx, cy, z0, w, h, face="-y", cross=True, frame="Iron", glass="Glow", sill=True, cut=None, pane_at=None):
+def window(g, cx, cy, z0, w, h, face="-y", cross=True, frame="Iron", glass="Glow", sill=True, cut=None, pane_at=None, up=0.0):
     """벽 겉면(cx,cy 가 벽면 위 한 점)에 붙이는 창. face 는 벽이 바라보는 쪽.
     cut: None = CUT_T 를 따름, False = 불빛 창, 숫자 = 그 깊이로 뚫는다.
     뚫린 창(2026-10-18 사용자: 창이 두 겹으로 보인다 → 구멍 가운데 한 겹): 틀·창살을 벽 두께 가운데에 하나만 놓는다.
@@ -254,7 +254,7 @@ def window(g, cx, cy, z0, w, h, face="-y", cross=True, frame="Iron", glass="Glow
             g[mat].box(cx + s * dn, cy + u, z, sn, su, sz)
 
     if t:
-        hole(g, cx, cy, zc, w, h, face, t, pane_at=pane_at)
+        hole(g, cx, cy, zc, w, h, face, t, pane_at=pane_at, up=up)
     elif glass:   # None = 틀만(유리는 바깥 창이 맡음)
         B(glass, 0, 0.1, zc, w, 0.2, h)
     fw = 0.35
@@ -270,7 +270,7 @@ def window(g, cx, cy, z0, w, h, face="-y", cross=True, frame="Iron", glass="Glow
         for su in (-1, 1):
             B(frame, su * (w / 2 + fw / 2), 0.25, zc, fw, 0.4, h, mid)
         if cross:
-            B(frame, 0, 0.3, zc, 0.22, 0.3, h, mid)
+            B(frame, 0, 0.3, zc + up / 2, 0.22, 0.3, h + up, mid)     # 가운데 세로 살(up 만큼 반원 머리 속으로)
             B(frame, 0, 0.3, zc, w, 0.3, 0.22, mid)
     if sill:
         B("StoneTrim", 0, 0.45, z0 - fw - 0.2, w + 1.0, 0.9, 0.4)

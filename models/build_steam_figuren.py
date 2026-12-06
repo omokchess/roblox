@@ -42,6 +42,7 @@ CLOCK = (GY0 - 0.9, 41.0)                                   # 시계 판 앞면 
 DY0, DY1 = -5.2, 3.2                                        # 아래층 홀 ↔ 날개 문(8.4 × 9) — 계단 발치 앞으로 옮김(옛 y 1.8~10.2)
 UY0, UY1 = 19.6, 28.0                                       # 위층 계단참 ↔ 홀 뒤 회랑 새 문(8.4 × 9) — 뒤 모서리 탑 몸(y 24.9~) 앞을 지나 계단 머리로
 SF, ST, NS = 4.6, 19.6, 16                                  # 계단 발치 y · 머리(계단참 앞 끝) y · 단 수 → 계단참 깊이 11.2
+AU = 2.0     # 2026-12-07 사용자 "곡선형 아치 창문 유리 높이를 위로 2 높이고, 그 가운데에 있는 작대기도 높이를 2 높여"
 SA = 10.0                                                   # 위층 날개 방 바닥 끝 y(그 밑 계단 머리 위 7 넘게) — 끝에 난간
 # 2026-12-06 사용자 "의미 없는 문들(계단에 막힌 문 …) → 의미 있는 문들로": 옆문 y 14(안이 계단) → 홀↔날개 문(DY0..DY1) 가운데와 한 줄.
 # 옆문 → 날개 방 → 큰 홀로 곧게. 문 양옆 버팀벽은 옛 옆문처럼 문 가운데 ±4(등이 버팀벽 앞) — 옛 -6·2 → -5·3
@@ -182,21 +183,23 @@ def figuren_shell(g):
     # ── 바깥 창(아래·위). 앞: 관문 탑·모서리 탑 자리 비움 / 옆: 계단 뒤(아래 y ≥ 9)는 비움 / 뒤: 날개만
     for x in (-27.5, -20.0, -14.0, 14.0, 20.0, 27.5):
         for z0, h in ((ZF + 2.4, 6.4), (Z1 + 2.0, 7.0)):
-            S.window(g, x, Y0, z0, 2.8, h, face="-y", cross=True, frame="Timber")
-            S.window(g, x, IY0, z0, 2.8, h, face="+y", cross=True, frame="Timber", sill=False)
+            au = AU if z0 > Z1 else 0.0
+            S.window(g, x, Y0, z0, 2.8, h, face="-y", cross=True, frame="Timber", up=au)
+            S.window(g, x, IY0, z0, 2.8, h, face="+y", cross=True, frame="Timber", sill=False, up=au)
             if z0 > Z1:
-                arch_top(g, x, Y0, z0 + h, 1.4, T)
+                arch_top(g, x, Y0, z0 + h, 1.4, T, pane=False)
     for s in (-1, 1):
         for y in (-18.0, -10.0, -2.0, 6.0, 14.0, 21.0):
             for z0, h in ((ZF + 2.4, 6.4), (Z1 + 2.0, 7.0)):
                 if z0 < Z1 and (y > 3.0 or abs(y - SIDE_DOOR_Y) < 2.0):    # 아래층 계단(y 4..22) 뒤 창은 비운다 · y -2 아래 창 자리 = 옆문(2026-12-06)
                     continue
-                S.window(g, s * X1, y, z0, 2.8, h, face="+x" if s > 0 else "-x", cross=True, frame="Timber")
-                S.window(g, s * IX1, y, z0, 2.8, h, face="-x" if s > 0 else "+x", cross=True, frame="Timber", sill=False)
+                au = AU if z0 > Z1 else 0.0
+                S.window(g, s * X1, y, z0, 2.8, h, face="+x" if s > 0 else "-x", cross=True, frame="Timber", up=au)
+                S.window(g, s * IX1, y, z0, 2.8, h, face="-x" if s > 0 else "+x", cross=True, frame="Timber", sill=False, up=au)
         for x in (s * 27.5,):              # 아래 창은 계단참(높이 ZF + 6.57) 위로 — 2026-11-27 꺾인 계단
             for z0, h in ((Z1 + 2.0, 7.0),):          # 아래 창은 계단참(돌 속) 뒤라 뺀다(2026-11-29 창 안팎 짝)
-                S.window(g, x, Y1, z0, 2.8, h, face="+y", cross=True, frame="Timber")
-                S.window(g, x, IY1, z0, 2.8, h, face="-y", cross=True, frame="Timber", sill=False)
+                S.window(g, x, Y1, z0, 2.8, h, face="+y", cross=True, frame="Timber", up=AU)
+                S.window(g, x, IY1, z0, 2.8, h, face="-y", cross=True, frame="Timber", sill=False, up=AU)
     gate_tower(g)
     facade_detail(g)
 
@@ -243,10 +246,10 @@ def facade_detail(g):
         S.window(g, x, Y1, ZF + 2.4, 2.8, 6.4, face="+y", cross=True, frame="Timber")
         S.window(g, x, IY1, ZF + 2.4, 2.8, 6.4, face="-y", cross=True, frame="Timber", sill=False)
     for x in BACK_WIN:
-        S.window(g, x, Y1, Z1 + 2.0, 2.8, 7.0, face="+y", cross=True, frame="Timber")
-        S.window(g, x, IY1, Z1 + 2.0, 2.8, 7.0, face="-y", cross=True, frame="Timber", sill=False)
+        S.window(g, x, Y1, Z1 + 2.0, 2.8, 7.0, face="+y", cross=True, frame="Timber", up=AU)
+        S.window(g, x, IY1, Z1 + 2.0, 2.8, 7.0, face="-y", cross=True, frame="Timber", sill=False, up=AU)
     for x in BACK_WIN + (-27.5, 27.5):
-        arch_top(g, x, IY1, Z1 + 9.0, 1.4, T, frame="Wood")      # 나무 머리테(놋쇠·나무 덩이 삼각형 한도 10000 — 옆은 Timber)
+        arch_top(g, x, IY1, Z1 + 9.0, 1.4, T, frame="Wood", pane=False)      # 나무 머리테(놋쇠·나무 덩이 삼각형 한도 10000 — 옆은 Timber)
     for x in BACK_BUTT:
         g["StoneTrim"].box(x, Y1 + 0.6, ZB + 10.0, 1.6, 1.2, 20.0)
         g["StoneTrim"].obox(x, Y1 + 0.35, ZB + 20.8, 1.6, 0.7, 2.4, rx=-0.4)
@@ -270,7 +273,7 @@ def facade_detail(g):
     for sx in (-1, 1):
         wall = X0 if sx < 0 else IX1                                              # 제 좌표 ly = 벽 안쪽 끝(벽은 ly..ly+T)
         for y in (-18.0, -10.0, -2.0, 6.0, 14.0, 21.0):
-            _side(g, sx, lambda q, y=y, wall=wall: arch_top(q, -y, wall, Z1 + 9.0, 1.4, T, frame="Timber"))
+            _side(g, sx, lambda q, y=y, wall=wall: arch_top(q, -y, wall, Z1 + 9.0, 1.4, T, frame="Timber", pane=False))
         for y in SIDE_BLIND:
             blind_window(g, sx, y, ZF + 2.4)
         for y in [Y0 + 6.0 + k * 1.6 for k in range(int((Y1 - Y0 - 12.0) / 1.6) + 1)]:
@@ -355,9 +358,9 @@ def gate_tower(g):
     box2(g, "Stone", -GX, GX, GY0 + 0.1, Y0 - 1.2, 0.0, ZF)
     C(0, GY0 - 0.45, ZF / 2, 2 * GX, 1.1, ZF)
     # 관문 탑 위층 창(작전실) + 반원 머리
-    S.window(g, 0, GY0, Z1 + 2.4, 4.4, 6.6, face="-y", cross=True, frame="Timber")
-    S.window(g, 0, GY0 + t, Z1 + 2.4, 4.4, 6.6, face="+y", cross=True, frame="Timber", sill=False)
-    arch_top(g, 0, GY0, Z1 + 9.0, 2.2, t)
+    S.window(g, 0, GY0, Z1 + 2.4, 4.4, 6.6, face="-y", cross=True, frame="Timber", up=2.2)     # 반원 2.2 라 2 로는 꼭대기 0.2 가 빈다 → 반원 높이만큼
+    S.window(g, 0, GY0 + t, Z1 + 2.4, 4.4, 6.6, face="+y", cross=True, frame="Timber", sill=False, up=2.2)
+    arch_top(g, 0, GY0, Z1 + 9.0, 2.2, t, pane=False)
     # 기사 문장(큰 체스 기사 말, 돌 받침 위) + 깃발 둘 + 문 등 둘
     g["StoneTrim"].box(0, GY0 - 1.2, Z2 + 0.2, 4.0, 2.4, 0.6)
     g["Stone"].box(0, GY0 - 0.8, Z2 - 0.8, 2.6, 1.6, 1.6)
@@ -1537,9 +1540,9 @@ def back_face(g):
     g["BrassB"].box(0, ye, Z1 + 3.05, w - 0.3, 0.2, 0.2)
     g["BrassB"].box(0, ye, Z1 + 0.45, w - 0.3, 0.14, 0.14)
     C(0, ye, Z1 + 1.6, w, 0.3, 3.2)
-    S.window(g, 0.0, Y1, Z1 + 0.2, 3.6, 7.2, face="+y", cross=True, frame="Timber", sill=False)
-    S.window(g, 0.0, IY1, Z1 + 0.2, 3.6, 7.2, face="-y", cross=True, frame="Timber", sill=False)
-    arch_top(_gb(g), 0.0, IY1, Z1 + 7.4, 1.8, T, frame="Wood")
+    S.window(g, 0.0, Y1, Z1 + 0.2, 3.6, 7.2, face="+y", cross=True, frame="Timber", sill=False, up=AU)
+    S.window(g, 0.0, IY1, Z1 + 0.2, 3.6, 7.2, face="-y", cross=True, frame="Timber", sill=False, up=AU)
+    arch_top(_gb(g), 0.0, IY1, Z1 + 7.4, 1.8, T, frame="Wood", pane=False)
     # 현수막 둘(관문 현수막과 같은 폭)
     for e in (-1, 1):
         banner(g, "y", Y1, 1, e * 7.2, ZW - 1.4, 14.4)
