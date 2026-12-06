@@ -135,7 +135,8 @@ KIT = {
 }
 TCOL = {"Wood": (92, 70, 52), "LeafA": (232, 240, 248), "LeafB": (196, 212, 228)}
 tc, th, tp = {}, {}, {}
-for kind, x, y, z, yaw, sc in P.FP.TREES:
+ALL_TREES = list(P.FP.TREES) + [(k, x, float(F.G[P.cj(z), P.ci(x)]) - 0.1, z, yaw, sc) for k, x, z, yaw, sc in Q.TREES_ADD]   # 5판 나무 2배(같은 틀)
+for kind, x, y, z, yaw, sc in ALL_TREES:
     a = math.radians(yaw)
     for part, (lx, ly, lz), (sx, sy, sz), ry in KIT[kind]:
         ox, oz = (lx * math.cos(a) + lz * math.sin(a)) * sc, (-lx * math.sin(a) + lz * math.cos(a)) * sc
@@ -144,7 +145,7 @@ for kind, x, y, z, yaw, sc in P.FP.TREES:
         tp.setdefault(part, []).append(math.radians(yaw + ry))
 for part in tc:
     S._cubes("prop", TCOL[part], 0.0, tc[part], th[part], tp[part])
-notes.append("나무 %d 그루(숲 키트 상자 표)" % len(P.FP.TREES))
+notes.append("나무 %d 그루(옛 %d + 5판 %d, 숲 키트 상자 표)" % (len(ALL_TREES), len(P.FP.TREES), len(Q.TREES_ADD)))
 
 # ---------------------------------------------------------------- 마을 3판 대역(재지 않는다 — 필드에서 보이는 덩어리만)
 CX, CZ, BASE = P4.CX, P4.CZ, P4.BASE
@@ -197,6 +198,39 @@ for e in js["shots"]:
         nnear += near >= 3
     L.append("  %-3s 아래 절반 맨바닥 %3.0f%%%s · 가까이 짙은 물건 %5.1f%%%s" % (e["label"], bare, " ← 맨 눈" if bare > 70 else "", near, " ← 없음" if near < 3 else ""))
 L.append("무작위 12장: 아래 절반이 맨 눈 %d장 (목표 ≤ 2) · 가까이 짙은 물건 보임 %d장" % (nbare, nnear))
+# ---------------------------------------------------------------- 비스듬한 위 사진(5판): 사용자 밀도 기준 사진과 같은 높이·각도(땅 위 약 45, 아래로 약 37°)
+#   가까운 곳(기준 사진 동네 — 마을 가까운 길 계단 옆)과 먼 곳(남동·동·북·남서 끝)을 같은 틀로 찍어 밀도가 고른지 본다.
+import bpy  # noqa: E402
+OBL = [("가까이_동문계단", -4440, -3690, 250), ("가까이_남서길계단", -4470, -3170, 300), ("먼_남동", -3060, -2620, 315),
+       ("먼_동", -2860, -3240, 45), ("먼_북", -4280, -4270, 120), ("먼_남서", -5300, -2600, 250)]
+cam = bpy.context.scene.camera
+sc_ = bpy.context.scene
+sc_.render.resolution_x, sc_.render.resolution_y = 1280, 720
+cam.data.type = "PERSP"
+cam.data.sensor_fit = "VERTICAL"
+cam.data.angle_y = math.radians(ms.FOV_V)
+cam.data.clip_start, cam.data.clip_end = 0.3, 4000.0
+obl = []
+for name, tx, tz, hdg in OBL:
+    g = float(np.nan_to_num(F.H2[P.cj(tz), P.ci(tx)], nan=20.0))
+    a = math.radians(hdg)                      # 로블록스 xz 에서 보는 방향(0 = +x, 90 = +z)
+    ex, ez = tx - 60 * math.cos(a), tz - 60 * math.sin(a)
+    eye = Vector(ms.rbx_to_bl(ex, g + 45, ez))
+    tgt = Vector(ms.rbx_to_bl(tx, g, tz))
+    cam.location = eye
+    cam.rotation_euler = (tgt - eye).to_track_quat("-Z", "Y").to_euler()
+    path = os.path.join(OUT, "설원4필드_비스듬_%s.png" % name)
+    sc_.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    obl.append((name, ms.load_png(path)))
+sheet = np.full((40 + 2 * 360, 3 * 640, 3), 0.08, np.float32)
+ms.put_text(sheet, "설원 필드 5판 — 비스듬한 위(땅 위 45, 아래 37°): 위 줄 가까이 2 + 먼 남동 · 아래 줄 먼 동 · 북 · 남서", 10, 10, 18)
+for n, (name, im) in enumerate(obl):
+    y, x = 40 + (n // 3) * 360, (n % 3) * 640
+    sheet[y:y + 360, x:x + 640] = ms.half(im)
+    ms.put_text(sheet, name, x + 8, y + 8, 18)
+ms.save_png(sheet, os.path.join(OUT, "설원4필드_비스듬_사진판.png"))
+L.append("비스듬한 위 사진 %d 장: 설원4필드_비스듬_*.png · 설원4필드_비스듬_사진판.png" % len(obl))
 with open(os.path.join(OUT, "설원4필드_사진목표.txt"), "w", encoding="utf-8") as f:
     f.write("\n".join(L) + "\n")
 with open(os.path.join(OUT, "설원4필드_어댑터메모.txt"), "w", encoding="utf-8") as f:

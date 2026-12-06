@@ -2,18 +2,24 @@
 """
 snow_field4_plan.py — 2026-12-05 기획(지형). 설원 필드 4판: 마을 3판 지형 양식(층층 바위 판 + 가장자리 돌 겹)을 필드 전체로.
 사용자(2026-12-05): "지금 마을 지형 이걸 설원 맵 전체로 확장시켜줘. 동시에 이렇게 잘린 것도 수정 해주고."
-규칙: 높낮이 차는 비탈·쐐기·반듯한 계단 띠 없이 불규칙 바위 판 겹(한 단 ≤ 6) · 작은 언덕은 큰 언덕(벼랑·고원 벽)에 붙어 그쪽으로만 오른다 ·
-  곡선 없음(큰 직육면체 계단꼴) · 나무 자리 그대로 · 땅은 파지 않고 얹기만 · 산 자리는 손 표 · 길 폭 10 이상, 길·굴 입구·문 안 막음.
+5판(2026-12-07) 사용자: "한쪽으로 뻗대있는 것들 다 수정 때리고, 나무 밀도 2배정도 높여보자." · "밀도도 다 너무 제각각이야. 내가 준 부분 밀도만큼
+  전부 다 밀도를 채워줘." (사진 회사/설원4_피드백/뻗댐_고칠것.png · 밀도_기준.png)
+규칙: 높낮이 차는 비탈·쐐기·반듯한 계단 띠 없이 불규칙 바위 판 겹(한 단 ≤ 6) · 작은 언덕은 큰 언덕(벼랑·고원 벽)에 붙어 그쪽으로 오른다 ·
+  층층 덩어리는 사방으로 고르게 물러나며 오른다(한쪽만 긴 치마·가는 띠·외톨이 조각 금지) · 곡선 없음 · 땅은 파지 않고 얹기만 ·
+  산 자리는 손 표 · 길 폭 10 이상, 길·굴 입구·문 안 막음 · 판 폭·돌 크기는 어디나 같다(기준 사진 동네).
 
 짓는 법
   1) 판 높이 = 세 겹.
-     A 벽 겹: 구역 벽 위·마을(언덕 포함)·바닷가 벼랑 윗면에서 낮은 쪽으로 STEP 씩 내려가는 바위 판. 판 폭은 마을에서 멀수록 넓다(BANDS).
-     B 산 겹: 산 자리 = snow_field3_plan.SHAPES 손 표(필드 3판에서 손으로 고른 자리·본보기 그대로) — 표 상자 윗면에서 좁은 판 폭으로 내려간다.
-     C 깎기: 길(계단 높이)·금지 구역·나무 잎 밑·문 자리에서 위로 STEP 씩 올라가는 상한.
+     A 벽 겹: 구역 벽 위·마을(언덕 포함)·바닷가 벼랑 윗면에서 낮은 쪽으로 W_A 마다 STEP 씩 내려가는 바위 판.
+     B 산 겹: 산 자리 = 손 표(필드 3판 SHAPES + MASSIF_ADD)의 바깥 상자(발자국)와 꼭대기 높이. 발자국 안은 드러난 가장자리(맨 땅·길·바다 쪽)에서
+        W_E 마다 한 단씩 사방 같은 폭으로 오르고 꼭대기 높이에서 멈춘다(4판의 한쪽에 붙은 층 상자 → 한쪽만 긴 치마, 5판에서 버림).
+     C 깎기: 길(계단 높이)·금지 구역·나무 잎 밑·문 자리에서 위로 W_C 마다 STEP 씩 올라가는 상한.
      판 높이 = max(땅, min(max(A, B), C)). 판 가장자리 줄은 손 무늬(JIT_*: 칸 폭·밀림 손 표)로 엇갈려 반듯한 띠가 되지 않는다.
+     뻗댐 고치기(안 바뀔 때까지): ⑩ 폭 FINGER_W 아래 손가락·띠는 회색조 열기로 깎고, ⑨ 바로 위 단에서 TREAD_MAX 넘게 먼 치마는 한 단 내린다.
   2) 판 → 같은 높이·같은 땅 직사각형 → 바위 몸 + 윗면 눈(Snow_Town3 rockSnow 와 같게).
-  3) 드러난 판 가장자리마다 돌 겹(snow_plan4.STONE_T 손 차례). 마을에서 멀수록 큰 돌(배율 2 → 3 → 4).
+  3) 드러난 판 가장자리 전부 돌 겹(snow_plan4.STONE_T 손 차례, 배율 STONE_SC 하나). 발치 줄은 눈 없는 바위(1 부품). ⑪ 외톨이 돌은 뺀다.
   4) 길이 단을 넘는 곳은 계단(한 단 ≤ 1, 디딤 2.5) — 길 둘레 판은 계단 높이에서 다시 STEP 씩 올라간다.
+  5) 나무 손 표 TREES_ADD(옛 185 그루와 같은 ForestKit 틀) — 빌더가 Field4.나무 에 놓는다.
 옛 Rocks(Surface.R_설원3.Rocks, 1185 부품 — 2026-10-09 단 사이 바위 띠): 지운다(이 판이 그 자리를 다 덮는다). Studio 에선 ServerStorage.Snow_Field4_Backup 으로 옮기기만.
 돌리기: python tools/snow_field4_plan.py → tools/Snow_Field4_data.luau · tools/Snow_Field4.luau 자료 칸 · tools/snow_field4_plan.png
 """
@@ -38,9 +44,14 @@ STEP = 5.0            # 판 한 단(규칙: ≤ 6)
 RISE_MAX = 6.0
 BURY = 0.5
 MIN_PLATE = 0.8       # 이보다 낮은 판은 놓지 않는다(땅 그대로)
-# 마을에서 먼 정도(마을 구역 사각형에서 체비쇼프 거리) → (벽 겹 판 폭, 산 겹 판 폭, 깎기 판 폭, 돌 배율)
-BANDS = ((300, 10, 4, 5, 2.5), (800, 14, 5, 6, 3.5), (1e9, 18, 6, 6, 5.0))
-PART_CAP = 20000      # 새 부품 상한(지시) — 돌은 길에서 가까운 것부터 이 안에서 채운다
+# 5판(2026-12-07): 판 폭·돌 크기는 어디나 사용자 기준 사진 동네(4판 마을 가까운 띠)와 같다 — 멀수록 넓어지던 띠(BANDS)는 없앰
+W_A, W_E, W_B, W_C = 10, 10, 10, 5   # 판 한 단 폭: 벽 겹 · 산 가장자리 계단 · 산 꼭대기 상한 원뿔 · 깎기(길·나무 둘레)
+STONE_SC = 2.5        # 돌 배율(기준 사진 동네)
+PART_CAP = 60000      # 새 부품 상한(총괄 2026-12-07) — 돌은 길에서 가까운 것부터 이 안에서 채운다(다 들어가야 정상)
+# 뻗댐 판정(⑨ 치마 · ⑩ 띠 · ⑪ 외톨이 조각) — 자동으로 고치고 검사에서 0 이어야 한다
+TREAD_MAX = 24        # ⑨ 꼭대기가 아닌 판 칸은 바로 위 단에서 이 안(같은 높이 이상으로 이어 재는 거리) — 넘으면 한쪽만 긴 치마
+FINGER_W = 9          # ⑩ 어느 높이에서든 이 폭 아래로 가늘게 내민 판(손가락·띠·외가닥 꼭대기)은 없앤다(회색조 열기)
+LONE_AREA = 400       # ⑪ 판·벽·마을에 안 닿은 솟은 덩어리(판+돌)가 이 넓이 아래면 외톨이 조각
 CAP_BLOCK = (8, 4)    # 깎기 상한을 이 칸(길 · 그 밖)으로 묶는다 — 비스듬한 길 가가 1 스터드 톱니 판이 되지 않게
 A_DROP = 0.15         # 벽 겹 판은 출처(마을 바위·벼랑·높은 땅)보다 이만큼 낮게 — 이웃 눈 판 윗면과 같은 평면이 안 되게
 OLD_ROCKS = ("Surface.R_설원3.Rocks", 1185, "지운다 — ServerStorage.Snow_Field4_Backup 으로 옮김(이 판이 같은 자리를 덮는다)")
@@ -53,6 +64,7 @@ JIT_PH = (0.05, 0.42, 0.18, 0.66, 0.30, 0.55, 0.10, 0.48, 0.24, 0.62, 0.36, 0.0,
 JIT_MUL = (1.0, 1.25, 0.85, 1.15, 0.9, 1.3, 0.95, 1.1, 0.8, 1.2, 1.05, 0.88)
 # 산 본보기(손): 필드 3판 SHAPES 의 줄(자리·돌림·거울·배율)은 그대로 두고 상자만 넓은 판 몇 장으로 바꾼다.
 #   (x0, z0, x1, z1 — 본보기 바깥 상자에 대한 비율, z 0 = 뒤(높은 쪽), 높이). 판 사이 단 ≤ 5. 뒤가 가파르고(B 원뿔이 좁은 판으로 메움) 앞이 넓다.
+#   5판: 층 상자들이 뒤·한쪽에 붙어 있어 한쪽만 긴 치마가 됐다 → 이제 첫 줄(바깥 상자 = 발자국)과 가장 큰 높이(꼭대기)만 쓴다. 층은 terrain() 의 E 가 사방 고르게.
 MASSIF_T = {
     20: [(0, 0, 1, 1, 4), (0.02, 0, 0.96, 0.78, 8.5), (0.08, 0, 0.86, 0.58, 13), (0.66, 0.04, 0.98, 0.52, 12), (0.2, 0, 0.74, 0.42, 17.5),
          (0.28, 0, 0.62, 0.26, 22), (0.36, 0, 0.52, 0.12, 26)],
@@ -99,6 +111,66 @@ MASSIF_ADD = [
 
 def massif_rows():
     return [r for _, r in F3.all_rows()] + MASSIF_ADD
+
+
+# 5판 나무(손 표, 2026-12-07 "나무 밀도 2배"): 필드 3판 나무(snow_field_plan.TREES 185 — ForestKit Pine_A·Pine_B·Birch_A 잎만 눈색)와
+#   같은 틀만 복제한다(새 양식 금지). 옛 나무 무리마다 그 무리 수만큼 곁(9~30)에 더 심어 무리를 두 배로 — 틀·배율은 그 무리 것에서 고름.
+#   자리 조건: 걷는 맨 눈(판·돌 밖, 같은 구역 높이), 길 가장자리 5·문 앞 6·금지 구역 밖, 밑동 둘레 7.5 맨 눈, 잎 아래(12·배율) 판이 6·배율 아래,
+#   이웃 나무와 (3.5 + 2.6·배율) 평균 + 1.5 넘게. 무리에 못 넣은 1 그루는 넓은 맨 눈 새 무리. (틀, x, z, 돌림, 배율)
+TREES_ADD = [
+    ("Pine_B", -5363.2, -3310.2, 55, 1.61), ("Pine_A", -5335.9, -2948.5, 50, 1.45), ("Pine_A", -5330.3, -2960.7, 95, 1.29), ("Pine_A", -5306.4, -2944.4, 345, 1.58),
+    ("Pine_B", -5289.2, -2937.3, 100, 1.42), ("Pine_B", -5340.2, -2974.8, 130, 1.29), ("Pine_A", -5298.3, -3238.9, 190, 1.39), ("Pine_A", -5242.7, -3211.6, 345, 0.80),
+    ("Pine_A", -5265.2, -3215.3, 210, 1.80), ("Pine_B", -5292.4, -3216.2, 145, 1.36), ("Pine_A", -5247.6, -3199.3, 85, 0.80), ("Pine_A", -5259.3, -3198.8, 210, 1.33),
+    ("Pine_A", -5290.9, -3245.3, 325, 1.36), ("Pine_A", -5269.2, -3224.9, 345, 1.00), ("Pine_A", -5115.2, -2672.7, 165, 1.25), ("Pine_B", -5116.2, -2681.3, 155, 1.36),
+    ("Pine_A", -5102.6, -2700.7, 285, 1.09), ("Pine_B", -5144.7, -2732.5, 205, 1.17), ("Pine_A", -5168.1, -2738.6, 150, 1.02), ("Pine_A", -5115.1, -2726.0, 130, 1.04),
+    ("Birch_A", -5136.2, -2707.0, 100, 0.80), ("Pine_B", -5149.1, -2665.7, 95, 1.18), ("Pine_A", -5160.3, -2732.6, 200, 0.91), ("Pine_B", -5185.0, -2664.8, 60, 1.16),
+    ("Pine_B", -5171.3, -2694.0, 100, 1.25), ("Pine_A", -5124.3, -2664.1, 300, 1.39), ("Birch_A", -5007.0, -2468.8, 215, 1.20), ("Pine_A", -4992.6, -3300.3, 240, 1.71),
+    ("Pine_A", -4999.6, -3259.3, 40, 1.17), ("Pine_A", -4992.7, -3289.0, 285, 0.80), ("Pine_A", -5014.8, -3288.7, 65, 1.52), ("Pine_A", -4943.5, -3014.6, 60, 1.24),
+    ("Pine_B", -4987.7, -3046.9, 235, 1.39), ("Pine_B", -4984.2, -3064.4, 255, 1.26), ("Pine_A", -4945.2, -3067.0, 20, 1.13), ("Pine_B", -4710.7, -2516.2, 115, 0.80),
+    ("Pine_A", -4698.7, -2516.1, 220, 1.63), ("Pine_B", -4698.2, -2465.0, 90, 1.55), ("Pine_B", -4686.7, -2516.4, 315, 0.80), ("Pine_A", -4706.7, -3269.5, 225, 1.27),
+    ("Pine_A", -4679.5, -3283.4, 340, 1.73), ("Pine_A", -4689.4, -3298.8, 195, 1.30), ("Pine_B", -4675.2, -2999.0, 260, 0.95), ("Pine_A", -4699.3, -3017.4, 155, 1.17),
+    ("Pine_A", -4660.9, -3040.0, 310, 1.40), ("Pine_A", -4711.7, -3016.4, 245, 0.85), ("Pine_B", -4571.0, -2659.0, 25, 1.13), ("Birch_A", -4449.6, -2874.2, 250, 0.99),
+    ("Pine_A", -4474.9, -2848.0, 350, 1.10), ("Pine_A", -4492.2, -2882.1, 35, 1.03), ("Birch_A", -4462.6, -2891.1, 205, 0.93), ("Pine_B", -4459.0, -2884.0, 150, 0.80),
+    ("Birch_A", -4402.2, -3130.0, 10, 1.09), ("Pine_B", -4423.5, -3121.6, 55, 0.92), ("Pine_A", -4388.0, -3115.2, 15, 1.46), ("Pine_B", -4356.4, -4275.8, 340, 1.76),
+    ("Pine_A", -4349.8, -3131.1, 305, 1.72), ("Pine_B", -4376.9, -3741.8, 105, 1.36), ("Pine_B", -4339.6, -3765.7, 305, 1.15), ("Pine_B", -4386.6, -3757.3, 210, 1.24),
+    ("Pine_B", -4349.8, -4325.7, 40, 1.17), ("Pine_A", -4327.9, -4327.4, 185, 1.17), ("Pine_A", -4320.6, -4318.0, 20, 1.14), ("Pine_A", -4337.2, -3930.1, 255, 1.42),
+    ("Pine_B", -4320.6, -3889.6, 170, 1.38), ("Pine_A", -4327.5, -3960.0, 50, 1.36), ("Pine_A", -4307.4, -3921.6, 220, 1.32), ("Pine_A", -4307.0, -4068.6, 330, 0.83),
+    ("Pine_A", -4316.8, -4158.6, 350, 1.17), ("Pine_A", -4328.9, -4156.9, 260, 1.39), ("Pine_A", -4337.1, -4130.8, 45, 1.40), ("Pine_A", -4333.7, -4073.9, 135, 1.10),
+    ("Pine_A", -4336.7, -4147.6, 285, 1.17), ("Pine_A", -4342.8, -4142.3, 115, 1.09), ("Pine_B", -4270.2, -2551.3, 350, 1.38), ("Pine_B", -4290.0, -2547.5, 40, 1.15),
+    ("Pine_A", -4292.1, -2519.5, 220, 0.99), ("Pine_A", -4297.4, -2507.3, 15, 1.13), ("Pine_B", -4308.9, -2553.8, 310, 1.30), ("Pine_B", -4258.0, -3364.2, 155, 1.26),
+    ("Pine_A", -4228.3, -3471.3, 230, 1.51), ("Pine_A", -4256.9, -4018.8, 200, 1.32), ("Pine_A", -4207.9, -3291.3, 300, 1.64), ("Pine_B", -4207.0, -2748.9, 175, 1.53),
+    ("Pine_B", -4234.8, -3911.1, 170, 1.31), ("Pine_B", -4208.2, -3914.6, 325, 1.34), ("Pine_B", -4216.3, -3883.9, 205, 1.30), ("Pine_B", -4207.0, -3891.8, 55, 0.80),
+    ("Birch_A", -4168.3, -3256.3, 320, 1.43), ("Pine_A", -4172.8, -3067.8, 15, 1.80), ("Pine_A", -4143.2, -3058.1, 155, 1.80), ("Pine_A", -4145.1, -3075.4, 240, 0.80),
+    ("Pine_B", -4100.0, -3197.5, 50, 1.60), ("Pine_A", -4037.3, -4117.8, 65, 1.42), ("Pine_A", -3985.8, -3202.6, 200, 1.64), ("Pine_B", -4004.9, -2752.3, 125, 1.07),
+    ("Pine_A", -4029.4, -2750.2, 5, 1.43), ("Pine_A", -4015.8, -2706.6, 305, 1.80), ("Pine_B", -4019.3, -2724.7, 250, 0.93), ("Pine_B", -3978.9, -2726.6, 240, 0.99),
+    ("Pine_A", -3938.6, -3241.6, 15, 1.34), ("Pine_B", -3917.3, -4309.3, 5, 1.33), ("Pine_B", -3923.3, -4316.9, 245, 1.10), ("Pine_B", -3870.1, -4313.2, 350, 1.36),
+    ("Pine_B", -3877.2, -4308.6, 145, 1.03), ("Pine_B", -3869.3, -3554.6, 205, 1.39), ("Pine_B", -3834.7, -3948.6, 285, 1.45), ("Pine_A", -3853.0, -2485.4, 20, 1.30),
+    ("Pine_A", -3822.2, -3490.9, 280, 1.35), ("Pine_B", -3837.3, -3339.3, 170, 1.62), ("Pine_A", -3782.9, -3103.9, 180, 0.97), ("Pine_B", -3774.8, -3146.7, 275, 0.81),
+    ("Pine_B", -3764.0, -3137.2, 295, 0.80), ("Pine_B", -3728.0, -2834.7, 165, 1.10), ("Pine_B", -3702.4, -2871.5, 165, 1.07), ("Pine_B", -3716.9, -2855.1, 180, 1.40),
+    ("Pine_B", -3754.2, -2868.6, 125, 0.85), ("Pine_A", -3726.6, -4011.6, 115, 1.57), ("Pine_B", -3691.9, -2515.9, 175, 0.91), ("Pine_A", -3680.0, -2542.6, 230, 1.45),
+    ("Pine_A", -3699.8, -2501.8, 175, 1.54), ("Birch_A", -3686.1, -2681.4, 170, 1.20), ("Pine_A", -3662.5, -3598.5, 165, 1.77), ("Pine_B", -3691.6, -3581.5, 300, 0.91),
+    ("Pine_A", -3642.7, -3571.3, 110, 1.80), ("Birch_A", -3551.8, -4208.8, 165, 0.89), ("Pine_B", -3543.9, -4217.7, 270, 0.94), ("Pine_B", -3581.6, -4193.7, 165, 0.89),
+    ("Pine_A", -3542.2, -4209.4, 160, 1.09), ("Pine_B", -3532.6, -4217.1, 95, 1.06), ("Pine_B", -3516.2, -4186.5, 345, 1.68), ("Pine_B", -3533.5, -2932.8, 165, 1.66),
+    ("Pine_A", -3493.5, -2917.2, 230, 0.80), ("Pine_A", -3534.2, -2947.8, 190, 1.02), ("Pine_A", -3486.6, -2936.7, 90, 0.95), ("Pine_A", -3468.2, -3248.8, 185, 1.06),
+    ("Pine_A", -3504.6, -3264.3, 340, 1.21), ("Pine_A", -3477.1, -3252.3, 225, 1.14), ("Pine_A", -3436.3, -3557.4, 180, 1.28), ("Birch_A", -3451.7, -3548.8, 140, 1.30),
+    ("Birch_A", -3425.4, -3548.7, 70, 1.38), ("Birch_A", -3423.6, -3539.9, 70, 1.06), ("Birch_A", -3465.7, -3554.0, 90, 0.83), ("Pine_A", -3401.5, -3769.6, 255, 1.32),
+    ("Pine_A", -3320.8, -2771.2, 220, 1.01), ("Pine_A", -3275.8, -2768.5, 60, 1.39), ("Pine_B", -3300.3, -2771.0, 300, 1.32), ("Pine_A", -3288.3, -2749.1, 305, 1.26),
+    ("Pine_B", -3333.7, -2737.0, 240, 0.99), ("Pine_A", -3348.0, -4092.7, 80, 1.16), ("Pine_A", -3312.9, -4104.9, 140, 1.54), ("Pine_A", -3323.7, -4142.1, 85, 1.77),
+    ("Pine_B", -3260.7, -3036.4, 20, 1.80), ("Pine_B", -3213.2, -3213.6, 220, 1.02), ("Pine_B", -3214.7, -3221.3, 325, 0.80), ("Pine_B", -3196.3, -3209.6, 310, 1.09),
+    ("Pine_B", -3111.0, -2627.7, 180, 1.70), ("Pine_A", -3123.3, -2631.5, 25, 1.55), ("Pine_B", -3113.4, -2586.5, 355, 1.14), ("Pine_B", -3127.6, -3611.0, 60, 1.20),
+    ("Pine_A", -3124.6, -3572.1, 200, 1.45), ("Pine_B", -3097.7, -3655.3, 300, 1.63), ("Pine_B", -3089.5, -3575.4, 85, 1.06), ("Pine_B", -3112.5, -3645.9, 230, 1.12),
+    ("Pine_A", -3089.4, -3651.0, 105, 0.99), ("Pine_B", -3083.1, -3640.3, 300, 1.09), ("Pine_B", -3086.3, -3591.8, 200, 1.21), ("Pine_B", -3095.2, -3641.2, 210, 1.05),
+    ("Pine_B", -3110.1, -3555.0, 225, 0.94), ("Pine_A", -3064.1, -3556.3, 25, 0.80), ("Pine_A", -3009.1, -3031.1, 145, 1.44), ("Pine_B", -2956.8, -3078.0, 225, 0.80),
+    ("Pine_A", -2925.5, -3059.8, 150, 1.39), ("Pine_B", -2956.7, -3029.1, 120, 1.80), ("Pine_B", -2976.0, -3039.6, 140, 1.20), ("Pine_B", -2941.8, -3039.9, 100, 0.80),
+    ("Pine_A", -2911.6, -2925.4, 210, 1.70), ("Pine_A", -2901.1, -2917.7, 235, 0.90), ("Pine_A", -2898.5, -2932.8, 325, 1.03), ("Pine_A", -2864.3, -2899.6, 220, 0.98),
+    ("Pine_B", -2888.9, -4071.4, 190, 1.11), ("Pine_B", -2878.1, -4100.5, 75, 1.71), ("Pine_A", -2811.3, -3174.8, 0, 1.61), ("Pine_B", -2792.1, -3881.8, 255, 1.32),
+    ("Pine_B", -2971.8, -3630.2, 300, 1.17),
+]
+
+
+def tree_list():
+    """필드 나무 전부(옛 185 + 5판 손 표) → [(틀, x, z, 배율)]"""
+    return F3.tree_list() + [(k, x, z, sc) for k, x, z, yaw, sc in TREES_ADD]
 
 
 def massif_boxes(row):
@@ -212,19 +284,126 @@ def blockmin(A, b):
 CLOSE_W = 11
 
 
+def run1d(B, w, axis, f, fill):
+    """창 w(가운데 맞춤) 최댓값·최솟값 거름(f = np.maximum / np.minimum)"""
+    r = w // 2
+    P = np.pad(B, ((r, r), (0, 0)) if axis == 0 else ((0, 0), (r, r)), constant_values=fill)
+    n = B.shape[axis]
+    out = P[:n] if axis == 0 else P[:, :n]
+    for k in range(1, w):
+        out = f(out, P[k:k + n] if axis == 0 else P[:, k:k + n])
+    return out
+
+
 def close1d(A, w, axis):
     """1 차원 닫기(창 w): 최댓값 거른 뒤 최솟값 거름 — 폭 w 아래 골이 양옆 낮은 쪽 높이로 찬다"""
-    r = w // 2
+    return run1d(run1d(A, w, axis, np.maximum, np.float32(-1e4)), w, axis, np.minimum, np.float32(1e4))
 
-    def run(B, f, fill):
-        P = np.pad(B, ((r, r), (0, 0)) if axis == 0 else ((0, 0), (r, r)), constant_values=fill)
-        n = B.shape[axis]
-        out = np.full_like(B, fill)
-        for k in range(w):
-            sl = P[k:k + n] if axis == 0 else P[:, k:k + n]
-            out = f(out, sl)
-        return out
-    return run(run(A, np.maximum, np.float32(-1e4)), np.minimum, np.float32(1e4))
+
+def ctx_height(F, H):
+    """필드 판 높이 + 마을 3판 높이 + 벼랑 윗면(바다·그 밖 -1e4)"""
+    C = np.where(F.field, H, np.nan).astype(np.float32)
+    town, cl = F.B.K == K_TOWN, F.B.K == K_CLIFF
+    C[town] = F.TH[town]
+    C[cl] = F.B.H[cl]
+    return np.where(np.isnan(C), np.float32(-1e4), C)
+
+
+def open_fingers(F, H, w=FINGER_W):
+    """회색조 열기(w×w 네모로 깎은 뒤 다시 키움) — 어느 높이에서든 폭 w 아래로 가늘게 내민 것(손가락·띠·외가닥 꼭대기)이 낮아진 높이"""
+    C = ctx_height(F, H)
+    lo = np.float32(-1e4)
+    E = run1d(run1d(C, w, 0, np.minimum, lo), w, 1, np.minimum, lo)
+    return run1d(run1d(E, w, 0, np.maximum, lo), w, 1, np.maximum, lo)
+
+
+def _blocks(A, c, red, fill):
+    nz, nx = A.shape
+    P = np.pad(A, ((0, (-nz) % c), (0, (-nx) % c)), constant_values=fill)
+    P = P.reshape(P.shape[0] // c, c, P.shape[1] // c, c)
+    return P.max((1, 3)) if red == "max" else P.any((1, 3))
+
+
+def block_tops(Hb):
+    """칸 묶음 높이 Hb(-1e3 아래 = 없음)에서, 같은 높이 이상으로 이어진 덩어리에 더 높은 칸(+0.8 넘게)이 없는 묶음 = 꼭대기(참)"""
+    nz, nx = Hb.shape
+    flat = Hb.ravel().astype(np.float64)
+    order = np.argsort(-flat, kind="stable")
+    order = order[flat[order] > -1e3]
+    par = list(range(flat.size))
+    topv = flat.tolist()
+    seen = np.zeros(flat.size, bool).tolist()
+    is_top = np.zeros(flat.size, bool)
+    fl = flat.tolist()
+
+    def root(a):
+        while par[a] != a:
+            par[a] = par[par[a]]
+            a = par[a]
+        return a
+    ordl = order.tolist()
+    k, n = 0, len(ordl)
+    while k < n:
+        e = k
+        key = fl[ordl[k]]
+        while e < n and fl[ordl[e]] > key - 0.8:
+            e += 1
+        grp = ordl[k:e]
+        for b in grp:
+            seen[b] = True
+            i = b % nx
+            for q in ((b - 1) if i > 0 else -1, (b + 1) if i < nx - 1 else -1, b - nx, b + nx):
+                if q < 0 or q >= flat.size or not seen[q]:
+                    continue
+                ra, rb = root(b), root(q)
+                if ra != rb:
+                    if topv[ra] < topv[rb]:
+                        ra, rb = rb, ra
+                    par[rb] = ra
+        for b in grp:
+            is_top[b] = topv[root(b)] <= fl[b] + 0.8
+        k = e
+    return is_top.reshape(nz, nx)
+
+
+def skirt_cells(F, H, ret_depth=False):
+    """⑨ 한쪽만 긴 치마: 꼭대기가 아닌 판 칸 중, 같은 높이 이상으로 이어 잰 거리로 바로 위 단(+0.8 넘게)에서 TREAD_MAX 넘게 먼 칸(2 스터드 묶음으로 잼)"""
+    c = 2
+    C = ctx_height(F, H)
+    raised = F.land & ~F.path_band & (H - F.G >= MIN_PLATE - 1e-3)
+    Hb = _blocks(C, c, "max", np.float32(-1e4))
+    Rb = _blocks(raised, c, "any", False)
+    top4 = block_tops(_blocks(C, 4, "max", np.float32(-1e4)))
+    top2 = np.repeat(np.repeat(top4, 2, 0), 2, 1)[:Hb.shape[0], :Hb.shape[1]]
+    R = TREAD_MAX // c
+    far = np.zeros(Hb.shape, bool)
+    depth = np.full(Hb.shape, -1.0, np.float32)
+    key = np.floor(Hb + 0.4)
+    for L in np.unique(key[Rb]):
+        m = Rb & (key == L)
+        jj, ii = np.nonzero(m)
+        j0, j1, i0, i1 = max(0, jj.min() - R), jj.max() + R + 1, max(0, ii.min() - R), ii.max() + R + 1
+        hb = Hb[j0:j1, i0:i1]
+        lv = float(Hb[m].min())
+        region = hb >= lv - 0.3
+        reach = hb > lv + 0.8
+        d = np.where(reach, 0, -1).astype(np.int16)
+        for k in range(1, R + 1):
+            r8 = run1d(run1d(reach.astype(np.int8), 3, 0, np.maximum, np.int8(0)), 3, 1, np.maximum, np.int8(0)).astype(bool) & region
+            d[r8 & ~reach] = k
+            reach = r8
+        mm = m[j0:j1, i0:i1]
+        f = mm & ~reach
+        far[j0:j1, i0:i1] |= f
+        if ret_depth:
+            sub = depth[j0:j1, i0:i1]
+            sub[mm] = np.where(reach[mm], d[mm] * c, 1e4)
+    far &= ~top2
+    if ret_depth:
+        depth[top2 & Rb] = -2
+        return depth
+    out = np.repeat(np.repeat(far, c, 0), c, 1)[:F.G.shape[0], :F.G.shape[1]]
+    return out & raised & (np.abs(H - np.repeat(np.repeat(Hb, c, 0), c, 1)[:F.G.shape[0], :F.G.shape[1]]) < 0.8)
 
 
 def nb(A, di, dj, fill):
@@ -264,23 +443,7 @@ class Field4:
         town = B.K == K_TOWN
         self.TH[town & np.isnan(self.TH)] = B.G[town & np.isnan(self.TH)]
         self.TH[~town] = np.nan
-        # 마을에서 먼 정도
-        jj, ii = np.nonzero(town)
-        tx0, tx1, tz0, tz1 = GX0 + ii.min(), GX0 + ii.max() + 1, GZ0 + jj.min(), GZ0 + jj.max() + 1
-        self.town_rect = (tx0, tx1, tz0, tz1)
-        xs = GX0 + np.arange(NX) + 0.5
-        zs = GZ0 + np.arange(NZ) + 0.5
-        dx = np.maximum(np.maximum(tx0 - xs, xs - tx1), 0)[None, :]
-        dz = np.maximum(np.maximum(tz0 - zs, zs - tz1), 0)[:, None]
-        self.far = np.maximum(dx, dz).astype(np.float32)
-        self.band = np.zeros((NZ, NX), np.int8)
-        for k, b in enumerate(BANDS[:-1]):
-            self.band[self.far >= b[0]] = k + 1
         self.notes.append("바탕 %.0fs" % (time.time() - t0))
-
-    def ring(self, col):
-        r = np.array([b[col] for b in BANDS], np.float32)
-        return r[self.band]
 
     # -------------------------------------------------------------- 길·계단
     def path_masks(self, pad):
@@ -380,25 +543,30 @@ class Field4:
         cl = B.K == K_CLIFF
         SA[cl] = B.H[cl]
         SA[np.isnan(SA)] = NEG
-        TA, RA = cone(SA, field, STEP / (self.ring(1) * jit_mul()))
-        # B 산 겹(필드 3판 손 표)
+        TA, RA = cone(SA, field, STEP / (W_A * jit_mul()))
+        # B 산 겹(손 표 자리) — 5판: 본보기의 층 상자(한쪽에 붙은 층 → 한쪽만 긴 치마)는 버리고 바깥 상자(발자국)와 꼭대기 높이만 쓴다.
+        #   발자국 안은 드러난 가장자리에서 W_E 마다 한 단씩 사방으로 고르게 올라가고(E), 꼭대기 높이(B 상한)에서 멈춘다.
         SB = np.where(field, G, NEG).astype(np.float32)
         SB[np.isnan(SB)] = NEG
+        RBm = np.zeros((NZ, NX), bool)                 # 산 발자국
         self.massif = []
         for si, r in enumerate(massif_rows()):
-            for x0, x1, z0, z1, h in massif_boxes(r):
-                a, b, c, d = span(x0, x1, z0, z1)
-                if b <= a or d <= c:
-                    continue
-                g = G[c:d, a:b]
-                fm = field[c:d, a:b] & ~np.isnan(g)
-                if not fm.any():
-                    continue
-                top = float(g[fm].min()) + h
-                sub = SB[c:d, a:b]
-                sub[fm] = np.maximum(sub[fm], top)
-                self.massif.append((si, x0, x1, z0, z1, top))
-        TB, RB = cone(SB, field, STEP / self.ring(2))
+            bx = massif_boxes(r)
+            x0, x1, z0, z1, _ = bx[0]                   # 바깥 상자(본보기 첫 줄 = 0,0,1,1)
+            h = max(b[4] for b in bx)
+            a, b, c, d = span(x0, x1, z0, z1)
+            if b <= a or d <= c:
+                continue
+            g = G[c:d, a:b]
+            fm = field[c:d, a:b] & ~np.isnan(g)
+            if not fm.any():
+                continue
+            top = float(g[fm].min()) + h
+            sub = SB[c:d, a:b]
+            sub[fm] = np.maximum(sub[fm], top)
+            RBm[c:d, a:b] |= fm
+            self.massif.append((si, x0, x1, z0, z1, top))
+        TB, RB = cone(SB, field, np.full((NZ, NX), STEP / W_B, np.float32))
         self.notes.append("원뿔 A·B %.0fs" % (time.time() - t0))
         # C 깎기
         SC = np.full((NZ, NX), POS, np.float32)
@@ -414,7 +582,7 @@ class Field4:
         cap((B.K == K_KEEP) | (B.K == K_ICE), G, 1)
         self.trunk = np.zeros((NZ, NX), bool)
         SCp = np.where(self.path_band & field, np.where(np.isnan(PW), G, PW), POS).astype(np.float32)
-        for kind, x, z, sc in F3.tree_list():
+        for kind, x, z, sc in tree_list():
             gi = G[F3.cj(z), F3.ci(x)]
             i0, j0, m = disc_mask(x, z, 12 * sc)
             mm = np.zeros((NZ, NX), bool)
@@ -446,16 +614,23 @@ class Field4:
         self.cap1 = np.minimum(SC, SCp)                   # 돌이 넘지 않을 상한(1 스터드 그대로)
         SC = np.minimum(blockmin(SC, CAP_BLOCK[1]), blockmin(SCp, CAP_BLOCK[0]))
         self.cap_why = why
-        TC, RC = cone(SC, field, STEP / self.ring(3), up=False)
+        TC, RC = cone(SC, field, np.full((NZ, NX), STEP / W_C, np.float32), up=False)
         self.notes.append("원뿔 C %.0fs" % (time.time() - t0))
         # 다듬기(층으로)
-        phA, phB, phC = jit_cols(TA, 5, 3, 1.0), jit_cols(TB, 3, 7, 0.0), jit_cols(TC, 7, 5, 0.6)
+        phA, phB, phC = jit_cols(TA, 5, 3, 1.0), jit_cols(TB, 3, 7, 0.6), jit_cols(TC, 7, 5, 0.6)
         # 판 줄은 그 칸 땅 높이 G 에서 STEP 마다(출처가 달라도 같은 줄 — 두 계단이 엇물려 골이 생기지 않게), 출처 높이를 넘지 않는다
         mA = np.floor((TA - G) / STEP + phA)
         QA = np.minimum(np.where(mA >= 1, G + STEP * mA - A_DROP, G), RA - A_DROP)
         mB = np.floor((TB - G) / STEP + phB)
         QB = np.maximum(np.minimum(np.where(mB >= 1, G + STEP * mB, G), RB), SB)
-        QB = np.where(RB - SB <= RISE_MAX, SB, QB)          # 본보기 판 사이 단이 6 이하면 메우지 않는다(손 본보기 그대로)
+        # E 산 가장자리 계단: 발자국 밖 낮은 칸(맨 땅·길·바다 — 벽 겹 판·마을·벼랑은 높은 쪽이라 출처가 아니다)에서 잰 거리 d,
+        #   첫 단(G + STEP)은 가장자리에, 그 뒤 W_E 마다 한 단 — 사방 같은 폭으로 물러난다
+        low = ~RBm & ~np.isin(B.K, (K_TOWN, K_CLIFF)) & ~(self.land & (QA - G >= MIN_PLATE))
+        DE, _ = cone(np.where(low, np.float32(0), POS), RBm, np.ones((NZ, NX), np.float32), up=False)
+        phE = jit_cols(DE, 9, 4, 0.66)
+        mE = np.floor(np.maximum(DE - CELL, 0) / (W_E * jit_mul()) + phE)
+        QE = np.where(RBm, G + STEP * (1 + mE), G)
+        QB = np.where(RBm, np.minimum(QE, QB), G)
         QC = RC + STEP * np.maximum(np.floor((TC - RC) / STEP - phC), 0)
         H = np.minimum(np.maximum(QA, QB), QC)
         H = np.where(self.land, np.maximum(H, G), G)
@@ -482,18 +657,41 @@ class Field4:
             Hx[m] = hi[m] - RISE_MAX + 0.5
         thin = self.land & (Hx - G < MIN_PLATE)
         Hx[thin] = G[thin]
-        for it in range(200):
-            lo = np.minimum(np.minimum(nb(Hx, 1, 0, INF), nb(Hx, -1, 0, INF)), np.minimum(nb(Hx, 0, 1, INF), nb(Hx, 0, -1, INF)))
-            m = self.land & ~self.path_band & (Hx > lo + RISE_MAX + 1e-3) & (Hx > G + 1e-3)
-            if not m.any():
+        # 뻗댐 고치기(5판): 가는 손가락·띠 열기(⑩) → 한쪽만 긴 치마 깎기(⑨) → 6 넘는 단 낮추기 → 얇은 판·외톨이 봉우리 — 안 바뀔 때까지
+        self.shaved = self.fingered = self.skirted = 0
+        self.round_log = []
+        for rnd in range(12):
+            H0 = Hx.copy()
+            f0, s0, p0 = self.fingered, self.skirted, self.shaved
+            H = np.where(self.field, Hx, np.nan)
+            H[self.path_band] = G[self.path_band]
+            O = open_fingers(self, H)
+            m = self.land & ~self.path_band & (H > O + 0.3)
+            H[m] = np.maximum(O[m], G[m])
+            self.fingered += int(m.sum())
+            m = skirt_cells(self, H)
+            H[m] = np.maximum(H[m] - STEP, G[m])
+            self.skirted += int(m.sum())
+            Hx = np.where(self.field, H, INF).astype(np.float32)
+            Hx[pw] = self.PW[pw]
+            for it in range(200):
+                lo = np.minimum(np.minimum(nb(Hx, 1, 0, INF), nb(Hx, -1, 0, INF)), np.minimum(nb(Hx, 0, 1, INF), nb(Hx, 0, -1, INF)))
+                m = self.land & ~self.path_band & (Hx > lo + RISE_MAX + 1e-3) & (Hx > G + 1e-3)
+                if not m.any():
+                    break
+                v = np.maximum(lo[m] + RISE_MAX - 0.5, G[m])            # 0.5 남김 — 돌 윗면 흔들림(+0.2)이 얹혀도 6 아래
+                Hx[m] = np.where(v - G[m] < MIN_PLATE, G[m], v)          # 너무 얇은 판은 땅으로(뒤에 지우면 이웃 단이 다시 6 을 넘는다)
+                self.lowered = getattr(self, "lowered", 0) + int(m.sum())
+            H = np.where(self.field, Hx, np.nan)
+            H[self.path_band] = G[self.path_band]
+            H[self.land & (H - G < MIN_PLATE)] = G[self.land & (H - G < MIN_PLATE)]
+            self.shaved += shave_peaks(self, H)
+            Hx = np.where(self.field, H, INF).astype(np.float32)
+            Hx[pw] = self.PW[pw]
+            self.round_log.append((self.fingered - f0, self.skirted - s0, self.shaved - p0, int((Hx != H0).sum())))
+            if np.array_equal(Hx, H0):
                 break
-            v = np.maximum(lo[m] + RISE_MAX - 0.5, G[m])            # 0.5 남김 — 돌 윗면 흔들림(+0.2)이 얹혀도 6 아래
-            Hx[m] = np.where(v - G[m] < MIN_PLATE, G[m], v)          # 너무 얇은 판은 땅으로(뒤에 지우면 이웃 단이 다시 6 을 넘는다)
-            self.lowered = getattr(self, "lowered", 0) + int(m.sum())
-        H = np.where(self.field, Hx, np.nan)
-        H[self.path_band] = G[self.path_band]
-        H[self.land & (H - G < MIN_PLATE)] = G[self.land & (H - G < MIN_PLATE)]
-        self.shaved = shave_peaks(self, H)
+        self.rounds = rnd + 1
         self.Hp = H           # 판 윗면(판 없는 칸은 땅)
         self.notes.append("판 높이 %.0fs" % (time.time() - t0))
 
@@ -605,7 +803,7 @@ def render(F, path, sc=0.5, stones=(), marks=()):
     for name, cx, cz, yaw, L, w, top, bot in getattr(F, "stair", ()):
         X, Z = P(cx, cz)
         dr.rectangle([X - 1, Z - 1, X + 1, Z + 1], fill=(120, 60, 30))
-    for kind, x, z, s in F3.tree_list():
+    for kind, x, z, s in tree_list():
         X, Z = P(x, z)
         r = max(1.5, 4 * s * sc * 2)
         dr.ellipse([X - r, Z - r, X + r, Z + r], fill=(40, 110, 70))
@@ -626,7 +824,7 @@ def render(F, path, sc=0.5, stones=(), marks=()):
 
 
 # ------------------------------------------------------------------ 돌 겹(판 가장자리)
-# 가장자리 토막마다 돌 본보기 차례(마을 HILL_SEQ 손 차례를 돌려 쓴다). 배율 = 마을에서 먼 정도(BANDS 끝 값)
+# 가장자리 토막마다 돌 본보기 차례(마을 HILL_SEQ 손 차례를 돌려 쓴다). 배율 STONE_SC 하나(5판 — 어디나 기준 사진 동네와 같은 돌)
 FIELD_SEQ = ("사가마다아라", "마라가사", "다사나가마아", "가마바사", "라가바다사", "나바라아", "아다라마가", "라나가바", "나마바라다", "마다가아사라")
 CAP = P4.CAP
 
@@ -660,9 +858,7 @@ def stones(F):
                 # 면 자리(월드): 남(dj=1) 면은 칸 j 아래 경계 z = GZ0 + line + 1
                 edge = (GZ0 if dj else GX0) + line + (1 if sgn > 0 else 0)
                 o = GX0 if dj else GZ0
-                mid = (a + b) // 2
-                cj_, ci_ = (line, mid) if dj else (mid, line)
-                sc = BANDS[F.band[cj_, ci_]][4]
+                sc = STONE_SC
                 rise = ht - lo
                 k = nrun % len(FIELD_SEQ)
                 nrun += 1
@@ -680,7 +876,8 @@ def stones(F):
                 if foot:
                     for p, q, f, dh, sn in P4.chain(FIELD_SEQ[k], o + a - 0.8, o + b + 0.8, P4.BERM_SHIFT[3], sc, at[k], True):
                         q = min(q, p + 7 * sc)
-                        put(F, out, p, q, edge, sgn, dj, (1.7 * n + 0.5 + f) * f2, 0.5 * f2, lo + 0.9 * f2 + 0.5 * min(dh, 0.15), sn, lo)
+                        # 발치 줄은 눈 없는 바위만(기준 사진의 발치 짙은 돌) — 돌 하나 1 부품, 6 만 상한 안에 가장자리 전부가 든다
+                        put(F, out, p, q, edge, sgn, dj, (1.7 * n + 0.5 + f) * f2, 0.5 * f2, lo + 0.9 * f2 + 0.5 * min(dh, 0.15), 0, lo)
     F.nrun = nrun
     return out
 
@@ -830,6 +1027,7 @@ def build():
     F.stone_cand = len(cand)
     F.stone = F.stone + [f + (0,) for f in F.fill]
     F.pruned = prune_gaps(F)
+    F.lone_cut = drop_lone(F)
     F.stone_bot = []
     for b in F.stone:
         i0, i1, j0, j1 = span(*b[:4])
@@ -838,6 +1036,84 @@ def build():
     F.over = [plate_overhang(F, p) for p in F.plate]
     F.notes.append("돌 %.0fs" % (time.time() - t0))
     return F
+
+
+def label(mask):
+    """4 이웃 덩어리 번호(numpy + 줄 토막 합치기). 덩어리 밖은 mask.size. 번호 = 덩어리 첫 토막의 첫 칸 번호"""
+    nz, nx = mask.shape
+    big = mask.size
+    runs = []                                   # (줄, 시작, 끝)
+    par = []
+
+    def root(a):
+        while par[a] != a:
+            par[a] = par[par[a]]
+            a = par[a]
+        return a
+    prev = []
+    for j in range(nz):
+        idx = np.flatnonzero(np.diff(np.concatenate(([0], mask[j].astype(np.int8), [0]))))
+        cur = []
+        p = 0
+        for s0, s1 in zip(idx[::2].tolist(), idx[1::2].tolist()):
+            r = len(runs)
+            runs.append((j, s0, s1))
+            par.append(r)
+            while p < len(prev) and runs[prev[p]][2] <= s0:
+                p += 1
+            q = p
+            while q < len(prev) and runs[prev[q]][1] < s1:
+                ra, rb = root(r), root(prev[q])
+                if ra != rb:
+                    par[max(ra, rb)] = min(ra, rb)
+                q += 1
+            cur.append(r)
+        prev = cur
+    lab = np.full(mask.shape, big, np.int64)
+    for r, (j, s0, s1) in enumerate(runs):
+        rr = runs[root(r)]
+        lab[j, s0:s1] = rr[0] * nx + rr[1]
+    return lab
+
+
+def lone_pieces(F, H2):
+    """⑪ 외톨이 조각: 판·돌로 솟은 칸(땅 위 0.5 넘게, 길 밖)의 덩어리 중 마을·벼랑·기존 물건·길 계단에 안 닿고 넓이 < LONE_AREA 인 것
+    → (덩어리 번호 판, [(번호, x, z, 넓이, 판 칸 수)])"""
+    up = F.land & ~F.path_band & (H2 - F.G > 0.5)
+    lab = label(up)
+    anchor = np.isin(F.B.K, (K_TOWN, K_CLIFF, K_KEEP)) | (F.path_band & ~np.isnan(F.PW) & (F.PW > F.G + 0.5))
+    near = anchor.copy()
+    for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        near |= nb(anchor, di, dj, False)
+    big = up.size
+    ids, area = np.unique(lab[up], return_counts=True)
+    held = set(np.unique(lab[near & up]).tolist())
+    plate = F.land & (F.Hp - F.G >= MIN_PLATE - 1e-3)
+    out = []
+    for i, a in zip(ids.tolist(), area.tolist()):
+        if a < LONE_AREA and i not in held and i < big:
+            j, k = divmod(i, F.G.shape[1])
+            out.append((i, GX0 + k, GZ0 + j, a, int((plate & (lab == i)).sum()) if a < LONE_AREA else 0))
+    return lab, out
+
+
+def drop_lone(F):
+    """외톨이 조각을 이룬 돌을 뺀다(판만으로 된 조각은 shave_peaks 가 이미 깎는다). 뺀 돌 수"""
+    n = 0
+    for _ in range(3):
+        lab, lp = lone_pieces(F, height2(F))
+        if not lp:
+            break
+        ids = {p[0] for p in lp}
+        keep = []
+        for b in F.stone:
+            j, i = min(NZ - 1, F3.cj((b[2] + b[3]) / 2)), min(NX - 1, F3.ci((b[0] + b[1]) / 2))
+            if int(lab[j, i]) in ids:
+                n += 1
+            else:
+                keep.append(b)
+        F.stone = keep
+    return n
 
 
 def prune_gaps(F):
@@ -1064,7 +1340,7 @@ def check(F):
     for s in path_steps(F):
         msgs.append("② 길 %s (%d, %d) %.1f → %.1f" % s)
     # ③ 나무 잎 밑(밑동 12·배율 안 판·돌 ≤ 땅 + 6·배율)
-    for kind, x, z, sc in F3.tree_list():
+    for kind, x, z, sc in tree_list():
         i0, j0, m = disc_mask(x, z, 12 * sc)
         sub = H2[j0:j0 + m.shape[0], i0:i0 + m.shape[1]]
         g0 = F.G[F3.cj(z), F3.ci(x)]
@@ -1092,6 +1368,28 @@ def check(F):
     F.nparts = n
     if n > PART_CAP:
         msgs.append("⑦ 부품 %d > %d" % (n, PART_CAP))
+    # ⑨ 한쪽만 긴 치마(꼭대기 아닌 판 칸이 바로 위 단에서 TREAD_MAX 넘게 멂)
+    sk = skirt_cells(F, F.Hp)
+    if sk.any():
+        jj, ii = np.nonzero(sk)
+        msgs.append("⑨ 한쪽만 긴 치마 %d 칸 (예: %d, %d)" % (sk.sum(), GX0 + ii[0], GZ0 + jj[0]))
+    # ⑩ 가늘고 긴 판 띠·손가락(폭 FINGER_W 아래로 내민 판)
+    O = open_fingers(F, F.Hp)
+    fg = F.land & ~F.path_band & (F.Hp > O + 0.3)
+    if fg.any():
+        jj, ii = np.nonzero(fg)
+        msgs.append("⑩ 폭 %d 아래 판 띠·손가락 %d 칸 (예: %d, %d)" % (FINGER_W, fg.sum(), GX0 + ii[0], GZ0 + jj[0]))
+    # ⑪ 외톨이 조각(판·벽·마을에 안 닿은 작은 판·돌 덩어리 — ㄱ자 돌 등)
+    _, lp = lone_pieces(F, H2)
+    for i, x, z, a, npl in lp[:10]:
+        msgs.append("⑪ 외톨이 조각 (%d, %d) 넓이 %d (판 칸 %d)" % (x, z, a, npl))
+    if len(lp) > 10:
+        msgs.append("⑪ 외톨이 조각 그 밖 %d" % (len(lp) - 10))
+    F.lone_left = len(lp)
+    cov, per = density(F)
+    info.append("밀도(81×81 칸, 가장자리 60 넘는 칸): 가장자리 돌 덮임(%) " + spread(cov))
+    info.append("밀도: 가장자리 10 당 돌 수 " + spread(per))
+    F.dens = (cov, per)
     # ⑧ 반짝임 못 푼 것
     if F.settle_left:
         msgs.append("⑧ 돌 겹침 못 푼 것 %d" % F.settle_left)
@@ -1106,10 +1404,42 @@ def check(F):
     return msgs, info
 
 
+def density(F, tile=81, min_edge=60):
+    """밀도 고름 재기(5판): tile×tile 칸마다 드러난 판 가장자리(솟음 1.2 이상, 길 아님) 길이 E, 그중 돌이 닿은 길이 C, 돌 수 S(가운데 기준).
+    → (덮임 % 목록, 가장자리 10 당 돌 수 목록) — E ≥ min_edge 칸만"""
+    H, land = F.Hp, F.land
+    Hn = np.where(land, H, np.nan)
+    SM = np.zeros(H.shape, bool)
+    cnt = np.zeros(H.shape, np.int32)
+    for b in F.stone:
+        i0, i1, j0, j1 = span(*b[:4])
+        SM[j0:j1, i0:i1] = True
+        cnt[min(NZ - 1, F3.cj((b[2] + b[3]) / 2)), min(NX - 1, F3.ci((b[0] + b[1]) / 2))] += 1
+    E = np.zeros(H.shape, np.int32)
+    C = np.zeros(H.shape, np.int32)
+    for di, dj in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        e = land & ~F.path_band & (Hn - nb(Hn, di, dj, np.nan) >= 1.2)
+        E += e
+        C += e & (SM | nb(SM, di, dj, False))
+    tz, tx = np.arange(0, NZ, tile), np.arange(0, NX, tile)
+
+    def tsum(A):
+        return np.add.reduceat(np.add.reduceat(A, tz, 0), tx, 1)
+    Et, Ct, St = tsum(E), tsum(C), tsum(cnt)
+    ok = Et >= min_edge
+    return (100.0 * Ct[ok] / Et[ok]), (10.0 * St[ok] / Et[ok])
+
+
+def spread(v):
+    """퍼짐 한 줄: 가운데값 · 10~90 % 범위 · 변동계수(표준편차/평균)"""
+    p10, p50, p90 = np.percentile(v, [10, 50, 90])
+    return "가운데 %.1f · 10~90%% %.1f~%.1f · 변동계수 %.2f (칸 %d)" % (p50, p10, p90, float(np.std(v) / max(np.mean(v), 1e-6)), v.size)
+
+
 def empty_flats(F, side=61):
     """맨 눈 큰 얼룩: 판·돌·길이 없고 높이가 같은 걷는 땅이 side×side 를 다 채우는 자리(나무 둘레 6 은 꾸민 땅) → [(x, z)] 40 칸 묶음마다 하나"""
     bare = F.land & (F.H2 - F.G < 0.3) & ~F.path_band & ~np.isin(F.B.NOGO, (1, 2, 3, 4, 5, 8))
-    for kind, x, z, sc in F3.tree_list():
+    for kind, x, z, sc in tree_list():
         i0, j0, m = disc_mask(x, z, 6.0)
         bare[j0:j0 + m.shape[0], i0:i0 + m.shape[1]] &= ~m
     hits = []
@@ -1146,13 +1476,21 @@ def probes(F, step=150):
     return out
 
 
+def num(v):
+    """소수 둘째 자리까지, 끝 0 은 뺀다(5판 — 자료 글자 수 줄이기)"""
+    t = "%.2f" % v
+    t = t.rstrip("0").rstrip(".")
+    return "0" if t in ("-0", "") else t
+
+
 def emit(F, msgs, info):
     """tools/Snow_Field4_data.luau 를 쓰고, 같은 자료 칸을 tools/Snow_Field4.luau 의 표시 사이에 끼운다"""
     n_low = sum(1 for p in F.plate if p[4] - p[5] <= 1.5)       # 빌더: 이만큼 낮은 판은 눈 상자 하나
-    pl = "\n".join("%.2f %.2f %.2f %.2f %.2f %.2f %d" % (p[0], p[1], p[2], p[3], p[4], p[5], F.over[k]) for k, p in enumerate(F.plate))
-    sp = "\n".join("%.2f %.2f %.2f %.2f %.2f %.2f %d" % b for b in F.stone_parts)
+    pl = "\n".join(" ".join(map(num, p[:6])) + " %d" % F.over[k] for k, p in enumerate(F.plate))
+    sp = "\n".join(" ".join(map(num, b[:6])) + " %d" % b[6] for b in F.stone_parts)
     sr = "\n".join("%.2f %.2f %.2f %.2f %.2f %.2f %.2f %s" % (s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[0]) for s in F.stair)
     pr = "\n".join("%.1f %.1f %.2f" % p for p in probes(F))
+    tr = "\n".join("%s %.1f %.2f %.1f %d %.2f" % (k, x, float(F.G[F3.cj(z), F3.ci(x)]) - 0.1, z, yaw, sc) for k, x, z, yaw, sc in TREES_ADD)
     nparts = 2 * len(F.plate) - n_low + 2 * len(F.stair) + len(F.stone_parts)
     head = [
         "-- Snow_Field4_data.luau — tools/snow_field4_plan.py 가 뽑는다(손으로 고치지 말고 snow_field4_plan.py 를 고쳐 다시 뽑는다). 설원 필드 4판 지형.",
@@ -1162,7 +1500,9 @@ def emit(F, msgs, info):
         "-- D.STONES  x0 x1 z0 z1 밑 위 톤      돌 겹 상자(톤 0 눈 · 1~3 바위 톤 ×0.86 ×1.00 ×1.14 — Snow_Town3 돌과 같다)",
         "-- D.STAIRS  가운데x z 돌림(도) 길이 폭 윗면 밑 길이름   길 계단 디딤(돌림 0 = 길이가 +z 쪽, 시계 반대로 +)",
         "-- D.PROBE   x z G                   땅 높이 확인 자리(걷는 눈 윗면 G)",
-        "-- 부품 %d (판 %d · 계단 %d · 돌 %d) · 검사 문제 %d" % (nparts, 2 * len(F.plate) - n_low, 2 * len(F.stair), len(F.stone_parts), len(msgs)),
+        "-- D.TREES   틀 x y z 돌림 배율       5판 나무(ForestKit 틀 복제, 잎 눈색 — Snow_Field 의 옛 나무와 같은 양식). y = 걷는 눈 - 0.1",
+        "-- 부품 %d (판 %d · 계단 %d · 돌 %d) + 나무 %d 그루 · 검사 문제 %d" % (nparts, 2 * len(F.plate) - n_low, 2 * len(F.stair),
+                                                                   len(F.stone_parts), len(TREES_ADD), len(msgs)),
         "-- 옛 바위 %s (%d 부품): %s" % OLD_ROCKS,
         "local D = {}",
         "D.OLD_ROCKS = \"%s\"" % OLD_ROCKS[0],
@@ -1171,6 +1511,7 @@ def emit(F, msgs, info):
         "D.STONES = [[\n%s\n]]" % sp,
         "D.STAIRS = [[\n%s\n]]" % sr,
         "D.PROBE = [[\n%s\n]]" % pr,
+        "D.TREES = [[\n%s\n]]" % tr,
     ]
     block = "\n".join(head)
     with open(os.path.join(HERE, "Snow_Field4_data.luau"), "w", encoding="utf-8", newline="\n") as f:
@@ -1192,9 +1533,10 @@ if __name__ == "__main__":
     n = emit(F, msgs, info)
     render(F, os.path.join(HERE, "snow_field4_plan.png"), sc=0.5)
     ef = empty_flats(F, 81)
-    print("설원 필드 4판: 판 %d · 계단 디딤 %d · 돌 %d(메움 %d, 후보 %d, 길에서 %.0f 까지) → 부품 %d / %d" % (
-        len(F.plate), len(F.stair), len(F.stone), len(F.fill), F.stone_cand, F.stone_cut, n, PART_CAP))
-    print("손으로 더한 산 %d 줄 · 깎은 외톨이 봉우리 %d · 뺀 돌(메울 수 없는 골) %d · 맨 눈 81×81 자리 %d" % (len(MASSIF_ADD), F.shaved, F.pruned, len(ef)))
+    print("설원 필드 5판: 판 %d · 계단 디딤 %d · 돌 %d(메움 %d, 후보 %d, 길에서 %.0f 까지) → 부품 %d / %d · 나무 +%d(모두 %d)" % (
+        len(F.plate), len(F.stair), len(F.stone), len(F.fill), F.stone_cand, F.stone_cut, n, PART_CAP, len(TREES_ADD), len(tree_list())))
+    print("산 줄 %d(손 더함 %d) · 뻗댐 고침 %d 바퀴: 손가락·띠 깎은 칸 %d · 치마 깎은 칸 %d · 외톨이 봉우리 %d · 외톨이 돌 %d · 뺀 돌(메울 수 없는 골) %d · 맨 눈 81×81 자리 %d" % (
+        len(F.massif), len(MASSIF_ADD), F.rounds, F.fingered, F.skirted, F.shaved, F.lone_cut, F.pruned, len(ef)))
     print("검사: 문제 %d" % len(msgs))
     for m in msgs[:30]:
         print("  " + m)
