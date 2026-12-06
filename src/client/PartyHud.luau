@@ -4,7 +4,7 @@
 
 	  위 띠        행동 순서: 유닛 카드 → … → 적. 준비 단계엔 지금 자리로 센 순서(자리를 바꾸면 바로 다시 맨다),
 	               실행 중엔 서버가 고정한 순서 + 지금 행동하는 유닛을 금색으로 밝힌다. 빗나갈 유닛에는 '빗나감'
-	  아래 창      (준비 단계에서만) 사용자 그림 배치(AT): 보스 기믹 · 가드|호흡 · 서브클래스 · 체력/스테미나 · 1~3스킬 · 초상화+상태이상 · 유도 · [턴 시작]
+	  아래 띠      (준비 단계에서만, AT): 이름·체력·스테미나·유닛 단추·유도 | 가드|호흡 · 서브클래스 / 1~3스킬 | 초상화+상태이상 · [턴 시작]
 	  아래 가운데 글  실행 중 지금 누가 움직이는지
 
 	모양은 BattleHud 와 같다: 먹빛 판 + 뼛빛 1px 선, 각진 모서리. 새 글자 UI 는 모두 AutoLocalize = false.
@@ -33,23 +33,29 @@ local GOLD = Color3.fromRGB(236, 186, 78)
 local RED = Color3.fromRGB(216, 57, 44)
 
 local GREEN = Color3.fromRGB(104, 178, 88) -- 스테미나(2026-12-05 사용자 "파랑은 저거 초록색으로")
-local GIMMICK = Color3.fromRGB(156, 196, 240) -- 보스 낱말 설명 색(BattleHud._word 와 같다)
 
 local CARD_W, CARD_H = 158, 48
 --[[
-	아래 창 자리(2026-12-05 사용자 그림 "UI 배치 완성해왔어", 1000 폭 그림의 픽셀 그대로 — 판 왼쪽 위 기준 { x, y, 폭, 높이 }).
-	가운데 위(y 0~180)는 비워 둔다: 그 뒤로 전장이 보인다.
+	아래 띠 자리(판 왼쪽 위 기준 { x, y, 폭, 높이 }, 판 1000 × 150 — 화면 폭에 꽉 차게 키운다).
+	2026-12-05 사용자 그림(보스 기믹 · 가드|호흡 · 서브클래스 · 체력/스테미나 · 1~3스킬 · 초상화+상태이상)을 바탕으로,
+	2026-12-06 사용자 "보스 기믹은 보스를 눌렀을 때 보이게 하는거야. 너가 배치를 수정해도 좋으니까 칸을 망치지 않도록":
+	전장 칸이 가려지지 않게 화면 아래 얇은 띠 하나로 모았다. 보스 기믹은 따로 그리지 않고 보스를 누르면 뜨는 보스 정보 창(BossPage)으로 대신한다
+	(2026-12-06 사용자 "보스 기믹은 그냥 보스 정보 띄우는거로 대체").
 ]]
-local PANEL_W, PANEL_H = 1000, 372
+local PANEL_W, PANEL_H = 1000, 150
 local AT: { [string]: { number } } = {
-	Gimmick = { 50, 5, 190, 355 }, -- 보스 기믹
-	Common = { 255, 200, 122, 56 }, -- 가드 | 호흡
-	Upgrade = { 387, 181, 151, 75 }, -- 서브클래스 스킬
-	Hp = { 549, 211, 220, 18 }, -- 체력(빨강)
-	Stamina = { 549, 237, 220, 16 }, -- 스테미나(초록)
-	Class = { 253, 265, 518, 98 }, -- 1~3스킬(셋으로 나눈다)
-	Right = { 791, 130, 186, 234 }, -- 초상화(위) + 상태이상(아래)
-	Begin = { 791, 64, 186, 56 }, -- 턴 시작
+	Info = { 8, 0, 242, 146 }, -- 왼쪽 판(아래 다섯 줄을 받친다)
+	Name = { 20, 6, 218, 22 }, -- 고른 유닛 이름
+	Hp = { 20, 32, 218, 18 }, -- 체력(빨강)
+	Stamina = { 20, 54, 218, 16 }, -- 스테미나(초록, 2026-12-05 사용자 "파랑은 저거 초록색으로")
+	Picks = { 20, 76, 218, 30 }, -- 유닛 바꾸기 ①②③
+	Homing = { 20, 110, 218, 28 }, -- 유도
+	Actor = { 128, 110, 110, 28 }, -- 퍼펫티어 배우 선택(유도 오른쪽)
+	Common = { 258, 6, 168, 50 }, -- 가드 | 호흡
+	Upgrade = { 434, 6, 344, 50 }, -- 서브클래스 스킬
+	Class = { 258, 64, 520, 82 }, -- 1~3스킬(셋으로 나눈다)
+	Right = { 788, 0, 204, 146 }, -- 초상화(위) + 상태이상(아래 한 줄)
+	Begin = { 800, -60, 180, 54 }, -- 턴 시작(띠 위)
 }
 
 -- 직업 색(카드 띠 · 무대 인형 몸 색)
@@ -361,18 +367,23 @@ function PartyHud:_clear()
 	end
 end
 
--- 아래 판을 화면 폭에 꽉 차게(2026-12-05 사용자 "못해도 화면을 가득 채울 정도는 돼야") — 그림의 1000 폭 = 화면 폭. 세로는 화면의 75% 까지
+-- 아래 띠를 화면 폭에 꽉 차게(2026-12-05 사용자 "못해도 화면을 가득 채울 정도는 돼야"). 세로는 화면의 30% 까지(칸을 가리지 않게)
 function PartyHud:_rescale(width: number)
 	local camera = workspace.CurrentCamera
 	local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-	self.panelScale.Scale = math.max(0.4, math.min(view.X / width, view.Y * 0.75 / PANEL_H))
+	self.panelScale.Scale = math.max(0.4, math.min(view.X / width, view.Y * 0.3 / PANEL_H))
+end
+
+-- 띠가 화면 바닥에서 차지하는 높이(픽셀) — 기록 한 줄을 그 위에 놓는다(BattleHud:SetLogBottom)
+function PartyHud:Height(): number
+	return (PANEL_H + 6) * self.panelScale.Scale
 end
 
 --[[
 	스냅샷이 올 때마다(그리고 고른 유닛이 바뀔 때마다) 다시 그린다.
-	ui = { Selected = 고른 유닛 Id?, Busy = 연출 중인가, Acting = 지금 행동하는 유닛 Id | "Enemy" | nil, Miss = { [유닛 Id] = 빗나감 }, Gimmicks = BattleHud:GimmickItems }
+	ui = { Selected = 고른 유닛 Id?, Busy = 연출 중인가, Acting = 지금 행동하는 유닛 Id | "Enemy" | nil, Miss = { [유닛 Id] = 빗나감 } }
 ]]
-function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: string?, Busy: boolean, Acting: string?, Miss: { [string]: boolean }, Stand: Model?, Threatened: { [string]: boolean }?, Effects: { any }?, Picking: string?, Gimmicks: { any }? })
+function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: string?, Busy: boolean, Acting: string?, Miss: { [string]: boolean }, Stand: Model?, Threatened: { [string]: boolean }?, Effects: { any }?, Picking: string? })
 	self:_clear()
 	self.standFailed = false
 	if not self.active or not snapshot or not snapshot.Party then
@@ -437,7 +448,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		self.banner.Text = if ui.Acting == "Enemy" then "적의 행동" else name or ""
 	end
 
-	-- 아래 창(준비 단계에서만). 2026-12-05 사용자 그림대로: 왼쪽 보스 기믹 · 가운데 가드|호흡 · 서브클래스 · 체력/스테미나 · 1~3스킬 · 오른쪽 초상화+상태이상
+	-- 아래 띠(준비 단계에서만) — 자리는 AT(맨 위 주석)
 	self.panel.Visible = prep
 	if not prep then
 		return
@@ -457,60 +468,28 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		return gui
 	end
 
-	-- 보스 기믹(지금 페이즈에 걸린 것). 올리면 낱말 설명(효과 설명과 같은 말풍선)
-	local gimmicks = ui.Gimmicks or {}
-	if #gimmicks > 0 then
-		local box = place(board(self.panel, { Name = "Gimmicks" }), AT.Gimmick)
-		label(box, "보스 기믹", UDim2.fromOffset(14, 8), UDim2.new(1, -28, 0, 24), { Font = Enum.Font.GothamBlack, TextSize = 18 })
-		local top, room = 38, AT.Gimmick[4] - 46
-		local rowH = math.min(26, math.floor(room / #gimmicks))
-		for index, item in gimmicks do
-			local row = make("TextButton", {
-				Name = "Gimmick" .. index,
-				Position = UDim2.fromOffset(10, top + (index - 1) * rowH),
-				Size = UDim2.new(1, -20, 0, rowH),
-				AutoButtonColor = false,
-				BackgroundTransparency = 1,
-				Text = "",
-			}, box)
-			local icon = make("ImageLabel", { Size = UDim2.fromOffset(rowH - 4, rowH - 4), Position = UDim2.fromOffset(0, 2), BackgroundTransparency = 1 }, row)
-			local x = rowH + 2
-			if not UiSkin.Icon(icon, item.Key) then
-				icon:Destroy()
-				x = 0
-			end
-			label(row, item.Name, UDim2.fromOffset(x, 0), UDim2.new(1, -x, 1, 0), { TextSize = math.min(15, rowH - 6), TextTruncate = Enum.TextTruncate.AtEnd })
-			if item.Head then
-				label(row, item.Head, UDim2.new(), UDim2.fromScale(1, 1), { TextSize = math.min(12, rowH - 8), TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Right })
-			end
-			local tip = { Id = "Gimmick" .. index, Name = item.Name, Color = GIMMICK, Desc = item.Desc }
-			onHover(self, row, nil, function(on: boolean)
-				self.callbacks.TipEffect(if on then tip else nil, row)
-			end)
-		end
-	end
-
+	place(board(self.panel, { Name = "Info" }), AT.Info)
 	-- 유닛 바꾸기 단추줄(행동 순서대로 ①②③) — 3D 클릭이 안 돼도 고를 수 있다
-	local picks = place(make("Frame", { Name = "Picks", BackgroundTransparency = 1 }, self.panel), { AT.Class[1], 142, 300, 34 })
+	local picks = place(make("Frame", { Name = "Picks", BackgroundTransparency = 1 }, self.panel), AT.Picks)
 	for index, id in order do
 		local pick = make("TextButton", {
 			Name = "Pick" .. index,
-			Position = UDim2.fromOffset((index - 1) * 46, 0),
-			Size = UDim2.fromOffset(42, 34),
+			Position = UDim2.fromOffset((index - 1) * 42, 0),
+			Size = UDim2.fromOffset(38, AT.Picks[4]),
 			AutoButtonColor = false,
 			BackgroundColor3 = Color3.fromRGB(43, 32, 24),
 			BorderSizePixel = 0,
 			Text = tostring(index),
 			TextColor3 = if id == selected then RED else BONE,
 			Font = Enum.Font.GrenzeGotisch,
-			TextSize = 30,
+			TextSize = 27,
 		}, picks)
 		onClick(self, pick, function()
 			self.callbacks.Select(id)
 		end)
 	end
 
-	-- 턴 시작(오른쪽 칸 위)
+	-- 턴 시작(초상화 칸 위)
 	local begin = place(make("ImageButton", { Name = "BeginTurn", AutoButtonColor = true, BackgroundColor3 = RED, BorderSizePixel = 0 }, self.panel), AT.Begin)
 	if not UiSkin.Set(begin, "TurnStart") then
 		label(begin, "턴 시작", UDim2.new(), UDim2.fromScale(1, 1), { Font = Enum.Font.GothamBlack, TextSize = 30, TextXAlignment = Enum.TextXAlignment.Center })
@@ -538,7 +517,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		Font = Enum.Font.GothamBlack,
 		TextSize = 20,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, self.panel), { AT.Hp[1], 146, AT.Hp[3], 30 })
+	}, self.panel), AT.Homing)
 	onClick(self, homing, function()
 		if not selected then
 			return
@@ -561,10 +540,10 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 			BackgroundTransparency = 1,
 			Text = if actorOn then "아군을 고른다" else "배우 선택",
 			TextColor3 = if actorOn then RED else BONE,
-			TextXAlignment = Enum.TextXAlignment.Left,
+			TextXAlignment = Enum.TextXAlignment.Right,
 			Font = Enum.Font.GothamBlack,
 			TextSize = 18,
-		}, self.panel), { AT.Hp[1], 116, AT.Hp[3], 28 })
+		}, self.panel), AT.Actor)
 		onClick(self, actor, function()
 			local pick = self.callbacks.ActorPick :: (string?) -> ()
 			pick(if actorOn then nil else selected)
@@ -576,7 +555,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	end
 
 	-- 이름 · 체력(빨강) · 스테미나(초록) 막대: 수는 막대 안에
-	table.insert(self.shown, label(self.panel, selUnit.Name, UDim2.fromOffset(AT.Hp[1], 180), UDim2.fromOffset(AT.Hp[3], 26), { Font = Enum.Font.GothamBlack, TextSize = 20, TextTruncate = Enum.TextTruncate.AtEnd }))
+	table.insert(self.shown, label(self.panel, selUnit.Name, UDim2.fromOffset(AT.Name[1], AT.Name[2]), UDim2.fromOffset(AT.Name[3], AT.Name[4]), { Font = Enum.Font.GothamBlack, TextSize = 20, TextTruncate = Enum.TextTruncate.AtEnd }))
 	local function bar(name: string, at: { number }, ratio: number, color: Color3, text: string)
 		local track = place(make("Frame", { Name = name, BackgroundColor3 = BONE, BackgroundTransparency = 0.82, BorderSizePixel = 0 }, self.panel), at)
 		make("Frame", { Size = UDim2.fromScale(math.clamp(ratio, 0, 1), 1), BackgroundColor3 = color, BorderSizePixel = 0 }, track)
@@ -587,6 +566,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	bar("StaminaBar", AT.Stamina, (selMember.Stamina or 0) / math.max(selMember.MaxStamina or 1, 1), GREEN, string.format("스테미나  %d / %d", math.floor(selMember.Stamina or 0), selMember.MaxStamina or 0))
 
 	-- 스킬 칸: Class = 1~3스킬, Upgrade = 서브클래스, Common = 가드·호흡. 버튼 이름 Slot<스킬 번호>(smoke_director 가 누른다)
+	-- 짜임: 윗줄 = 이름(왼쪽) + 피해(오른쪽), 붓줄 / 아랫줄 = 스테미나(왼쪽) + 범위 그림(오른쪽). 가드·호흡은 이름만
 	local basicId = if snapshot.Preview and snapshot.Preview[selected :: string] then snapshot.Preview[selected :: string].SkillId else nil
 	local function slot(parent: Instance, index: number, skill: any, x: number, w: number, h: number, size: string)
 		local chosen = selUnit.Chosen == skill.Id
@@ -596,13 +576,15 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		local button = make("TextButton", { Name = "Slot" .. index, Position = UDim2.fromOffset(x, 0), Size = UDim2.fromOffset(w, h), AutoButtonColor = false, BackgroundTransparency = 1, Text = "" }, parent)
 		-- 이 턴에 쓸 행동: 고른 것은 붉게, 고르지 않았으면 기본 공격에 흰 줄
 		local default = not selUnit.Chosen and basicId == skill.Id
-		local small = size == "Common"
-		local nameH = if small then h - 18 else if size == "Upgrade" then 30 else 40
-		-- 글자 크기는 이름 길이로 고른다(TextScaled 는 판 배율 UIScale 과 엇갈려 작게 나온다)
-		local long = (utf8.len(skill.Name) or #skill.Name) > (if small then 4 elseif size == "Upgrade" then 8 else 9)
-		label(button, skill.Name, UDim2.fromOffset(8, 4), UDim2.new(1, -14, 0, nameH), {
+		local small = size ~= "Class"
+		local damage = not small and not why and (skill.Damage or 0) > 0
+		local nameH = if small then h - 18 else 30
+		local nameW = w - 14 - (if damage then 46 else 0)
+		-- 글자 크기는 이름 길이로 고른다(TextScaled 는 판 배율 UIScale 과 엇갈려 작게 나온다). 한 줄에 안 들면 작은 글자로 두 줄
+		local fit = math.floor(nameW / math.max(utf8.len(skill.Name) or #skill.Name, 1))
+		label(button, skill.Name, UDim2.fromOffset(8, 4), UDim2.fromOffset(nameW, nameH), {
 			Font = Enum.Font.GothamBlack,
-			TextSize = if small then (if long then 13 else 16) elseif size == "Upgrade" then (if long then 14 else 18) else (if long then 15 else 20),
+			TextSize = math.clamp(fit, 12, if small then 17 else 20),
 			TextWrapped = true,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			TextXAlignment = if small then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left,
@@ -614,17 +596,21 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 			brush(button, UDim2.fromOffset(6, nameH + 5), UDim2.new(1, -14, 0, 5), if chosen then RED else BONE)
 		end
 		if why then
-			label(button, why, UDim2.fromOffset(8, h - 20), UDim2.new(1, -14, 0, 16), { TextSize = 12, TextColor3 = RED, TextXAlignment = if small then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left })
+			label(button, why, UDim2.fromOffset(8, h - 17), UDim2.new(1, -14, 0, 14), { TextSize = 12, TextColor3 = RED, TextXAlignment = if small then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left })
 		elseif not small then
-			-- 피해는 크게, 스테미나는 그 밑에 · 오른쪽 아래 작은 범위 그림
-			local y = nameH + 10
-			if (skill.Damage or 0) > 0 then
-				label(button, tostring(skill.Damage), UDim2.fromOffset(8, y), UDim2.fromOffset(60, 24), { TextSize = if size == "Upgrade" then 18 else 22, Font = Enum.Font.GothamBlack, TextColor3 = if chosen then RED else BONE })
+			if damage then
+				label(button, tostring(skill.Damage), UDim2.new(1, -52, 0, 4), UDim2.fromOffset(44, nameH), {
+					TextSize = 24,
+					Font = Enum.Font.GothamBlack,
+					TextColor3 = if chosen then RED else BONE,
+					TextXAlignment = Enum.TextXAlignment.Right,
+					TextYAlignment = Enum.TextYAlignment.Bottom,
+				})
 			end
 			if (skill.StaminaCost or 0) > 0 then
-				label(button, "스테미나 " .. skill.StaminaCost, UDim2.fromOffset(8, h - 18), UDim2.new(1, -14, 0, 14), { TextSize = 12, TextColor3 = MUTED })
+				label(button, "스테미나 " .. skill.StaminaCost, UDim2.fromOffset(8, h - 19), UDim2.new(1, -60, 0, 14), { TextSize = 12, TextColor3 = MUTED })
 			end
-			self:_shapeIcon(button, skill, h - 8)
+			self:_shapeIcon(button, skill, h - 6)
 		end
 		local skillId = skill.Id
 		onClick(self, button, function()
@@ -665,17 +651,18 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		end
 	end
 
-	-- 오른쪽 칸: 위 초상화(그림이 올라오기 전엔 무대 인형 스탠딩) · 아래 상태이상
+	-- 오른쪽 칸: 위 초상화(그림이 올라오기 전엔 무대 인형 스탠딩) · 아래 상태이상 한 줄
 	local right = place(board(self.panel, { Name = "Right" }), AT.Right)
 	local portrait = PartyHud.PortraitKey(selMember)
+	local picW, picH = AT.Right[3] - 16, AT.Right[4] - 54
 	if UiSkin.Has(portrait) then
-		local image = make("ImageLabel", { Name = "Portrait", Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(AT.Right[3] - 16, 107), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop }, right)
+		local image = make("ImageLabel", { Name = "Portrait", Position = UDim2.fromOffset(8, 6), Size = UDim2.fromOffset(picW, picH), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop }, right)
 		UiSkin.Set(image, portrait)
 	else
-		local stand = make("ViewportFrame", { Name = "Stand", Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(AT.Right[3] - 16, 107), BackgroundTransparency = 1 }, right)
+		local stand = make("ViewportFrame", { Name = "Stand", Position = UDim2.fromOffset(8, 6), Size = UDim2.fromOffset(picW, picH), BackgroundTransparency = 1 }, right)
 		self:_fillStand(stand, selected :: string, ui.Stand)
 	end
-	make("Frame", { Position = UDim2.fromOffset(10, 120), Size = UDim2.new(1, -20, 0, 2), BackgroundColor3 = BONE, BackgroundTransparency = 0.72, BorderSizePixel = 0 }, right)
+	make("Frame", { Position = UDim2.fromOffset(10, picH + 9), Size = UDim2.new(1, -20, 0, 2), BackgroundColor3 = BONE, BackgroundTransparency = 0.72, BorderSizePixel = 0 }, right)
 	-- 효과 아이콘: 보호막·상태이상·직업 자원·음표는 솔로 효과 줄과 같은 아이콘+숫자(BattleHud.EffectIcon). 마우스를 올리면 설명
 	local effects: { any } = {}
 	for _, e in ui.Effects or {} do
@@ -690,17 +677,17 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	if ui.Threatened and ui.Threatened[selected :: string] then
 		table.insert(effects, { Id = "ThreatMark", Name = "예고 칸", Glyph = "危", Color = RED, Desc = "적의 공격이 이 칸에 온다. 가드를 고르면 받는 피해가 절반이 된다." })
 	end
-	local CHIP = 0.85
-	local chipW = AT.Right[3] - 20
-	local chipRow = make("Frame", { Name = "Chips", Position = UDim2.fromOffset(10, 128), Size = UDim2.fromOffset(math.floor(chipW / CHIP), math.floor(100 / CHIP)), BackgroundTransparency = 1 }, right)
+	local CHIP = 0.82
+	local chipW = AT.Right[3] - 16
+	local chipRow = make("Frame", { Name = "Chips", Position = UDim2.fromOffset(8, picH + 15), Size = UDim2.fromOffset(math.floor(chipW / CHIP), 40), BackgroundTransparency = 1 }, right)
 	make("UIScale", { Scale = CHIP }, chipRow)
 	local perRow = math.max(1, math.floor(chipW / CHIP / 42))
 	for n, e in effects do
-		if n > perRow * 2 then
+		if n > perRow then
 			break
 		end
 		local icon = BattleHud.EffectIcon(chipRow, e, n)
-		icon.Position = UDim2.fromOffset(((n - 1) % perRow) * 42, ((n - 1) // perRow) * 42)
+		icon.Position = UDim2.fromOffset((n - 1) * 42, 0)
 		onHover(self, icon, nil, function(on: boolean)
 			self.callbacks.TipEffect(if on then e else nil, icon)
 		end)

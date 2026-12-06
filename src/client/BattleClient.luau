@@ -3112,8 +3112,9 @@ function BattleClient:_refreshParty()
 			Threatened = threatened,
 			Picking = self.partyPicking,
 			ActorPicking = self.partyActorPicking,
-			Gimmicks = self.hud:GimmickItems(snapshot),
 		})
+		-- 기록 한 줄은 아래 띠 바로 위
+		self.hud:SetLogBottom(self.partyHud:Height() + 6)
 	end
 	self:_updatePartyInfo()
 end

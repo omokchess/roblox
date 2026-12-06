@@ -754,7 +754,9 @@ function BattleStage.SetPartTiles(tiles: { [string]: { { BasePart } } }, layout:
 		local d = a:VectorToObjectSpace(b.Position - a.Position)
 		local isDead = dead[part.Key] == true
 		local color = if isDead then Color3.fromRGB(110, 110, 116) else PART_TILE_COLOR[part.Key] or part.Color
-		local slab = fxPart("PartTile_" .. part.Key, a.Rotation + (a.Position + b.Position) / 2 + Vector3.new(0, 0.2, 0), Vector3.new(math.abs(d.X) + pitch.X - 0.2, 0.05, math.abs(d.Z) + pitch.Z - 0.2), Color3.fromRGB(14, 14, 20), 0.35, folder)
+		-- 적 칸 CFrame 은 거울상(왼손 좌표)이라 위 면 글씨가 뒤집혀 보였다(2026-12-06 사용자 사진) → 같은 앞·위를 보는 오른손 회전으로
+		local turn = CFrame.lookAt(Vector3.zero, a.LookVector, a.UpVector)
+		local slab = fxPart("PartTile_" .. part.Key, turn + (a.Position + b.Position) / 2 + Vector3.new(0, 0.2, 0), Vector3.new(math.abs(d.X) + pitch.X - 0.2, 0.05, math.abs(d.Z) + pitch.Z - 0.2), Color3.fromRGB(14, 14, 20), 0.35, folder)
 		slab.Material = Enum.Material.SmoothPlastic
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = Enum.NormalId.Top
