@@ -518,6 +518,9 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		TextSize = 20,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, self.panel), AT.Homing)
+	-- 단추인 줄 알게 상자(2026-12-07 사용자 "유도 버튼에 박스 넣고"): 어두운 바탕(UiSkin.DarkBoxes)에 테두리, 글은 안쪽으로
+	make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = if picking or attached then RED else BONE, Thickness = 2, Transparency = if usable then 0.1 else 0.6 }, homing)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, homing)
 	onClick(self, homing, function()
 		if not selected then
 			return

@@ -533,7 +533,10 @@ function CombatVfx.Number(pos: Vector3, text: string, opts: { [string]: any })
 	bb.LightInfluence = 0
 	bb.Parent = anchor
 	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
+	-- 어두운 네모 바탕(2026-12-07 사용자: 전투 중 모든 글자에) — 글과 같이 사라진다(UiSkin.DarkBoxes 와 같은 값)
+	label.BackgroundColor3 = Color3.fromRGB(10, 8, 8)
+	label.BackgroundTransparency = 0.3
+	label.BorderSizePixel = 0
 	label.AnchorPoint = Vector2.new(0.5, 0.5)
 	label.Position = UDim2.fromScale(0.5, 0.5)
 	label.Size = UDim2.fromScale(1, 1)
@@ -554,6 +557,7 @@ function CombatVfx.Number(pos: Vector3, text: string, opts: { [string]: any })
 		anchor.CFrame = CFrame.new(pos + drift * alpha + Vector3.new(0, 2.4 * (1 - (1 - alpha) ^ 2), 0))
 		label.TextTransparency = fadeOut(alpha, 0.7)
 		label.TextStrokeTransparency = fadeOut(alpha, 0.7)
+		label.BackgroundTransparency = 1 - 0.7 * (1 - label.TextTransparency)
 	end, function()
 		anchor:Destroy()
 	end)

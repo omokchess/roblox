@@ -10,6 +10,7 @@
 
 local TweenService = game:GetService("TweenService")
 local BattleArena = require(game:GetService("ReplicatedStorage").Shared.BattleArena)
+local UiSkin = require(script.Parent.UiSkin)
 
 local BattleStage = {}
 
@@ -156,6 +157,7 @@ function BattleStage.Tag(part: BasePart, text: string?, color: Color3?)
 		label.TextStrokeTransparency = 0.3
 		label.Parent = b
 		b.Parent = part
+		UiSkin.DarkBoxes(b)
 		gui = b
 	end
 	local label = (gui :: BillboardGui):FindFirstChild("Text") :: TextLabel
@@ -449,6 +451,7 @@ function BattleStage.GroupMarks(tiles: { [string]: { { BasePart } } }, kind: "Pe
 		label.Text = if #group > 1 then string.format("%s ×%d", GROUP_LABEL[kind], #group) else GROUP_LABEL[kind]
 		label.Parent = b
 		b.Parent = anchor
+		UiSkin.DarkBoxes(b)
 	end
 end
 
@@ -649,6 +652,7 @@ function BattleStage.ThreatMarks(tiles: { [string]: { { BasePart } } }, keys: { 
 			label.Text = "! " .. e.Label
 			label.Parent = b
 			b.Parent = anchor
+			UiSkin.DarkBoxes(b)
 			-- 레이저: 부위 몸 → 덩어리 가운데(Beam 이라 부위가 움직여도 따라간다). 굵은 색 줄 + 가는 흰 심
 			local from = e.Source and source and source(e.Source)
 			if from then

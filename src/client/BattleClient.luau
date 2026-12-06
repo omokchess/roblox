@@ -34,6 +34,7 @@ local Keywords = require(ReplicatedStorage.Shared.Keywords)
 local BattleStage = require(script.Parent.BattleStage)
 -- 스킬 슬롯·공격 버튼·설명 말풍선·QTE 판(그리기만)
 local BattleHud = require(script.Parent.BattleHud)
+local UiSkin = require(script.Parent.UiSkin)
 -- 내가 싸우는 동안 남의 전투 판은 감춘다
 local BattleSpectator = require(script.Parent.BattleSpectator)
 local CombatDirector = require(script.Parent.Combat.CombatDirector)
@@ -192,6 +193,7 @@ function BattleClient:_buildUi()
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, self.player:WaitForChild("PlayerGui"))
 	self.Gui = gui
+	UiSkin.DarkBoxes(gui) -- 전투 화면 글자마다 어두운 네모(2026-12-07)
 
 	--[[
 		버튼·스킬 설명·QTE 는 BattleHud 가 그린다(2026-09-29 다시 그림: 버튼이 작고 설명이 읽기 힘들다는 요청).
@@ -239,6 +241,10 @@ function BattleClient:_buildUi()
 				end
 			end,
 			Begin = function()
+				-- 보스 정보 창을 보는 동안엔 턴 시작이 눌리지 않는다(2026-12-07 사용자)
+				if self.hud.bossPage:IsOpen() then
+					return
+				end
 				if self:_partyCanEdit() then
 					self:_partySend({ Kind = "BeginTurn" })
 				end
@@ -1508,6 +1514,7 @@ function BattleClient:_ensureEnemyModel(id: string, name: string, home: CFrame, 
 		Font = Enum.Font.GothamBold,
 		TextSize = 12,
 	}, billboard)
+	UiSkin.DarkBoxes(billboard)
 	return model
 end
 
