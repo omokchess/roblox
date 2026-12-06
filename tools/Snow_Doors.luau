@@ -22,7 +22,7 @@ local SKIP = { Sn3_Gate = true, Sn3_Airship = true, Sn3_AirDoor = true, Sn3_AirP
 -- 옛 키트: 로블록스 로컬 문 가운데 x·z, 문 밑 y, 폭, 높이, 벽 두께(바깥 = -Z)
 local OLD = {
 	-- 기물군 본부: 아치 문(곧은 높이 8.7 + 반원 4.3). 2026-12-05 사용자 "기물군쪽 문 위에 이거 곡선형 나무 문짝으로" — 널을 아치 곡선까지(올린 쇠창살은 안쪽에 가려짐)
-	Figuren_HQ = { x = 0, z = -33.4, y = 2.2, w = 8.6, h = 8.7, t = 1.2, arch = 4.3 },
+	Figuren_HQ = { x = 0, z = -33.4, y = 2.2, w = 8.6, h = 8.7, t = 1.2, arch = 4.3, embed = 0.6 },
 	-- 천문대 문짝 자리 = 바깥 돌 문틀 안(경첩 x ±3.95, 바깥 면 반지름 22.5 + 0.4), 문 윗변 DOOR_TOP 11.7. 벽이 두꺼워 안으로 4.5 들인다
 	Observatory = { x = 0, z = -22.9, y = 1.7, w = 7.9, h = 9.9, t = 1.0, step = 4.5 },
 	-- 지하 카지노: 2026-12-05 사용자 "도박장 입구는 철문으로" — 메시의 쇠창살 문을 닫았다(build_steam_under GATE_CLOSED) → 널문 없이 막이만, 창살 면(-GO - 0.35)에
@@ -63,7 +63,10 @@ end
 	닫힌 널문(파트) — models/snow3/lib._leaf 와 같은 짜임: 세로 널(두 색 번갈아) + 앞 가로 띠 셋 + 쇠 띠 / 뒤 띠 둘 + Z 가새 + 놋쇠 빗장.
 	cf = 문 밑 가운데(LookVector = 바깥), w·h = 문 구멍
 ]]
-local function leaves(folder, cf, w, h, arch)
+-- embed = 가로 띠가 문 구멍 밖으로 나가 벽(문설주·아치 돌) 속에 묻히는 길이(2026-12-06 사용자 "띠 길이를 조금 더 늘려서 벽에 묻히도록 해줘. 이 아래쪽도").
+-- 문이 벽 속에 들어앉은 곳(기물군 본부)만 — 천문대는 문이 돌 문틀 앞면에 붙어 있어 늘리면 문틀 앞으로 삐져나온다
+local function leaves(folder, cf, w, h, arch, embed)
+	local EMBED = embed or 0
 	local lw = w / 2 - 0.03
 	local hh = h - 0.2
 	for i, side in { -1, 1 } do
@@ -82,13 +85,13 @@ local function leaves(folder, cf, w, h, arch)
 		-- 앞(바깥 = -Z 쪽) 띠·쇠 띠
 		for _, zz in { 0.18, 0.5, 0.82 } do
 			local y = -hh / 2 + hh * zz
-			part(leaf, "Band", c * CFrame.new(0, y, -0.3), Vector3.new(lw, 0.6, 0.25), TIMBER, Enum.Material.WoodPlanks)
+			part(leaf, "Band", c * CFrame.new(side * EMBED / 2, y, -0.3), Vector3.new(lw + EMBED, 0.6, 0.25), TIMBER, Enum.Material.WoodPlanks)
 			part(leaf, "Strap", c * CFrame.new(0, y, -0.45), Vector3.new(lw * 0.7, 0.28, 0.06), IRON, Enum.Material.Metal)
 		end
 		-- 뒤(안) 띠 둘 + Z 가새 + 빗장(두 문짝이 만나는 쪽)
 		local ya, yb = -hh / 2 + hh * 0.22, -hh / 2 + hh * 0.78
 		for _, y in { ya, yb } do
-			part(leaf, "BackBand", c * CFrame.new(0, y, 0.3), Vector3.new(lw - 0.1, 0.6, 0.25), TIMBER, Enum.Material.WoodPlanks)
+			part(leaf, "BackBand", c * CFrame.new(side * EMBED / 2, y, 0.3), Vector3.new(lw + EMBED, 0.6, 0.25), TIMBER, Enum.Material.WoodPlanks)
 		end
 		local du, dz = lw - 0.7, yb - ya - 0.6
 		part(leaf, "Brace", c * CFrame.new(0, (ya + yb) / 2, 0.3) * CFrame.Angles(0, 0, side * math.atan2(dz, du)), Vector3.new(math.sqrt(du * du + dz * dz), 0.5, 0.22), TIMBER, Enum.Material.WoodPlanks)
@@ -99,7 +102,8 @@ local function leaves(folder, cf, w, h, arch)
 end
 
 -- 아치 문 윗부분(가운데 = 문 밑 + h, 반지름 arch) 널의 가로 띠
-local function archBand(folder, cf, h, arch)
+local function archBand(folder, cf, h, arch, embed)
+	local EMBED = embed or 0
 	-- 아치 안 널에도 아래 문짝과 같은 가로 띠(나무 띠 + 쇠 띠)를 문짝마다(2026-12-06 사용자 "아치에도 그냥 아래에 있는 것처럼 작대기 올려줘",
 	-- "아래쪽 띠 간격이랑 똑같이"). 간격은 leaves() 와 같다: 앞 띠 = 널 높이 hh 의 18·50·82% → 0.32hh 씩 위로, 뒤 띠 = 22·78% → 0.56hh 씩.
 	-- 박자를 깨던 아치 밑 가로 띠(ArchSill)·아치를 따라 돈 곡선 띠는 뺐다("곡선 띠 없이 그냥 작대기만"). 돌 문틀 안쪽(반지름 arch - 0.15)에 드는 줄만,
@@ -118,13 +122,15 @@ local function archBand(folder, cf, h, arch)
 		local half = math.sqrt(math.max(inner * inner - dy * dy, 0))
 		local bw = half - 0.03
 		if bw > 0.6 then
+			-- 나무 띠는 아치 돌 속(반지름 arch + EMBED)까지, 쇠 띠는 보이는 길이의 70% 로 보이는 가운데에
+			local full = math.sqrt(math.max((arch + EMBED) ^ 2 - dy * dy, 0)) - 0.03
 			for _, side in { -1, 1 } do
-				local at = cf * CFrame.new(side * (0.03 + bw / 2), h + dy, 0)
+				local at = cf * CFrame.new(side * (0.03 + full / 2), h + dy, 0)
 				if front then
-					part(folder, "ArchBand", at * CFrame.new(0, 0, -0.3), Vector3.new(bw, 0.6, 0.25), TIMBER, Enum.Material.WoodPlanks)
-					part(folder, "ArchStrap", at * CFrame.new(0, 0, -0.45), Vector3.new(bw * 0.7, 0.28, 0.06), IRON, Enum.Material.Metal)
+					part(folder, "ArchBand", at * CFrame.new(0, 0, -0.3), Vector3.new(full, 0.6, 0.25), TIMBER, Enum.Material.WoodPlanks)
+					part(folder, "ArchStrap", cf * CFrame.new(side * (0.03 + bw / 2), h + dy, -0.45), Vector3.new(bw * 0.7, 0.28, 0.06), IRON, Enum.Material.Metal)
 				else
-					part(folder, "ArchBackBand", at * CFrame.new(0, 0, 0.3), Vector3.new(bw - 0.1, 0.6, 0.25), TIMBER, Enum.Material.WoodPlanks)
+					part(folder, "ArchBackBand", at * CFrame.new(0, 0, 0.3), Vector3.new(full, 0.6, 0.25), TIMBER, Enum.Material.WoodPlanks)
 				end
 			end
 		end
@@ -173,9 +179,9 @@ local ok, err = pcall(function()
 			local cf = pivot * CFrame.new(spec.x, spec.y, spec.z)
 			blocker(model, folder, cf, spec.w, spec.h, spec.t, label, spec.step)
 			if not spec.plain then
-				leaves(folder, cf, spec.w, spec.h, spec.arch)
+				leaves(folder, cf, spec.w, spec.h, spec.arch, spec.embed)
 				if spec.arch then
-					archBand(folder, cf, spec.h, spec.arch)
+					archBand(folder, cf, spec.h, spec.arch, spec.embed)
 				end
 			end
 			n += 1
