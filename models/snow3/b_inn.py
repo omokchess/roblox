@@ -272,12 +272,13 @@ def bar(g):
     for row, xs in enumerate(((-12.2, -11.6, -11.0), (-11.9, -11.3), (-11.6,))):      # 쌓은 잔(셋·둘·하나)
         for x in xs:
             N.mug(g, x, 3.9 + CAB_DY, FZ + 3.28 + row * 0.72, beer=False)
-    g["Copper"].cyl(-10.5, 3.95 + CAB_DY, FZ + 3.28, 0.55, 0.62, 1.2, seg=12)           # 구리 차 단지(장식장 위)
-    g["Brass"].cyl(-10.5, 3.95 + CAB_DY, FZ + 4.48, 0.62, 0.3, 0.35, seg=12)
-    g["Brass"].cyl(-10.5, 3.95 + CAB_DY, FZ + 4.83, 0.12, 0.18, 0.06, seg=6)
-    g["Brass"].hcyl(-10.5, 3.3 + CAB_DY, FZ + 3.63, 0.09, 0.4, axis="y", seg=6)
+    ux = -10.5 + 0.8  # 2026-12-06 사용자 "가운데 기둥 사이에 껴 있는 구리 단지를 오른쪽으로 0.3" → "0.5 더"
+    g["Copper"].cyl(ux, 3.95 + CAB_DY, FZ + 3.28, 0.55, 0.62, 1.2, seg=12)           # 구리 차 단지(장식장 위)
+    g["Brass"].cyl(ux, 3.95 + CAB_DY, FZ + 4.48, 0.62, 0.3, 0.35, seg=12)
+    g["Brass"].cyl(ux, 3.95 + CAB_DY, FZ + 4.83, 0.12, 0.18, 0.06, seg=6)
+    g["Brass"].hcyl(ux, 3.3 + CAB_DY, FZ + 3.63, 0.09, 0.4, axis="y", seg=6)
     for sx in (-1, 1):
-        g["Brass"].obox(-10.5 + sx * 0.66, 3.95 + CAB_DY, FZ + 4.18, 0.12, 0.12, 0.6, ry=sx * 0.4)
+        g["Brass"].obox(ux + sx * 0.66, 3.95 + CAB_DY, FZ + 4.18, 0.12, 0.12, 0.6, ry=sx * 0.4)
     for x in (cx0 + 0.22, cx1 - 0.22):                                          # 벽 등 둘(장식장 기둥 앞)
         N.put(g, x, cy0 + 0.18, FZ + 7.2, 0.0, N.sconce)
     # 왼 벽 누운 통 셋(받침) + 위 둘 — 꼭지가 방(+x)을 본다
