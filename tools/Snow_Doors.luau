@@ -109,12 +109,19 @@ local function archBand(folder, cf, h, arch)
 		part(folder, "ArchBand", at * CFrame.new(0, 0, -0.3), Vector3.new(seg, 0.55, 0.25), TIMBER, Enum.Material.WoodPlanks)
 		part(folder, "ArchStrap", at * CFrame.new(0, 0, -0.45), Vector3.new(seg, 0.24, 0.06), IRON, Enum.Material.Metal)
 	end
-	-- 아치 밑 가로 띠(문짝 위 끝 — 반원과 곧은 몸을 가른다)
-	part(folder, "ArchSill", cf * CFrame.new(0, h - 0.25, -0.3), Vector3.new(2 * arch - 0.2, 0.5, 0.25), TIMBER, Enum.Material.WoodPlanks)
-	-- 아치 안 널에도 아래 문짝과 같은 가로 띠(나무 띠 + 쇠 띠)를 문짝마다(2026-12-06 사용자 "아치에도 그냥 아래에 있는 것처럼 작대기 올려줘").
-	-- 길이 = 그 높이의 아치 폭(곡선 안쪽 0.5)에서 가운데 틈 0.03 까지. 뒤(안)에도 한 줄
+	-- 아치 안 널에도 아래 문짝과 같은 가로 띠(나무 띠 + 쇠 띠)를 문짝마다(2026-12-06 사용자 "아치에도 그냥 아래에 있는 것처럼 작대기 올려줘",
+	-- "아래쪽 띠 간격이랑 똑같이"). 간격은 leaves() 와 같다: 앞 띠 = 널 높이 hh 의 18·50·82% → 0.32hh 씩 위로, 뒤 띠 = 22·78% → 0.56hh 씩.
+	-- 박자를 깨던 아치 밑 가로 띠(ArchSill)는 뺐다. 곡선 띠 안쪽(반지름 arch - 0.5)에 드는 줄만, 길이 = 그 높이의 아치 폭에서 가운데 틈 0.03 까지
+	local hh = h - 0.2
 	local inner = arch - 0.5
-	for _, row in { { 1.6, true }, { 3.1, true }, { 2.2, false } } do
+	local rows = {}
+	for k = 3, 6 do
+		table.insert(rows, { 0.1 + hh * (0.18 + 0.32 * k) - h, true })
+	end
+	for k = 2, 3 do
+		table.insert(rows, { 0.1 + hh * (0.22 + 0.56 * k) - h, false })
+	end
+	for _, row in rows do
 		local dy, front = row[1], row[2]
 		local half = math.sqrt(math.max(inner * inner - dy * dy, 0))
 		local bw = half - 0.03
