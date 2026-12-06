@@ -266,8 +266,89 @@ def ground_walls(g):
     A.airship_icon(g, 0.0, -LEG - 0.4, F0 + 9.45, face=-1, s=0.28)
     bx(g, "StoneTrim", -dh + 0.3, dh - 0.3, -LEG - 0.45, -LEG + 0.45, F0 - 0.05, F0 + 0.03)
     Q.door_mark("x", -LEG, 0.0, 2 * dh - 0.6, 9.0, F0, -1)
-    K.door_leaves(g, "x", -LEG, 0.0, 2 * dh - 0.6, 9.0, F0, -1)   # 2026-12-05 닫힌 문
+    iron_doors(g, dh - 0.3)                           # 2026-12-06 사용자 "탑승장쪽 문은 철문이 더 자연스러울까?" — 널문 → 철문
     # 문 앞 디딤: 둘레 돌 밑단 판(splay — 높이 1.0) 앞 계단 2단
+
+
+def iron_doors(g, half):
+    """정문 닫힌 쇠 양문(2026-12-06): 쇠 무늬판(IronLight, 벽과 같은 판) + 앞 쇠 띠 틀(벽 띠와 같은 두께 0.14 · 허리 띠는 벽 허리 띠 6.0~6.4 에 맞춤)
+    · 리벳 · 위 칸 쇠살 창(벽 창과 같은 짜임) · 아래 칸 X 띠(탑 X 가새 따라) · 놋쇠 손잡이 · 쇠 경첩 · 가운데 덮개 띠 / 뒷면(안) 띠 틀 · 놋쇠 빗장.
+    Iron·Rail 덩이가 둘 다 1만 삼각형 한도 가까이라 나눠 쓴다: 앞 = Iron, 뒤·살 = Rail(같은 색 #3A3C42 · Metal), 리벳·경첩 마디 = IronLight(조금 밝은 쇠 — 빛 받는 머리).
+    문짝은 문설주 깊이(±0.35) 안 — 손잡이·덮개 띠만 앞으로 나온다. 문 가운데 x = 0, 벽 면 y = -LEG, 바깥 = -y"""
+    y0 = -LEG
+    Z0, Z1 = F0 + 0.15, F0 + 8.95                      # 문짝 위아래(문지방 위 · 인방 밑)
+    KICK, WA, WB, TOP = Z0 + 0.6, 6.0, 6.4, Z1 - 0.45  # 발 띠 위 · 허리 띠 · 위 띠 밑
+    SW = 0.45                                          # 세로 띠(문틀) 폭
+    WZ0, WZ1, WW = 7.0, 9.0, 1.4                       # 창 높이 · 폭
+    HINGE = (Z0 + 0.7, (Z0 + Z1) / 2, Z1 - 0.7)
+
+    def front(mat, x0, x1, z0, z1, d0=0.12, d1=0.26):
+        bx(g, mat, x0, x1, y0 - d1, y0 - d0, z0, z1)
+
+    def back(mat, x0, x1, z0, z1, d0=0.12, d1=0.26):
+        bx(g, mat, x0, x1, y0 + d0, y0 + d1, z0, z1)
+
+    def rivets(x0, z0, x1, z1, step=0.7, skip=()):
+        n = max(1, int(round(math.hypot(x1 - x0, z1 - z0) / step)))
+        for k in range(n + 1):
+            x, z = x0 + (x1 - x0) * k / n, z0 + (z1 - z0) * k / n
+            if not any(abs(z - s) < 0.45 for s in skip):
+                g["IronLight"].hcyl(x, y0 - 0.295, z, 0.075, 0.07, axis="y", seg=6)
+
+    for s in (-1, 1):                                   # s = 문짝 쪽(-1 왼쪽 · +1 오른쪽)
+        a, b = sorted((s * 0.03, s * half))             # 문짝 x 범위(가운데 틈 0.06)
+        ia, ib = a + SW, b - SW                         # 세로 띠 안쪽
+        mid = (a + b) / 2
+        wa, wb = mid - WW / 2, mid + WW / 2
+        # 쇠 무늬판(가운데 0.24) — 창 구멍 둘레 넷
+        for x0, x1, z0, z1 in ((a, b, Z0, WZ0), (a, b, WZ1, Z1), (a, wa, WZ0, WZ1), (wb, b, WZ0, WZ1)):
+            bx(g, "IronLight", x0, x1, y0 - 0.12, y0 + 0.12, z0, z1)
+        # 앞 띠 틀: 세로 둘(위아래 끝까지) · 가로 셋(세로 띠 사이)
+        for side in (front, back):
+            side("Iron" if side is front else "Rail", a, ia, Z0, Z1)
+            side("Iron" if side is front else "Rail", ib, b, Z0, Z1)
+            side("Iron" if side is front else "Rail", ia, ib, Z0, KICK)
+            side("Iron" if side is front else "Rail", ia, ib, WA, WB)
+            side("Iron" if side is front else "Rail", ia, ib, TOP, Z1)
+        # 리벳(앞): 세로 띠 가운데 줄 · 가로 띠 가운데 줄. 바깥 세로 띠는 경첩 자리를 건너뛴다
+        outer = (a + ia) / 2 if s < 0 else (ib + b) / 2
+        meet = (ib + b) / 2 if s < 0 else (a + ia) / 2
+        rivets(outer, Z0 + 0.3, outer, Z1 - 0.25, skip=HINGE)
+        rivets(meet, Z0 + 0.3, meet, Z1 - 0.25)
+        for zz in (Z0 + 0.3, (WA + WB) / 2, (TOP + Z1) / 2):
+            rivets(ia + 0.3, zz, ib - 0.3, zz)
+        # 아래 칸 X 띠(앞, 판 위 0.12 — 하나는 0.02 더 앞으로 겹침 반짝임 막음)
+        dx, dz = ib - ia - 0.2, WA - KICK - 0.2
+        ln, ang = math.hypot(dx, dz) - 0.35, math.atan2(dz, dx)
+        for k, sg in enumerate((1, -1)):
+            g["Iron"].obox(mid, y0 - 0.18 - 0.02 * k, (KICK + WA) / 2, ln, 0.12 + 0.04 * k, 0.32, ry=sg * ang)
+        # 쇠살 창(벽 창과 같은 짜임: 쇠 틀 0.5 · 살 · 맑은 유리)
+        for x0, x1 in ((wa - 0.05, wa + 0.2), (wb - 0.2, wb + 0.05)):
+            bx(g, "Iron", x0, x1, y0 - 0.25, y0 + 0.25, WZ0, WZ1)
+        bx(g, "Iron", wa, wb, y0 - 0.25, y0 + 0.25, WZ0 - 0.05, WZ0 + 0.2)
+        bx(g, "Iron", wa, wb, y0 - 0.25, y0 + 0.25, WZ1 - 0.2, WZ1 + 0.05)
+        for k in (1, 2):
+            p = wa + WW * k / 3
+            bx(g, "Rail", p - 0.08, p + 0.08, y0 - 0.21, y0 - 0.03, WZ0 + 0.2, WZ1 - 0.2)
+        bx(g, "WinGlass", wa + 0.19, wb - 0.19, y0 + 0.01, y0 + 0.09, WZ0 + 0.19, WZ1 - 0.19)
+        # 놋쇠 손잡이(앞 · 뒤): 가운데 쪽 세로 막대 + 받침 둘
+        hx = (ib - 0.4) if s < 0 else (ia + 0.4)
+        for d in (-1, 1):
+            for zz in (3.7, 5.3):
+                bx(g, "Brass", hx - 0.07, hx + 0.07, *sorted((y0 + d * 0.12, y0 + d * 0.44)), zz - 0.07, zz + 0.07)
+            bx(g, "Brass", hx - 0.09, hx + 0.09, *sorted((y0 + d * 0.42, y0 + d * 0.58)), 3.55, 5.45)
+        # 쇠 경첩: 문설주에 붙은 원통 마디 + 문짝 앞 띠 위 경첩 판
+        ex = s * (half + 0.02)
+        for zz in HINGE:
+            g["IronLight"].cyl(ex, y0 - 0.3, zz - 0.35, 0.13, 0.13, 0.7, seg=8)
+            front("Iron", *sorted((ex, ex - s * 0.9)), zz - 0.22, zz + 0.22, d0=0.26, d1=0.33)
+    # 가운데 덮개 띠(오른 문짝에 붙음, 틈을 가림) + 리벳 · 안쪽 놋쇠 빗장(두 문짝에 걸침)
+    front("Iron", -0.15, 0.15, Z0 + 0.05, Z1 - 0.05, d0=0.26, d1=0.36)
+    for k in range(12):
+        g["Brass"].hcyl(0.0, y0 - 0.38, Z0 + 0.35 + (Z1 - Z0 - 0.7) * k / 11, 0.06, 0.05, axis="y", seg=6)
+    back("Brass", -1.1, 1.1, 7.4, 7.7, d0=0.26, d1=0.36)
+    for x in (-0.95, 0.95):
+        back("Rail", x - 0.12, x + 0.12, 7.3, 7.8, d0=0.12, d1=0.42)
 
 
 # ================================================================== 2. 승강로
