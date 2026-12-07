@@ -250,13 +250,16 @@ def in_slit_zone(p, pad):
 # 계단: Studio 부품 나선(폭 3.75, 손잡이가 길을 좁힘) → 메시 돌 계단 폭 8.5(난간 안 8.35) · 한 단 0.8 · 디딤 4°(걷는 줄 1.13) · 중간 계단참 29°(8.2).
 # 회랑: 폭 9.5(난간 안 9.2), 높이 Z_GAL. 충돌은 build_steam_inside 표(INSIDE.Observatory.coll)로 — Snow_City2 3d 의 회랑·계단·충돌 부품은 뺐다.
 WIN_W = 2.6
-WIN_LO, WIN_HI = (45, 135, 225, 315), (15, 75, 105, 165, 195, 225, 315, 345)
+WIN_LO, WIN_HI = (75, 105, 225, 315), (15, 75, 105, 165, 195, 225, 315, 345)
 LO_ZH, HI_ZH = (5.0, 5.0), (16.4, 5.4)
 R_ST, R_GAL, Z_GAL = 12.0, 10.4, 14.0       # R_GAL 11.0 → 10.4(2026-12-04: 위층 벽 가구 자리 — 망원경 닿는 10.12 와 0.28 띄움)
 A_FOOT, TREAD_A, LAND_A, NS1, NS2, RISE = 320.0, 4.0, 29.0, 7, 8, 0.8
 A_LAND = A_FOOT + (NS1 - 1) * TREAD_A                         # 중간 계단참 시작 각
 A_TOP = A_LAND + LAND_A + (NS2 - 1) * TREAD_A - 360.0         # 41 — 회랑 시작
 A_END = 250.0                                                  # 회랑 끝(문 위는 비움)
+A_HEAD = A_TOP + 2.0                                           # 계단 머리 받침 끝(2026-12-07 사용자 "계단에서 2층 가는 길에 빈공간·이어짐 부자연")
+# 계단 안 끝 R_ST 12 와 회랑 안 끝 R_GAL 10.4 가 달라 회랑 판 모서리가 허공에 떴고, 마지막 디딤(13.2)과 판 밑(13.4) 사이로 건너편이 보였다.
+# → 계단 끝벽(A_TOP..A_HEAD, R_ST..RI)을 바닥부터 회랑 판 밑까지 올려 판을 받친다(더 넓히면 가운데 기둥·태양계 탁자와 사이가 9 아래 — playcheck 틈). 그 자리의 아래 창 45 는 75 로, 짝 135 는 105 로(벽기둥 사이·위 창과 한 줄).
 WINS_WORLD = []                                                # 창 자리(가운데·법선·폭·높이) — playcheck 창 짝 검사(obs_check)
 
 
@@ -369,6 +372,11 @@ def obs_climb(g):
         tops.append(_post(g, a0 + TREAD_A / 2, rr, top))
         _cc(a0 + TREAD_A / 2, R_ST, R_ST + 0.3, top, top + 3.2, TREAD_A)
     tops.append(_post(g, A_TOP + 360.0, rr, Z_GAL))
+    # ── 계단 머리 받침: 바닥 → 회랑 판 밑(벽돌 + 돌 띠), 회랑 판이 그 위에 얹힌다
+    sector(g, "Brick", R_ST, RI, A_TOP, A_HEAD, Z_FL, Z_GAL - 0.85, n=2)
+    sector(g, "Wood", R_ST - 0.12, R_ST, A_TOP, A_HEAD, Z_FL, Z_GAL - 0.9, n=1)            # 계단 옆판이 받침까지 이어진다
+    sector(g, "StoneTrim", R_ST - 0.12, RI, A_TOP - 0.12, A_HEAD + 0.12, Z_GAL - 0.85, Z_GAL - 0.6, n=2)
+    _cc_arc(A_TOP, A_HEAD, R_ST, RI, Z_FL, Z_GAL - 0.6)
     for p, q in zip(tops, tops[1:]):                   # 놋쇠 손잡이(기둥머리를 잇는다)
         S.tube(g, "Brass", p + Vector((0, 0, 0.05)), q + Vector((0, 0, 0.05)), 0.09, seg=6)
     # ── 회랑 바닥(판 + 널 이음) · 안쪽 테 보 · 벽에서 받치는 쇠살
@@ -487,7 +495,7 @@ def observatory(g):
     arc_wall(g, "StoneTrim", 15.0, 15.6, RO, RO + 0.45, DOOR_A + 12, DOOR_A - 12 + 360, n=64)
     arc_wall(g, "StoneTrim", 23.3, Z_TOP + 0.3, RO - 0.2, RO + 1.1, -180, 180, n=72)
     arc_wall(g, "SnowCap", Z_TOP + 0.3, Z_TOP + 0.65, 23.0, 23.7, -180, 180, n=72)
-    arc_wall(g, "StoneTrim", 13.0, 13.4, RI - 0.35, RI, A_TOP, A_END, n=40)      # 회랑 받침 띠(계단 위로는 머리에 닿아 뺐다)
+    arc_wall(g, "StoneTrim", 13.0, 13.4, RI - 0.35, RI, A_HEAD + 0.12, A_END, n=40)      # 회랑 받침 띠(계단 위로는 머리에 닿아 뺐다, 계단 머리 받침 안은 뺌)
     # 벽기둥(문 둘레 빼고 30 도마다)
     for a in range(0, 360, 30):
         if abs(((a - DOOR_A + 180) % 360) - 180) < 22:
