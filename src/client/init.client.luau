@@ -46,6 +46,7 @@ end
 -- 전투·컷신이 카메라를 Scriptable 로 잡는 동안은 비킨다
 task.spawn(function()
 	local ok, err = pcall(function()
+		require(script.CameraWalls).Start() -- 카메라 벽 충돌·건물 안 점프 막기(모든 기기)
 		require(script.FirstPersonCamera).Start()
 		require(script.BuildingDoors).Start()
 		require(script.ClickFeedback).Start()

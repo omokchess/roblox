@@ -164,6 +164,127 @@ def plate_debug():
     return out, 420, 420
 
 
+def facet(s, poly, lum, ang, step=6.0, c=BONE, ow=2.6):
+    """판화 면 하나: 검게 메우고 ang 방향 나란한 선(밝을수록 굵게), 크림 테두리. 오목한 면도 된다(교점 짝짓기)"""
+    s.append(f'<polygon points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in poly)}" fill="{INK}"/>')
+    ux, uy = math.cos(ang), math.sin(ang)
+    vx, vy = -uy, ux
+    ts = [x * vx + y * vy for x, y in poly]
+    t, n = min(ts) + step * 0.6, len(poly)
+    while t < max(ts):
+        hit = []
+        for i in range(n):
+            (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % n]
+            a, b = x1 * vx + y1 * vy - t, x2 * vx + y2 * vy - t
+            if a * b < 0:
+                f = a / (a - b)
+                hit.append((x1 + (x2 - x1) * f, y1 + (y2 - y1) * f))
+        hit.sort(key=lambda p: p[0] * ux + p[1] * uy)
+        for j in range(0, len(hit) - 1, 2):
+            (x1, y1), (x2, y2) = hit[j], hit[j + 1]
+            if lum > 0.12 or R.random() < 0.45:
+                s.append(line(x1 + (x2 - x1) * 0.05, y1 + (y2 - y1) * 0.05, x2 - (x2 - x1) * 0.05, y2 - (y2 - y1) * 0.05, 0.8 + lum * step * 0.95, c))
+        t += step
+    s.append(f'<polygon points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in poly)}" fill="none" stroke="{BONE}" stroke-width="{ow}" stroke-linejoin="round"/>')
+
+
+def portrait_duelist_attack():
+    """결투사(공격) — 디버그 판과 같은 판화: 면마다 빗금, 빛은 칼끝(오른쪽)에서. 붉은 면 = 망토 안감 하나, 눈은 붉은 별.
+    몸 전체를 6° 앞으로 기울여 찌르는 자세. 띠가 가로로 어긋나게 찍혔다(디버그 판과 같은 버그)"""
+    W_, H_ = 512, 320
+    bg, s = [], []
+    for x0, y0, L, w in ((0, 64, 96, 1.4), (6, 92, 70, 2.2), (0, 150, 30, 1.2), (0, 296, 120, 2.4), (14, 278, 60, 1.1), (300, 300, 140, 1.6), (296, 34, 120, 1.3), (380, 58, 70, 2.0), (420, 214, 92, 1.4)):
+        bg.append(line(x0, y0, x0 + L, y0 + R.uniform(-1, 1), w))                                 # 뒤로 흘러가는 바람 자국
+    # 망토: 겉 두 면(접힌 자리) + 붉은 안감
+    facet(s, [(172, 168), (140, 170), (92, 184), (110, 226), (154, 206)], 0.45, -0.3, 6.4)
+    facet(s, [(92, 184), (44, 210), (8, 248), (60, 236), (110, 226)], 0.18, -0.62, 6.4)
+    facet(s, [(8, 248), (30, 266), (72, 252), (108, 272), (146, 306), (162, 244), (154, 206), (110, 226), (60, 236)], 0.75, -0.55, 6.4, RED)
+    # 뒤로 넘긴 긴 머리(어깨까지)
+    facet(s, [(170, 98), (182, 132), (184, 168), (164, 176), (150, 146), (154, 108)], 0.22, 1.35, 4.6)
+    # 몸통: 앞(빛) · 옆(그늘) · 허리 아래
+    facet(s, [(214, 166), (238, 172), (254, 208), (242, 262), (210, 266), (214, 212)], 0.85, 1.32, 6.2)
+    facet(s, [(166, 170), (214, 166), (214, 212), (210, 266), (172, 272), (152, 212)], 0.22, 0.95, 6.2)
+    facet(s, [(172, 272), (242, 262), (252, 340), (156, 340)], 0.35, 1.2, 6.2)
+    for y in (184, 200, 216, 232, 248):                                                          # 앞섶 단추
+        s.append(line(216, y, 226, y - 1, 2.6))
+    s.append(line(168, 280, 248, 258, 3.0))                                                      # 칼띠
+    # 칼 든 팔: 위팔 · 아래팔, 위는 빛 아래는 그늘(결은 팔 따라 — 찌르는 빠르기)
+    facet(s, [(226, 170), (290, 156), (291, 166), (232, 186)], 0.95, -0.22, 5.2)
+    facet(s, [(232, 186), (291, 166), (293, 178), (238, 200)], 0.35, -0.22, 5.2)
+    facet(s, [(290, 156), (332, 145), (335, 154), (291, 166)], 1.0, -0.25, 4.6)
+    facet(s, [(291, 166), (335, 154), (337, 162), (293, 178)], 0.4, -0.25, 4.6)
+    for x in (250, 262, 274):                                                                    # 트인 소매
+        s.append(line(x, 166 - (x - 250) * 0.2, x + 4, 190 - (x - 250) * 0.25, 2.2))
+    # 칼: 날을 감는 충격 고리 둘(칼끝 쪽이 크다) → 날 → 날밑 컵 · 너클 보우 · 퀼론
+    bx, by, tx, ty = 352, 146, 466, 96
+    a = math.atan2(ty - by, tx - bx)
+    for t, r in ((0.5, 15), (0.8, 26)):
+        cx, cy = bx + (tx - bx) * t, by + (ty - by) * t
+        s.append(circle(cx, cy, r, 2.0, 0.3, a + math.pi / 2))
+        s.append(circle(cx, cy, r - 4, 0.8, 0.3, a + math.pi / 2))
+    nx, ny = -math.sin(a), math.cos(a)
+    s.append(f'<polygon points="{bx + nx * 6:.1f},{by + ny * 6:.1f} {tx:.1f},{ty:.1f} {bx - nx * 6:.1f},{by - ny * 6:.1f}" fill="{INK}"/>')
+    s.append(f'<polygon points="{bx + nx * 3.4:.1f},{by + ny * 3.4:.1f} {tx:.1f},{ty:.1f} {bx - nx * 3.4:.1f},{by - ny * 3.4:.1f}" fill="{BONE}"/>')
+    s.append(line(bx + 4, by - 1.5, tx - 26, ty + 9, 1.1, INK))                                   # 날 가운데 골
+    s.append(line(342, 128, 346, 176, 4.2))
+    s.append(f'<circle cx="343" cy="151" r="14" fill="{INK}"/>')
+    for rr, w in ((14, 2.8), (9, 1.4), (4.5, 1.2)):
+        s.append(circle(343, 151, rr, w, 1.0))
+    s.append(f'<path d="M334,162 Q344,178 360,152" fill="none" stroke="{BONE}" stroke-width="2.6" stroke-linecap="round"/>')
+    # 칼끝 빛: 검은 구멍 + 별 + 터지는 금
+    for k in range(9):
+        b = 2 * math.pi * k / 9 + 0.2
+        L = (26, 44, 30, 52, 24, 40, 34, 48, 28)[k]
+        s.append(line(tx + 12 * math.cos(b), ty + 12 * math.sin(b), tx + L * math.cos(b), ty + L * math.sin(b), 2.2 if k % 2 else 1.4))
+    s.append(f'<circle cx="{tx}" cy="{ty}" r="9" fill="{INK}"/>' + star(tx, ty, 30))
+    # 주름 깃(러프): 옆에서 본 접시 — 뒤 반쪽 먼저, 앞 반쪽 나중, 쐐기 밝음 번갈아
+    q = []
+    for k in range(17):
+        t = 2 * math.pi * k / 16
+        ro = 1.0 if k % 2 == 0 else 0.82
+        q.append(((200 + 20 * math.cos(t), 165 + 6 * math.sin(t)), (200 + 47 * ro * math.cos(t), 165 + 17 * ro * math.sin(t))))
+    order = sorted(range(16), key=lambda k: math.sin(2 * math.pi * (k + 0.5) / 16))
+    for k in order:
+        (i0, o0), (i1, o1) = q[k], q[k + 1]
+        facet(s, [i0, o0, o1, i1], 1.0 if k % 2 else 0.05, math.atan2(o0[1] - i0[1], o0[0] - i0[0]), 3.4, ow=2.0)
+    # 깃털: 모자 앞에서 뒤로 휘어 눕는다(먼저 그려 모자가 밑동을 덮는다)
+    sp = [((1 - t) ** 2 * 214 + 2 * (1 - t) * t * 150 + t * t * 48, (1 - t) ** 2 * 56 + 2 * (1 - t) * t * 0 + t * t * 58) for t in (k / 20 for k in range(21))]
+    up_, dn_ = [], []
+    for k, (x, y) in enumerate(sp):
+        x2, y2 = sp[min(k + 1, 20)]
+        x1, y1 = sp[max(k - 1, 0)]
+        d = math.hypot(x2 - x1, y2 - y1) or 1
+        ex, ey = -(y2 - y1) / d, (x2 - x1) / d
+        wd = 12 * math.sin(math.pi * min(1, k / 20 * 1.1)) ** 0.7
+        up_.append((x + ex * wd, y + ey * wd))
+        dn_.append((x - ex * wd * 0.7, y - ey * wd * 0.7))
+    facet(s, up_ + dn_[::-1], 0.5, -0.9, 4.8, ow=2.0)
+    for k in range(2, 20, 2):
+        (x, y), (px, py) = sp[k], up_[min(k + 2, 20)]
+        s.append(line(x, y, px, py, 1.6))
+    s.append(f'<polyline points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in sp)}" fill="none" stroke="{BONE}" stroke-width="2.2"/>')
+    # 머리: 옆얼굴(오른쪽을 본다) — 뺨 그늘 · 앞면 빛(이마·눈두덩·매부리코·입·턱) · 뾰족 수염 · 콧수염
+    facet(s, [(176, 94), (200, 90), (206, 120), (204, 146), (214, 151), (200, 158), (180, 150), (170, 122)], 0.26, 1.05, 5.4)
+    facet(s, [(200, 90), (212, 95), (217, 104), (212, 109), (218, 112), (234, 127), (221, 130), (223, 136), (218, 139), (221, 143), (214, 151), (204, 146), (206, 120)],
+          0.9, 1.25, 4.8)
+    facet(s, [(208, 147), (221, 144), (228, 166)], 0.9, 1.4, 3.6, ow=1.8)
+    s.append(line(219, 133, 242, 124, 3.2))                                                      # 콧수염
+    s.append(line(180, 104, 176, 142, 1.4))                                                      # 귀 뒤 머리선
+    # 모자: 챙(뒤로 들림) · 몸 뒤 · 몸 앞 · 띠
+    facet(s, [(118, 102), (150, 88), (200, 80), (248, 74), (266, 79), (250, 88), (200, 93), (150, 101), (122, 110)], 0.6, -0.16, 4.8)
+    facet(s, [(160, 89), (166, 56), (186, 42), (196, 43), (198, 85)], 0.28, 1.0, 5.2)
+    facet(s, [(196, 43), (214, 45), (226, 60), (224, 82), (198, 85)], 0.9, 1.35, 5.2)
+    s.append(line(162, 80, 224, 74, 4.0))
+    # 눈: 눈두덩 아래 붉은 별
+    s.append('<circle cx="212" cy="112" r="5" fill="' + INK + '"/>' + star(212, 112, 12).replace(BONE, RED))
+    body = "".join(bg) + f'<g transform="rotate(6 205 300)">{"".join(s)}</g>'
+    out = [f'<rect width="{W_}" height="{H_}" fill="{INK}"/>']
+    cuts = ((0, 98, 0), (98, 8, 14), (106, 62, 0), (168, 6, -11), (174, 11, 8), (185, 135, 0))          # (위, 높이, 밀림) 손으로 정함
+    for i, (y, h, dx) in enumerate(cuts):
+        out.append(f'<clipPath id="d{i}"><rect x="-40" y="{y}" width="600" height="{h}"/></clipPath><g clip-path="url(#d{i})"><g transform="translate({dx},0)">{body}</g></g>')
+    return out, W_, H_
+
+
 def brush():
     up, dn, w, h = [], [], 160, 18
     for k in range(41):
@@ -269,6 +390,7 @@ ITEMS = {  # 이름: (그림, 배율, 거칠기)
     "BossTitle_Debug": (word("디버그", 72), 2, 2),
     "Brush": (brush(), 2, 0),
     "TurnStart": (seal("턴 시작", 240, 72, 38), 3, 1.1),
+    "Portrait_Duelist_Attack": (portrait_duelist_attack(), 2, 1.6),          # 디버그 판 그림체 시험(2026-12-07)
 }
 
 
