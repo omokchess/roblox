@@ -55,7 +55,7 @@ local TOWN_X, TOWN_Z = -4933, -3818
 local CALM_R, STORM_R = 280, 760
 
 export type Particle = {
-	Where: "Air" | "Ground" | "Wind", -- Wind = 카메라 바람 위쪽(+X) 작은 상자: 눈보라가 카메라를 뚫고 지나가게
+	Where: "Air" | "Ground" | "Wind" | "Far", -- Wind = 카메라 바람 위쪽(+X) 작은 상자: 눈보라가 카메라를 뚫고 지나가게, Far = 멀리 네 판(FAR)
 	Texture: string,
 	Color: Color3,
 	Size: { number },
@@ -187,6 +187,9 @@ local MOOD: { [string]: Mood } = {
 			{ Where = "Wind", Texture = SNOW_STREAK, Color = RGB(250, 252, 255), Size = { 8, 12 }, Alpha = { 0.1, 0.4 }, Life = { 1, 1.8 }, Rate = 220, Speed = { 70, 100 }, Spread = 8, Dir = Enum.NormalId.Left, Angle = { -6, 6 }, Blend = "Storm" },
 			{ Where = "Wind", Texture = SNOW_CLUMP, Color = RGB(255, 255, 255), Size = { 1.4, 1.1 }, Alpha = { 0.05, 0.3 }, Life = { 1, 1.8 }, Rate = 160, Speed = { 55, 85 }, Accel = Vector3.new(0, -6, 0), Spread = 14, Dir = Enum.NormalId.Left, Rot = { -300, 300 }, Blend = "Storm" },
 			{ Where = "Ground", Texture = SNOW_STREAK, Color = RGB(250, 252, 255), Size = { 5, 10 }, Alpha = { 0.35, 0.7 }, Life = { 1.5, 2.5 }, Rate = 60, Speed = { 35, 55 }, Accel = Vector3.new(0, 0.5, 0), Spread = 5, Dir = Enum.NormalId.Left, Angle = { -4, 4 }, Blend = "Storm" },
+			-- 멀리(FAR 네 판, 흐름 방향은 판이 정함): 흰 눈 줄기 장막 + 어두운 돌풍 띠 — 안개 앞에서 움직이는 명암으로 휘몰아침이 보이게
+			{ Where = "Far", Texture = SNOW_STREAK, Color = RGB(240, 245, 252), Size = { 30, 50 }, Alpha = { 0, 0.12 }, Life = { 1.8, 2.8 }, Rate = 70, Speed = { 75, 115 }, Accel = Vector3.new(0, 3, 0), Spread = 12, Angle = { -14, 14 }, Rot = { -10, 10 }, Blend = "Storm" },
+			{ Where = "Far", Texture = SNOW_STREAK, Color = RGB(150, 165, 188), Size = { 40, 64 }, Alpha = { 0.05, 0.25 }, Life = { 2, 3 }, Rate = 30, Speed = { 60, 90 }, Accel = Vector3.new(0, -2, 0), Spread = 16, Angle = { -20, 20 }, Rot = { -14, 14 }, Blend = "Storm" },
 		},
 	},
 	-- 우주(칼리스토 2·3페이즈 — Combat/CallistoSpace 가 전투 칸 위의 그 사람 화면에만 덮는다): 하늘을 어두운 남색 연무로 가리고
@@ -209,16 +212,30 @@ local MOOD: { [string]: Mood } = {
 -- 설원 눈보라 끝(b = 1): 짙은 흰 안개로 멀리가 안 보이고, 해가 가려 빛이 퍼지며 색이 빠진다
 local STORM = {
 	Brightness = 2.2, Ambient = RGB(158, 168, 182), Outdoor = RGB(176, 188, 204),
-	Density = 0.74, Offset = 0, Fog = RGB(222, 230, 240), Decay = RGB(196, 206, 222), Haze = 4, Glare = 0,
+	Density = 0.5, Offset = 0, Fog = RGB(222, 230, 240), Decay = RGB(196, 206, 222), Haze = 7, Glare = 0, -- 2026-12-07: 짙기 0.74→0.5(가까이 덜 가림), 아지랑이 4→7(멀리 더 짙게)
 	Tint = RGB(230, 238, 248), Saturation = -0.35, Contrast = -0.05, Bloom = 0.6, Rays = 0, RaySpread = 0.8,
 }
 
 local STORM_CLOUDS = { Cover = 0.95, Density = 0.85, Color = RGB(196, 204, 214) }
+-- 눈보라 거리 블러(Lighting.DOF): 가까이(캐릭터)는 또렷, 멀수록 약하게 흐림 — 사용자 "블러 효과는 약하게"(2026-12-07)
+local STORM_DOF = { FarIntensity = 0.3, FocusDistance = 26, InFocusRadius = 30 }
+-- 멀리 휘몰아치는 눈보라(2026-12-07 사용자 "멀리로 갈수록 엄청 심하게 휘몰아쳐서 시야가 가려지게"): 카메라에서 FAR_IN..FAR_OUT 떨어진 네 판.
+-- 흐름이 판마다 돌아가며 이어져(북 -X → 서 +Z → 남 +X → 동 -Z) 둘레를 감아 돈다. 판을 보면 늘 화면 가로로 지나가고 카메라로는 오지 않는다
+local FAR_IN, FAR_OUT, FAR_H = 35, 100, 60
+local FAR_MID, FAR_T = (FAR_IN + FAR_OUT) / 2, FAR_OUT - FAR_IN
+local FAR = {
+	{ Offset = Vector3.new(0, 10, -FAR_MID), Size = Vector3.new(2 * FAR_OUT, FAR_H, FAR_T), Dir = Enum.NormalId.Left },
+	{ Offset = Vector3.new(-FAR_MID, 10, 0), Size = Vector3.new(FAR_T, FAR_H, 2 * FAR_IN), Dir = Enum.NormalId.Back },
+	{ Offset = Vector3.new(0, 10, FAR_MID), Size = Vector3.new(2 * FAR_OUT, FAR_H, FAR_T), Dir = Enum.NormalId.Right },
+	{ Offset = Vector3.new(FAR_MID, 10, 0), Size = Vector3.new(FAR_T, FAR_H, 2 * FAR_IN), Dir = Enum.NormalId.Front },
+}
 
 RegionAtmosphere.MOOD = MOOD
 RegionAtmosphere.REGIONS = REGIONS
 RegionAtmosphere.STORM = STORM
 RegionAtmosphere.STORM_CLOUDS = STORM_CLOUDS
+RegionAtmosphere.STORM_DOF = STORM_DOF
+RegionAtmosphere.FAR = FAR
 
 local function inSnow(x: number, z: number): boolean
 	return x >= SNOW_BOX[1] and x <= SNOW_BOX[2] and z >= SNOW_BOX[3] and z <= SNOW_BOX[4]
@@ -252,7 +269,7 @@ local function range(v: { number }): NumberRange
 	return NumberRange.new(v[1], v[2] or v[1])
 end
 
-local function makeEmitter(spec: Particle, parent: BasePart): ParticleEmitter
+local function makeEmitter(spec: Particle, parent: BasePart, dir: Enum.NormalId?): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
 	e.Texture = spec.Texture
 	e.Color = ColorSequence.new(spec.Color)
@@ -274,7 +291,7 @@ local function makeEmitter(spec: Particle, parent: BasePart): ParticleEmitter
 	e.LightInfluence = if (spec.Light or 0) > 0.5 then 0 else 1
 	e.RotSpeed = range(spec.Rot or { 0, 0 })
 	e.Rotation = range(spec.Angle or { 0, 360 })
-	e.EmissionDirection = spec.Dir or Enum.NormalId.Top
+	e.EmissionDirection = dir or spec.Dir or Enum.NormalId.Top
 	e.Shape = Enum.ParticleEmitterShape.Box
 	e.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
 	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
@@ -328,6 +345,12 @@ function RegionAtmosphere.Start()
 	local ground = anchorPart("RegionGround", Vector3.new(160, 4, 160))
 	local wind = anchorPart("RegionWind", Vector3.new(80, 40, 80))
 	local boxes = { Air = air, Ground = ground, Wind = wind }
+	local far = {}
+	for i, f in FAR do
+		far[i] = anchorPart("RegionFar" .. i, f.Size)
+	end
+	local dof = Lighting:FindFirstChildOfClass("DepthOfFieldEffect")
+	local dof0 = dof and { FarIntensity = dof.FarIntensity, FocusDistance = dof.FocusDistance, InFocusRadius = dof.InFocusRadius }
 	-- 눈보라 하늘: 구름이 하늘을 덮는다(지형 구름이 없으면 덮개 0 으로 하나 만들어 둔다 — 눈보라 밖에선 보이지 않음)
 	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
 	if not clouds then
@@ -341,7 +364,13 @@ function RegionAtmosphere.Start()
 	for name, mood in MOOD do
 		local list = {}
 		for _, spec in mood.Particles do
-			table.insert(list, { Emitter = makeEmitter(spec, boxes[spec.Where]), Rate = spec.Rate, Blend = spec.Blend })
+			if spec.Where == "Far" then
+				for i, f in FAR do
+					table.insert(list, { Emitter = makeEmitter(spec, far[i], f.Dir), Rate = spec.Rate, Blend = spec.Blend })
+				end
+			else
+				table.insert(list, { Emitter = makeEmitter(spec, boxes[spec.Where]), Rate = spec.Rate, Blend = spec.Blend })
+			end
 		end
 		emitters[name] = list
 	end
@@ -379,6 +408,13 @@ function RegionAtmosphere.Start()
 			Density = cloud0.Density + (STORM_CLOUDS.Density - cloud0.Density) * b,
 			Color = cloud0.Color:Lerp(STORM_CLOUDS.Color, b),
 		}):Play()
+		if dof and dof0 then
+			local goal = {}
+			for k, v in STORM_DOF do
+				goal[k] = dof0[k] + (v - dof0[k]) * b
+			end
+			TweenService:Create(dof, info, goal):Play()
+		end
 		for region, list in emitters do
 			for _, item in list do
 				local w = if region ~= name or indoors then 0 elseif item.Blend == "Calm" then 1 - b elseif item.Blend == "Storm" then b else 1
@@ -409,6 +445,9 @@ function RegionAtmosphere.Start()
 		local pos = camera.CFrame.Position
 		air.CFrame = CFrame.new(pos + Vector3.new(0, 6, 0))
 		wind.CFrame = CFrame.new(pos + Vector3.new(36, 4, 0))
+		for i, f in FAR do
+			far[i].CFrame = CFrame.new(pos + f.Offset)
+		end
 		local now = os.clock()
 		if now - lastRay > 0.5 then
 			lastRay = now
