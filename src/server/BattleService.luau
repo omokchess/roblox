@@ -729,7 +729,7 @@ function BattleService:StartBattle(player: Player, fieldAt: CFrame?, enemyIds: {
 	}
 	local battle: GridBattle.State
 	if party then
-		local built, result = pcall(GridBattle.NewParty, math.max(1, session.Wins + 1), party, encounter)
+		local built, result = pcall(GridBattle.NewParty, math.max(1, session.Wins + 1), party, encounter, { Draw = true })
 		if not built then
 			-- 전장을 이미 깔았으니 되돌린다(하늘 칸을 놓고 원래 자리로)
 			self:_freeSlot(player)

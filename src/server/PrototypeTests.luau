@@ -1733,6 +1733,109 @@ end
 --[[
 	전투 변화 0·1단계(2026-12-11 `회사/전투_변화_판단.md`): 8 적 위치 고정(B1) · 10 주인공 사망 = 패배 · 18 건너뛰어 공격 · 공통 검사기 SafeCells.
 ]]
+-- 전투 변화 9: 스킬 카드 드로우(가방식 손패 2장)
+local function runSkillDraw()
+	local BattleSkills = require(ReplicatedStorage.Shared.BattleSkills)
+	local function rngFrom(start: number): () -> number
+		local seed = start
+		return function()
+			seed = (seed * 48271) % 2147483647
+			return seed / 2147483647
+		end
+	end
+	local function member(classId: string, x: number, y: number): any
+		return { ClassId = classId, X = x, Y = y, Cards = {}, Name = classId, Health = 500, Power = 10, Stamina = 200 }
+	end
+	local function build(seed: number): (any, () -> number)
+		local state = GridBattle.NewParty(1, { member("Protagonist", 6, 2), member("Berserker", 6, 1) }, { Name = "드로우", Enemies = { "Slime" }, Cells = { { 1, 1 } }, HealthScale = 1000, PowerScale = 1 }, { Draw = true })
+		local rng = rngFrom(seed)
+		GridBattle.EnemyPlan(state, rng)
+		return state, rng
+	end
+	local function handOf(state: any, id: string): string
+		local hand = table.clone(GridBattle.UnitHand(state, id) :: any)
+		table.sort(hand)
+		return table.concat(hand, ",")
+	end
+	local function berserkerId(state: any): string
+		for id, unit in state.Units do
+			if unit.ClassId == "Berserker" then
+				return id
+			end
+		end
+		error("no berserker")
+	end
+
+	-- 가방: 두 턴 안에 세 스킬이 다 나온다(쓴 칸은 뒤로) · 손패는 2장
+	local state, rng = build(11)
+	local id = berserkerId(state)
+	local seen: { [number]: boolean } = {}
+	for _ = 1, 2 do
+		local hand = GridBattle.UnitHand(state, id) :: { number }
+		expect(#hand == 2, "the hand must hold two cards")
+		for _, slot in hand do
+			seen[slot] = true
+		end
+		local pick = GridBattle.UnitSkillList(state, id)[hand[1]].Id
+		expect((GridBattle.SetUnitSkill(state, id, pick)), "a card in hand must be choosable")
+		GridBattle.BeginTurn(state)
+		for _, actor in GridBattle.ActionOrder(state) do
+			GridBattle.ResolveUnitSkill(state, actor, rng)
+		end
+		GridBattle.ResolveEnemyPhase(state, rng)
+		GridBattle.EndTurn(state)
+		GridBattle.EnemyPlan(state, rng)
+	end
+	expect(seen[1] and seen[2] and seen[3], "all three class skills must show up within two turns")
+
+	-- 손에 없는 스킬은 못 고르고, 가드·명상은 늘 고른다
+	local outside: string? = nil
+	local hand = GridBattle.UnitHand(state, id) :: { number }
+	for slot, skill in BattleSkills.ForClass("Berserker") do
+		if not table.find(hand, slot) then
+			outside = skill.Id
+		end
+	end
+	expect(outside ~= nil and not (GridBattle.SetUnitSkill(state, id, outside)), "a skill outside the hand must be refused")
+	expect((GridBattle.SetUnitSkill(state, id, "Guard")), "guard must always be available")
+	for _, skill in BattleSkills.Common() do
+		expect((GridBattle.SetUnitSkill(state, id, skill.Id)), "common skills must always be available: " .. skill.Id)
+	end
+	local views = GridBattle.Snapshot(state).Party.Members
+	for _, view in views do
+		for _, skill in view.Skills do
+			expect(skill.InHand == (skill.Kind ~= "Class" or table.find(GridBattle.UnitHand(state, view.Id) :: any, skill.Index) ~= nil), "snapshot InHand must match the hand")
+		end
+	end
+	expect(GridBattle.BasicSkillId(state, id) ~= outside, "the default attack must come from the hand")
+
+	-- 씨앗: 같은 씨앗이면 첫 턴 손패가 같고, 씨앗을 바꾸면 첫 손패가 달라질 수 있다
+	local sameA, sameB = build(5), build(5)
+	expect(handOf(sameA, berserkerId(sameA)) == handOf(sameB, berserkerId(sameB)), "the same seed must deal the same first hand")
+	local firsts: { [string]: boolean } = {}
+	for seedValue = 1, 40 do
+		local drawn = build(seedValue * 104729 + 17)
+		firsts[handOf(drawn, berserkerId(drawn))] = true
+	end
+	local kinds = 0
+	for _ in firsts do
+		kinds += 1
+	end
+	expect(kinds >= 2, "the first hand must be random, not fixed")
+
+	-- 드로우를 안 켠 전투는 예전 그대로(손패 없음)
+	local plain = GridBattle.NewParty(1, { member("Protagonist", 6, 2), member("Berserker", 6, 1) }, { Name = "예전", Enemies = { "Slime" }, Cells = { { 1, 1 } }, HealthScale = 1000, PowerScale = 1 })
+	GridBattle.EnemyPlan(plain, rngFrom(3))
+	expect(GridBattle.UnitHand(plain, berserkerId(plain)) == nil, "no hand without the draw option")
+
+	-- 등급: 직업 스킬마다 동·은·금
+	for classId, _ in { Berserker = 1, Pulsar = 1, Quasar = 1 } do
+		for _, skill in BattleSkills.ForClass(classId) do
+			expect(skill.CardGrade == "Bronze" or skill.CardGrade == "Silver" or skill.CardGrade == "Gold", "class skill needs a card grade: " .. skill.Id)
+		end
+	end
+end
+
 local function runCombatChangeStage01()
 	local BattleGrid = require(ReplicatedStorage.Shared.BattleGrid)
 	local BattleSkills = require(ReplicatedStorage.Shared.BattleSkills)
@@ -3104,6 +3207,7 @@ function PrototypeTests.RunSystems()
 		runPartyKillCredit()
 		runPartyThreat()
 		runCombatChangeStage01()
+		runSkillDraw()
 	end
 
 	--=== 직업별 스킬 ===--

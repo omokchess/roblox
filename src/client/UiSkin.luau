@@ -28,7 +28,14 @@ UiSkin.Images = {
 	BossTitle_Debug = "rbxassetid://81652248326429", -- 196×70
 	TurnStart = "rbxassetid://137701092881195", -- 턴 시작 도장 240×72
 	Brush = "rbxassetid://101779869946492", -- 고른 낱말 밑 붓줄(흰색 — 게임에서 물들인다)
+	-- 스킬 카드 양피지 512×830(tools/card_art/out/CardPaper_<등급>.png) — 번호는 총괄이 올린다. 비어 있으면 카드 대신 지금 버튼 모양
+	SkillPaper_Bronze = "",
+	SkillPaper_Silver = "",
+	SkillPaper_Gold = "",
 } :: { [string]: string }
+
+-- 스킬 카드 그림 512×360(tools/card_art/out/art/<스킬 Id>.png): 스킬 Id = "rbxassetid://번호". 없으면 그림 칸을 비워 둔다
+UiSkin.SkillArt = {} :: { [string]: string }
 
 -- 9칸 늘리기: { 늘어날 가운데 네모(그림 픽셀), 그림 1픽셀이 화면에서 차지하는 크기 }
 UiSkin.Slice = {

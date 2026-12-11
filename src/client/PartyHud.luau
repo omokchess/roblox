@@ -58,6 +58,19 @@ local AT: { [string]: { number } } = {
 	Begin = { 800, -60, 180, 54 }, -- 턴 시작(띠 위)
 }
 
+--[[
+	스킬 카드(전투 변화 9, 2026-12-11): 이번 턴 손패의 직업 스킬은 양피지 카드로 그린다. 종이는 512×830 이지만 아래 띠가 낮아서
+	위쪽(그림·이름·한 줄 정보)만 SKILL_CARD_W × SKILL_CARD_H 로 잘라 보인다(자리표는 tools/card_art/card_skill.py 의 W·H·ART_BOX).
+	UiSkin 에 SkillPaper_<등급> 번호가 비어 있으면 카드 대신 지금 버튼 모양. 글은 잉크색(바탕 어둡게 상자 제외).
+]]
+local SKILL_CARD_W, SKILL_CARD_H = 116, 146
+local PAPER_W = 512
+local PAPER_ART = { 30, 22, 452, 318 } -- 그림 칸(512×830 기준 x, y, 폭, 높이)
+local PAPER_NAME_Y, PAPER_NAME_H = 340, 58
+local PAPER_INK = Color3.fromRGB(40, 26, 17)
+local PAPER_RED = Color3.fromRGB(150, 28, 22)
+local CARD_GAP = 8
+
 -- 직업 색(카드 띠 · 무대 인형 몸 색)
 local CLASS_COLORS: { [string]: Color3 } = {
 	Attuner = Color3.fromRGB(150, 190, 255),
@@ -626,13 +639,74 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 			self.callbacks.TipSkill(if on then skill else nil, button)
 		end)
 	end
+	-- 스킬 카드: 양피지 위에 그림·이름·한 줄 정보. 누름·마우스 올림은 slot 과 같다(버튼 이름 Slot<번호>)
+	local function card(parent: Instance, index: number, skill: any, x: number)
+		local chosen = selUnit.Chosen == skill.Id
+		local cooldown = skill.CooldownLeft or 0
+		local lacking = (skill.StaminaCost or 0) > (selMember.Stamina or 0)
+		local why = if cooldown > 0 then string.format("대기 %d턴", cooldown) elseif skill.Blocked then "카드로 잠김" elseif lacking then "스테미나 부족" else nil
+		local k = SKILL_CARD_W / PAPER_W
+		local button = make("ImageButton", { Name = "Slot" .. index, Position = UDim2.fromOffset(x, 2), Size = UDim2.fromOffset(SKILL_CARD_W, SKILL_CARD_H), AutoButtonColor = false, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop, ClipsDescendants = true }, parent)
+		UiSkin.Set(button, "SkillPaper_" .. skill.CardGrade)
+		button.ImageRectSize = Vector2.new(PAPER_W, SKILL_CARD_H / k)
+		if why then
+			button.ImageTransparency = 0.35
+		end
+		local art = UiSkin.SkillArt[skill.Id]
+		if art and art ~= "" then
+			make("ImageLabel", { Name = "Art", Image = art, BackgroundTransparency = 1, Position = UDim2.fromOffset(PAPER_ART[1] * k, PAPER_ART[2] * k), Size = UDim2.fromOffset(PAPER_ART[3] * k, PAPER_ART[4] * k), ScaleType = Enum.ScaleType.Fit }, button)
+		end
+		local function ink(text: string, y: number, h: number, size: number, color: Color3)
+			local words = label(button, text, UDim2.fromOffset(PAPER_ART[1] * k, y * k), UDim2.fromOffset(PAPER_ART[3] * k, h * k), {
+				Font = Enum.Font.GothamBold,
+				TextSize = size,
+				TextColor3 = color,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			})
+			pcall(function()
+				words:SetAttribute("NoDarkBox", true)
+			end)
+		end
+		local nameFit = math.floor(PAPER_ART[3] * k / math.max(utf8.len(skill.Name) or #skill.Name, 1))
+		ink(skill.Name, PAPER_NAME_Y, PAPER_NAME_H, math.clamp(nameFit, 10, 14), if chosen then PAPER_RED else PAPER_INK)
+		if chosen then
+			brush(button, UDim2.fromOffset(PAPER_ART[1] * k, (PAPER_NAME_Y + PAPER_NAME_H) * k), UDim2.fromOffset(PAPER_ART[3] * k, 3), PAPER_RED)
+		end
+		local info = if why then why else string.format("%s스테미나 %d", if (skill.Damage or 0) > 0 then "피해 " .. skill.Damage .. "  " else "", skill.StaminaCost or 0)
+		ink(info, PAPER_NAME_Y + PAPER_NAME_H + 6, 40, 11, if why then PAPER_RED else PAPER_INK)
+		local skillId = skill.Id
+		onClick(self, button, function()
+			self.callbacks.Choose(selected :: string, if chosen then nil else skillId)
+		end)
+		onHover(self, button, nil, function(on: boolean)
+			self.callbacks.Hover(if on then skillId else nil)
+			self.callbacks.TipSkill(if on then skill else nil, button)
+		end)
+	end
 	-- 한 종류의 스킬들을 한 자리에: Class 는 칸마다 판 한 장, 나머지는 판 한 장을 파낸 선으로 가른다
 	local kinds: { [string]: { { index: number, skill: any } } } = { Class = {}, Upgrade = {}, Common = {} }
 	for index, skill in selMember.Skills do
-		table.insert(kinds[skill.Kind] or kinds.Class, { index = index, skill = skill })
+		-- 스킬 카드 드로우: 이번 턴 손패에 없는 직업 스킬은 안 보인다
+		if skill.InHand ~= false then
+			table.insert(kinds[skill.Kind] or kinds.Class, { index = index, skill = skill })
+		end
 	end
 	local class = kinds.Class
-	if #class > 0 then
+	local cards = #class > 0
+	for _, entry in class do
+		cards = cards and UiSkin.Has("SkillPaper_" .. tostring(entry.skill.CardGrade))
+	end
+	local placed: { [string]: { number } } = AT
+	if cards then
+		-- 카드 자리만큼 가드|호흡·서브클래스를 오른쪽으로 민다
+		local cx = AT.Class[1] + #class * (SKILL_CARD_W + CARD_GAP)
+		placed = { Common = { cx, AT.Common[2], AT.Common[3], AT.Common[4] }, Upgrade = { cx + AT.Common[3] + CARD_GAP, AT.Upgrade[2], AT.Class[1] + AT.Class[3] - cx - AT.Common[3] - CARD_GAP, AT.Upgrade[4] } }
+		local box = place(make("Frame", { Name = "ClassCards", BackgroundTransparency = 1 }, self.panel), { AT.Class[1], 0, #class * (SKILL_CARD_W + CARD_GAP), SKILL_CARD_H + 4 })
+		for k, entry in class do
+			card(box, entry.index, entry.skill, (k - 1) * (SKILL_CARD_W + CARD_GAP))
+		end
+	elseif #class > 0 then
 		local gap = 10
 		local w = math.floor((AT.Class[3] - gap * (#class - 1)) / #class)
 		for k, entry in class do
@@ -641,7 +715,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		end
 	end
 	for _, kind in { "Upgrade", "Common" } do
-		local list, at = kinds[kind], AT[kind]
+		local list, at = kinds[kind], placed[kind]
 		if #list > 0 then
 			local box = place(board(self.panel, { Name = kind .. "Skills" }), at)
 			local w = at[3] / #list

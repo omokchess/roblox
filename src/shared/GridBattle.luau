@@ -116,6 +116,11 @@ export type Unit = {
 	-- 유도가 겨누는 적 Id(없으면 옛 규칙: 자기 행 → 위 → 아래). 2026-11-08 사용자: "유도 고르고 적을 선택하게"
 	HomingTarget: string?,
 	Chosen: string?,
+	-- 스킬 카드 드로우(전투 변화 9): 가방(직업 스킬 칸 번호 순서)·이번 턴 손패(칸 번호)·손패를 뽑은 턴·이번 턴 쓴 칸
+	Bag: { number }?,
+	Hand: { number }?,
+	HandTurn: number?,
+	UsedSlot: number?,
 	-- 이 적의 지속 피해(출혈·독·화상·융해)를 마지막으로 늘린 아군 유닛 Id. 도트로 쓰러뜨리면 그 유닛만 처치 훅을 받는다
 	DotOwner: string?,
 	LastSkillId: string?,
@@ -361,6 +366,8 @@ export type State = {
 	-- QTE 없는 전투(NewParty — 솔로 New 만 false). 공격 배율이 QTE 등급과 상관없이 ×1.0
 	-- (2026-11-08 사용자: "QTE로 얻는 피해량 보너스는 없애줘. 그냥 x1.0인거야.")
 	NoQte: boolean?,
+	-- 스킬 카드 드로우 켬(NewParty opts.Draw) — 직업 스킬은 매 턴 손패 2장만 쓸 수 있다
+	Draw: boolean?,
 	-- 판 위 장판(GridBattle.PlaceZone)·소환 유닛 번호(GridBattle.Summon). 전투마다 새로 시작한다
 	Zones: { Zone },
 	SummonSeq: number?,
@@ -1795,7 +1802,7 @@ export type PartyMember = {
 	파티 전투(2026-11-08): 아군 유닛 여럿으로 전투를 세운다. members[1] 은 Id "player", 그 뒤는 "ally2", "ally3" …
 	opts.SkipValidate: 코스트·구성 검사를 건너뛴다(솔로 New 가 쓴다). 실패하면 error.
 ]]
-function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter: Encounter?, opts: { SkipValidate: boolean?, Qte: boolean? }?): State
+function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter: Encounter?, opts: { SkipValidate: boolean?, Qte: boolean?, Draw: boolean? }?): State
 	if not (opts and opts.SkipValidate) then
 		local ok, reason = PartyDefinitions.Validate(members, true)
 		if not ok then
@@ -1818,6 +1825,7 @@ function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter:
 		PrimaryId = ALLY_ID,
 		Party = #members > 1,
 		NoQte = not (opts and opts.Qte),
+		Draw = opts ~= nil and opts.Draw == true,
 		Round = { Phase = "Prepare", Order = {}, Next = 1 },
 		BindDepth = 0,
 		AllyClassId = first.ClassId or "Berserker",
@@ -3730,6 +3738,74 @@ end
 	       ResolveEnemyPhase → EndTurn. 솔로(유닛 하나)는 이 API 없이 예전 ResolveSkill/ResolveDodge 로도 그대로 돈다.
 ]]
 
+--[[
+	스킬 카드 드로우(전투 변화 9, 2026-12-11 사용자: "스킬을 랜덤으로 뽑게 해 확정적인 예열 혹은 딜찍누를 할 수 없게").
+	가방식: 유닛마다 직업 스킬 칸 번호의 가방. 매 턴 앞 2장이 손패, 쓴 칸은 다음 턴에 가방 뒤로 — 두 턴 안에 다 나온다.
+	강화·가드·명상(직업 스킬 칸 밖)은 늘 쓸 수 있다. 첫 가방은 전투 씨앗의 rng 로 섞는다(EnemyPlan 이 매 턴 DrawHands 를 부른다).
+]]
+GridBattle.HAND_SIZE = 2
+
+-- (유닛에 묶인 채) 이 스킬이 직업 스킬 몇 번 칸인가. 강화·공용이면 nil
+local function classSlotOf(state: State, skillId: string): number?
+	local count = #BattleSkills.ForClass(state.AllyClassId)
+	for index, skill in GridBattle.SkillList(state) do
+		if index > count then
+			break
+		end
+		if skill.Id == skillId then
+			return index
+		end
+	end
+	return nil
+end
+
+-- (유닛에 묶인 채) 이번 턴 손패에 있나. 드로우가 꺼졌거나 직업 스킬이 아니면 늘 true
+local function inHand(state: State, unit: Unit, skillId: string): boolean
+	if not state.Draw or not unit.Hand then
+		return true
+	end
+	local slot = classSlotOf(state, skillId)
+	return slot == nil or table.find(unit.Hand, slot) ~= nil
+end
+
+function GridBattle.DrawHands(state: State, rng: () -> number)
+	if not state.Draw then
+		return
+	end
+	for _, unit in allyUnits(state) do
+		if unit.HandTurn ~= state.Turn then
+			local n = #BattleSkills.ForClass(unit.ClassId or state.AllyClassId)
+			local bag = unit.Bag
+			if not bag then
+				bag = {}
+				for i = 1, n do
+					bag[i] = i
+				end
+				for i = n, 2, -1 do
+					local j = math.floor(rng() * i) + 1
+					bag[i], bag[j] = bag[j], bag[i]
+				end
+				unit.Bag = bag
+			elseif unit.UsedSlot then
+				local at = table.find(bag, unit.UsedSlot)
+				if at then
+					table.remove(bag, at)
+					table.insert(bag, unit.UsedSlot)
+				end
+			end
+			unit.UsedSlot = nil
+			unit.Hand = table.move(bag, 1, math.min(GridBattle.HAND_SIZE, n), 1, {})
+			unit.HandTurn = state.Turn
+		end
+	end
+end
+
+-- 이 유닛의 이번 턴 손패(직업 스킬 칸 번호). 드로우가 꺼졌으면 nil
+function GridBattle.UnitHand(state: State, id: string): { number }?
+	local unit = state.Units[id]
+	return if state.Draw and unit and unit.Hand then table.clone(unit.Hand) else nil
+end
+
 -- 그 유닛이 쓸 수 있는 스킬 목록(SkillList 와 같은 기준)
 function GridBattle.UnitSkillList(state: State, id: string): { BattleSkills.Skill }
 	return withUnit(state, id, GridBattle.SkillList, state) :: any
@@ -4471,6 +4547,9 @@ function GridBattle.SetUnitSkill(state: State, id: string, skillId: string?): (b
 			if why then
 				return false, why
 			end
+			if not (withUnit(state, id, inHand, state, unit, skillId) :: boolean) then
+				return false, "이번 턴 패에 없는 스킬입니다."
+			end
 			unit.Chosen = skillId
 			return true, nil
 		end
@@ -4585,7 +4664,7 @@ function GridBattle.ResolveUnitSkill(state: State, id: string, rng: any?): (bool
 		-- 안 골랐거나 못 쓰면 기본 공격 = 목록에서 적을 치는 첫 기술(2026-11-08 총괄: 1번이 지원기인 직업 — 펄서 자기권·연금술사 갈기 — 이 그걸 쓰지 않게)
 		local basic = list[1]
 		for _, skill in list do
-			if skill.Range ~= "Supporting" and not (skill.Shape and skill.Shape.TargetSide == "Ally") then
+			if skill.Range ~= "Supporting" and not (skill.Shape and skill.Shape.TargetSide == "Ally") and inHand(state, unit, skill.Id) then
 				basic = skill
 				break
 			end
@@ -4597,6 +4676,7 @@ function GridBattle.ResolveUnitSkill(state: State, id: string, rng: any?): (bool
 			local ok, why = GridBattle.ResolveSkill(state, 1, "Success", random, skillId)
 			if ok then
 				acted = true
+				unit.UsedSlot = classSlotOf(state, skillId)
 				return
 			end
 			skipReason = skipReason or why
@@ -4706,9 +4786,10 @@ end
 function GridBattle.BasicSkillId(state: State, id: string): string?
 	return withUnit(state, id, function()
 		local list = GridBattle.SkillList(state)
+		local unit = state.Units[id]
 		local basic = list[1]
 		for _, skill in list do
-			if skill.Range ~= "Supporting" and not (skill.Shape and skill.Shape.TargetSide == "Ally") then
+			if skill.Range ~= "Supporting" and not (skill.Shape and skill.Shape.TargetSide == "Ally") and inHand(state, unit, skill.Id) then
 				basic = skill
 				break
 			end
@@ -5827,6 +5908,7 @@ function GridBattle.EnemyPlan(state: State, rng: () -> number): { Unit }
 	if state.Outcome ~= "Ongoing" then
 		return planned
 	end
+	GridBattle.DrawHands(state, rng)
 
 	if state.Boss then
 		bossPlan(state, rng, planned)
@@ -6838,6 +6920,9 @@ local function skillViews(state: State): { any }
 			-- 쿨타임. UI가 이걸로 스킬 바를 잠그거나 "N턴 남음"을 띄운다.
 			Cooldown = skill.Cooldown or 0,
 			CooldownLeft = ally.Cooldowns[skill.Id] or 0,
+			CardGrade = skill.CardGrade,
+			-- 스킬 카드 드로우: 이번 턴 손패에 없으면 false(직업 스킬 밖·드로우 꺼짐이면 true)
+			InHand = inHand(state, ally, skill.Id),
 			StaminaCost = GridBattle.StaminaCost(state, skill),
 			Blocked = skill.Damage > 0 and query(state, "NoAttackSkills", 0) >= 1,
 			-- 범위 미리보기용 실제 성장 단계(카드가 바꾼 것까지). 클라이언트는 이 값을 먼저 쓴다
