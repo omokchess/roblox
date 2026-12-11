@@ -139,6 +139,48 @@ end
 --=== 스택 ===--
 
 --[[
+	카드 등급 배율(2026-12-11 사용자 C4: "0.75 / 1.0 / 1.35로 하고, 버프나 그런 것들 수치도 저 공식 따라가도록").
+	GridBattle 이 카드 한 장을 해소하는 동안만 Scale 을 그 등급 배율로 두고 끝나면 1 로 되돌린다(해소 중엔 양보하지 않아 다른 전투와 섞이지 않는다).
+	따라가는 것: 보정값(아래 SCALED_KINDS) · 보호막 · 출혈·독·화상 · 적에게 거는 상태 스택(SCALED_STACKS) · 회복(GridBattle heal).
+	따라가지 않는 것: 직업 자원(분노·음표·칠성 …) · 지속 턴 · 표식·묶임 같은 켜고 끄는 것 · 빼는 양(음수).
+	정수 수치는 반올림(동 ×0.75 라도 1 은 1).
+]]
+BattleStatus.Scale = 1
+local SCALED_KINDS: { [string]: boolean } = {
+	DamageDealt = true,
+	DamageTaken = true,
+	CritChance = true,
+	CritDamage = true,
+	Accuracy = true,
+	HealTaken = true,
+	BuffTaken = true,
+	Reflect = true,
+	StaminaGain = true,
+	HealDealt = true,
+	Faith = true,
+	AutoParry = true,
+}
+-- ClassResources 의 적에게 거는 상태 스택(광신·낙인·파상풍·쇼크·경련·감극·중력·융해·성위)
+local SCALED_STACKS: { [string]: boolean } = {
+	Zeal = true,
+	Brand = true,
+	Tetanus = true,
+	Shock = true,
+	Spasm = true,
+	Depolar = true,
+	Gravity = true,
+	Melt = true,
+	Seongwi = true,
+}
+-- 늘리는 정수 수치에 배율(반올림). 배율 1 이거나 빼는 양이면 그대로
+local function scaled(amount: number): number
+	if BattleStatus.Scale == 1 or amount <= 0 then
+		return amount
+	end
+	return math.floor(amount * BattleStatus.Scale + 0.5)
+end
+
+--[[
 	스택을 쌓는다. cap이 있으면 그 값에서 멈춘다.
 
 	**상한을 부르는 쪽이 넘긴다.** 자원마다 상한이 다르고(음표는 박자표에 따라
@@ -146,6 +188,9 @@ end
 	`유저 아이디어(직업).md` 규격의 "스택은 반드시 상한이 있을 것"은 부르는 쪽에서 지킨다.
 ]]
 function BattleStatus.AddStack(state: State, id: string, amount: number, cap: number?): number
+	if SCALED_STACKS[id] then
+		amount = scaled(amount)
+	end
 	local next_ = (state.Stacks[id] or 0) + amount
 	if cap then
 		next_ = math.min(next_, cap)
@@ -186,6 +231,9 @@ end
 ]]
 -- attr: "[속성] 가하는/받는 피해량"이면 속성 Id(BattleStatus.ATTRS). 그 속성 타격에만 센다
 function BattleStatus.AddModifier(state: State, kind: ModifierKind, value: number, turns: number, source: string, attr: string?): ()
+	if SCALED_KINDS[kind] then
+		value *= BattleStatus.Scale
+	end
 	if state.DefenseToFaith and kind == "DamageTaken" and value < 0 and attr == nil and source ~= "가드" then
 		-- 방어력 +1%p → 신앙심 +1 (사양 4-7 #14)
 		kind, value = "Faith", math.floor(-value * 100 + 0.5)
@@ -276,7 +324,7 @@ end
 BattleStatus.SHIELD_CAP = 50
 
 function BattleStatus.AddShield(state: State, amount: number): number
-	state.Shield = math.clamp(state.Shield + math.floor(amount), 0, BattleStatus.SHIELD_CAP)
+	state.Shield = math.clamp(state.Shield + math.floor(scaled(amount)), 0, BattleStatus.SHIELD_CAP)
 	return state.Shield
 end
 
@@ -296,7 +344,7 @@ function BattleStatus.AddBleed(state: State, amount: number): number
 	if state.DotImmune and amount > 0 then
 		return state.Bleed
 	end
-	state.Bleed = math.max(0, state.Bleed + math.floor(amount))
+	state.Bleed = math.max(0, state.Bleed + math.floor(scaled(amount)))
 	return state.Bleed
 end
 
@@ -304,7 +352,7 @@ function BattleStatus.AddPoison(state: State, amount: number): number
 	if state.DotImmune and amount > 0 then
 		return state.Poison
 	end
-	state.Poison = math.max(0, state.Poison + math.floor(amount))
+	state.Poison = math.max(0, state.Poison + math.floor(scaled(amount)))
 	return state.Poison
 end
 
@@ -312,7 +360,7 @@ function BattleStatus.AddBurn(state: State, amount: number, ignore: number?): nu
 	if state.DotImmune and amount > 0 then
 		return state.Burn
 	end
-	state.Burn = math.min(BattleStatus.BURN_MAX_STACK, math.max(0, state.Burn + math.floor(amount)))
+	state.Burn = math.min(BattleStatus.BURN_MAX_STACK, math.max(0, state.Burn + math.floor(scaled(amount))))
 	if ignore and ignore > 0 then
 		state.BurnIgnore = ignore
 	end

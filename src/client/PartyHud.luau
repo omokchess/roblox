@@ -707,7 +707,8 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	-- 짜임: 윗줄 = 이름(왼쪽) + 피해(오른쪽), 붓줄 / 아랫줄 = 스테미나(왼쪽) + 범위 그림(오른쪽). 가드·호흡은 이름만
 	local basicId = if snapshot.Preview and snapshot.Preview[selected :: string] then snapshot.Preview[selected :: string].SkillId else nil
 	local function slot(parent: Instance, index: number, skill: any, x: number, w: number, h: number, size: string)
-		local chosen = selUnit.Chosen == skill.Id
+		-- 카드 전투: 가드·호흡은 켜 둔 자세(Stances)가 붉게
+		local chosen = if cardMode then ((party.Cards.Stances or {})[selected :: string] == skill.Id) else selUnit.Chosen == skill.Id
 		local cooldown = skill.CooldownLeft or 0
 		local lacking = (skill.StaminaCost or 0) > (selMember.Stamina or 0)
 		local why = if cooldown > 0 then string.format("대기 %d턴", cooldown) elseif skill.Blocked then "카드로 잠김" elseif lacking then "스테미나 부족" else nil
@@ -753,7 +754,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		local skillId = skill.Id
 		onClick(self, button, function()
 			if cardMode then
-				-- 카드 전투: 가드·호흡·강화·풀기는 행동 칸 하나를 쓴다
+				-- 카드 전투: 가드·호흡은 자세 켜고 끄기(칸 안 씀), 강화·풀기는 행동 칸 하나
 				local use = self.callbacks.UseSkill
 				if use then
 					use(selected :: string, skillId)
@@ -972,7 +973,9 @@ function PartyHud:_cards(cards: any, members: { [string]: any }, units: any, sel
 		local view = viewOf(card.Unit, card.SkillId)
 		local skillName = if view then view.Name else (nameOfId(tostring(card.SkillId)) or "?")
 		local why: string? = nil
-		if view and member then
+		if (cards.Stances or {})[card.Unit] then
+			why = "가드·호흡 중"
+		elseif view and member then
 			if (view.CooldownLeft or 0) > 0 then
 				why = string.format("대기 %d턴", view.CooldownLeft)
 			elseif view.Blocked then

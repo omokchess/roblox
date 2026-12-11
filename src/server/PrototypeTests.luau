@@ -1735,6 +1735,8 @@ end
 ]]
 -- 전투 변화 9: 카드 전투(리버스 1999식 — 공용 패 7장, 행동 칸, 같은 카드·같은 등급 합치기). 사양 회사/카드전투_사양.md
 local function runSkillDraw()
+	local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
+	local ClassResources = require(ReplicatedStorage.Shared.ClassResources)
 	local function rngFrom(start: number): () -> number
 		local seed = start
 		return function()
@@ -1791,7 +1793,7 @@ local function runSkillDraw()
 	local state = build(11)
 	local hero, axe = idOf(state, "Protagonist"), idOf(state, "Berserker")
 	expect(#state.Hand == GridBattle.HAND_MAX, "the hand must fill up to HAND_MAX")
-	expect(GridBattle.ActionMax(state) == 2, "one action slot per living party member")
+	expect(GridBattle.ActionMax(state) == 4, "always four action slots (user C1)")
 	for i = 1, #state.Hand - 1 do
 		local l, r = state.Hand[i], state.Hand[i + 1]
 		expect(not (l.Unit == r.Unit and l.Slot == r.Slot and l.Grade == r.Grade and l.Grade ~= "Gold"), "settled hand must not hold a mergeable pair")
@@ -1811,19 +1813,45 @@ local function runSkillDraw()
 	state.Hand = { card(state, axe, 2, "Silver"), card(state, axe, 3, "Bronze"), card(state, axe, 2, "Silver") }
 	expect((GridBattle.MoveCard(state, 3, 2)), "a move must be allowed while slots are free")
 	expect(grades(state) == "G2 B3" and state.Actions[2].Kind == "Move", "moving next to the same card must merge: " .. grades(state))
-	-- 칸이 다 찼으면 더 못 넣는다
-	expect(not (GridBattle.PlayCard(state, 1)), "no more actions than ActionMax")
+	-- 칸이 다 찼으면 더 못 넣는다(4칸: 쓰기·옮기기 + 옮기기 둘)
+	expect((GridBattle.MoveCard(state, 1, 2)) and (GridBattle.MoveCard(state, 1, 2)), "moves fill the rest of the slots")
+	expect(#state.Actions == 4 and not (GridBattle.PlayCard(state, 1)), "no more actions than ActionMax")
 	-- 되돌리기: 칸과 패가 그 전으로
+	expect((GridBattle.UndoAction(state)) and (GridBattle.UndoAction(state)), "undo the extra moves")
 	expect((GridBattle.UndoAction(state)), "undo must work")
 	expect(grades(state) == "S2 B3 S2" and #state.Actions == 1, "undo must restore the hand: " .. grades(state))
 	expect((GridBattle.UndoAction(state)) and #state.Actions == 0, "undo the play too")
-	-- 카드 아닌 스킬: 가드는 칸 하나, 직업 스킬은 카드로만, 같은 것 두 번은 안 됨
-	expect((GridBattle.UseSkill(state, axe, "Guard")), "guard goes into a slot")
-	expect(not (GridBattle.UseSkill(state, axe, "Guard")), "the same non-card skill only once a turn")
-	expect(not (GridBattle.UseSkill(state, hero, "ProtagonistStrike")), "class skills only through cards")
-	expect(GridBattle.IsDefending(state, axe), "a queued guard makes the unit defend")
-	expect(not (GridBattle.SetUnitSkill(state, axe, "Guard")), "the old per-unit choice is off in card battles")
+	-- 가드·호흡(사용자 C5): 칸을 쓰지 않는 자세, 다시 누르면 끔. 자세 유닛은 카드를 못 내고, 카드를 넣은 유닛은 자세를 못 잡는다
+	state.Hand = { card(state, axe, 1, "Bronze"), card(state, hero, 1, "Bronze") }
+	expect((GridBattle.UseSkill(state, axe, "Guard")) and #state.Actions == 0 and state.Stances[axe] == "Guard", "guard takes no slot")
+	expect(GridBattle.IsDefending(state, axe), "a guard stance makes the unit defend")
+	expect(not (GridBattle.PlayCard(state, 1)), "a guarding unit cannot play its cards")
+	expect((GridBattle.UseSkill(state, axe, "Guard")) and state.Stances[axe] == nil, "pressing guard again turns it off")
+	expect((GridBattle.PlayCard(state, 2)) and not (GridBattle.UseSkill(state, hero, "Meditate")), "a unit with a card in a slot cannot take a stance")
 	GridBattle.UndoAction(state)
+	expect(not (GridBattle.UseSkill(state, hero, "ProtagonistStrike")), "class skills only through cards")
+	expect(not (GridBattle.SetUnitSkill(state, axe, "Guard")), "the old per-unit choice is off in card battles")
+	-- 자세는 턴 처음에, 카드보다 먼저
+	expect((GridBattle.UseSkill(state, axe, "Meditate")) and (GridBattle.PlayCard(state, 2)), "stance + another unit's card")
+	local _, _, stanceOrder = GridBattle.BeginTurn(state)
+	expect(stanceOrder and #stanceOrder == 2 and stanceOrder[1] == axe and stanceOrder[2] == hero, "stances act before cards")
+	state.Round = { Phase = "Prepare", Order = {}, Next = 1 }
+	state.Actions, state.Undo, state.Stances = {}, {}, {}
+
+	-- 효과 수치도 등급 배율(사용자 C4): 보정값·도트·적 상태 스택은 따라가고, 직업 자원은 안 따라간다
+	local probe = BattleStatus.New()
+	BattleStatus.Scale = GridBattle.GRADE_MULT.Gold
+	BattleStatus.AddModifier(probe, "DamageDealt", 0.2, 2, "시험")
+	BattleStatus.AddBleed(probe, 2)
+	BattleStatus.AddStack(probe, ClassResources.ZEAL, 4)
+	BattleStatus.AddStack(probe, ClassResources.RAGE, 4)
+	BattleStatus.Scale = GridBattle.GRADE_MULT.Bronze
+	BattleStatus.AddPoison(probe, 1)
+	BattleStatus.Scale = 1
+	expect(math.abs(BattleStatus.Total(probe, "DamageDealt") - 0.27) < 1e-6, "buff values follow the grade")
+	expect(probe.Bleed == 3 and BattleStatus.Stack(probe, ClassResources.ZEAL) == 5, "dots and enemy stacks follow the grade (rounded)")
+	expect(BattleStatus.Stack(probe, ClassResources.RAGE) == 4, "class resources do not follow the grade")
+	expect(probe.Poison == 1, "bronze x0.75 still keeps a single stack")
 
 	-- 실행: 넣은 순서대로, 같은 유닛이 두 번도 행동한다
 	state.Hand = { card(state, axe, 1, "Bronze"), card(state, hero, 1, "Bronze"), card(state, axe, 1, "Gold") }
@@ -1853,7 +1881,8 @@ local function runSkillDraw()
 		return before - s2.Units[enemyId :: string].Health
 	end
 	local bronze, gold = hit("Bronze"), hit("Gold")
-	expect(bronze > 0 and math.abs(gold / bronze - GridBattle.GRADE_MULT.Gold) < 0.1, string.format("gold must hit x%.1f of bronze (%d vs %d)", GridBattle.GRADE_MULT.Gold, gold, bronze))
+	local want = GridBattle.GRADE_MULT.Gold / GridBattle.GRADE_MULT.Bronze
+	expect(bronze > 0 and math.abs(gold / bronze - want) < 0.05, string.format("gold must hit x%.2f of bronze (%d vs %d)", want, gold, bronze))
 
 	-- 다음 턴: 남은 카드는 그대로, 7장까지 다시 채움, 칸은 비움
 	local s3, r3 = build(21)
