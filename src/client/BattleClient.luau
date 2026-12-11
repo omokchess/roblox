@@ -83,6 +83,16 @@ local SLOT_KEYS = {
 	[Enum.KeyCode.Five] = 5,
 	[Enum.KeyCode.Six] = 6,
 }
+-- 카드 전투: 1~7 = 패 카드 번호
+local CARD_KEYS = {
+	[Enum.KeyCode.One] = 1,
+	[Enum.KeyCode.Two] = 2,
+	[Enum.KeyCode.Three] = 3,
+	[Enum.KeyCode.Four] = 4,
+	[Enum.KeyCode.Five] = 5,
+	[Enum.KeyCode.Six] = 6,
+	[Enum.KeyCode.Seven] = 7,
+}
 
 local FLOAT_HEIGHT = 3.4
 local CAMERA_PITCH = 35
@@ -144,6 +154,7 @@ function BattleClient.new(remotes: Folder, plazaUi: any?)
 	self.partyHoldCell = nil :: any
 	self.hoverPart = nil :: BasePart?
 	self.partyHover = nil :: string?
+	self.partyHoverUnit = nil :: string? -- 마우스를 올린 스킬의 주인(카드 전투: 패·행동 칸 카드의 유닛)
 	self.partyClick = false
 	self.partyPickHover = nil :: string?
 	-- 유도를 붙일 유닛 Id(적을 고르는 중일 때)
@@ -249,9 +260,31 @@ function BattleClient:_buildUi()
 					self:_partySend({ Kind = "BeginTurn" })
 				end
 			end,
-			Hover = function(skillId: string?)
+			Hover = function(skillId: string?, unitId: string?)
 				self.partyHover = skillId
+				self.partyHoverUnit = unitId
 				self:_paintTiles()
+			end,
+			-- 카드 전투(회사/카드전투_사양.md): 패 카드 쓰기·옮기기, 카드 아닌 스킬, 되돌리기
+			PlayCard = function(index: number)
+				if self:_partyCanEdit() then
+					self:_partySend({ Kind = "PlayCard", Index = index })
+				end
+			end,
+			MoveCard = function(from: number, to: number)
+				if self:_partyCanEdit() then
+					self:_partySend({ Kind = "MoveCard", From = from, To = to })
+				end
+			end,
+			UseSkill = function(id: string, skillId: string)
+				if self:_partyCanEdit() then
+					self:_partySend({ Kind = "UseSkill", Id = id, SkillId = skillId })
+				end
+			end,
+			Undo = function()
+				if self:_partyCanEdit() then
+					self:_partySend({ Kind = "Undo" })
+				end
 			end,
 			-- 솔로 스킬 바와 같은 설명 말풍선(BattleHud.ShowSkillTip / ShowEffectTip)
 			TipSkill = function(skill: any?, anchor: GuiObject?)
@@ -1388,6 +1421,7 @@ function BattleClient:_setupBattle()
 	self.partyPress = nil
 	self.partyHeld = nil
 	self.partyHover = nil
+	self.partyHoverUnit = nil
 	self.partyPicking = nil
 	self.partyBusyShown = false
 	self.dolls = {}
@@ -3011,10 +3045,24 @@ function BattleClient:_partyPickEnemy(enemyId: string)
 	self:_paintTiles()
 end
 
--- 숫자키 1~6: 고른 유닛의 스킬 고르기
+-- 숫자키 1~6: 고른 유닛의 스킬 고르기. 카드 전투: 1~7 = 그 번호 패 카드 쓰기, Backspace = 되돌리기
 function BattleClient:_partyHotkey(input: InputObject)
-	local slot = SLOT_KEYS[input.KeyCode]
 	local snapshot = self.snapshot
+	if snapshot and snapshot.Party and snapshot.Party.Cards then
+		if not self:_partyCanEdit() then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.Backspace then
+			self:_partySend({ Kind = "Undo" })
+			return
+		end
+		local index = CARD_KEYS[input.KeyCode]
+		if index and snapshot.Party.Cards.Hand[index] then
+			self:_partySend({ Kind = "PlayCard", Index = index })
+		end
+		return
+	end
+	local slot = SLOT_KEYS[input.KeyCode]
 	if not slot or not self.partySelected or not snapshot or not snapshot.Party or not self:_partyCanEdit() then
 		return
 	end
@@ -3066,7 +3114,7 @@ function BattleClient:_refreshParty()
 	local selected = self.partySelected
 	if not selected or not (snapshot.Units[selected] and snapshot.Units[selected].Alive) then
 		-- 아무도 안 골랐으면(또는 고른 유닛이 쓰러졌으면) 행동 순서 첫 유닛
-		selected = PartyHud and PartyHud.OrderOf(snapshot)[1] or nil
+		selected = PartyHud and (PartyHud.OrderOf(snapshot)[1] or PartyHud.RosterOf(snapshot)[1]) or nil
 		self.partySelected = selected
 	end
 	-- 퍼펫티어: 준비 단계에 마리오네트 자리가 비어 있으면 턴마다 한 번 지목 모드를 자동으로 연다(첫 턴 포함)
@@ -3086,6 +3134,7 @@ function BattleClient:_refreshParty()
 	if self.partyActorPicking and not (self:_partyCanEdit()) then
 		self.partyActorPicking = nil
 	end
+	self.partyHoverUnit = nil
 	self.partyHover = nil -- 창을 다시 그리면 마우스가 올라 있던 슬롯도 새로 만들어진다
 	if self.partyHud then
 		-- 예고 칸에 선 유닛(가드 안내)
@@ -3424,12 +3473,13 @@ function BattleClient:_paintPartyTiles()
 	local preview = if selected and snapshot.Preview then snapshot.Preview[selected] else nil
 	-- 스킬에 마우스를 올렸으면 그 스킬의 범위(고른 유닛의 유도 반영 행 기준)를 대신 보여 준다
 	local hovered = self.partyHover
-	local hoverUnit = if selected then snapshot.Units[selected] else nil
+	local hoverId = self.partyHoverUnit or selected -- 카드 전투: 올린 카드의 유닛
+	local hoverUnit = if hoverId then snapshot.Units[hoverId] else nil
 	if hovered and hoverUnit and hoverUnit.X and hoverUnit.Y then
 		local skill = BattleSkills.ById(hovered)
 		local grow = 0
 		for _, member in snapshot.Party.Members do
-			if member.Id == selected then
+			if member.Id == hoverId then
 				for _, view in member.Skills do
 					if view.Id == hovered then
 						grow = view.Grow or 0
@@ -3547,7 +3597,7 @@ function BattleClient:_paintPartyTiles()
 	for n, id in order do
 		local unit = snapshot.Units[id]
 		if unit and unit.X and unit.Y then
-			orderAt[unit.X .. "," .. unit.Y] = n
+			orderAt[unit.X .. "," .. unit.Y] = orderAt[unit.X .. "," .. unit.Y] or n -- 같은 유닛이 여러 번이면 첫 순번
 		end
 	end
 	local acting = if snapshot.Party.Phase == "Prepare" then nil else self.partyActing

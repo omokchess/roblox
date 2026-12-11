@@ -1004,9 +1004,21 @@ end
 -- 준비 화면 미리보기: 살아 있는 아군마다 이번에 쓸 스킬(고른 것 → 기본 공격)이 칠할 칸(유도 반영)
 function BattleService:_partyPreview(battle: GridBattle.State): any
 	local preview = {}
+	-- 카드 전투: 유닛마다 행동 칸에 넣은 첫 행동(없으면 칠하지 않음)
+	local first: { [string]: string } = {}
+	if battle.Draw then
+		for _, action in GridBattle.CardsView(battle).Actions do
+			if action.Kind == "Use" and action.Unit and action.SkillId and not first[action.Unit] then
+				first[action.Unit] = action.SkillId
+			end
+		end
+	end
 	for _, unit in GridBattle.Allies(battle) do
-		local skillId = unit.Chosen or GridBattle.BasicSkillId(battle, unit.Id)
-		local ok, view = pcall(GridBattle.PreviewCells, battle, unit.Id, skillId, nil)
+		local skillId = if battle.Draw then first[unit.Id] else unit.Chosen or GridBattle.BasicSkillId(battle, unit.Id)
+		local ok, view = false, nil
+		if skillId then
+			ok, view = pcall(GridBattle.PreviewCells, battle, unit.Id, skillId, nil)
+		end
 		if ok and view then
 			preview[unit.Id] = view
 		end
@@ -1124,9 +1136,32 @@ function BattleService:_runPartyTurn(player: Player)
 end
 
 -- 파티 세션의 GridAction. Place{Id,X,Y} · Choose{Id,SkillId|nil} · Homing{Id,On} · PickActor{Id=퍼펫티어,TargetId} · BeginTurn. 해소 중(Turning)에는 아무것도 못 바꾼다
+-- 카드 전투(회사/카드전투_사양.md): PlayCard{Index} · MoveCard{From,To} · UseSkill{Id,SkillId} · Undo
+local CARD_KINDS = { PlayCard = true, MoveCard = true, UseSkill = true, Undo = true }
 function BattleService:_handlePartyAction(player: Player, session: Session, battle: GridBattle.State, kind: string, request: any)
 	if kind == "BeginTurn" then
 		self:_runPartyTurn(player)
+		return
+	end
+	if CARD_KINDS[kind] then
+		if session.Turning then
+			self:_publishBattle(player)
+			return
+		end
+		local ok, why
+		if kind == "PlayCard" then
+			ok, why = GridBattle.PlayCard(battle, math.floor(tonumber(request.Index) or 0))
+		elseif kind == "MoveCard" then
+			ok, why = GridBattle.MoveCard(battle, math.floor(tonumber(request.From) or 0), math.floor(tonumber(request.To) or 0))
+		elseif kind == "UseSkill" then
+			ok, why = GridBattle.UseSkill(battle, tostring(request.Id), tostring(request.SkillId))
+		else
+			ok, why = GridBattle.UndoAction(battle)
+		end
+		if not ok then
+			session.Notice = why
+		end
+		self:_publishBattle(player)
 		return
 	end
 	local id = if type(request.Id) == "string" then request.Id else nil

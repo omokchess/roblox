@@ -1733,9 +1733,8 @@ end
 --[[
 	전투 변화 0·1단계(2026-12-11 `회사/전투_변화_판단.md`): 8 적 위치 고정(B1) · 10 주인공 사망 = 패배 · 18 건너뛰어 공격 · 공통 검사기 SafeCells.
 ]]
--- 전투 변화 9: 스킬 카드 드로우(매 턴 2장, 스킬 3:2:2 · 등급 3:2:1)
+-- 전투 변화 9: 카드 전투(리버스 1999식 — 공용 패 7장, 행동 칸, 같은 카드·같은 등급 합치기). 사양 회사/카드전투_사양.md
 local function runSkillDraw()
-	local BattleSkills = require(ReplicatedStorage.Shared.BattleSkills)
 	local function rngFrom(start: number): () -> number
 		local seed = start
 		return function()
@@ -1747,111 +1746,136 @@ local function runSkillDraw()
 		return { ClassId = classId, X = x, Y = y, Cards = {}, Name = classId, Health = 500, Power = 10, Stamina = 200 }
 	end
 	local function build(seed: number): (any, () -> number)
-		local state = GridBattle.NewParty(1, { member("Protagonist", 6, 2), member("Berserker", 6, 1) }, { Name = "드로우", Enemies = { "Slime" }, Cells = { { 1, 1 } }, HealthScale = 1000, PowerScale = 1 }, { Draw = true })
+		local state = GridBattle.NewParty(1, { member("Protagonist", 6, 2), member("Berserker", 6, 1) }, { Name = "카드", Enemies = { "Slime" }, Cells = { { 1, 1 } }, HealthScale = 1000, PowerScale = 1 }, { Draw = true })
 		local rng = rngFrom(seed)
 		GridBattle.EnemyPlan(state, rng)
 		return state, rng
 	end
-	local function handOf(state: any, id: string): string
-		local hand = table.clone(GridBattle.UnitHand(state, id) :: any)
-		table.sort(hand)
-		return table.concat(hand, ",")
-	end
-	local function berserkerId(state: any): string
+	local function idOf(state: any, classId: string): string
 		for id, unit in state.Units do
-			if unit.ClassId == "Berserker" then
+			if unit.ClassId == classId then
 				return id
 			end
 		end
-		error("no berserker")
+		error("no " .. classId)
+	end
+	local function card(state: any, unit: string, slot: number, grade: string): any
+		state.CardSeq += 1
+		return { Key = state.CardSeq, Unit = unit, Slot = slot, Grade = grade }
+	end
+	local function grades(state: any): string
+		local out = {}
+		for _, c in state.Hand do
+			table.insert(out, string.sub(c.Grade, 1, 1) .. c.Slot)
+		end
+		return table.concat(out, " ")
 	end
 
 	-- 한 장 뽑기 비율(사용자 2026-12-11): 스킬 칸 1·2·3 = 3:2:2, 등급 동·은·금 = 3:2:1
 	local tally = { 0, 0, 0 }
-	local grades = { Bronze = 0, Silver = 0, Gold = 0 }
+	local gradeCount = { Bronze = 0, Silver = 0, Gold = 0 }
 	local roll = rngFrom(777)
 	local draws = 70000
 	for _ = 1, draws do
 		local slot, grade = GridBattle.DrawCard(roll, 3)
 		tally[slot] += 1
-		grades[grade] += 1
+		gradeCount[grade] += 1
 	end
 	local function near(count: number, share: number): boolean
 		return math.abs(count / draws - share) < 0.01
 	end
 	expect(near(tally[1], 3 / 7) and near(tally[2], 2 / 7) and near(tally[3], 2 / 7), "skill slots must come 3:2:2")
-	expect(near(grades.Bronze, 3 / 6) and near(grades.Silver, 2 / 6) and near(grades.Gold, 1 / 6), "grades must come 3:2:1")
+	expect(near(gradeCount.Bronze, 3 / 6) and near(gradeCount.Silver, 2 / 6) and near(gradeCount.Gold, 1 / 6), "grades must come 3:2:1")
 
-	-- 손패: 매 턴 2장, 칸·등급이 맞고, 손에 든 스킬은 고를 수 있다
-	local state, rng = build(11)
-	local id = berserkerId(state)
-	for _ = 1, 3 do
-		local cards = GridBattle.UnitHandCards(state, id) :: { any }
-		expect(#cards == 2, "the hand must hold two cards")
-		for _, card in cards do
-			expect(card.Slot >= 1 and card.Slot <= 3 and GridBattle.GRADE_MULT[card.Grade] ~= nil, "a card needs a class slot and a grade")
-		end
-		local pick = GridBattle.UnitSkillList(state, id)[cards[1].Slot].Id
-		expect((GridBattle.SetUnitSkill(state, id, pick)), "a card in hand must be choosable")
-		GridBattle.BeginTurn(state)
-		for _, actor in GridBattle.ActionOrder(state) do
-			GridBattle.ResolveUnitSkill(state, actor, rng)
-		end
-		GridBattle.ResolveEnemyPhase(state, rng)
-		GridBattle.EndTurn(state)
-		GridBattle.EnemyPlan(state, rng)
+	-- 첫 패: 7장, 행동 칸 = 살아 있는 파티원 수, 붙은 같은 카드·같은 등급은 이미 합쳐져 있다
+	local state = build(11)
+	local hero, axe = idOf(state, "Protagonist"), idOf(state, "Berserker")
+	expect(#state.Hand == GridBattle.HAND_MAX, "the hand must fill up to HAND_MAX")
+	expect(GridBattle.ActionMax(state) == 2, "one action slot per living party member")
+	for i = 1, #state.Hand - 1 do
+		local l, r = state.Hand[i], state.Hand[i + 1]
+		expect(not (l.Unit == r.Unit and l.Slot == r.Slot and l.Grade == r.Grade and l.Grade ~= "Gold"), "settled hand must not hold a mergeable pair")
 	end
 
-	-- 손에 없는 스킬은 못 고르고, 가드·명상은 늘 고른다(손패 2장 < 직업 스킬 3개라 늘 하나는 밖)
-	local outside: string? = nil
-	local hand = GridBattle.UnitHand(state, id) :: { number }
-	for slot, skill in BattleSkills.ForClass("Berserker") do
-		if not table.find(hand, slot) then
-			outside = skill.Id
-		end
-	end
-	expect(outside ~= nil and not (GridBattle.SetUnitSkill(state, id, outside)), "a skill outside the hand must be refused")
-	expect((GridBattle.SetUnitSkill(state, id, "Guard")), "guard must always be available")
-	for _, skill in BattleSkills.Common() do
-		expect((GridBattle.SetUnitSkill(state, id, skill.Id)), "common skills must always be available: " .. skill.Id)
-	end
-	-- 스냅샷: InHand·CardGrade(같은 스킬이 두 장이면 좋은 등급)가 손패와 같다
-	local rank = { Bronze = 1, Silver = 2, Gold = 3 }
-	local views = GridBattle.Snapshot(state).Party.Members
-	for _, view in views do
-		local cards = GridBattle.UnitHandCards(state, view.Id) or {}
-		for _, skill in view.Skills do
-			local best: string? = nil
-			for _, card in cards do
-				if skill.Kind == "Class" and card.Slot == skill.Index and (best == nil or rank[card.Grade] > rank[best]) then
-					best = card.Grade
-				end
+	-- 합치기: 동+동 → 은, 은+은 → 금(이어서), 금+금은 그대로, 다른 카드·다른 등급은 안 합침
+	state.Hand = { card(state, axe, 1, "Bronze"), card(state, axe, 1, "Bronze"), card(state, axe, 1, "Silver"), card(state, axe, 2, "Gold"), card(state, axe, 2, "Gold"), card(state, hero, 2, "Gold"), card(state, axe, 3, "Bronze") }
+	GridBattle.SettleHand(state)
+	expect(grades(state) == "G1 G2 G2 G2 B3", "chain merge: B+B -> S, S+S -> G; gold stays: " .. grades(state))
+
+	-- 쓰기: 틈이 닫혀 양옆이 같은 카드·같은 등급이면 합쳐진다 · 행동 칸에 들어간다
+	state.Hand = { card(state, axe, 1, "Bronze"), card(state, hero, 1, "Bronze"), card(state, axe, 1, "Bronze"), card(state, axe, 3, "Silver") }
+	expect((GridBattle.PlayCard(state, 2)), "a card in hand must be playable")
+	expect(grades(state) == "S1 S3", "closing the gap must merge neighbours: " .. grades(state))
+	expect(#state.Actions == 1 and state.Actions[1].Unit == hero and state.Actions[1].Grade == "Bronze", "the played card goes into the action slot")
+	-- 옮기기: 행동 칸 하나를 쓰고, 붙으면 합친다
+	state.Hand = { card(state, axe, 2, "Silver"), card(state, axe, 3, "Bronze"), card(state, axe, 2, "Silver") }
+	expect((GridBattle.MoveCard(state, 3, 2)), "a move must be allowed while slots are free")
+	expect(grades(state) == "G2 B3" and state.Actions[2].Kind == "Move", "moving next to the same card must merge: " .. grades(state))
+	-- 칸이 다 찼으면 더 못 넣는다
+	expect(not (GridBattle.PlayCard(state, 1)), "no more actions than ActionMax")
+	-- 되돌리기: 칸과 패가 그 전으로
+	expect((GridBattle.UndoAction(state)), "undo must work")
+	expect(grades(state) == "S2 B3 S2" and #state.Actions == 1, "undo must restore the hand: " .. grades(state))
+	expect((GridBattle.UndoAction(state)) and #state.Actions == 0, "undo the play too")
+	-- 카드 아닌 스킬: 가드는 칸 하나, 직업 스킬은 카드로만, 같은 것 두 번은 안 됨
+	expect((GridBattle.UseSkill(state, axe, "Guard")), "guard goes into a slot")
+	expect(not (GridBattle.UseSkill(state, axe, "Guard")), "the same non-card skill only once a turn")
+	expect(not (GridBattle.UseSkill(state, hero, "ProtagonistStrike")), "class skills only through cards")
+	expect(GridBattle.IsDefending(state, axe), "a queued guard makes the unit defend")
+	expect(not (GridBattle.SetUnitSkill(state, axe, "Guard")), "the old per-unit choice is off in card battles")
+	GridBattle.UndoAction(state)
+
+	-- 실행: 넣은 순서대로, 같은 유닛이 두 번도 행동한다
+	state.Hand = { card(state, axe, 1, "Bronze"), card(state, hero, 1, "Bronze"), card(state, axe, 1, "Gold") }
+	expect((GridBattle.PlayCard(state, 3)) and (GridBattle.PlayCard(state, 1)), "two cards of one unit")
+	local ok, _, order = GridBattle.BeginTurn(state)
+	expect(ok and order and #order == 2 and order[1] == axe and order[2] == axe, "action order must follow the slots")
+	local snap = GridBattle.Snapshot(state).Party
+	expect(snap.Cards and #snap.Cards.Actions == 2 and snap.Cards.Actions[1].SkillId ~= nil and #snap.Cards.Hand == 1, "snapshot must carry hand and slots")
+
+	-- 등급 배율: 같은 씨앗·같은 카드에서 금은 동의 GRADE_MULT 배
+	local function hit(grade: string): number
+		local s2 = GridBattle.NewParty(1, { member("Protagonist", 6, 2), member("Berserker", 6, 1) }, { Name = "배율", Enemies = { "Slime" }, Cells = { { 1, 1 } }, HealthScale = 1000, PowerScale = 1 }, { Draw = true })
+		local r2 = rngFrom(5) -- 적 예고(EnemyPlan) 없이: 슬라임 예고 중엔 맞지 않을 수 있다
+		local id = idOf(s2, "Berserker")
+		local enemyId: string? = nil
+		for uid, unit in s2.Units do
+			if unit.Side == "Enemy" then
+				enemyId = uid
 			end
-			expect(skill.InHand == (skill.Kind ~= "Class" or best ~= nil), "snapshot InHand must match the hand")
-			expect(skill.CardGrade == best, "snapshot CardGrade must be the best grade in hand")
 		end
+		s2.Hand = { card(s2, id, 3, grade) } -- 폭발(Burst): 뒤열에서도 닿는다(처치 귀속 시험과 같은 자리)
+		GridBattle.PlayCard(s2, 1)
+		local before = s2.Units[enemyId :: string].Health
+		GridBattle.BeginTurn(s2)
+		local _, why = GridBattle.ResolveUnitSkill(s2, id, r2)
+		expect(why == nil, "the card must resolve: " .. tostring(why))
+		return before - s2.Units[enemyId :: string].Health
 	end
-	expect(GridBattle.BasicSkillId(state, id) ~= outside, "the default attack must come from the hand")
+	local bronze, gold = hit("Bronze"), hit("Gold")
+	expect(bronze > 0 and math.abs(gold / bronze - GridBattle.GRADE_MULT.Gold) < 0.1, string.format("gold must hit x%.1f of bronze (%d vs %d)", GridBattle.GRADE_MULT.Gold, gold, bronze))
 
-	-- 씨앗: 같은 씨앗이면 첫 턴 손패가 같고, 씨앗을 바꾸면 첫 손패가 달라질 수 있다
-	local sameA, sameB = build(5), build(5)
-	expect(handOf(sameA, berserkerId(sameA)) == handOf(sameB, berserkerId(sameB)), "the same seed must deal the same first hand")
-	local firsts: { [string]: boolean } = {}
-	for seedValue = 1, 40 do
-		local drawn = build(seedValue * 104729 + 17)
-		firsts[handOf(drawn, berserkerId(drawn))] = true
+	-- 다음 턴: 남은 카드는 그대로, 7장까지 다시 채움, 칸은 비움
+	local s3, r3 = build(21)
+	GridBattle.PlayCard(s3, 1)
+	GridBattle.BeginTurn(s3)
+	while GridBattle.NextActor(s3) do
+		GridBattle.ResolveUnitSkill(s3, GridBattle.NextActor(s3) :: string, r3)
 	end
-	local kinds = 0
-	for _ in firsts do
-		kinds += 1
-	end
-	expect(kinds >= 2, "the first hand must be random, not fixed")
+	GridBattle.ResolveEnemyPhase(s3, r3)
+	GridBattle.EndTurn(s3)
+	GridBattle.EnemyPlan(s3, r3)
+	expect(#s3.Hand == GridBattle.HAND_MAX and #s3.Actions == 0, "next turn refills the hand and clears the slots")
 
-	-- 드로우를 안 켠 전투는 예전 그대로(손패 없음)
+	-- 씨앗: 같은 씨앗이면 첫 패가 같다
+	local a1, a2 = build(5), build(5)
+	expect(grades(a1) == grades(a2), "the same seed must deal the same first hand")
+
+	-- 카드 전투를 안 켠 전투는 예전 그대로(패 없음, 고르기 됨)
 	local plain = GridBattle.NewParty(1, { member("Protagonist", 6, 2), member("Berserker", 6, 1) }, { Name = "예전", Enemies = { "Slime" }, Cells = { { 1, 1 } }, HealthScale = 1000, PowerScale = 1 })
 	GridBattle.EnemyPlan(plain, rngFrom(3))
-	expect(GridBattle.UnitHand(plain, berserkerId(plain)) == nil, "no hand without the draw option")
-
+	expect(#plain.Hand == 0 and GridBattle.Snapshot(plain).Party.Cards == nil, "no hand without the draw option")
+	expect((GridBattle.SetUnitSkill(plain, idOf(plain, "Berserker"), "Guard")), "old choice still works without cards")
 end
 
 local function runCombatChangeStage01()

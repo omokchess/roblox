@@ -116,9 +116,6 @@ export type Unit = {
 	-- 유도가 겨누는 적 Id(없으면 옛 규칙: 자기 행 → 위 → 아래). 2026-11-08 사용자: "유도 고르고 적을 선택하게"
 	HomingTarget: string?,
 	Chosen: string?,
-	-- 스킬 카드 드로우(전투 변화 9): 이번 턴 손패(직업 스킬 칸 번호·동은금 등급)·손패를 뽑은 턴
-	Hand: { { Slot: number, Grade: string } }?,
-	HandTurn: number?,
 	-- 이 적의 지속 피해(출혈·독·화상·융해)를 마지막으로 늘린 아군 유닛 Id. 도트로 쓰러뜨리면 그 유닛만 처치 훅을 받는다
 	DotOwner: string?,
 	LastSkillId: string?,
@@ -364,8 +361,15 @@ export type State = {
 	-- QTE 없는 전투(NewParty — 솔로 New 만 false). 공격 배율이 QTE 등급과 상관없이 ×1.0
 	-- (2026-11-08 사용자: "QTE로 얻는 피해량 보너스는 없애줘. 그냥 x1.0인거야.")
 	NoQte: boolean?,
-	-- 스킬 카드 드로우 켬(NewParty opts.Draw) — 직업 스킬은 매 턴 손패 2장만 쓸 수 있다
+	-- 카드 전투 켬(NewParty opts.Draw, 리버스 1999식) — 파티 공용 패·행동 칸·합치기(아래 "카드 전투" 묶음)
 	Draw: boolean?,
+	Hand: { Card },
+	Actions: { CardAction },
+	Undo: { { Card } },
+	HandTurn: number,
+	CardSeq: number,
+	-- 지금 해소 중인 카드 등급(ResolveSkill 피해 배율)
+	PlayGrade: string?,
 	-- 판 위 장판(GridBattle.PlaceZone)·소환 유닛 번호(GridBattle.Summon). 전투마다 새로 시작한다
 	Zones: { Zone },
 	SummonSeq: number?,
@@ -379,7 +383,14 @@ export type Round = {
 	Phase: "Prepare" | "Acting" | "Enemy",
 	Order: { string },
 	Next: number,
+	-- 카드 전투: Order 와 같은 자리의 행동(카드·가드 …)
+	Cards: { CardAction }?,
 }
+
+-- 카드 전투 패의 카드 한 장: 낸 유닛·직업 스킬 칸(1~3)·등급. Key 는 화면이 같은 카드를 알아보는 번호(합치면 새 번호)
+export type Card = { Key: number, Unit: string, Slot: number, Grade: string }
+-- 행동 칸 하나: Use = 카드(Slot·Grade·Key) 또는 카드 아닌 스킬(SkillId), Move = 카드 옮기기
+export type CardAction = { Kind: "Use" | "Move", Unit: string?, Slot: number?, Grade: string?, Key: number?, SkillId: string? }
 
 export type DebugFlags = {
 	God: boolean?,
@@ -1824,6 +1835,11 @@ function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter:
 		Party = #members > 1,
 		NoQte = not (opts and opts.Qte),
 		Draw = opts ~= nil and opts.Draw == true,
+		Hand = {},
+		Actions = {},
+		Undo = {},
+		HandTurn = 0,
+		CardSeq = 0,
 		Round = { Phase = "Prepare", Order = {}, Next = 1 },
 		BindDepth = 0,
 		AllyClassId = first.ClassId or "Berserker",
@@ -2983,9 +2999,9 @@ function GridBattle.ResolveSkill(
 	end
 
 	local multiplier = if state.NoQte then 1.0 else QteDefinitions.Multiplier("Skill", grade)
-	-- 스킬 카드 등급(동·은·금) — 손패에서 낸 카드만, 카드가 턴 끝에 쓰는 공짜 시전은 빼고
-	if not free then
-		multiplier *= GridBattle.GRADE_MULT[GridBattle.HandGrade(state, ally, skill.Id) or "Bronze"] or 1
+	-- 카드 전투: 낸 카드의 등급(동·은·금) 배율 — 카드가 턴 끝에 쓰는 공짜 시전은 빼고
+	if state.PlayGrade and not free then
+		multiplier *= GridBattle.GRADE_MULT[state.PlayGrade] or 1
 	end
 	local growCount = GridBattle.AllyGrowCount(state, skill)
 
@@ -3741,20 +3757,21 @@ end
 ]]
 
 --[[
-	스킬 카드 드로우(전투 변화 9). 2026-12-11 사용자:
-	  "스킬을 랜덤으로 뽑게 해 확정적인 예열 혹은 딜찍누를 할 수 없게 한다."
-	  "동 은 금 등급은 스킬 1, 2, 3에 랜덤하게 부여돼. 비율은 3:2:1 비율이야. 각 스킬이 나오는 비율은 3:2:2이야."
-	  "카드를 뽑는 순간에, 3:2:2 비율로 어떤 스킬 카드가 나올지 선택하고, 그 선택된 카드중에서 3:2:1 비율로
-	   동 은 금 등급이 정해져서 하나가 나오는거야."
-	→ 한 장 뽑기 = 직업 스킬 칸(1·2·3 = 3:2:2) → 등급(동·은·금 = 3:2:1). 매 턴 손패를 새로 HAND_SIZE 장 뽑는다(전투 씨앗 rng).
-	강화·가드·명상(직업 스킬 칸 밖)은 늘 쓸 수 있다. 같은 스킬이 두 장 나오면 좋은 등급이 쓰인다.
-	등급이 하는 일(총괄 기본값, 회사/전투_변화_판단.md Q21): 그 스킬 피해 x GRADE_MULT.
+	카드 전투(전투 변화 9). 사양: 회사/카드전투_사양.md
+	2026-12-11 사용자: "전투 방식을 그 리버스 1999처럼 카드를 랜덤으로 뽑고, 카드 사용 슬롯에 각 카드를 선택해서 넣는 식으로 할거야.
+	  카드를 움직이면 같은 등급의 카드끼리 합쳐지고, 최대 금 등급까지 변하는거지."
+	  "카드를 뽑는 순간에, 3:2:2 비율로 어떤 스킬 카드가 나올지 선택하고, 그 선택된 카드중에서 3:2:1 비율로 동 은 금 등급이 정해져서 하나가 나오는거야."
+	· 파티 공용 패(state.Hand, 왼쪽 → 오른쪽). 매 턴 처음에 HAND_MAX 장까지 채운다 — 남은 카드는 다음 턴에도 그대로.
+	  한 장 = 유닛(살아 있는 파티원 중 고르게) → 직업 스킬 칸 1·2·3(3:2:2) → 등급 동·은·금(3:2:1).
+	· 같은 카드(같은 유닛·같은 칸)·같은 등급이 나란히 붙으면 언제든(뽑기 · 카드를 써서 틈이 닫힘 · 옮기기) 한 장 위 등급으로 합쳐진다. 금이 끝.
+	· 행동 칸 ActionMax(살아 있는 파티원 수): 카드 쓰기 · 카드 아닌 스킬(가드·호흡·강화 …) · 카드 옮기기가 한 칸씩. 넣은 순서 = 행동 순서.
+	· 등급 효과: 그 스킬 피해 × GRADE_MULT.
 ]]
-GridBattle.HAND_SIZE = 2
+GridBattle.HAND_MAX = 7
 GridBattle.SKILL_WEIGHTS = { 3, 2, 2 } -- 직업 스킬 칸 1·2·3(넷째 칸부터는 마지막 값)
 GridBattle.GRADE_WEIGHTS = { { "Bronze", 3 }, { "Silver", 2 }, { "Gold", 1 } }
-GridBattle.GRADE_MULT = { Bronze = 1.0, Silver = 1.15, Gold = 1.3 } :: { [string]: number }
-local GRADE_RANK = { Bronze = 1, Silver = 2, Gold = 3 }
+GridBattle.GRADE_MULT = { Bronze = 1.0, Silver = 1.5, Gold = 2.5 } :: { [string]: number }
+local GRADE_NEXT: { [string]: string } = { Bronze = "Silver", Silver = "Gold" }
 
 -- 가중치 표에서 하나(무게 합에 rng 한 번)
 local function weighted(weights: { number }, roll: number): number
@@ -3786,82 +3803,91 @@ function GridBattle.DrawCard(rng: () -> number, n: number): (number, string)
 	return slot, GridBattle.GRADE_WEIGHTS[weighted(gradeWeights, rng())][1]
 end
 
--- (유닛에 묶인 채) 이 스킬이 직업 스킬 몇 번 칸인가. 강화·공용이면 nil
-local function classSlotOf(state: State, skillId: string): number?
-	local count = #BattleSkills.ForClass(state.AllyClassId)
-	for index, skill in GridBattle.SkillList(state) do
-		if index > count then
-			break
-		end
-		if skill.Id == skillId then
-			return index
+-- 카드를 내는 파티원(살아 있는 아군, 쌍둥이·소환 빼고)
+local function cardUnits(state: State): { Unit }
+	local list = {}
+	for _, unit in allyUnits(state) do
+		if #BattleSkills.ForClass(unit.ClassId :: any) > 0 then
+			table.insert(list, unit)
 		end
 	end
-	return nil
+	return list
 end
 
--- (유닛에 묶인 채) 손패 속 이 스킬 카드의 가장 좋은 등급. 직업 스킬이 아니거나 손에 없으면 nil
-local function handGrade(state: State, unit: Unit, skillId: string): string?
-	if not state.Draw or not unit.Hand then
+-- 행동 칸 수 = 살아 있는 파티원 수
+function GridBattle.ActionMax(state: State): number
+	return #cardUnits(state)
+end
+
+-- 카드의 스킬: 그 유닛의 지금 목록에서 그 칸(청의 검사 [집중력]처럼 같은 자리에서 바뀐 스킬까지). 유닛이 없으면 nil
+local function cardSkill(state: State, card: { Unit: string?, Slot: number? }): BattleSkills.Skill?
+	if not (card.Unit and card.Slot and state.Units[card.Unit]) then
 		return nil
 	end
-	local slot = classSlotOf(state, skillId)
-	local best: string? = nil
-	for _, card in unit.Hand do
-		if card.Slot == slot and (best == nil or GRADE_RANK[card.Grade] > GRADE_RANK[best]) then
-			best = card.Grade
+	return (withUnit(state, card.Unit, GridBattle.SkillList, state) :: any)[card.Slot]
+end
+
+-- 나란히 붙은 같은 카드·같은 등급을 합친다(왼쪽부터, 합친 카드가 또 이웃과 맞으면 이어서)
+function GridBattle.SettleHand(state: State)
+	local hand = state.Hand
+	local i = 1
+	while i < #hand do
+		local left, right = hand[i], hand[i + 1]
+		local up = GRADE_NEXT[left.Grade]
+		if up and left.Unit == right.Unit and left.Slot == right.Slot and left.Grade == right.Grade then
+			state.CardSeq += 1
+			hand[i] = { Key = state.CardSeq, Unit = left.Unit, Slot = left.Slot, Grade = up }
+			table.remove(hand, i + 1)
+			i = math.max(1, i - 1)
+		else
+			i += 1
 		end
 	end
-	return best
-end
-GridBattle.HandGrade = handGrade -- 위쪽 ResolveSkill 이 부른다(지역 함수는 정의 뒤에서만 보임)
-
--- (유닛에 묶인 채) 이번 턴 손패에 있나. 드로우가 꺼졌거나 직업 스킬이 아니면 늘 true
-local function inHand(state: State, unit: Unit, skillId: string): boolean
-	if not state.Draw or not unit.Hand then
-		return true
-	end
-	return classSlotOf(state, skillId) == nil or handGrade(state, unit, skillId) ~= nil
 end
 
+-- 새 턴의 패: 쓰러진 유닛 카드를 빼고 HAND_MAX 장까지 채운다, 행동 칸을 비운다(EnemyPlan 이 매 턴 부른다)
 function GridBattle.DrawHands(state: State, rng: () -> number)
-	if not state.Draw then
+	if not state.Draw or state.HandTurn == state.Turn then
 		return
 	end
-	for _, unit in allyUnits(state) do
-		if unit.HandTurn ~= state.Turn then
-			local n = #BattleSkills.ForClass(unit.ClassId or state.AllyClassId)
-			local hand = {}
-			if n > 0 then
-				for _ = 1, GridBattle.HAND_SIZE do
-					local slot, grade = GridBattle.DrawCard(rng, n)
-					table.insert(hand, { Slot = slot, Grade = grade })
-				end
-			end
-			unit.Hand = hand
-			unit.HandTurn = state.Turn
+	local units = cardUnits(state)
+	local alive: { [string]: boolean } = {}
+	for _, unit in units do
+		alive[unit.Id] = true
+	end
+	local kept = {}
+	for _, card in state.Hand do
+		if alive[card.Unit] then
+			table.insert(kept, card)
 		end
 	end
+	state.Hand = kept
+	GridBattle.SettleHand(state)
+	while #units > 0 and #state.Hand < GridBattle.HAND_MAX do
+		local unit = units[math.clamp(math.floor(rng() * #units) + 1, 1, #units)]
+		local slot, grade = GridBattle.DrawCard(rng, #BattleSkills.ForClass(unit.ClassId :: any))
+		state.CardSeq += 1
+		table.insert(state.Hand, { Key = state.CardSeq, Unit = unit.Id, Slot = slot, Grade = grade })
+		GridBattle.SettleHand(state)
+	end
+	state.Actions, state.Undo, state.HandTurn = {}, {}, state.Turn
 end
 
--- 이 유닛의 이번 턴 손패(직업 스킬 칸 번호, 뽑힌 순서 — 같은 칸이 두 번 있을 수 있다). 드로우가 꺼졌으면 nil
-function GridBattle.UnitHand(state: State, id: string): { number }?
-	local unit = state.Units[id]
-	if not (state.Draw and unit and unit.Hand) then
-		return nil
+-- 화면용: 패·행동 칸(카드마다 지금 스킬 Id)
+local function cardsView(state: State): any
+	local hand = {}
+	for _, card in state.Hand do
+		local skill = cardSkill(state, card)
+		table.insert(hand, { Key = card.Key, Unit = card.Unit, Slot = card.Slot, Grade = card.Grade, SkillId = skill and skill.Id })
 	end
-	local slots = {}
-	for _, card in unit.Hand do
-		table.insert(slots, card.Slot)
+	local actions = {}
+	for _, action in state.Actions do
+		local skill = cardSkill(state, action)
+		table.insert(actions, { Kind = action.Kind, Unit = action.Unit, Slot = action.Slot, Grade = action.Grade, Key = action.Key, SkillId = action.SkillId or (skill and skill.Id) })
 	end
-	return slots
+	return { Hand = hand, HandMax = GridBattle.HAND_MAX, Actions = actions, ActionMax = GridBattle.ActionMax(state), GradeMult = table.clone(GridBattle.GRADE_MULT) }
 end
-
--- 손패 카드(칸 번호·등급)
-function GridBattle.UnitHandCards(state: State, id: string): { { Slot: number, Grade: string } }?
-	local unit = state.Units[id]
-	return if state.Draw and unit and unit.Hand then table.clone(unit.Hand) else nil
-end
+GridBattle.CardsView = cardsView
 
 -- 그 유닛이 쓸 수 있는 스킬 목록(SkillList 와 같은 기준)
 function GridBattle.UnitSkillList(state: State, id: string): { BattleSkills.Skill }
@@ -4590,6 +4616,9 @@ function GridBattle.SetUnitSkill(state: State, id: string, skillId: string?): (b
 	if err then
 		return false, err
 	end
+	if state.Draw then
+		return false, "카드 전투에서는 패의 카드를 행동 칸에 넣습니다."
+	end
 	local unit = partyAlly(state, id)
 	if not unit then
 		return false, "그런 아군이 없습니다."
@@ -4604,14 +4633,123 @@ function GridBattle.SetUnitSkill(state: State, id: string, skillId: string?): (b
 			if why then
 				return false, why
 			end
-			if not (withUnit(state, id, inHand, state, unit, skillId) :: boolean) then
-				return false, "이번 턴 패에 없는 스킬입니다."
-			end
 			unit.Chosen = skillId
 			return true, nil
 		end
 	end
 	return false, "이 유닛이 쓸 수 없는 스킬입니다."
+end
+
+--=== 카드 전투: 행동 칸 넣기·옮기기·되돌리기(준비 단계) ===--
+
+local function cardPrepare(state: State): string?
+	if not state.Draw then
+		return "카드 전투가 아닙니다."
+	end
+	local err = prepareError(state)
+	if err then
+		return err
+	end
+	if #state.Actions >= GridBattle.ActionMax(state) then
+		return "행동 칸이 다 찼습니다."
+	end
+	return nil
+end
+
+-- 되돌리기용으로 지금 패를 떠 두고 행동 칸에 넣는다
+local function pushAction(state: State, action: CardAction)
+	local before = {}
+	for i, card in state.Hand do
+		before[i] = table.clone(card)
+	end
+	table.insert(state.Undo, before)
+	table.insert(state.Actions, action)
+end
+
+-- 패의 index 번 카드를 다음 행동 칸에 넣는다. 빈자리 양옆이 같은 카드·같은 등급이면 합쳐진다
+function GridBattle.PlayCard(state: State, index: number): (boolean, string?)
+	local why = cardPrepare(state)
+	if why then
+		return false, why
+	end
+	local card = state.Hand[index]
+	local skill = card and partyAlly(state, card.Unit) and cardSkill(state, card)
+	if not card or not skill then
+		return false, "쓸 수 없는 카드입니다."
+	end
+	local blocked = withUnit(state, card.Unit, skillBlocked, state, skill) :: string?
+	if blocked then
+		return false, blocked
+	end
+	pushAction(state, { Kind = "Use", Unit = card.Unit, Slot = card.Slot, Grade = card.Grade, Key = card.Key })
+	table.remove(state.Hand, index)
+	GridBattle.SettleHand(state)
+	return true, nil
+end
+
+-- 패의 from 번 카드를 to 번 자리(옮긴 뒤 순서)로 — 행동 칸 하나를 쓴다. 붙은 같은 카드·같은 등급은 합쳐진다
+function GridBattle.MoveCard(state: State, from: number, to: number): (boolean, string?)
+	local why = cardPrepare(state)
+	if why then
+		return false, why
+	end
+	if not state.Hand[from] or to < 1 or to > #state.Hand or to == from then
+		return false, "옮길 수 없는 자리입니다."
+	end
+	pushAction(state, { Kind = "Move" })
+	table.insert(state.Hand, to, table.remove(state.Hand, from) :: Card)
+	GridBattle.SettleHand(state)
+	return true, nil
+end
+
+-- 카드가 아닌 스킬(가드·호흡·강화·풀기)을 다음 행동 칸에 넣는다. 직업 스킬 1~3은 패의 카드로만
+function GridBattle.UseSkill(state: State, id: string, skillId: string): (boolean, string?)
+	local why = cardPrepare(state)
+	if why then
+		return false, why
+	end
+	local unit = partyAlly(state, id)
+	if not unit then
+		return false, "그런 아군이 없습니다."
+	end
+	local count = #BattleSkills.ForClass(unit.ClassId :: any)
+	for index, skill in GridBattle.UnitSkillList(state, id) do
+		if skill.Id == skillId then
+			if index <= count then
+				return false, "직업 스킬은 패의 카드로만 씁니다."
+			end
+			for _, action in state.Actions do
+				if action.Unit == id and action.SkillId == skillId then
+					return false, "이번 턴에 이미 넣었습니다."
+				end
+			end
+			local blocked = withUnit(state, id, skillBlocked, state, skill) :: string?
+			if blocked then
+				return false, blocked
+			end
+			pushAction(state, { Kind = "Use", Unit = id, SkillId = skillId })
+			return true, nil
+		end
+	end
+	return false, "이 유닛이 쓸 수 없는 스킬입니다."
+end
+
+-- 마지막 행동 칸을 되돌린다(패도 그 전으로)
+function GridBattle.UndoAction(state: State): (boolean, string?)
+	if not state.Draw then
+		return false, "카드 전투가 아닙니다."
+	end
+	local err = prepareError(state)
+	if err then
+		return false, err
+	end
+	local before = table.remove(state.Undo)
+	if not before then
+		return false, "되돌릴 행동이 없습니다."
+	end
+	table.remove(state.Actions)
+	state.Hand = before
+	return true, nil
 end
 
 -- 이번 턴 남은 유도 수
@@ -4656,7 +4794,19 @@ function GridBattle.BeginTurn(state: State): (boolean, string?, { string }?)
 		return false, err, nil
 	end
 	local order = GridBattle.ActionOrder(state)
-	state.Round = { Phase = if #order > 0 then "Acting" else "Enemy", Order = order, Next = 1 }
+	local cards: { CardAction }? = nil
+	if state.Draw then
+		-- 카드 전투: 행동 칸에 넣은 순서대로(한 유닛이 여러 번 나올 수 있다)
+		local list = {}
+		order, cards = {}, list
+		for _, action in state.Actions do
+			if action.Kind == "Use" and action.Unit and partyAlly(state, action.Unit) then
+				table.insert(order, action.Unit)
+				table.insert(list, action)
+			end
+		end
+	end
+	state.Round = { Phase = if #order > 0 then "Acting" else "Enemy", Order = order, Next = 1, Cards = cards }
 	local names = {}
 	for _, id in order do
 		table.insert(names, state.Units[id].Name)
@@ -4669,7 +4819,14 @@ function GridBattle.BeginTurn(state: State): (boolean, string?, { string }?)
 		end
 	end
 	-- 배치가 끝나고 행동이 시작되는 때(장판 위에 선 자리가 정해졌다): 해바라기·제비꽃
-	fireAll(state, "ActStart", order)
+	local once, seen = {}, {}
+	for _, id in order do
+		if not seen[id] then
+			seen[id] = true
+			table.insert(once, id)
+		end
+	end
+	fireAll(state, "ActStart", once)
 	return true, nil, order
 end
 
@@ -4714,6 +4871,17 @@ function GridBattle.ResolveUnitSkill(state: State, id: string, rng: any?): (bool
 	local acted = false
 	withUnit(state, id, function()
 		local list = GridBattle.SkillList(state)
+		local entry = state.Round.Cards and state.Round.Cards[state.Round.Next]
+		if entry then
+			-- 카드 전투: 넣은 행동만(대신 쓰는 기본 공격 없음). 카드는 지금 그 칸의 스킬, 피해 × 등급 배율
+			local skill = if entry.Slot then list[entry.Slot] else nil
+			state.PlayGrade = entry.Grade
+			local ok, why = GridBattle.ResolveSkill(state, 1, "Success", random, if skill then skill.Id else entry.SkillId)
+			state.PlayGrade = nil
+			acted = ok
+			skipReason = if ok then nil else why
+			return
+		end
 		local tries: { string } = {}
 		if unit.Chosen then
 			table.insert(tries, unit.Chosen)
@@ -4721,7 +4889,7 @@ function GridBattle.ResolveUnitSkill(state: State, id: string, rng: any?): (bool
 		-- 안 골랐거나 못 쓰면 기본 공격 = 목록에서 적을 치는 첫 기술(2026-11-08 총괄: 1번이 지원기인 직업 — 펄서 자기권·연금술사 갈기 — 이 그걸 쓰지 않게)
 		local basic = list[1]
 		for _, skill in list do
-			if skill.Range ~= "Supporting" and not (skill.Shape and skill.Shape.TargetSide == "Ally") and inHand(state, unit, skill.Id) then
+			if skill.Range ~= "Supporting" and not (skill.Shape and skill.Shape.TargetSide == "Ally") then
 				basic = skill
 				break
 			end
@@ -4757,12 +4925,21 @@ function GridBattle.IsDefending(state: State, id: string): boolean
 	if not unit then
 		return false
 	end
-	if unit.Chosen == "Guard" then
-		return true
+	local chosen: { string } = { unit.Chosen :: any }
+	if state.Draw then
+		for _, action in state.Actions do
+			if action.Kind == "Use" and action.Unit == id then
+				local skill = cardSkill(state, action)
+				table.insert(chosen, action.SkillId or (skill and skill.Id) :: any)
+			end
+		end
 	end
-	if unit.Chosen then
+	for _, skillId in chosen do
+		if skillId == "Guard" then
+			return true
+		end
 		for _, skill in BattleSkills.DuelistDefense() do
-			if skill.Id == unit.Chosen then
+			if skill.Id == skillId then
 				return true
 			end
 		end
@@ -4842,10 +5019,9 @@ end
 function GridBattle.BasicSkillId(state: State, id: string): string?
 	return withUnit(state, id, function()
 		local list = GridBattle.SkillList(state)
-		local unit = state.Units[id]
 		local basic = list[1]
 		for _, skill in list do
-			if skill.Range ~= "Supporting" and not (skill.Shape and skill.Shape.TargetSide == "Ally") and inHand(state, unit, skill.Id) then
+			if skill.Range ~= "Supporting" and not (skill.Shape and skill.Shape.TargetSide == "Ally") then
 				basic = skill
 				break
 			end
@@ -6976,10 +7152,6 @@ local function skillViews(state: State): { any }
 			-- 쿨타임. UI가 이걸로 스킬 바를 잠그거나 "N턴 남음"을 띄운다.
 			Cooldown = skill.Cooldown or 0,
 			CooldownLeft = ally.Cooldowns[skill.Id] or 0,
-			-- 손패 속 이 스킬 카드 등급(동·은·금). 손에 없거나 드로우가 꺼졌으면 nil
-			CardGrade = handGrade(state, ally, skill.Id),
-			-- 스킬 카드 드로우: 이번 턴 손패에 없으면 false(직업 스킬 밖·드로우 꺼짐이면 true)
-			InHand = inHand(state, ally, skill.Id),
 			StaminaCost = GridBattle.StaminaCost(state, skill),
 			Blocked = skill.Damage > 0 and query(state, "NoAttackSkills", 0) >= 1,
 			-- 범위 미리보기용 실제 성장 단계(카드가 바꾼 것까지). 클라이언트는 이 값을 먼저 쓴다
@@ -7192,6 +7364,8 @@ function GridBattle.Snapshot(state: State): any
 				HomingLeft = GridBattle.HomingLeft(state),
 				HomingPerTurn = PartyDefinitions.HOMING_PER_TURN,
 				Members = members,
+				-- 카드 전투: 패·행동 칸(회사/카드전투_사양.md 의 화면 약속)
+				Cards = if state.Draw then cardsView(state) else nil,
 			}
 		end)(),
 		-- 판 위 장판(2×2): 화면이 칸을 칠한다
