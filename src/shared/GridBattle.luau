@@ -2703,9 +2703,16 @@ local function refreshOutcome(state: State)
 	if state.Outcome ~= "Ongoing" then
 		return
 	end
-	if #allyUnits(state) == 0 then
+	-- 10번: 주인공 유닛이 쓰러지면 즉시 패배(버티기 카드·마리오네트 되돌아옴이 먼저 막으므로 Alive=false 가 된 뒤에만 여기 온다)
+	local protagonistDown = false
+	for _, unit in state.Units do
+		if unit.ClassId == PartyDefinitions.PROTAGONIST_ID and unit.Side == "Ally" and not unit.Summon and not unit.Twin and not unit.Alive then
+			protagonistDown = true
+		end
+	end
+	if protagonistDown or #allyUnits(state) == 0 then
 		state.Outcome = "Defeat"
-		pushLog(state, "패배")
+		pushLog(state, if protagonistDown then "주인공 쓰러짐 — 패배" else "패배")
 		finishBattle(state)
 		return
 	end
@@ -4058,7 +4065,8 @@ function GridBattle.ActorCandidates(state: State, ownerId: string): { string }
 		return list
 	end
 	for _, unit in allyUnits(state) do
-		if not unit.Marionette then
+		-- 10번: 주인공은 마리오네트로 못 건다(되돌아오기가 패배를 면제하는 것을 막는다)
+		if not unit.Marionette and unit.ClassId ~= PartyDefinitions.PROTAGONIST_ID then
 			table.insert(list, unit.Id)
 		end
 	end
@@ -5269,7 +5277,7 @@ end
 ]]
 local function callistoMove(state: State, rng: () -> number, unit: Unit, wantRow: number?)
 	local from = BattleGrid.CellOf(state.Grid, unit.Id)
-	if not from then
+	if not from or BattleStatus.Stack(unit.Status, ClassResources.BIND) > 0 then -- 8번: 묶인 적은 제자리
 		return
 	end
 	local options, preferred = {}, {}
@@ -5840,7 +5848,9 @@ function GridBattle.EnemyPlan(state: State, rng: () -> number): { Unit }
 			if BattleSkillEffects.HasGravity(enemy.Status) then
 				width = math.clamp(math.floor(query(state, "GravityColumns", 2)), 1, width)
 			end
-			for _ = 1, 8 do
+			-- 8번(B1): [묶임] 적은 칸을 옮기지 않는다(rng 도 안 쓴다 — 묶이지 않은 적의 난수 순서 유지는 포기, 묶인 판만 달라짐)
+			local pinned = BattleStatus.Stack(enemy.Status, ClassResources.BIND) > 0
+			for _ = 1, if pinned then 0 else 8 do
 				local x = math.floor(rng() * width) + 1
 				local y = math.floor(rng() * state.Grid.Height) + 1
 				if BattleGrid.Move(state.Grid, enemy.Id, x, y) then
@@ -5851,6 +5861,10 @@ function GridBattle.EnemyPlan(state: State, rng: () -> number): { Unit }
 			table.insert(planned, enemy)
 			table.insert(state.Planned, enemy.Id)
 		end
+	end
+	-- 8번(B1): 적 [묶임]은 이 예고가 끝나면 풀린다(EndTurn 은 아군만 풀어 스택이 영구로 남았다). 면역 턴은 그대로 줄어든다
+	for _, enemy in GridBattle.AliveEnemies(state) do
+		BattleStatus.SpendAll(enemy.Status, ClassResources.BIND)
 	end
 	return planned
 end
@@ -5950,6 +5964,42 @@ function GridBattle.PlannedThreatList(state: State): { { Unit: Unit, Index: numb
 		end
 	end
 	return threats
+end
+
+--[[
+	공통 안전 칸 검사기(전투 변화 2절): 예고가 다 정해진 뒤, 어느 예고에도 안 걸리고 지워진(검은 칸)·막힌 칸도 아닌 **아군 칸** 목록.
+	추적(Seek) 예고는 대상을 따라가 칸으로 못 피하므로(B3) 센 칸에서 뺀다 — 즉사급엔 추적을 안 붙인다는 기본안.
+	`GridBattle.SafeCellsEnough`: 안전 칸 ≥ 산 아군 수 + 1 인가(1·4·12 가 같이 쓴다).
+]]
+function GridBattle.SafeCells(state: State): { { number } }
+	local bad: { [string]: boolean } = {}
+	local seen: { [string]: number } = {}
+	for _, enemyId in state.Planned do
+		seen[enemyId] = (seen[enemyId] or 0) + 1
+		local enemy = state.Units[enemyId]
+		local plan = if enemy and enemy.Alive then planAt(enemy, seen[enemyId]) else nil
+		if enemy and enemy.Alive and not (plan and plan.Seek) then
+			for _, c in GridBattle.PlanThreatCells(state, enemy, seen[enemyId]) do
+				bad[BattleGrid.CellKey("Ally", c[1], c[2])] = true
+			end
+		end
+	end
+	local safe: { { number } } = {}
+	for x = 1, state.Grid.Width do
+		for y = 1, state.Grid.Height do
+			local key = BattleGrid.CellKey("Ally", x, y)
+			local deleted = state.Boss ~= nil and state.Boss.Deleted[key] ~= nil
+			if BattleGrid.IsEnabled(state.Grid, "Ally", x, y) and not bad[key] and not deleted then
+				table.insert(safe, { x, y })
+			end
+		end
+	end
+	return safe
+end
+
+function GridBattle.SafeCellsEnough(state: State): (boolean, number, number)
+	local have, need = #GridBattle.SafeCells(state), #allyUnits(state) + 1
+	return have >= need, have, need
 end
 
 function GridBattle.PlannedThreats(state: State): { Unit }

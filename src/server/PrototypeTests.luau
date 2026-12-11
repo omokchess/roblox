@@ -721,7 +721,6 @@ local function runStatusAndSkillEffects()
 	--=== 직업 스킬 효과 ===--
 
 	local BattleSkillEffects = require(ReplicatedStorage.Shared.BattleSkillEffects)
-	local BattleSkills = require(ReplicatedStorage.Shared.BattleSkills)
 	local ClassResources = require(ReplicatedStorage.Shared.ClassResources)
 
 	--[[
@@ -1729,6 +1728,141 @@ local function runPartyKillCredit()
 	before = herbs(state)
 	GridBattle.DebugSetHealth(state, enemy.Id, 0)
 	expect(herbs(state) == before, "an unattributed debug kill must credit nobody")
+end
+
+--[[
+	전투 변화 0·1단계(2026-12-11 `회사/전투_변화_판단.md`): 8 적 위치 고정(B1) · 10 주인공 사망 = 패배 · 18 건너뛰어 공격 · 공통 검사기 SafeCells.
+]]
+local function runCombatChangeStage01()
+	local BattleGrid = require(ReplicatedStorage.Shared.BattleGrid)
+	local BattleSkills = require(ReplicatedStorage.Shared.BattleSkills)
+	local BattleSkillEffects = require(ReplicatedStorage.Shared.BattleSkillEffects)
+	local ClassResources = require(ReplicatedStorage.Shared.ClassResources)
+	local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
+	local function fixed(value: number): () -> number
+		return function()
+			return value
+		end
+	end
+	local function member(classId: string, x: number, y: number): any
+		return { ClassId = classId, X = x, Y = y, Cards = {}, Name = classId, Health = 500, Power = 10, Stamina = 200 }
+	end
+	local function party(members: { any }, enemies: { string }, cells: { { number } }?): any
+		return GridBattle.NewParty(1, members, { Name = "0·1단계", Enemies = enemies, Cells = cells, HealthScale = 1000, PowerScale = 1 })
+	end
+	local four = function(): { any }
+		return { member("Protagonist", 6, 2), member("Pulsar", 6, 1), member("WallMason", 5, 1), member("WallBreaker", 4, 1) }
+	end
+
+	--=== 8(B1): 묶인 적은 칸을 안 옮기고, 예고가 끝나면 묶임이 풀린다 ===--
+	local free = party(four(), { "Slime" }, { { 1, 1 } })
+	GridBattle.EnemyPlan(free, fixed(0.99))
+	local freeCell = BattleGrid.CellOf(free.Grid, GridBattle.AliveEnemies(free)[1].Id) :: any
+	expect(freeCell.X ~= 1 or freeCell.Y ~= 1, "control: an unbound slime moves with this rng")
+	local bound = party(four(), { "Slime" }, { { 1, 1 } })
+	local slime = GridBattle.AliveEnemies(bound)[1]
+	expect(BattleSkillEffects.TryBind(slime.Status), "an enemy can be bound")
+	GridBattle.EnemyPlan(bound, fixed(0.99))
+	local boundCell = BattleGrid.CellOf(bound.Grid, slime.Id) :: any
+	expect(boundCell.X == 1 and boundCell.Y == 1, "a bound enemy must not move during the next telegraph")
+	expect(BattleStatus.Stack(slime.Status, ClassResources.BIND) == 0, "enemy bind must be released once that telegraph is done")
+	GridBattle.EnemyPlan(bound, fixed(0.99))
+	local againCell = BattleGrid.CellOf(bound.Grid, slime.Id) :: any
+	expect(againCell.X ~= 1 or againCell.Y ~= 1, "the enemy moves again the telegraph after the bind")
+	local callistoState = party(four(), { "Callisto" }, nil)
+	local boss = callistoState.Units[callistoState.Callisto.UnitId]
+	local bossFrom = BattleGrid.CellOf(callistoState.Grid, boss.Id) :: any
+	BattleSkillEffects.TryBind(boss.Status)
+	GridBattle.EnemyPlan(callistoState, fixed(0.5))
+	local bossTo = BattleGrid.CellOf(callistoState.Grid, boss.Id) :: any
+	expect(bossFrom.X == bossTo.X and bossFrom.Y == bossTo.Y, "a bound Callisto must not move either")
+
+	--=== 10: 주인공이 쓰러지면 즉시 패배, 다른 유닛은 아니다. 주인공엔 마리오네트 금지 ===--
+	local other = party(four(), { "Slime" }, { { 1, 1 } })
+	GridBattle.DebugSetHealth(other, "ally2", 0)
+	GridBattle.DebugHitPart(other, GridBattle.AliveEnemies(other)[1].Id, 0)
+	expect(other.Outcome == "Ongoing", "losing a non-protagonist unit must not end the battle")
+	GridBattle.DebugSetHealth(other, "player", 0)
+	GridBattle.DebugHitPart(other, GridBattle.AliveEnemies(other)[1].Id, 0)
+	expect(other.Outcome == "Defeat", "the protagonist falling must be an immediate defeat while others still stand")
+	local puppet = party({ member("Protagonist", 6, 2), member("Puppeteer", 6, 1), member("WallMason", 5, 1), member("WallBreaker", 4, 1) }, { "Slime" }, { { 1, 1 } })
+	local owner = nil
+	for _, unit in GridBattle.Allies(puppet) do
+		if unit.ClassId == "Puppeteer" then
+			owner = unit.Id
+		end
+	end
+	local candidates = GridBattle.ActorCandidates(puppet, owner :: string)
+	expect(#candidates > 0 and not table.find(candidates, "player"), "the protagonist can never be a marionette")
+
+	--=== 18: 기준점 건너뛰기(Skip1 · Back), 부위 블록은 못 넘음 ===--
+	local grid = BattleGrid.New()
+	BattleGrid.Place(grid, "a", "Enemy", 1, 1)
+	BattleGrid.Place(grid, "b", "Enemy", 3, 1)
+	BattleGrid.Place(grid, "c", "Enemy", 5, 1)
+	BattleGrid.Place(grid, "solo", "Enemy", 2, 2)
+	expect(select(1, BattleGrid.AnchorColumn(grid, "Enemy", 1, nil)) == 1, "no anchor = first enemy")
+	expect(select(1, BattleGrid.AnchorColumn(grid, "Enemy", 1, "Skip1")) == 3, "Skip1 jumps the first enemy")
+	expect(select(1, BattleGrid.AnchorColumn(grid, "Enemy", 1, "Back")) == 5, "Back targets the last enemy in the row")
+	expect(select(1, BattleGrid.AnchorColumn(grid, "Enemy", 2, "Skip1")) == 2, "nothing to skip = the first enemy")
+	local single: BattleGrid.Shape = { Kind = "Single", Anchor = "Skip1" }
+	local hit = BattleSkills.Targets(grid, "Ally", 1, single)
+	expect(#hit == 1 and hit[1] == "b", "Skip1 skill really hits the second enemy (same function as the preview cells)")
+	local backCells = BattleSkills.Cells(grid, "Ally", 1, { Kind = "Single", Anchor = "Back" })
+	expect(#backCells == 1 and backCells[1].X == 5, "Back preview cell is the last enemy")
+	local blockGrid = BattleGrid.New()
+	BattleGrid.PlaceBlock(blockGrid, "part", "Enemy", { { 1, 1 }, { 2, 1 } })
+	BattleGrid.Place(blockGrid, "d", "Enemy", 4, 1)
+	expect(select(1, BattleGrid.AnchorColumn(blockGrid, "Enemy", 1, "Skip1")) == 1, "a boss part block cannot be skipped")
+	local blockBehind = BattleGrid.New()
+	BattleGrid.Place(blockBehind, "e", "Enemy", 1, 1)
+	BattleGrid.PlaceBlock(blockBehind, "part", "Enemy", { { 3, 1 }, { 4, 1 } })
+	BattleGrid.Place(blockBehind, "f", "Enemy", 6, 1)
+	expect(select(1, BattleGrid.AnchorColumn(blockBehind, "Enemy", 1, "Back")) == 3, "Back stops at a boss part block")
+
+	-- 매 턴 안전 칸 ≥ 산 아군 + 1: 칼리스토(1페이지 12턴)는 지킨다. 디버그는 어긴다(블루스크린·검수 — 2026-12-11 측정 최악 −5, 보고서 "결정 필요")
+	for seedN = 1, 5 do
+		local sd = seedN
+		local function r(): number
+			sd = (sd * 48271) % 2147483647
+			return sd / 2147483647
+		end
+		local st = party(four(), { "Callisto" }, nil)
+		for _ = 1, 12 do
+			GridBattle.EnemyPlan(st, r)
+			local okSafe, have, need = GridBattle.SafeCellsEnough(st)
+			expect(okSafe, string.format("Callisto must leave safe cells >= allies + 1 (have %d need %d)", have, need))
+			GridBattle.BeginTurn(st)
+			GridBattle.ResolveEnemyPhase(st, r)
+			GridBattle.EndTurn(st)
+			if st.Outcome ~= "Ongoing" then
+				break
+			end
+		end
+	end
+
+	--=== SafeCells: 예고 칸·막힌 칸·검은 칸을 뺀 아군 칸 ===--
+	local safeState = party(four(), { "Slime", "Slime" }, { { 1, 1 }, { 1, 3 } })
+	GridBattle.EnemyPlan(safeState, fixed(0.5))
+	local threatened: { [string]: boolean } = {}
+	for _, enemyId in safeState.Planned do
+		for _, c in GridBattle.PlanThreatCells(safeState, safeState.Units[enemyId], 1) do
+			threatened[c[1] .. "," .. c[2]] = true
+		end
+	end
+	local nThreat = 0
+	for _ in threatened do
+		nThreat += 1
+	end
+	local safeCells = GridBattle.SafeCells(safeState)
+	expect(nThreat > 0 and #safeCells == 18 - nThreat, "SafeCells = every ally cell not covered by a telegraph")
+	for _, c in safeCells do
+		expect(not threatened[c[1] .. "," .. c[2]], "a safe cell is never telegraphed")
+	end
+	BattleGrid.SetEnabled(safeState.Grid, "Ally", safeCells[1][1], safeCells[1][2], false)
+	expect(#GridBattle.SafeCells(safeState) == #safeCells - 1, "a disabled cell is not safe")
+	local enough, have, need = GridBattle.SafeCellsEnough(safeState)
+	expect(enough == (have >= need) and need == 5, "SafeCellsEnough compares against living allies + 1")
 end
 
 function PrototypeTests.RunSystems()
@@ -2969,6 +3103,7 @@ function PrototypeTests.RunSystems()
 		runParty()
 		runPartyKillCredit()
 		runPartyThreat()
+		runCombatChangeStage01()
 	end
 
 	--=== 직업별 스킬 ===--

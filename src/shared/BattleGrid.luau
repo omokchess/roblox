@@ -88,6 +88,12 @@ export type Shape = {
 		`Range = "Supporting"`은 연출·카드 조건일 뿐 겨누는 진영을 안 정한다.
 	]]
 	TargetSide: ("Foe" | "Ally")?,
+	--[[
+		**기준점 건너뛰기**(전투 변화 18번). 비우면 그 줄에서 처음 만나는 적.
+		"Skip1" = 앞 적 하나를 건너뛴 다음 적 · "Back" = 그 줄 맨 뒤 적. 건너뛸 적이 없으면 처음 적.
+		여러 칸 유닛(보스 부위 블록)은 건너뛰지 못하고 거기서 멈춘다 — `BattleGrid.AnchorColumn`.
+	]]
+	Anchor: ("Skip1" | "Back")?,
 }
 
 local DEFAULT_WIDTH = 6
@@ -363,6 +369,34 @@ function BattleGrid.FirstOccupiedColumn(grid: Grid, side: Side, lane: number): (
 		end
 	end
 	return nil, nil
+end
+
+--[[
+	`FirstOccupiedColumn` 에 `Shape.Anchor` 를 얹은 기준 칸(18번). 앵커가 없거나 건너뛸 수 없으면 처음 적의 칸.
+	보스 부위 블록(`grid.Blocks`)을 만나면 거기서 멈춘다.
+]]
+function BattleGrid.AnchorColumn(grid: Grid, side: Side, lane: number, anchor: string?): (number?, string?)
+	local firstX, firstId = BattleGrid.FirstOccupiedColumn(grid, side, lane)
+	if not anchor or not firstX or not firstId then
+		return firstX, firstId
+	end
+	local isBlock = function(id: string): boolean
+		return grid.Blocks ~= nil and grid.Blocks[id] == true
+	end
+	if isBlock(firstId) then
+		return firstX, firstId
+	end
+	local lastX, lastId = firstX, firstId
+	for x = firstX + 1, grid.Width do
+		local id = BattleGrid.Occupant(grid, side, x, lane)
+		if id and id ~= lastId then
+			if anchor == "Skip1" or isBlock(id) then
+				return x, id
+			end
+			lastX, lastId = x, id
+		end
+	end
+	return lastX, lastId
 end
 
 --[[

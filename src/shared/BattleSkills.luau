@@ -1877,7 +1877,7 @@ function BattleSkills.Cells(
 	if shape.Kind == "Row" or (shape.Kind == "All" and not shape.Cells) then
 		return BattleGrid.CellsInShape(grid, targetSide, 1, lane, shape, growCount)
 	end
-	local anchor = select(1, BattleGrid.FirstOccupiedColumn(grid, targetSide, lane))
+	local anchor = select(1, BattleGrid.AnchorColumn(grid, targetSide, lane, shape.Anchor))
 	if not anchor then
 		return {}
 	end
