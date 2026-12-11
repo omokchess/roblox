@@ -604,4 +604,5 @@ def main():
         print("찍음", set_name, name)
 
 
-main()
+if __name__ == "__main__":
+    main()
