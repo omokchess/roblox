@@ -73,7 +73,6 @@ export type Skill = {
 	]]
 	ClassId: string?,
 	-- 스킬 카드 등급(동·은·금 — 탑 능력 카드의 일반·희귀·필수와 다르다). 직업 스킬만 채운다(아래 CARD_GRADE_OVERRIDE · 직업 안 세기 순 기본값)
-	CardGrade: ("Bronze" | "Silver" | "Gold")?,
 	--[[
 		**조건부로 범위가 늘어나는 자원.** `ClassResources`의 Id 문자열이다(예:
 		음악가 16분음표). 캐스터가 이 자원을 든 개수만큼 `Shape.Stages`가 차례로
@@ -1660,25 +1659,6 @@ local ATTR_BY_ID: { [string]: string } = {
 	CallistoDipper = "Holy",
 	CallistoSubmerge = "Dark",
 }
-
---[[
-	스킬 카드 등급(2026-12-11 Q21 기본값): 직업 안에서 세기 순 — 피해가 낮은 쪽부터(같으면 칸 번호 순) 동 → 은 → 금.
-	아트 부서가 tools/card_art/skill_cards.py 의 SKILLS 표에 손으로 정한 것은 아래 표가 먼저다(그 표가 늘면 여기도 옮긴다).
-]]
-local CARD_GRADE_OVERRIDE: { [string]: string } = { BloodCrash = "Gold" }
-local CARD_GRADES = { "Bronze", "Silver", "Gold" }
-for _, list in classSkills do
-	local order = table.clone(list)
-	table.sort(order, function(a, b)
-		if a.Damage ~= b.Damage then
-			return a.Damage < b.Damage
-		end
-		return (table.find(list, a) :: number) < (table.find(list, b) :: number)
-	end)
-	for rank, skill in order do
-		skill.CardGrade = (CARD_GRADE_OVERRIDE[skill.Id] or CARD_GRADES[math.min(rank, 3)]) :: any
-	end
-end
 
 local function tagAttrs(list: { Skill })
 	for _, skill in list do

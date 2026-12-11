@@ -1733,7 +1733,7 @@ end
 --[[
 	전투 변화 0·1단계(2026-12-11 `회사/전투_변화_판단.md`): 8 적 위치 고정(B1) · 10 주인공 사망 = 패배 · 18 건너뛰어 공격 · 공통 검사기 SafeCells.
 ]]
--- 전투 변화 9: 스킬 카드 드로우(가방식 손패 2장)
+-- 전투 변화 9: 스킬 카드 드로우(매 턴 2장, 스킬 3:2:2 · 등급 3:2:1)
 local function runSkillDraw()
 	local BattleSkills = require(ReplicatedStorage.Shared.BattleSkills)
 	local function rngFrom(start: number): () -> number
@@ -1766,17 +1766,32 @@ local function runSkillDraw()
 		error("no berserker")
 	end
 
-	-- 가방: 두 턴 안에 세 스킬이 다 나온다(쓴 칸은 뒤로) · 손패는 2장
+	-- 한 장 뽑기 비율(사용자 2026-12-11): 스킬 칸 1·2·3 = 3:2:2, 등급 동·은·금 = 3:2:1
+	local tally = { 0, 0, 0 }
+	local grades = { Bronze = 0, Silver = 0, Gold = 0 }
+	local roll = rngFrom(777)
+	local draws = 70000
+	for _ = 1, draws do
+		local slot, grade = GridBattle.DrawCard(roll, 3)
+		tally[slot] += 1
+		grades[grade] += 1
+	end
+	local function near(count: number, share: number): boolean
+		return math.abs(count / draws - share) < 0.01
+	end
+	expect(near(tally[1], 3 / 7) and near(tally[2], 2 / 7) and near(tally[3], 2 / 7), "skill slots must come 3:2:2")
+	expect(near(grades.Bronze, 3 / 6) and near(grades.Silver, 2 / 6) and near(grades.Gold, 1 / 6), "grades must come 3:2:1")
+
+	-- 손패: 매 턴 2장, 칸·등급이 맞고, 손에 든 스킬은 고를 수 있다
 	local state, rng = build(11)
 	local id = berserkerId(state)
-	local seen: { [number]: boolean } = {}
-	for _ = 1, 2 do
-		local hand = GridBattle.UnitHand(state, id) :: { number }
-		expect(#hand == 2, "the hand must hold two cards")
-		for _, slot in hand do
-			seen[slot] = true
+	for _ = 1, 3 do
+		local cards = GridBattle.UnitHandCards(state, id) :: { any }
+		expect(#cards == 2, "the hand must hold two cards")
+		for _, card in cards do
+			expect(card.Slot >= 1 and card.Slot <= 3 and GridBattle.GRADE_MULT[card.Grade] ~= nil, "a card needs a class slot and a grade")
 		end
-		local pick = GridBattle.UnitSkillList(state, id)[hand[1]].Id
+		local pick = GridBattle.UnitSkillList(state, id)[cards[1].Slot].Id
 		expect((GridBattle.SetUnitSkill(state, id, pick)), "a card in hand must be choosable")
 		GridBattle.BeginTurn(state)
 		for _, actor in GridBattle.ActionOrder(state) do
@@ -1786,9 +1801,8 @@ local function runSkillDraw()
 		GridBattle.EndTurn(state)
 		GridBattle.EnemyPlan(state, rng)
 	end
-	expect(seen[1] and seen[2] and seen[3], "all three class skills must show up within two turns")
 
-	-- 손에 없는 스킬은 못 고르고, 가드·명상은 늘 고른다
+	-- 손에 없는 스킬은 못 고르고, 가드·명상은 늘 고른다(손패 2장 < 직업 스킬 3개라 늘 하나는 밖)
 	local outside: string? = nil
 	local hand = GridBattle.UnitHand(state, id) :: { number }
 	for slot, skill in BattleSkills.ForClass("Berserker") do
@@ -1801,10 +1815,20 @@ local function runSkillDraw()
 	for _, skill in BattleSkills.Common() do
 		expect((GridBattle.SetUnitSkill(state, id, skill.Id)), "common skills must always be available: " .. skill.Id)
 	end
+	-- 스냅샷: InHand·CardGrade(같은 스킬이 두 장이면 좋은 등급)가 손패와 같다
+	local rank = { Bronze = 1, Silver = 2, Gold = 3 }
 	local views = GridBattle.Snapshot(state).Party.Members
 	for _, view in views do
+		local cards = GridBattle.UnitHandCards(state, view.Id) or {}
 		for _, skill in view.Skills do
-			expect(skill.InHand == (skill.Kind ~= "Class" or table.find(GridBattle.UnitHand(state, view.Id) :: any, skill.Index) ~= nil), "snapshot InHand must match the hand")
+			local best: string? = nil
+			for _, card in cards do
+				if skill.Kind == "Class" and card.Slot == skill.Index and (best == nil or rank[card.Grade] > rank[best]) then
+					best = card.Grade
+				end
+			end
+			expect(skill.InHand == (skill.Kind ~= "Class" or best ~= nil), "snapshot InHand must match the hand")
+			expect(skill.CardGrade == best, "snapshot CardGrade must be the best grade in hand")
 		end
 	end
 	expect(GridBattle.BasicSkillId(state, id) ~= outside, "the default attack must come from the hand")
@@ -1828,12 +1852,6 @@ local function runSkillDraw()
 	GridBattle.EnemyPlan(plain, rngFrom(3))
 	expect(GridBattle.UnitHand(plain, berserkerId(plain)) == nil, "no hand without the draw option")
 
-	-- 등급: 직업 스킬마다 동·은·금
-	for classId, _ in { Berserker = 1, Pulsar = 1, Quasar = 1 } do
-		for _, skill in BattleSkills.ForClass(classId) do
-			expect(skill.CardGrade == "Bronze" or skill.CardGrade == "Silver" or skill.CardGrade == "Gold", "class skill needs a card grade: " .. skill.Id)
-		end
-	end
 end
 
 local function runCombatChangeStage01()

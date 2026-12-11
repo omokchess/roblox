@@ -116,11 +116,9 @@ export type Unit = {
 	-- 유도가 겨누는 적 Id(없으면 옛 규칙: 자기 행 → 위 → 아래). 2026-11-08 사용자: "유도 고르고 적을 선택하게"
 	HomingTarget: string?,
 	Chosen: string?,
-	-- 스킬 카드 드로우(전투 변화 9): 가방(직업 스킬 칸 번호 순서)·이번 턴 손패(칸 번호)·손패를 뽑은 턴·이번 턴 쓴 칸
-	Bag: { number }?,
-	Hand: { number }?,
+	-- 스킬 카드 드로우(전투 변화 9): 이번 턴 손패(직업 스킬 칸 번호·동은금 등급)·손패를 뽑은 턴
+	Hand: { { Slot: number, Grade: string } }?,
 	HandTurn: number?,
-	UsedSlot: number?,
 	-- 이 적의 지속 피해(출혈·독·화상·융해)를 마지막으로 늘린 아군 유닛 Id. 도트로 쓰러뜨리면 그 유닛만 처치 훅을 받는다
 	DotOwner: string?,
 	LastSkillId: string?,
@@ -2985,6 +2983,10 @@ function GridBattle.ResolveSkill(
 	end
 
 	local multiplier = if state.NoQte then 1.0 else QteDefinitions.Multiplier("Skill", grade)
+	-- 스킬 카드 등급(동·은·금) — 손패에서 낸 카드만, 카드가 턴 끝에 쓰는 공짜 시전은 빼고
+	if not free then
+		multiplier *= GridBattle.GRADE_MULT[GridBattle.HandGrade(state, ally, skill.Id) or "Bronze"] or 1
+	end
 	local growCount = GridBattle.AllyGrowCount(state, skill)
 
 	--[[
@@ -3739,11 +3741,50 @@ end
 ]]
 
 --[[
-	스킬 카드 드로우(전투 변화 9, 2026-12-11 사용자: "스킬을 랜덤으로 뽑게 해 확정적인 예열 혹은 딜찍누를 할 수 없게").
-	가방식: 유닛마다 직업 스킬 칸 번호의 가방. 매 턴 앞 2장이 손패, 쓴 칸은 다음 턴에 가방 뒤로 — 두 턴 안에 다 나온다.
-	강화·가드·명상(직업 스킬 칸 밖)은 늘 쓸 수 있다. 첫 가방은 전투 씨앗의 rng 로 섞는다(EnemyPlan 이 매 턴 DrawHands 를 부른다).
+	스킬 카드 드로우(전투 변화 9). 2026-12-11 사용자:
+	  "스킬을 랜덤으로 뽑게 해 확정적인 예열 혹은 딜찍누를 할 수 없게 한다."
+	  "동 은 금 등급은 스킬 1, 2, 3에 랜덤하게 부여돼. 비율은 3:2:1 비율이야. 각 스킬이 나오는 비율은 3:2:2이야."
+	  "카드를 뽑는 순간에, 3:2:2 비율로 어떤 스킬 카드가 나올지 선택하고, 그 선택된 카드중에서 3:2:1 비율로
+	   동 은 금 등급이 정해져서 하나가 나오는거야."
+	→ 한 장 뽑기 = 직업 스킬 칸(1·2·3 = 3:2:2) → 등급(동·은·금 = 3:2:1). 매 턴 손패를 새로 HAND_SIZE 장 뽑는다(전투 씨앗 rng).
+	강화·가드·명상(직업 스킬 칸 밖)은 늘 쓸 수 있다. 같은 스킬이 두 장 나오면 좋은 등급이 쓰인다.
+	등급이 하는 일(총괄 기본값, 회사/전투_변화_판단.md Q21): 그 스킬 피해 x GRADE_MULT.
 ]]
 GridBattle.HAND_SIZE = 2
+GridBattle.SKILL_WEIGHTS = { 3, 2, 2 } -- 직업 스킬 칸 1·2·3(넷째 칸부터는 마지막 값)
+GridBattle.GRADE_WEIGHTS = { { "Bronze", 3 }, { "Silver", 2 }, { "Gold", 1 } }
+GridBattle.GRADE_MULT = { Bronze = 1.0, Silver = 1.15, Gold = 1.3 } :: { [string]: number }
+local GRADE_RANK = { Bronze = 1, Silver = 2, Gold = 3 }
+
+-- 가중치 표에서 하나(무게 합에 rng 한 번)
+local function weighted(weights: { number }, roll: number): number
+	local total = 0
+	for _, w in weights do
+		total += w
+	end
+	local at = roll * total
+	for index, w in weights do
+		at -= w
+		if at < 0 then
+			return index
+		end
+	end
+	return #weights
+end
+
+-- 카드 한 장: 직업 스킬 n 개 중 칸 번호, 등급
+function GridBattle.DrawCard(rng: () -> number, n: number): (number, string)
+	local weights = {}
+	for i = 1, n do
+		weights[i] = GridBattle.SKILL_WEIGHTS[math.min(i, #GridBattle.SKILL_WEIGHTS)]
+	end
+	local slot = weighted(weights, rng())
+	local gradeWeights = {}
+	for i, entry in GridBattle.GRADE_WEIGHTS do
+		gradeWeights[i] = entry[2]
+	end
+	return slot, GridBattle.GRADE_WEIGHTS[weighted(gradeWeights, rng())][1]
+end
 
 -- (유닛에 묶인 채) 이 스킬이 직업 스킬 몇 번 칸인가. 강화·공용이면 nil
 local function classSlotOf(state: State, skillId: string): number?
@@ -3759,13 +3800,28 @@ local function classSlotOf(state: State, skillId: string): number?
 	return nil
 end
 
+-- (유닛에 묶인 채) 손패 속 이 스킬 카드의 가장 좋은 등급. 직업 스킬이 아니거나 손에 없으면 nil
+local function handGrade(state: State, unit: Unit, skillId: string): string?
+	if not state.Draw or not unit.Hand then
+		return nil
+	end
+	local slot = classSlotOf(state, skillId)
+	local best: string? = nil
+	for _, card in unit.Hand do
+		if card.Slot == slot and (best == nil or GRADE_RANK[card.Grade] > GRADE_RANK[best]) then
+			best = card.Grade
+		end
+	end
+	return best
+end
+GridBattle.HandGrade = handGrade -- 위쪽 ResolveSkill 이 부른다(지역 함수는 정의 뒤에서만 보임)
+
 -- (유닛에 묶인 채) 이번 턴 손패에 있나. 드로우가 꺼졌거나 직업 스킬이 아니면 늘 true
 local function inHand(state: State, unit: Unit, skillId: string): boolean
 	if not state.Draw or not unit.Hand then
 		return true
 	end
-	local slot = classSlotOf(state, skillId)
-	return slot == nil or table.find(unit.Hand, slot) ~= nil
+	return classSlotOf(state, skillId) == nil or handGrade(state, unit, skillId) ~= nil
 end
 
 function GridBattle.DrawHands(state: State, rng: () -> number)
@@ -3775,33 +3831,34 @@ function GridBattle.DrawHands(state: State, rng: () -> number)
 	for _, unit in allyUnits(state) do
 		if unit.HandTurn ~= state.Turn then
 			local n = #BattleSkills.ForClass(unit.ClassId or state.AllyClassId)
-			local bag = unit.Bag
-			if not bag then
-				bag = {}
-				for i = 1, n do
-					bag[i] = i
-				end
-				for i = n, 2, -1 do
-					local j = math.floor(rng() * i) + 1
-					bag[i], bag[j] = bag[j], bag[i]
-				end
-				unit.Bag = bag
-			elseif unit.UsedSlot then
-				local at = table.find(bag, unit.UsedSlot)
-				if at then
-					table.remove(bag, at)
-					table.insert(bag, unit.UsedSlot)
+			local hand = {}
+			if n > 0 then
+				for _ = 1, GridBattle.HAND_SIZE do
+					local slot, grade = GridBattle.DrawCard(rng, n)
+					table.insert(hand, { Slot = slot, Grade = grade })
 				end
 			end
-			unit.UsedSlot = nil
-			unit.Hand = table.move(bag, 1, math.min(GridBattle.HAND_SIZE, n), 1, {})
+			unit.Hand = hand
 			unit.HandTurn = state.Turn
 		end
 	end
 end
 
--- 이 유닛의 이번 턴 손패(직업 스킬 칸 번호). 드로우가 꺼졌으면 nil
+-- 이 유닛의 이번 턴 손패(직업 스킬 칸 번호, 뽑힌 순서 — 같은 칸이 두 번 있을 수 있다). 드로우가 꺼졌으면 nil
 function GridBattle.UnitHand(state: State, id: string): { number }?
+	local unit = state.Units[id]
+	if not (state.Draw and unit and unit.Hand) then
+		return nil
+	end
+	local slots = {}
+	for _, card in unit.Hand do
+		table.insert(slots, card.Slot)
+	end
+	return slots
+end
+
+-- 손패 카드(칸 번호·등급)
+function GridBattle.UnitHandCards(state: State, id: string): { { Slot: number, Grade: string } }?
 	local unit = state.Units[id]
 	return if state.Draw and unit and unit.Hand then table.clone(unit.Hand) else nil
 end
@@ -4676,7 +4733,6 @@ function GridBattle.ResolveUnitSkill(state: State, id: string, rng: any?): (bool
 			local ok, why = GridBattle.ResolveSkill(state, 1, "Success", random, skillId)
 			if ok then
 				acted = true
-				unit.UsedSlot = classSlotOf(state, skillId)
 				return
 			end
 			skipReason = skipReason or why
@@ -6920,7 +6976,8 @@ local function skillViews(state: State): { any }
 			-- 쿨타임. UI가 이걸로 스킬 바를 잠그거나 "N턴 남음"을 띄운다.
 			Cooldown = skill.Cooldown or 0,
 			CooldownLeft = ally.Cooldowns[skill.Id] or 0,
-			CardGrade = skill.CardGrade,
+			-- 손패 속 이 스킬 카드 등급(동·은·금). 손에 없거나 드로우가 꺼졌으면 nil
+			CardGrade = handGrade(state, ally, skill.Id),
 			-- 스킬 카드 드로우: 이번 턴 손패에 없으면 false(직업 스킬 밖·드로우 꺼짐이면 true)
 			InHand = inHand(state, ally, skill.Id),
 			StaminaCost = GridBattle.StaminaCost(state, skill),
