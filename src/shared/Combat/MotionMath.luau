@@ -34,21 +34,25 @@
 	  - RElbow·LElbow·RKnee·LKnee 는 R15 몸에만 먹는다(R6 에선 무시).
 	키에 없는 관절은 **앞 키 값을 그대로 이어 받는다**(첫 키에 없으면 0).
 
-	숨은 윗팔·허벅지(2026-12-13, 철학 3 "R6 팔다리 = 팔뚝·종아리" — 사용자 그림으로 확정)
-	  R6 팔 파트 = 팔꿈치 아래(팔뚝+손), 다리 파트 = 무릎 아래(종아리+발). 그 위 윗팔·허벅지는 **안 보이지만 길이가 있다**
-	  — 보이는 팔다리는 몸에서 떨어져 떠 보인다(의도).
-	  채널(도, 관절과 같은 fromOrientation 뜻):
-	    RUp · LUp        윗팔. 몸통 공간, 어깨점(SHOULDER) 기준. 길이 UPPER_ARM
-	    RThigh · LThigh  허벅지. 골반(Root) 공간, 엉덩이점(HIP) 기준. 길이 THIGH
+	숨은 윗팔·허벅지(2026-12-13, 철학 3 "R6 팔다리 = 팔뚝·종아리" — 사용자 그림으로 확정, 같은 날 정정: 늘 붙어 있다가 순간에만 떨어진다)
+	  R6 팔 파트 = 팔꿈치 아래(팔뚝+손), 다리 파트 = 무릎 아래(종아리+발). 그 위 윗팔·허벅지는 **안 보이는 마디**다.
+	  마디의 **길이는 키마다 움직이는 값**이다: 0 이면 보이는 팔다리가 몸에 붙어 옛 R6 모습 그대로, 늘리면 몸에서 떨어진다(과장).
+	  평소(대기·걷기)는 0 으로 붙이고, 공격·뛰기 같은 순간에만 길이를 키워 떼어 놓는다.
+	  채널(관절과 같은 fromOrientation 뜻 + 넷째 값 길이):
+	    RUp · LUp        {x,y,z, 길이}  윗팔. 몸통 공간, 어깨점(SHOULDER) 기준
+	    RThigh · LThigh  {x,y,z, 길이}  허벅지. 골반(Root) 공간, 엉덩이점(HIP) 기준
+	    길이는 스터드, 적지 않으면 0. 다른 값처럼 키 사이 보간·Smooth·섞기·버릇을 거친다.
+	    UPPER_ARM·THIGH(1.0)는 **권장 최대 길이**일 뿐 막지 않는다(그림·검사 도구가 기준으로 쓴다).
 	  이 채널이 있는 팔다리는 RArm·LArm·RLeg·LLeg 의 뜻이 바뀐다: **윗팔·허벅지에 대한 상대 회전**(팔꿈치·무릎에서 돈다).
 	    윗팔을 돌리면 팔뚝이 같이 돈다. 보이는 파트의 위 가운데(파트 안 (0,1,0))가 팔꿈치·무릎 자리다.
-	    숨은 마디가 0 이면 상대 = 절대라 팔뚝 각도는 옛 값과 같은 뜻이다(자리만 팔꿈치로 내려감).
-	  팔은 팔마다(RUp 만 있으면 오른팔만), 다리는 둘이 함께다: RThigh·LThigh 중 하나라도 있으면 두 다리 다 새 규칙(없는 쪽 0)이고
-	    **몸 전체가 THIGH 만큼 올라간다**(Root y 0 = 곧게 선 종아리 발끝이 땅. HumanoidRootPart 는 그대로, 몸통이 RootJoint 로 올라감).
+	    길이 0 이면 팔뚝은 R6 관절점(어깨·엉덩이)에 붙어 돈다(윗팔 회전은 팔 전체를 어깨에서 돌리는 것).
+	  팔은 팔마다(RUp 만 있으면 오른팔만), 다리는 둘이 함께다: RThigh·LThigh 중 하나라도 있으면 두 다리 다 새 규칙(없는 쪽 0 · 길이 0)이고
+	    **몸 전체가 두 허벅지 길이 중 큰 쪽만큼 올라간다**(Root y 0 = 곧게 선 더 긴 다리의 발끝이 땅, 짧은 쪽은 그만큼 뜬다.
+	    큰 쪽을 쓰는 이유: 어느 발도 땅을 뚫지 않는다. HumanoidRootPart 는 그대로, 몸통이 RootJoint 로 올라감). 길이 0 이면 올림 0 = 옛 키 그대로.
 	  숨은 마디 채널이 하나도 없는 자세는 옛 규칙 그대로다(Resolve 가 같은 표를 돌려준다).
 	  재생: Resolve 가 숨은 마디 팔다리를 **최종 자세 채널**로 푼다 — 쿼터니언 채널 7칸 RArmQ … {x,y,z,qx,qy,qz,qw}
 	    = 옛 관절점에서 민 자리 + 돌림(팔은 몸통 공간, 다리는 골반 공간). 돌림만 있는 옛 값(4칸) = 자리 0 인 같은 뜻이다.
-	  섞기(Blend): 두 자세의 숨은 마디 채널 모음이 같으면 채널 값으로 섞고, 다르면(옛 ↔ 새) 둘 다 Resolve 해 최종 자세로 섞는다
+	  섞기(Blend): 두 자세의 숨은 마디 채널 모음이 같으면 채널 값(길이 포함)으로 섞고, 다르면(옛 ↔ 새) 둘 다 Resolve 해 최종 자세로 섞는다
 	    (돌림은 쿼터니언, 자리는 직선) — 같은 몸에서 옛 모션 ↔ 새 모션이 이어져도 튀지 않는다. 올라간 몸 높이도 Root 에 녹아 섞인다.
 	  버릇(Fidget)은 팔다리 단위로 덮는다: 팔뚝(RArm)이나 윗팔(RUp) 하나라도 적으면 그 팔의 숨은 마디도 버릇 것(없으면 지움).
 	  숨은 마디 팔다리는 각도 채널(RArm …)로만 적는다(쿼터니언 RArmQ 는 Resolve 가 덮어씀).
@@ -62,10 +66,12 @@ MotionMath.JOINTS = { "Torso", "Head", "RArm", "LArm", "RElbow", "LElbow", "RLeg
 MotionMath.SIX = { "Root", "W", "O" }
 
 -- 숨은 마디(위 주석). JOINTS 에 넣지 않는다 — 넣으면 옛 모션도 0 으로 채워져 새 규칙이 돼 버린다
-MotionMath.UPPER_ARM = 1.0 -- 숨은 윗팔 길이(스터드): 어깨 → 팔꿈치
-MotionMath.THIGH = 1.0 -- 숨은 허벅지 길이: 엉덩이 → 무릎. 다리에 쓰면 몸 전체가 이만큼 올라간다
+-- 길이는 키마다 RUp[4]·RThigh[4]. 아래 둘은 **권장 최대 길이**(스터드) — 넘어도 막지 않는다
+MotionMath.UPPER_ARM = 1.0
+MotionMath.THIGH = 1.0
 MotionMath.HIDDEN = { RArm = "RUp", LArm = "LUp", RLeg = "RThigh", LLeg = "LThigh" }
-MotionMath.SHOULDER = { RArm = { 1.5, 0.5, 0 }, LArm = { -1.5, 0.5, 0 } } -- 몸통 공간(몸통 가운데 기준)
+-- 어깨점 = 서 있는 R6 팔 파트의 위 가운데(몸통 위 모서리 높이). 길이 0·회전 0 이면 팔 파트가 옛 R6 자리 그대로
+MotionMath.SHOULDER = { RArm = { 1.5, 1, 0 }, LArm = { -1.5, 1, 0 } } -- 몸통 공간(몸통 가운데 기준)
 MotionMath.HIP = { RLeg = { 0.5, -1, 0 }, LLeg = { -0.5, -1, 0 } } -- 골반 공간(Root 기준)
 
 --=== 가속 곡선 ===--
@@ -191,6 +197,12 @@ function MotionMath.Compile(motion: any): any
 			end
 		end
 	end
+	-- 숨은 마디는 {x,y,z,길이} 4칸으로 통일(키마다 3칸/4칸이 섞여도 길이가 안 빠진다)
+	for _, up in MotionMath.HIDDEN do
+		if sizes[up] then
+			sizes[up] = 4
+		end
+	end
 	local prev: { [string]: { number } } = {}
 	for name, size in sizes do
 		prev[name] = if size == 3 then ZERO3 elseif size == 6 then ZERO6 else table.create(size, 0)
@@ -261,8 +273,9 @@ end
 local function blendArray(a: { number }, b: { number }, w: number, from: number?): { number }
 	local r = table.create(#a)
 	for i = 1, #a do
-		local d = b[i] - a[i]
-		if from and i >= from then
+		local d = (b[i] or 0) - a[i]
+		-- 숨은 마디(4칸, 첫 칸부터 각도) 의 넷째 값은 길이라 감지 않는다
+		if from and i >= from and not (#a == 4 and from == 1 and i == 4) then
 			d = (d + 180) % 360 - 180
 		end
 		r[i] = a[i] + d * w
@@ -522,10 +535,11 @@ function MotionMath.Resolve(pose: Pose): Pose
 			continue
 		end
 		local u = pose[up] or ZERO3
+		local len = u[4] or 0
 		local qUp = MotionMath.EulerQuat(u[1], u[2], u[3], "YXZ")
 		local q = qmul(qUp, MotionMath.ToQ(limb, pose[limb] or ZERO3))
 		local joint = if isLeg then MotionMath.HIP[limb] else MotionMath.SHOULDER[limb]
-		local bend = qrot(qUp, { 0, -(if isLeg then MotionMath.THIGH else MotionMath.UPPER_ARM), 0 })
+		local bend = qrot(qUp, { 0, -len, 0 })
 		local pivot = OLD_PIVOT[limb]
 		if isLeg then
 			pivot = qrot(torsoQ, pivot)
@@ -541,7 +555,9 @@ function MotionMath.Resolve(pose: Pose): Pose
 	if legs then
 		local key = if pose.RootQ then "RootQ" else "Root"
 		local r = table.clone(pose[key] or ZERO6)
-		r[2] += MotionMath.THIGH
+			-- 몸 올림 = 두 허벅지 길이 중 큰 쪽(머리 주석). 길이 0 이면 올림 0
+		local lift = math.max((pose.RThigh or ZERO3)[4] or 0, (pose.LThigh or ZERO3)[4] or 0)
+		r[2] += lift
 		out[key] = r
 	end
 	return out

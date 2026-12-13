@@ -153,7 +153,7 @@ end
 
 -- 자세 하나를 관절에 입힌다. 쿼터니언 채널(이름 뒤 Q — 편집기로 고친 모션)이 있으면 그것을 먼저 쓴다
 -- 숨은 윗팔·허벅지(RUp·RThigh …)는 R6 에서 Resolve 로 풀어 7칸 쿼터니언 채널(자리 + 돌림)로 입힌다 — 보이는 팔뚝·종아리가
--- 팔꿈치·무릎 자리로 옮겨지고, 다리에 쓰면 몸통이 허벅지 길이만큼 올라간다(MotionMath 머리 주석). R15 는 숨은 마디를 무시한다
+-- 팔꿈치·무릎 자리로 옮겨지고(떨어지는 만큼은 키마다 RUp[4]·RThigh[4] 길이, 0 이면 붙음), 다리는 몸통이 큰 허벅지 길이만큼 올라간다(MotionMath 머리 주석). R15 는 숨은 마디를 무시한다
 function CombatRig:Apply(pose: MotionMath.Pose)
 	if self.IsR6 then
 		pose = MotionMath.Resolve(pose)

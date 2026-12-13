@@ -100,32 +100,73 @@ do
 	assert(MM.Resolve(old) == old, "옛 자세는 Resolve 가 그대로 돌려줘야")
 	local oc = MM.Compile({ Duration = 1, Keys = { { t = 0, RArm = { 10, 0, 0 } } } })
 	assert(MM.Sample(oc, 0).RUp == nil and MM.Sample(oc, 0).RThigh == nil, "옛 모션에 숨은 마디가 생김")
-	-- 윗팔·팔뚝 0: 팔뚝 위 가운데가 어깨점 아래 Lu. 7칸 = 옛 관절점(1,0.5,0)에서 민 자리 → (0, -0.5-Lu, 0)
+	-- 길이 0 · 회전 0 = 옛 R6 서 있는 자리 그대로: 7칸 자리 0, 돌림 없음, 몸 올림 0
 	local p = MM.Neutral()
 	p.RUp = { 0, 0, 0 }
 	local r = MM.Resolve(p)
 	assert(r.RUp == nil and #r.RArmQ == 7 and r.LArmQ == nil and r.Root[2] == 0, "오른팔만 풀림")
-	vnear(r.RArmQ, { 0, -0.5 - Lu, 0, 0, 0, 0, 1 }, "곧게 매달린 팔뚝")
-	-- 윗팔 앞 90, 팔뚝 0: 팔 전체 수평 앞. 팔뚝 가운데 = 어깨(1.5,0.5,0) + 앞(-z)으로 Lu + 1
-	--   7칸 뜻: 가운데 = (1,0.5,0) + 자리 + 돌림·(0.5,-0.5,0)
-	p.RUp = { 90, 0, 0 }
+	vnear(r.RArmQ, { 0, 0, 0, 0, 0, 0, 1 }, "길이 0 팔 = 옛 자리")
+	p.RUp = { 0, 0, 0, 0 }
+	vnear(MM.Resolve(p).RArmQ, { 0, 0, 0, 0, 0, 0, 1 }, "길이 0 명시")
+	-- 길이 0 + 윗팔 회전 = 옛 규칙의 RArm 에 같은 회전(자리 0, 돌림이 팔 전체)
+	p.RUp = { 90, 0, 0, 0 }
 	r = MM.Resolve(p)
 	local s = math.sqrt(0.5)
 	vnear({ r.RArmQ[4], r.RArmQ[5], r.RArmQ[6], r.RArmQ[7] }, { s, 0, 0, s }, "윗팔이 팔뚝을 같이 돌림")
-	-- 돌림(x 90)·(0.5,-0.5,0) = (0.5, 0, -0.5)
-	vnear({ 1 + r.RArmQ[1] + 0.5, 0.5 + r.RArmQ[2], r.RArmQ[3] - 0.5 }, { 1.5, 0.5, -Lu - 1 }, "수평 앞 팔뚝 자리")
-	-- 다리: 허벅지가 하나라도 있으면 두 다리 다 풀리고 몸이 Lt 올라간다. 종아리 가운데는 옛 다리 자리 그대로(발끝이 땅)
+	-- 길이 L 이면 윗팔 방향으로 L 만큼 떨어진다: 길이 0 · 0.3 · 0.6 · 1 (회전 0 이면 아래, x 90 이면 앞(-z))
+	for _, L in { 0, 0.3, 0.6, Lu } do
+		p.RUp = { 0, 0, 0, L }
+		vnear(MM.Resolve(p).RArmQ, { 0, -L, 0, 0, 0, 0, 1 }, "길이 " .. L .. " 팔")
+		p.RUp = { 90, 0, 0, L }
+		r = MM.Resolve(p)
+		p.RUp = { 90, 0, 0, 0 }
+		local r0 = MM.Resolve(p)
+		vnear({ r.RArmQ[1] - r0.RArmQ[1], r.RArmQ[2] - r0.RArmQ[2], r.RArmQ[3] - r0.RArmQ[3] }, { 0, 0, -L }, "길이 " .. L .. " 윗팔 앞")
+	end
+	-- 다리: 허벅지가 하나라도 있으면 두 다리 다 풀리고, 몸이 큰 허벅지 길이만큼 올라간다(길이 0 이면 안 올라감)
 	local q = MM.Neutral()
 	q.RThigh = { 0, 0, 0 }
 	r = MM.Resolve(q)
-	near(r.Root[2], Lt, "허벅지만큼 몸 올림")
-	vnear(r.RLegQ, { 0, -Lt, 0, 0, 0, 0, 1 }, "오른 종아리")
-	vnear(r.LLegQ, { 0, -Lt, 0, 0, 0, 0, 1 }, "왼 종아리(없는 허벅지 = 0)")
+	near(r.Root[2], 0, "길이 0 이면 몸 올림 0")
+	vnear(r.RLegQ, { 0, 0, 0, 0, 0, 0, 1 }, "길이 0 오른 다리 = 옛 자리")
+	for _, L in { 0.3, 0.6, Lt } do
+		q.RThigh = { 0, 0, 0, L }
+		r = MM.Resolve(q)
+		near(r.Root[2], L, "허벅지만큼 몸 올림 " .. L)
+		vnear(r.RLegQ, { 0, -L, 0, 0, 0, 0, 1 }, "오른 종아리 " .. L)
+		vnear(r.LLegQ, { 0, 0, 0, 0, 0, 0, 1 }, "왼 종아리(없는 허벅지 = 길이 0)")
+	end
+	-- 두 길이가 다르면 큰 쪽만큼 올라간다. RootQ 가 있어도 같다
+	q.RThigh, q.LThigh = { 0, 0, 0, 0.2 }, { 0, 0, 0, 0.8 }
+	near(MM.Resolve(q).Root[2], 0.8, "큰 쪽만큼 올림")
+	q.RootQ = { 0, 1, 0, 0, 0, 0, 1 }
+	near(MM.Resolve(q).RootQ[2], 1.8, "RootQ 올림")
+	-- 컴파일: 3칸·4칸이 섞여 적혀도 숨은 마디는 4칸, 키 사이(0.3 → 1)와 Smooth 에서 길이도 보간
+	local lc = MM.Compile({
+		Duration = 1,
+		Keys = { { t = 0, RUp = { 0, 0, 0 }, RThigh = { 0, 0, 0 } }, { t = 1, e = "linear", RUp = { 0, 0, 0, 1 }, RThigh = { 0, 0, 0, 0.5 } } },
+	})
+	local half = MM.Sample(lc, 0.5)
+	near(#half.RUp, 4, "숨은 마디 4칸")
+	near(half.RUp[4], 0.5, "길이 보간")
+	near(MM.Sample(lc, 0.3).RUp[4], 0.3, "길이 0.3")
+	near(MM.Resolve(half).Root[2], 0.25, "보간한 허벅지 길이로 몸 올림")
+	local sc = MM.Compile({
+		Duration = 2,
+		Loop = true,
+		Smooth = true,
+		Keys = { { t = 0, RUp = { 0, 0, 0, 0 } }, { t = 1, RUp = { 0, 0, 0, 1 } } },
+	})
+	near(MM.Sample(sc, 1).RUp[4], 1, "Smooth 길이 키")
+	assert(MM.Sample(sc, 0.5).RUp[4] > 0 and MM.Sample(sc, 0.5).RUp[4] < 1, "Smooth 길이 사이")
+	-- 되풀이 마지막 → 첫 키 이음새에서도 길이를 감지 않는다(190 같은 큰 길이도 그대로)
+	local wc = MM.Compile({ Duration = 2, Loop = true, Keys = { { t = 0, RUp = { 0, 0, 0, 0 } }, { t = 1, e = "linear", RUp = { 0, 0, 0, 200 } } } })
+	near(MM.Sample(wc, 1.5).RUp[4], 100, "이음새 길이 선형")
 	-- 섞기: 옛 ↔ 새는 최종 자세로 이어진다(양 끝이 각자의 최종 자세, 몸 높이도 이어짐)
 	local a = MM.Neutral()
 	a.RArm = { 40, 0, 10 }
 	local b = MM.Neutral()
-	b.RUp, b.RArm, b.RThigh, b.RLeg = { 60, 0, 20 }, { 50, 0, 0 }, { 70, 0, 0 }, { -80, 0, 0 }
+	b.RUp, b.RArm, b.RThigh, b.RLeg = { 60, 0, 20, 0.6 }, { 50, 0, 0 }, { 70, 0, 0, Lt }, { -80, 0, 0 }
 	local ra, rb = MM.Resolve(a), MM.Resolve(b)
 	local function sameQ(x, y, msg)
 		local sign = if x[4] * y[4] + x[5] * y[5] + x[6] * y[6] + x[7] * y[7] < 0 then -1 else 1
@@ -144,8 +185,11 @@ do
 	sameQ(MM.Blend(hi, a, 1 - 1e-6).RArmQ, { 0, 0, 0, table.unpack(MM.ToQ("RArm", a.RArm)) }, "다시 옛 팔로")
 	-- 같은 숨은 마디끼리는 채널 값으로 섞는다(윗팔·팔뚝 각자, 가까운 쪽으로)
 	local b2 = table.clone(b)
-	b2.RUp = { 420, 0, 20 }
+	b2.RUp = { 420, 0, 20, 0.2 }
 	near(MM.Blend(b, b2, 0.5).RUp[1], 60, "숨은 마디 한 바퀴 되감기 없음")
+	near(MM.Blend(b, b2, 0.5).RUp[4], 0.4, "숨은 마디끼리 길이 섞기")
+	-- 옛 ↔ 새(길이 0.6 윗팔): 섞는 중간 팔 자리가 두 끝 사이 직선이다
+	near(MM.Blend(a, b, 0.5).RArmQ[2], MM.Resolve(b).RArmQ[2] / 2, "옛 ↔ 새 섞기 자리")
 	near(MM.Blend(b, b2, 0.5).RArm[1], 50, "숨은 마디끼리 채널 섞기")
 end
 

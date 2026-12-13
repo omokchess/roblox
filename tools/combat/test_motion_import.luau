@@ -240,8 +240,9 @@ end
 --[[
 	숨은 윗팔·허벅지(2026-12-13, MotionMath 머리 주석)
 	1) 실제 R6 관절(C0·Transform·C1)로 놓은 보이는 파트 = 정의대로 이은 사슬
-	     팔: 몸통 · 어깨점 · 윗팔 · (0,-UPPER_ARM,0) · 팔뚝 · (0,-1,0)
-	     다리: 골반(Root + THIGH 올림) · 엉덩이점 · 허벅지 · (0,-THIGH,0) · 종아리 · (0,-1,0)
+	     팔: 몸통 · 어깨점 · 윗팔 · (0,-길이,0) · 팔뚝 · (0,-1,0)
+	     다리: 골반(Root + 큰 허벅지 길이 올림) · 엉덩이점 · 허벅지 · (0,-길이,0) · 종아리 · (0,-1,0)
+	     길이는 키마다(RUp[4]·RThigh[4]) — 0 · 중간 · 1 을 섞어 본다(n % 4 == 0 이면 전부 길이 0).
 	   몸통 굽힘·비틀기, Root 돌림까지 섞은 자세들로 본다.
 	2) 편집기 되돌리기: 숨은 마디 모션 → 키프레임(관절점이 밀린 Transform) → 모션이 같은 자세로 돌아온다.
 ]]
@@ -267,14 +268,21 @@ do
 		local pose = MotionMath.Neutral()
 		pose.Root = { rnd(0.5), rnd(0.5), rnd(0.5), rnd(40), rnd(180), rnd(40) }
 		pose.Torso = { rnd(60), rnd(60), rnd(30) }
-		for _, k in { "RArm", "LArm", "RLeg", "LLeg", "RUp", "LUp", "RThigh" } do
+		for _, k in { "RArm", "LArm", "RLeg", "LLeg", "RUp", "LUp", "RThigh", "LThigh" } do
 			pose[k] = { rnd(120), rnd(90), rnd(90) }
+		end
+		for _, k in { "RUp", "LUp", "RThigh", "LThigh" } do
+			local len = if n % 4 == 0 then 0 else math.abs(rnd(1))
+			if n % 7 == 0 then
+				len = 1
+			end
+			pose[k][4] = len
 		end
 		if n % 3 == 0 then
 			pose.LUp = nil -- 왼팔은 옛 규칙 그대로
 		end
 		local tf = transforms(pose)
-		local raise = CFrame.new(0, MotionMath.THIGH, 0)
+		local raise = CFrame.new(0, math.max(pose.RThigh[4], pose.LThigh[4]), 0)
 		local rootCf = raise * CFrame.new(pose.Root[1], pose.Root[2], pose.Root[3]) * rot(pose.Root, 3)
 		local torso = MotionImport.CHANNELS.Torso.C0 * tf.Torso * MotionImport.CHANNELS.Torso.C0:Inverse()
 		for joint, limb in LIMB do
@@ -286,10 +294,10 @@ do
 					continue
 				end
 				local sh = MotionMath.SHOULDER[limb]
-				want = torso * CFrame.new(sh[1], sh[2], sh[3]) * fo(pose[up]) * CFrame.new(0, -MotionMath.UPPER_ARM, 0) * fo(pose[limb]) * CFrame.new(0, -1, 0)
+				want = torso * CFrame.new(sh[1], sh[2], sh[3]) * fo(pose[up]) * CFrame.new(0, -pose[up][4], 0) * fo(pose[limb]) * CFrame.new(0, -1, 0)
 			else
 				local hp = MotionMath.HIP[limb]
-				want = rootCf * CFrame.new(hp[1], hp[2], hp[3]) * fo(pose[up]) * CFrame.new(0, -MotionMath.THIGH, 0) * fo(pose[limb]) * CFrame.new(0, -1, 0)
+				want = rootCf * CFrame.new(hp[1], hp[2], hp[3]) * fo(pose[up]) * CFrame.new(0, -pose[up][4], 0) * fo(pose[limb]) * CFrame.new(0, -1, 0)
 			end
 			local d = (got.Position - want.Position).Magnitude
 			local a = angleBetween(got, want)
@@ -299,16 +307,16 @@ do
 		-- 옛 규칙 왼팔은 숨은 마디 없는 같은 자세와 똑같이
 		if not pose.LUp then
 			local plain = table.clone(pose)
-			plain.RUp, plain.RThigh = nil, nil
+			plain.RUp, plain.RThigh, plain.LThigh = nil, nil, nil
 			assert(angleBetween(tf["Left Arm"], transforms(plain)["Left Arm"]) < 1e-3, "옛 왼팔이 바뀜")
 		end
 	end
 	check("숨은마디", "시범", {
 		Duration = 1,
 		Keys = {
-			{ t = 0, RUp = { 10, 0, 15 }, RArm = { 30, 0, 0 }, LUp = { 10, 0, -15 }, LArm = { 30, 0, 0 }, RThigh = { 0, 0, 0 }, LThigh = { 0, 0, 0 } },
-			{ t = 0.4, e = "quadOut", Torso = { -25, 10, 0 }, RUp = { 150, 10, 20 }, RArm = { 40, 0, 0 }, LUp = { 140, -10, -20 }, LArm = { 50, 0, 0 }, RThigh = { 90, 0, 0 }, RLeg = { -90, 0, 0 }, LThigh = { -30, 0, 0 }, LLeg = { -20, 0, 0 }, Root = { 0, -0.9, -0.5, 0, 0, 0 } },
-			{ t = 1, e = "backOut", RUp = { 20, 0, 10 }, RArm = { 80, 0, 0 } },
+			{ t = 0, RUp = { 10, 0, 15, 0 }, RArm = { 30, 0, 0 }, LUp = { 10, 0, -15, 0 }, LArm = { 30, 0, 0 }, RThigh = { 0, 0, 0, 0 }, LThigh = { 0, 0, 0, 0 } },
+			{ t = 0.4, e = "quadOut", Torso = { -25, 10, 0 }, RUp = { 150, 10, 20, 0.6 }, RArm = { 40, 0, 0 }, LUp = { 140, -10, -20, 1 }, LArm = { 50, 0, 0 }, RThigh = { 90, 0, 0, 0.6 }, RLeg = { -90, 0, 0 }, LThigh = { -30, 0, 0, 1 }, LLeg = { -20, 0, 0 }, Root = { 0, -0.9, -0.5, 0, 0, 0 } },
+			{ t = 1, e = "backOut", RUp = { 20, 0, 10, 0.3 }, RArm = { 80, 0, 0 } },
 		},
 		Events = { { t = 0.4, k = "Hit", i = 1 } },
 	})

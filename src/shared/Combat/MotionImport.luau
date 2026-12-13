@@ -129,6 +129,7 @@ end
 
 -- 관절 Transform → 쿼터니언 채널 값. prev 는 같은 채널의 앞 값(부호를 이어 붙이려고).
 -- withPos: 관절점이 밀린 관절(숨은 윗팔·허벅지 모션 — MotionMath 머리 주석)은 자리까지 7칸으로
+-- (되돌린 모션은 최종 자세(RArmQ·RootQ 자리)라 길이·몸 올림이 이미 녹아 있다 — 길이 채널로 되돌리지 않는다)
 function MotionImport.ChannelValue(poseName: string, t: CFrame, prev: { number }?, withPos: boolean?): { number }?
 	local spec = MotionImport.CHANNELS[poseName]
 	if not spec then

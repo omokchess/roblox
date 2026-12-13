@@ -130,14 +130,14 @@ def compile_motion(m):
     keys = sorted(m.get("Keys", []), key=lambda k: k.get("t", 0))
     # 숨은 마디는 키에 나올 때만 채널이 된다(MotionMath.Compile 처럼 — 옛 모션엔 생기지 않게)
     hid = [n for n in posecalc.HIDDEN.values() if any(n in k for k in keys)]
-    prev = {n: [0, 0, 0] for n in J3 + hid}
+    prev = {n: [0, 0, 0, 0] if n in hid else [0, 0, 0] for n in J3 + hid}
     prev.update({n: [0] * 6 for n in J6})
     out = []
     for k in keys:
         pose = {}
         for n in J3 + J6 + hid:
             v = k.get(n)
-            size = 6 if n in J6 else 3
+            size = 6 if n in J6 else 4 if n in hid else 3
             pose[n] = [(v[i] if i < len(v) else 0) for i in range(size)] if v else prev[n]
         prev = pose
         out.append((k.get("t", 0), k.get("e"), pose))
