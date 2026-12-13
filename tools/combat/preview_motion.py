@@ -27,7 +27,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import posecalc  # noqa: E402  (블렌더 파이썬에서도 이 폴더를 찾게)
 OUT = os.path.join(HERE, "out")
+FIELD = os.path.join(OUT, "field")  # 필드 모션(Field.*) 사진은 여기로(2026-12-13)
 PI = math.pi
+
+
+def out_dir(motion_name):
+    if motion_name.startswith("Field."):
+        os.makedirs(FIELD, exist_ok=True)
+        return FIELD
+    return OUT
 
 # ── 로블록스 CFrame(회전 3x3 + 자리) ─────────────────────────
 
@@ -202,7 +210,12 @@ def slerp_weapon(a, b, alpha):
 
 
 def pick(s, name):
-    """모션 이름: Idle · Skills.<Id> · Fidgets.<번호(1부터)>"""
+    """모션 이름: Idle · Skills.<Id> · Fidgets.<번호(1부터)> · 필드 Field.<이름> · Field.Combo.<번호> · Field.Fidgets.<번호>"""
+    if name.startswith("Field."):
+        f = s["Field"]
+        if name.startswith("Field.Combo."):
+            return f["Combo"][int(name[12:]) - 1]
+        return pick(f, name[6:])
     if name.startswith("Skills."):
         return s["Skills"][name[7:]]
     if name.startswith("Fidgets."):
@@ -414,7 +427,7 @@ def build(pose, offset, weapon, yaw=90):
                          1 - part.get("Transparency", 0) * 0.8, part["Shape"] == "Ball", part["Shape"])
 
 
-def render(path, n, span, cam_side=1.0, zoom=None):
+def render(path, n, span, cam_side=1.0, zoom=None, text=None):
     sc = bpy.context.scene
     for eng in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"):
         try:
@@ -444,6 +457,8 @@ def render(path, n, span, cam_side=1.0, zoom=None):
     cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
     sc.collection.objects.link(cam)
     sc.camera = cam
+    if text:  # 필드 시트 줄 이름(2026-12-13)
+        label(text)
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True)
 
@@ -475,10 +490,11 @@ def views(set_name, motion_name, t, weapon_id, out_name):
     s = motions[set_name]
     m = pick(s, motion_name)
     pose = sample(compile_motion(m), float(t))
-    step = 7.0
+    # 필드 콤보는 팔·칼이 멀리 뻗어(윗팔 길이) 칸을 넓히고 왼쪽으로 조금 민다 — 넷째(135°)가 잘리지 않게
+    step, shift = (9.0, 1.5) if motion_name.startswith("Field.") else (7.0, 0.0)
     for i, yaw in enumerate((90, 45, 0, 135)):
-        build(pose, (-i * step, 0, 0), weapons.get(weapon_id), yaw)
-    render(os.path.join(OUT, out_name + ".png"), 4, 3 * step)
+        build(pose, (-i * step + shift, 0, 0), weapons.get(weapon_id), yaw)
+    render(os.path.join(out_dir(motion_name), out_name + ".png"), 4, 3 * step)
     print("찍음", out_name)
 
 
@@ -492,7 +508,7 @@ def close(set_name, motion_name, t, weapon_id, yaw, out_name):
     s = motions[set_name]
     m = pick(s, motion_name)
     build(sample(compile_motion(m), float(t)), (0, 0, 0), weapons.get(weapon_id), float(yaw))
-    render(os.path.join(OUT, out_name + ".png"), 1, 0, zoom=7.5)
+    render(os.path.join(out_dir(motion_name), out_name + ".png"), 1, 0, zoom=7.5)
     print("찍음", out_name)
 
 
@@ -523,8 +539,64 @@ def gallery(out_name, yaw):
     print("찍음", out_name)
 
 
+FIELD_ORDER = ["Idle", "Walk", "Run", "Jump", "Fall", "Land", "Sit"]
+
+
+def label(text):
+    """줄 이름(영문 — 블렌더 기본 글꼴엔 한글이 없다). 카메라에 붙여 화면 왼쪽 위에 둔다(직교 카메라라 카메라 공간 = 화면)"""
+    sc = bpy.context.scene
+    cam = sc.camera
+    w = cam.data.ortho_scale
+    h = w * sc.render.resolution_y / sc.render.resolution_x
+    bpy.ops.object.text_add()
+    o = bpy.context.active_object
+    o.data.body = text
+    o.data.size = min(0.9, w / 40)
+    o.parent = cam
+    o.location = (-w / 2 + w / 80, h / 2 - o.data.size * 1.4, -5)
+    o.data.materials.append(material((20, 20, 30)))
+
+
+def field(set_name, n, weapon_id):
+    """필드 모션 전부(Field.*)를 한 줄씩: 되풀이는 한 주기를 n 칸(끝 = 처음이라 안 찍음, 뛰기·걷기는 8칸), 콤보는 키마다,
+    나머지는 고르게 n 칸. 콤보 세 타의 타격 시각은 네 방향(views) — 결과는 out/field/ (2026-12-13)"""
+    motions = json.load(open(os.path.join(OUT, "motions.json"), encoding="utf-8"))
+    weapons = json.load(open(os.path.join(OUT, "weapons.json"), encoding="utf-8"))
+    f = motions[set_name]["Field"]
+    names = ["Field." + k for k in FIELD_ORDER if k in f]
+    names += ["Field.Combo.%d" % (i + 1) for i in range(len(f.get("Combo", [])))]
+    names += ["Field.Fidgets.%d" % (i + 1) for i in range(len(f.get("Fidgets", [])))]
+    weapon = weapons.get(weapon_id)
+    global _unit, _mats, _shapes
+    for name in names:
+        m = pick(motions[set_name], name)
+        comp = compile_motion(m)
+        keys, dur, loop = comp
+        if name.startswith("Field.Combo."):
+            times = [k[0] for k in keys]
+        elif loop:
+            c = 8 if name in ("Field.Walk", "Field.Run") else n
+            times = [dur * i / c for i in range(c)]
+        else:
+            times = [dur * i / max(1, n - 1) for i in range(n)]
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        _unit, _mats, _shapes = None, {}, {}
+        step = 7.0
+        for i, t in enumerate(times):
+            build(sample(comp, t), (-i * step, 0, 0), weapon, 90)
+        render(os.path.join(FIELD, "%s_%s.png" % (set_name, name.replace(".", "_"))), len(times), (len(times) - 1) * step,
+               text="%s  %.2fs   t = %s" % (name[6:], dur, "  ".join("%.2f" % t for t in times)))
+        print("찍음", set_name, name)
+    for i, m in enumerate(f.get("Combo", [])):
+        hit = next((e["t"] for e in m.get("Events", []) if e.get("k") == "Hit"), m["Duration"] / 2)
+        views(set_name, "Field.Combo.%d" % (i + 1), hit, weapon_id, "views_%s_Field_Combo_%d" % (set_name, i + 1))
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["Test", "Axes"]
+    if len(args) > 1 and args[1] == "field":
+        field(args[0], int(args[2]) if len(args) > 2 else 7, args[3] if len(args) > 3 else None)
+        return
     if args[0] == "gallery":
         gallery(args[1], args[2])
         return
@@ -574,7 +646,7 @@ def main():
         for i, t in enumerate(times):
             # 앞에서 보면 로블록스 +X 가 화면 왼쪽이라, 시간 순서가 왼→오가 되게 -X 로 늘어놓는다
             build(sample(comp, t), (-i * step, 0, 0), weapon, yaw)
-        render(os.path.join(OUT, "%s_%s.png" % (set_name, name.replace(".", "_"))), n, (n - 1) * step)
+        render(os.path.join(out_dir(name), "%s_%s.png" % (set_name, name.replace(".", "_"))), n, (n - 1) * step)
         print("찍음", set_name, name)
 
 

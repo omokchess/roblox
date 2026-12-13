@@ -25,6 +25,7 @@ local function load(path: string)
 			end,
 		})
 	end
+	-- selene: allow(global_usage)
 	local env = setmetatable({
 		script = node(path:gsub("%.luau$", "")),
 		require = function(target)
@@ -207,6 +208,7 @@ local function check(file, name, motion)
 			local qb = MotionMath.Sample(cb, k.t)
 			for _, w in { 0.25, 0.5, 0.75 } do
 				local mixed = transforms(MotionMath.Blend(k.pose, qb, w))
+				-- selene: allow(shadowing)
 				local want = transforms(k.pose)
 				for joint, cf in want do
 					local ang = angleBetween(cf, mixed[joint])
@@ -234,6 +236,18 @@ for _, file in fs.readDir("src/shared/Combat/Motions") do
 	end
 	for name, motion in list do
 		check(file, name, motion)
+	end
+end
+-- 필드 모션(FieldMotions/<직업>, 2026-12-13): 같은 되돌리기 점검 — 대기·걷기·뛰기·뜀·착지·앉기와 콤보(버릇은 전투처럼 덮개라 뺌)
+for _, file in fs.readDir("src/shared/Combat/FieldMotions") do
+	local set = load("src/shared/Combat/FieldMotions/" .. file)
+	for name, m in set do
+		if type(m) == "table" and m.Keys then
+			check("Field/" .. file, name, m)
+		end
+	end
+	for i, m in set.Combo or {} do
+		check("Field/" .. file, "Combo" .. i, m)
 	end
 end
 
