@@ -19,6 +19,12 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MotionMath = require(ReplicatedStorage.Shared.Combat.MotionMath)
 
+-- 숨은 마디 채널 이름(RUp · RThigh …)
+local HIDDEN_NAME: { [string]: boolean } = {}
+for _, up in MotionMath.HIDDEN do
+	HIDDEN_NAME[up] = true
+end
+
 local CombatAnimator = {}
 CombatAnimator.__index = CombatAnimator
 
@@ -98,6 +104,12 @@ function CombatAnimator:Fidget(motion: any, onEvent: ((ev: any) -> ())?)
 			end
 		end
 	end
+	-- 팔다리 단위로 덮는다: 팔뚝이나 숨은 윗팔 하나라도 적으면 둘 다 버릇 것(숨은 마디가 버릇에 없으면 지움 — MotionMath 머리 주석)
+	for limb, up in MotionMath.HIDDEN do
+		if only[limb] or only[up] then
+			only[limb], only[up] = true, true
+		end
+	end
 	self.fidget = { Motion = MotionMath.Compile(motion), T = 0, Only = only, OnEvent = onEvent, EventIndex = 1 }
 end
 
@@ -148,7 +160,12 @@ function CombatAnimator:Update(dt: number)
 		local wOut = if fidget.T <= m.Duration then 0 elseif m.BlendOut > 0 then math.min(1, (fidget.T - m.Duration) / m.BlendOut) else 1
 		local target = table.clone(basePose)
 		for name in fidget.Only do
-			target[name] = fp[name] or target[name]
+			target[name] = if HIDDEN_NAME[name] then fp[name] else fp[name] or target[name]
+			-- 옛 ↔ 숨은 마디를 섞다 남은 팔다리 최종 채널(7칸)은 버릇 팔다리를 가리므로 버릇 것으로(옛 4칸은 그대로)
+			local q = target[name .. "Q"]
+			if q and #q == 7 and MotionMath.HIDDEN[name] then
+				target[name .. "Q"] = fp[name .. "Q"]
+			end
 		end
 		basePose = MotionMath.Blend(basePose, target, wIn * (1 - wOut))
 		if wOut >= 1 then

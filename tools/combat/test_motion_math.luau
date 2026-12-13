@@ -85,4 +85,68 @@ do
 	assert(math.abs((x(3 - 1e-3) - x(3 - 2e-3)) - (x(1e-3) - x(0))) < 1e-2, "Smooth 이음새 속도 이어짐")
 end
 
+-- 숨은 윗팔·허벅지(2026-12-13, MotionMath 머리 주석). 실제 R6 관절로 맞춘 검사는 test_motion_import 에 있다
+do
+	local MM = MotionMath
+	local Lu, Lt = MM.UPPER_ARM, MM.THIGH
+	local function vnear(a, b, msg)
+		for i = 1, #b do
+			near(a[i], b[i], msg .. "[" .. i .. "]")
+		end
+	end
+	-- 숨은 마디가 없으면 같은 표 그대로, 키에 없으면 채널도 안 생긴다(옛 모션 불변)
+	local old = MM.Neutral()
+	old.RArm = { 30, 10, 0 }
+	assert(MM.Resolve(old) == old, "옛 자세는 Resolve 가 그대로 돌려줘야")
+	local oc = MM.Compile({ Duration = 1, Keys = { { t = 0, RArm = { 10, 0, 0 } } } })
+	assert(MM.Sample(oc, 0).RUp == nil and MM.Sample(oc, 0).RThigh == nil, "옛 모션에 숨은 마디가 생김")
+	-- 윗팔·팔뚝 0: 팔뚝 위 가운데가 어깨점 아래 Lu. 7칸 = 옛 관절점(1,0.5,0)에서 민 자리 → (0, -0.5-Lu, 0)
+	local p = MM.Neutral()
+	p.RUp = { 0, 0, 0 }
+	local r = MM.Resolve(p)
+	assert(r.RUp == nil and #r.RArmQ == 7 and r.LArmQ == nil and r.Root[2] == 0, "오른팔만 풀림")
+	vnear(r.RArmQ, { 0, -0.5 - Lu, 0, 0, 0, 0, 1 }, "곧게 매달린 팔뚝")
+	-- 윗팔 앞 90, 팔뚝 0: 팔 전체 수평 앞. 팔뚝 가운데 = 어깨(1.5,0.5,0) + 앞(-z)으로 Lu + 1
+	--   7칸 뜻: 가운데 = (1,0.5,0) + 자리 + 돌림·(0.5,-0.5,0)
+	p.RUp = { 90, 0, 0 }
+	r = MM.Resolve(p)
+	local s = math.sqrt(0.5)
+	vnear({ r.RArmQ[4], r.RArmQ[5], r.RArmQ[6], r.RArmQ[7] }, { s, 0, 0, s }, "윗팔이 팔뚝을 같이 돌림")
+	-- 돌림(x 90)·(0.5,-0.5,0) = (0.5, 0, -0.5)
+	vnear({ 1 + r.RArmQ[1] + 0.5, 0.5 + r.RArmQ[2], r.RArmQ[3] - 0.5 }, { 1.5, 0.5, -Lu - 1 }, "수평 앞 팔뚝 자리")
+	-- 다리: 허벅지가 하나라도 있으면 두 다리 다 풀리고 몸이 Lt 올라간다. 종아리 가운데는 옛 다리 자리 그대로(발끝이 땅)
+	local q = MM.Neutral()
+	q.RThigh = { 0, 0, 0 }
+	r = MM.Resolve(q)
+	near(r.Root[2], Lt, "허벅지만큼 몸 올림")
+	vnear(r.RLegQ, { 0, -Lt, 0, 0, 0, 0, 1 }, "오른 종아리")
+	vnear(r.LLegQ, { 0, -Lt, 0, 0, 0, 0, 1 }, "왼 종아리(없는 허벅지 = 0)")
+	-- 섞기: 옛 ↔ 새는 최종 자세로 이어진다(양 끝이 각자의 최종 자세, 몸 높이도 이어짐)
+	local a = MM.Neutral()
+	a.RArm = { 40, 0, 10 }
+	local b = MM.Neutral()
+	b.RUp, b.RArm, b.RThigh, b.RLeg = { 60, 0, 20 }, { 50, 0, 0 }, { 70, 0, 0 }, { -80, 0, 0 }
+	local ra, rb = MM.Resolve(a), MM.Resolve(b)
+	local function sameQ(x, y, msg)
+		local sign = if x[4] * y[4] + x[5] * y[5] + x[6] * y[6] + x[7] * y[7] < 0 then -1 else 1
+		for i = 1, 7 do
+			assert(math.abs(x[i] - (if i >= 4 then y[i] * sign else y[i])) < 1e-3, msg .. " " .. i)
+		end
+	end
+	local lo, hi = MM.Blend(a, b, 1e-6), MM.Blend(a, b, 1 - 1e-6)
+	sameQ(lo.RArmQ, { 0, 0, 0, table.unpack(MM.ToQ("RArm", ra.RArm)) }, "섞기 시작 = 옛 팔")
+	sameQ(hi.RArmQ, rb.RArmQ, "섞기 끝 = 새 팔")
+	sameQ(hi.RLegQ, rb.RLegQ, "섞기 끝 = 새 다리")
+	near(lo.Root[2], 0, "섞기 시작 몸 높이")
+	near(hi.Root[2], Lt, "섞기 끝 몸 높이")
+	assert(lo.RUp == nil and hi.RThigh == nil, "섞은 자세는 최종 채널만")
+	-- 섞은 자세를 다시 옛/새 자세와 섞어도 된다(재생기 lastPose → 다음 동작)
+	sameQ(MM.Blend(hi, a, 1 - 1e-6).RArmQ, { 0, 0, 0, table.unpack(MM.ToQ("RArm", a.RArm)) }, "다시 옛 팔로")
+	-- 같은 숨은 마디끼리는 채널 값으로 섞는다(윗팔·팔뚝 각자, 가까운 쪽으로)
+	local b2 = table.clone(b)
+	b2.RUp = { 420, 0, 20 }
+	near(MM.Blend(b, b2, 0.5).RUp[1], 60, "숨은 마디 한 바퀴 되감기 없음")
+	near(MM.Blend(b, b2, 0.5).RArm[1], 50, "숨은 마디끼리 채널 섞기")
+end
+
 print("MotionMath 검사 통과")

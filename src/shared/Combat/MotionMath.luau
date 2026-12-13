@@ -33,6 +33,25 @@
 	      (바이올린을 턱까지 끌어오기, 도끼 자루를 짧게 잡기 …)
 	  - RElbow·LElbow·RKnee·LKnee 는 R15 몸에만 먹는다(R6 에선 무시).
 	키에 없는 관절은 **앞 키 값을 그대로 이어 받는다**(첫 키에 없으면 0).
+
+	숨은 윗팔·허벅지(2026-12-13, 철학 3 "R6 팔다리 = 팔뚝·종아리" — 사용자 그림으로 확정)
+	  R6 팔 파트 = 팔꿈치 아래(팔뚝+손), 다리 파트 = 무릎 아래(종아리+발). 그 위 윗팔·허벅지는 **안 보이지만 길이가 있다**
+	  — 보이는 팔다리는 몸에서 떨어져 떠 보인다(의도).
+	  채널(도, 관절과 같은 fromOrientation 뜻):
+	    RUp · LUp        윗팔. 몸통 공간, 어깨점(SHOULDER) 기준. 길이 UPPER_ARM
+	    RThigh · LThigh  허벅지. 골반(Root) 공간, 엉덩이점(HIP) 기준. 길이 THIGH
+	  이 채널이 있는 팔다리는 RArm·LArm·RLeg·LLeg 의 뜻이 바뀐다: **윗팔·허벅지에 대한 상대 회전**(팔꿈치·무릎에서 돈다).
+	    윗팔을 돌리면 팔뚝이 같이 돈다. 보이는 파트의 위 가운데(파트 안 (0,1,0))가 팔꿈치·무릎 자리다.
+	    숨은 마디가 0 이면 상대 = 절대라 팔뚝 각도는 옛 값과 같은 뜻이다(자리만 팔꿈치로 내려감).
+	  팔은 팔마다(RUp 만 있으면 오른팔만), 다리는 둘이 함께다: RThigh·LThigh 중 하나라도 있으면 두 다리 다 새 규칙(없는 쪽 0)이고
+	    **몸 전체가 THIGH 만큼 올라간다**(Root y 0 = 곧게 선 종아리 발끝이 땅. HumanoidRootPart 는 그대로, 몸통이 RootJoint 로 올라감).
+	  숨은 마디 채널이 하나도 없는 자세는 옛 규칙 그대로다(Resolve 가 같은 표를 돌려준다).
+	  재생: Resolve 가 숨은 마디 팔다리를 **최종 자세 채널**로 푼다 — 쿼터니언 채널 7칸 RArmQ … {x,y,z,qx,qy,qz,qw}
+	    = 옛 관절점에서 민 자리 + 돌림(팔은 몸통 공간, 다리는 골반 공간). 돌림만 있는 옛 값(4칸) = 자리 0 인 같은 뜻이다.
+	  섞기(Blend): 두 자세의 숨은 마디 채널 모음이 같으면 채널 값으로 섞고, 다르면(옛 ↔ 새) 둘 다 Resolve 해 최종 자세로 섞는다
+	    (돌림은 쿼터니언, 자리는 직선) — 같은 몸에서 옛 모션 ↔ 새 모션이 이어져도 튀지 않는다. 올라간 몸 높이도 Root 에 녹아 섞인다.
+	  버릇(Fidget)은 팔다리 단위로 덮는다: 팔뚝(RArm)이나 윗팔(RUp) 하나라도 적으면 그 팔의 숨은 마디도 버릇 것(없으면 지움).
+	  숨은 마디 팔다리는 각도 채널(RArm …)로만 적는다(쿼터니언 RArmQ 는 Resolve 가 덮어씀).
 ]]
 
 local MotionMath = {}
@@ -41,6 +60,13 @@ export type Pose = { [string]: { number } }
 
 MotionMath.JOINTS = { "Torso", "Head", "RArm", "LArm", "RElbow", "LElbow", "RLeg", "LLeg", "RKnee", "LKnee" }
 MotionMath.SIX = { "Root", "W", "O" }
+
+-- 숨은 마디(위 주석). JOINTS 에 넣지 않는다 — 넣으면 옛 모션도 0 으로 채워져 새 규칙이 돼 버린다
+MotionMath.UPPER_ARM = 1.0 -- 숨은 윗팔 길이(스터드): 어깨 → 팔꿈치
+MotionMath.THIGH = 1.0 -- 숨은 허벅지 길이: 엉덩이 → 무릎. 다리에 쓰면 몸 전체가 이만큼 올라간다
+MotionMath.HIDDEN = { RArm = "RUp", LArm = "LUp", RLeg = "RThigh", LLeg = "LThigh" }
+MotionMath.SHOULDER = { RArm = { 1.5, 0.5, 0 }, LArm = { -1.5, 0.5, 0 } } -- 몸통 공간(몸통 가운데 기준)
+MotionMath.HIP = { RLeg = { 0.5, -1, 0 }, LLeg = { -0.5, -1, 0 } } -- 골반 공간(Root 기준)
 
 --=== 가속 곡선 ===--
 local PI = math.pi
@@ -222,6 +248,9 @@ for _, name in MotionMath.JOINTS do
 end
 for _, name in MotionMath.SIX do
 	ANGLE_FROM[name] = 4
+end
+for _, name in MotionMath.HIDDEN do
+	ANGLE_FROM[name] = 1
 end
 
 --[[
@@ -468,6 +497,56 @@ function MotionMath.ToQ(name: string, v: { number }): { number }
 	return MotionMath.EulerQuat(v[1], v[2], v[3], "YXZ")
 end
 
+--[[
+	숨은 마디 풀기(머리 주석). 숨은 마디가 있는 팔다리를 최종 자세 채널(7칸)로 바꾸고 숨은 마디 채널은 지운다.
+	최종 채널은 CombatRig 가 옛 쿼터니언 채널처럼 입힌다: 파트 = 옛 관절점 + 자리 → 돌림 → 파트 안 관절점(R6 C1)만큼 되돌림.
+	옛 관절점: 팔 = 몸통 공간 R6 C0 자리, 다리 = 골반 공간 (0,-1,0) + 몸통돌림·(±1,0,0) (다리는 몸통 굽힘을 되돌려 받는다)
+]]
+local OLD_PIVOT: { [string]: { number } } =
+	{ RArm = { 1, 0.5, 0 }, LArm = { -1, 0.5, 0 }, RLeg = { 1, 0, 0 }, LLeg = { -1, 0, 0 } }
+-- 파트 위 가운데(팔꿈치·무릎) (0,-1,0) + R6 C1 자리
+local TO_C1: { [string]: { number } } =
+	{ RArm = { -0.5, -0.5, 0 }, LArm = { 0.5, -0.5, 0 }, RLeg = { 0.5, 0, 0 }, LLeg = { -0.5, 0, 0 } }
+
+function MotionMath.Resolve(pose: Pose): Pose
+	local legs = pose.RThigh ~= nil or pose.LThigh ~= nil
+	if not (legs or pose.RUp or pose.LUp) then
+		return pose
+	end
+	local out = table.clone(pose)
+	local torsoQ = pose.TorsoQ or MotionMath.ToQ("Torso", pose.Torso or ZERO3)
+	for limb, up in MotionMath.HIDDEN do
+		local isLeg = limb == "RLeg" or limb == "LLeg"
+		out[up] = nil
+		if not (pose[up] or (isLeg and legs)) then
+			continue
+		end
+		local u = pose[up] or ZERO3
+		local qUp = MotionMath.EulerQuat(u[1], u[2], u[3], "YXZ")
+		local q = qmul(qUp, MotionMath.ToQ(limb, pose[limb] or ZERO3))
+		local joint = if isLeg then MotionMath.HIP[limb] else MotionMath.SHOULDER[limb]
+		local bend = qrot(qUp, { 0, -(if isLeg then MotionMath.THIGH else MotionMath.UPPER_ARM), 0 })
+		local pivot = OLD_PIVOT[limb]
+		if isLeg then
+			pivot = qrot(torsoQ, pivot)
+			pivot[2] -= 1
+		end
+		local c = qrot(q, TO_C1[limb])
+		local p = table.create(3)
+		for i = 1, 3 do
+			p[i] = joint[i] + bend[i] - pivot[i] + c[i]
+		end
+		out[limb .. "Q"] = { p[1], p[2], p[3], q[1], q[2], q[3], q[4] }
+	end
+	if legs then
+		local key = if pose.RootQ then "RootQ" else "Root"
+		local r = table.clone(pose[key] or ZERO6)
+		r[2] += MotionMath.THIGH
+		out[key] = r
+	end
+	return out
+end
+
 -- 쿼터니언 섞기(짧은 쪽으로). from = 쿼터니언이 시작하는 칸(관절 1, Root·W·O 4)
 local function blendQuat(a: { number }, b: { number }, w: number, from: number): { number }
 	local dot = 0
@@ -489,6 +568,13 @@ function MotionMath.Blend(a: Pose, b: Pose, w: number): Pose
 	elseif w >= 1 then
 		return b
 	end
+	-- 숨은 마디 채널 모음이 다르면(옛 ↔ 새) 둘 다 최종 자세로 풀어 섞는다(머리 주석)
+	for _, up in MotionMath.HIDDEN do
+		if (a[up] == nil) ~= (b[up] == nil) then
+			a, b = MotionMath.Resolve(a), MotionMath.Resolve(b)
+			break
+		end
+	end
 	local pose = {}
 	-- 한쪽이라도 쿼터니언이면 그 관절은 쿼터니언으로 섞는다
 	local quat: { [string]: boolean } = {}
@@ -506,6 +592,12 @@ function MotionMath.Blend(a: Pose, b: Pose, w: number): Pose
 		local qa = a[base .. "Q"] or (a[base] and MotionMath.ToQ(base, a[base]))
 		local qb = b[base .. "Q"] or (b[base] and MotionMath.ToQ(base, b[base]))
 		if qa and qb then
+			-- 돌림만 있는 관절(4칸) ↔ 숨은 마디를 푼 관절(7칸): 4칸 쪽 = 자리 0 인 같은 뜻
+			if #qa < #qb then
+				qa = { 0, 0, 0, table.unpack(qa) }
+			elseif #qb < #qa then
+				qb = { 0, 0, 0, table.unpack(qb) }
+			end
 			pose[base .. "Q"] = blendQuat(qa, qb, w, if #qa == 7 then 4 else 1)
 		else
 			pose[base .. "Q"] = qa or qb

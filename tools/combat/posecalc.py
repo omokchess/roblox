@@ -11,8 +11,14 @@ posecalc.py — 전투 자세 손계산 도우미(블렌더 없이 파이썬만)
   wpoint(pose, "W", (0, -0.7, 0))   # 오른손 무기 공간의 점 → 캐릭터 공간
   reach(pose, "L", target)          # 왼손이 target 에 닿는 LArm (x, y, z)
   aim(pose, "O", R_world, origin)   # 무기를 원하는 월드 회전·원점에 두는 O 값
+  ik2(pose, "R", target, pole)      # 숨은 윗팔 모델: 손이 target, 팔꿈치가 pole 쪽 → (RUp, RArm, 어긋남)
+
+숨은 윗팔·허벅지(RUp·LUp·RThigh·LThigh, 2026-12-13): MotionMath.luau 머리 주석과 같은 규칙. 길이·어깨·엉덩이 점은
+그 파일에서 읽는다(UPPER_ARM · THIGH 를 바꾸면 여기도 따라온다). 시안처럼 길이를 바꿔 보려면 posecalc.UPPER_ARM = … 로 덮는다.
 """
 import math
+import os
+import re
 
 D = math.pi / 180
 
@@ -120,16 +126,49 @@ JOINTS = {
 }
 ORDER = ["Torso", "Head", "RArm", "LArm", "RLeg", "LLeg"]
 
+_MM = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "shared", "Combat", "MotionMath.luau"),
+           encoding="utf-8").read()
+
+
+def _mm(pat):
+    return [float(x) for x in re.search(pat, _MM).groups()]
+
+
+UPPER_ARM = _mm(r"MotionMath\.UPPER_ARM = ([-\d.]+)")[0]
+THIGH = _mm(r"MotionMath\.THIGH = ([-\d.]+)")[0]
+HIDDEN = {"RArm": "RUp", "LArm": "LUp", "RLeg": "RThigh", "LLeg": "LThigh"}
+_V = r"\{ ([-\d.]+), ([-\d.]+), ([-\d.]+) \}"
+
+
+def _pair(name, a, b):
+    v = _mm(r"MotionMath\.%s = \{ %s = %s, %s = %s" % (name, a, _V, b, _V))
+    return {a: tuple(v[:3]), b: tuple(v[3:])}
+
+
+SHOULDER = _pair("SHOULDER", "RArm", "LArm")  # 몸통 공간
+HIP = _pair("HIP", "RLeg", "LLeg")  # 골반 공간
+FOREARM = 2.0  # 보이는 팔 파트: 위 가운데(팔꿈치) → 아래 가운데(손)
+
 
 def solve(pose):
-    """preview_motion.solve 와 같다(부품 월드 CFrame, HRP 기준)"""
+    """preview_motion.solve 와 같다(부품 월드 CFrame, HRP 기준). 숨은 마디가 있으면 MotionMath.Resolve 와 같은 자리:
+    팔 = 몸통·어깨점 → 윗팔 → 팔꿈치(파트 위 가운데), 다리 = 골반·엉덩이점 → 허벅지 → 무릎, 다리에 쓰면 몸 전체 + THIGH"""
     world = {"HRP": CF()}
     rt = orient(*pose.get("Torso", (0, 0, 0)))
     r = pose.get("Root", (0,) * 6)
-    rootcf = cfp(r[0], r[1], r[2]) * orient(r[3], r[4], r[5])
+    legs = "RThigh" in pose or "LThigh" in pose
+    rootcf = cfp(r[0], r[1] + (THIGH if legs else 0), r[2]) * orient(r[3], r[4], r[5])
     for name in ORDER:
         parent, C0, C1 = JOINTS[name]
         v = pose.get(name, (0, 0, 0))
+        up = HIDDEN.get(name)
+        if up and (up in pose or (legs and name in HIP)):
+            if name in SHOULDER:
+                base, length = world["Torso"] * cfp(*SHOULDER[name]), UPPER_ARM
+            else:
+                base, length = rootcf * cfp(*HIP[name]), THIGH
+            world[name] = base * orient(*pose.get(up, (0, 0, 0))) * cfp(0, -length, 0) * orient(*v) * cfp(0, -FOREARM / 2, 0)
+            continue
         if name == "Torso":
             R = rootcf * cfp(0, -1, 0) * rt * cfp(0, 1, 0)
         elif name in ("RLeg", "LLeg"):
@@ -213,6 +252,57 @@ def reach_line(pose, side, slot, y0, y1, n=200):
             best = (e, y)
     v, err = reach(pose, side, wpoint(pose, slot, (0, best[1], 0)))
     return v, round(best[1], 2), err
+
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def to_orient(R):
+    """CFrame.fromOrientation(x,y,z) 로 되돌리기(도) — 관절 각도 채널"""
+    x = math.asin(max(-1, min(1, -R[1][2])))
+    return (x / D, math.atan2(R[0][2], R[2][2]) / D, math.atan2(R[1][0], R[1][1]) / D)
+
+
+def shoulder(pose, side):
+    """숨은 윗팔 모델의 어깨점(캐릭터 공간)"""
+    return solve(pose)["Torso"].pt(SHOULDER["RArm" if side == "R" else "LArm"])
+
+
+def miss(pose, side, target):
+    """손이 target 에 못 미치는 거리. 옛 곧은 팔 = 어깨 축 둘레 구 위만, 숨은 윗팔(RUp/LUp 가 자세에 있음) = 어깨 둘레 두 마디 고리 안"""
+    if HIDDEN["RArm" if side == "R" else "LArm"] in pose:
+        d = dist(target, shoulder(pose, side))
+        return max(0.0, d - (UPPER_ARM + FOREARM), abs(UPPER_ARM - FOREARM) - d)
+    return abs(dist(target, pivot(pose, side)) - ARM)
+
+
+def ik2(pose, side, target, pole):
+    """숨은 윗팔 2마디 IK: 손(팔 파트 아래 가운데)이 target(캐릭터 공간)에, 팔꿈치가 pole(캐릭터 공간 방향) 쪽으로 튀어나오게.
+    팔꿈치는 경첩이다: 윗팔의 뒤(+Z)를 팔꿈치 바깥으로 돌려 두면 RArm = (굽힘, 0, 0) — 팔뚝이 X+ 로 앞으로 접힌다.
+    못 닿으면 그쪽으로 끝까지 뻗는다. → (RUp, RArm, 어긋남)"""
+    arm = "RArm" if side == "R" else "LArm"
+    T = solve(pose)["Torso"]
+    s = SHOULDER[arm]
+    t = T.inv().pt(target)
+    a, b = UPPER_ARM, FOREARM
+    d = max(abs(a - b) + 1e-6, min(a + b - 1e-6, dist(t, s)))
+    n = norm(sub(t, s))
+    p = mv(tr(T.R), pole)
+    pp = norm(sub(p, scale(n, dot(p, n))))
+    x = (a * a - b * b + d * d) / (2 * d)
+    e = add(s, add(scale(n, x), scale(pp, math.sqrt(max(0.0, a * a - x * x)))))
+    u = norm(sub(e, s))
+    f = norm(sub(add(s, scale(n, d)), e))
+    Y = scale(u, -1)
+    fz = sub(f, scale(u, dot(f, u)))  # 팔뚝이 접히는 쪽(윗팔에 수직) = 윗팔의 앞(-Z)
+    Z = scale(norm(fz), -1) if dot(fz, fz) > 1e-12 else norm(sub(pp, scale(Y, dot(pp, Y))))
+    X = cross(Y, Z)
+    up = to_orient(tuple(tuple(v[i] for v in (X, Y, Z)) for i in range(3)))
+    bend = math.acos(max(-1, min(1, dot(f, u)))) / D
+    q = dict(pose)
+    q[HIDDEN[arm]], q[arm] = up, (bend, 0, 0)
+    return tuple(round(v, 2) for v in up), (round(bend, 2), 0, 0), dist(hand(q, side), target)
 
 
 def point_arm(pose, side, target, z=0.0):
@@ -307,4 +397,23 @@ if __name__ == "__main__":
     t = add(pivot({}, "L"), scale(norm((-0.4, 0.2, -1)), ARM))
     v, err = reach({}, "L", t, hint=(90, 0, 0))
     assert err < 0.02, err
+    # 숨은 마디: 윗팔·허벅지 0 이면 팔뚝·종아리가 곧게 매달리고 다리는 THIGH 만큼 몸이 올라 발끝이 땅(y -3)
+    q = {"RUp": (0, 0, 0), "RThigh": (0, 0, 0)}
+    w = solve(q)
+    assert dist(hand(q, "R"), add(shoulder(q, "R"), (0, -UPPER_ARM - FOREARM, 0))) < 1e-9
+    assert abs(w["RLeg"].pt((0, -1, 0))[1] + 3) < 1e-9 and abs(w["LLeg"].pt((0, -1, 0))[1] + 3) < 1e-9
+    assert abs(w["Torso"].p[1] - THIGH) < 1e-9
+    # 윗팔을 돌리면 팔뚝이 같이 돈다: 윗팔 앞 90 + 팔뚝 0 = 팔 전체가 수평 앞
+    q = {"RUp": (90, 0, 0), "RArm": (0, 0, 0)}
+    assert dist(hand(q, "R"), add(SHOULDER["RArm"], (0, 0, -UPPER_ARM - FOREARM))) < 1e-9
+    # ik2: 닿는 곳이면 손이 목표에, 팔꿈치는 pole 쪽, 굽힘은 앞으로(0 이상)
+    for tgt, pole in (((0.4, 1.2, -1.6), (1, -0.3, 0.4)), ((1.2, 3.0, -0.6), (1, 0, 0.5)), ((-0.2, -0.4, -1.2), (1, -1, 0.3))):
+        up, fa, err = ik2({"RUp": (0, 0, 0)}, "R", tgt, pole)
+        assert err < 1e-6 and fa[0] >= 0, (tgt, up, fa, err)
+        q = {"RUp": up, "RArm": fa}
+        sh, el = shoulder(q, "R"), solve(q)["RArm"].pt((0, 1, 0))
+        n = norm(sub(tgt, sh))
+        off = sub(sub(el, sh), scale(n, dot(sub(el, sh), n)))  # 어깨→손 선에서 팔꿈치가 벗어난 쪽
+        assert dot(off, pole) > 0, (tgt, off)
+    assert miss({"RUp": (0, 0, 0)}, "R", (0.4, 1.2, -1.6)) == 0
     print("posecalc ok", v)

@@ -13,7 +13,7 @@
 	편집기는 회전을 쿼터니언으로 잇고, 각도로 옮기면 팔을 수평으로 든 근처(짐벌)에서 값이 튄다.
 	  관절 모터의 Transform T 에서 캐릭터 공간 회전 R = C0회전 · T · C0회전⁻¹
 	  RootJoint(Torso 포즈)  → RootQ = {자리, 쿼터니언}  (R6 는 골반·몸통이 한 관절이라 Torso 는 0 — 편집기의 몸 전체 움직임 그대로)
-	  Head·팔·다리           → HeadQ · RArmQ … = 쿼터니언
+	  Head·팔·다리           → HeadQ · RArmQ … = 쿼터니언(관절점이 밀린 숨은 윗팔·허벅지 모션은 자리까지 7칸 — MotionMath 머리 주석)
 	  GripW / GripO          → WQ / OQ = 모터 Transform 그대로 {자리, 쿼터니언}
 	키 사이 곡선은 그 구간 **앞** 키프레임 포즈의 EasingStyle/Direction(편집기와 같다). 옛 Cubic·Elastic·Bounce 는
 	In/Out 이 뒤바뀌어 있다(로블록스 옛 호환). 관절마다 키가 달라도 되게, 키 시각과 1/30 초마다 관절마다 제 트랙을
@@ -127,8 +127,9 @@ local function quat(cf: CFrame, prev: { number }?): { number }
 	return { x, y, z, w }
 end
 
--- 관절 Transform → 쿼터니언 채널 값. prev 는 같은 채널의 앞 값(부호를 이어 붙이려고)
-function MotionImport.ChannelValue(poseName: string, t: CFrame, prev: { number }?): { number }?
+-- 관절 Transform → 쿼터니언 채널 값. prev 는 같은 채널의 앞 값(부호를 이어 붙이려고).
+-- withPos: 관절점이 밀린 관절(숨은 윗팔·허벅지 모션 — MotionMath 머리 주석)은 자리까지 7칸으로
+function MotionImport.ChannelValue(poseName: string, t: CFrame, prev: { number }?, withPos: boolean?): { number }?
 	local spec = MotionImport.CHANNELS[poseName]
 	if not spec then
 		return nil
@@ -140,7 +141,7 @@ function MotionImport.ChannelValue(poseName: string, t: CFrame, prev: { number }
 	local c0 = spec.C0 :: CFrame
 	local r = c0 * t * c0:Inverse()
 	local q = quat(r, prev)
-	if spec.Channel == "Root" then
+	if spec.Channel == "Root" or withPos then
 		return { r.X, r.Y, r.Z, q[1], q[2], q[3], q[4] }
 	end
 	return q
@@ -225,6 +226,15 @@ function MotionImport.FromSequence(seq: KeyframeSequence, base: any?): any
 		t += STEP
 	end
 	table.sort(all)
+	-- 관절점이 한 번이라도 밀린 트랙은 처음부터 끝까지 자리 7칸(채널 길이가 키마다 같아야 한다)
+	local moved: { [string]: boolean } = {}
+	for poseName, track in byName do
+		for _, p in track do
+			if p.cf.Position.Magnitude > 1e-4 then
+				moved[poseName] = true
+			end
+		end
+	end
 	local keys = {}
 	local prev: { [string]: { number } } = {}
 	for i, at in all do
@@ -234,7 +244,7 @@ function MotionImport.FromSequence(seq: KeyframeSequence, base: any?): any
 		end
 		for poseName, track in byName do
 			local q = MotionMath.Q_OF[MotionImport.CHANNELS[poseName].Channel]
-			local v = MotionImport.ChannelValue(poseName, sampleTrack(track, at), prev[q])
+			local v = MotionImport.ChannelValue(poseName, sampleTrack(track, at), prev[q], moved[poseName])
 			key[q] = v
 			prev[q] = v
 		end

@@ -7,6 +7,7 @@ Studio 화면을 못 볼 때도 자세를 확인하려고 만들었다. 게임�
   - Root: Torso 관절에 CFrame(자리) · fromOrientation(회전) 을 앞에 곱함
   - 무기: 팔 끝 (0,-1,0) 에서 X -90° 로 붙이고, W/O 변환을 곱함
   - 보간·곡선: MotionMath 와 같은 규칙(키 이어받기, 들어오는 곡선)
+  - 숨은 윗팔·허벅지(RUp·RThigh …, 2026-12-13): 자세 → 부품 자리는 posecalc.solve 한 곳에서 계산한다(MotionMath 머리 주석)
 한 모션을 시각 n 개로 나눠 왼쪽→오른쪽으로 늘어놓아 한 장에 찍는다.
 
 돌리는 법:
@@ -23,6 +24,8 @@ import bpy
 from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import posecalc  # noqa: E402  (블렌더 파이썬에서도 이 폴더를 찾게)
 OUT = os.path.join(HERE, "out")
 PI = math.pi
 
@@ -76,22 +79,7 @@ def angles(x, y, z):  # CFrame.Angles(도) = Rx·Ry·Rz
     return CF(rx(math.radians(x)) @ ry(math.radians(y)) @ rz(math.radians(z)))
 
 
-def cfm(p, rows):
-    return CF(mat(rows), Vector(p))
-
-
-# R6 표준 관절(로블록스 값 그대로)
-RJ = ((-1, 0, 0), (0, 0, 1), (0, 1, 0))
-RS = ((0, 0, 1), (0, 1, 0), (-1, 0, 0))
-LS = ((0, 0, -1), (0, 1, 0), (1, 0, 0))
-JOINTS = {
-    "Torso": ("HRP", cfm((0, 0, 0), RJ), cfm((0, 0, 0), RJ)),
-    "Head": ("Torso", cfm((0, 1, 0), RJ), cfm((0, -0.5, 0), RJ)),
-    "RArm": ("Torso", cfm((1, 0.5, 0), RS), cfm((-0.5, 0.5, 0), RS)),
-    "LArm": ("Torso", cfm((-1, 0.5, 0), LS), cfm((0.5, 0.5, 0), LS)),
-    "RLeg": ("Torso", cfm((1, -1, 0), RS), cfm((0.5, 1, 0), RS)),
-    "LLeg": ("Torso", cfm((-1, -1, 0), LS), cfm((-0.5, 1, 0), LS)),
-}
+# R6 부품 크기·색(관절 C0/C1 은 posecalc.JOINTS)
 SIZES = {"Torso": (2, 2, 1), "Head": (1.25, 1.2, 1.2), "RArm": (1, 2, 1), "LArm": (1, 2, 1), "RLeg": (1, 2, 1), "LLeg": (1, 2, 1)}
 COLORS = {"Torso": (52, 92, 170), "Head": (245, 205, 150), "RArm": (245, 205, 150), "LArm": (230, 190, 140), "RLeg": (40, 44, 60), "LLeg": (56, 60, 78)}
 ORDER = ["Torso", "Head", "RArm", "LArm", "RLeg", "LLeg"]
@@ -140,14 +128,16 @@ J6 = ["Root", "W", "O"]
 
 def compile_motion(m):
     keys = sorted(m.get("Keys", []), key=lambda k: k.get("t", 0))
-    prev = {n: [0, 0, 0] for n in J3}
+    # 숨은 마디는 키에 나올 때만 채널이 된다(MotionMath.Compile 처럼 — 옛 모션엔 생기지 않게)
+    hid = [n for n in posecalc.HIDDEN.values() if any(n in k for k in keys)]
+    prev = {n: [0, 0, 0] for n in J3 + hid}
     prev.update({n: [0] * 6 for n in J6})
     out = []
     for k in keys:
         pose = {}
-        for n in J3 + J6:
+        for n in J3 + J6 + hid:
             v = k.get(n)
-            size = 3 if n in J3 else 6
+            size = 6 if n in J6 else 3
             pose[n] = [(v[i] if i < len(v) else 0) for i in range(size)] if v else prev[n]
         prev = pose
         out.append((k.get("t", 0), k.get("e"), pose))
@@ -273,24 +263,8 @@ def sample(comp, t):
 
 def solve(pose):
     """CombatRig.Apply(R6) 와 같다: Root = 몸 전체, Torso = 허리(몸통 아래 가운데)에서 굽힘,
-    다리 = 골반(Root) 기준이라 몸통 굽힘을 되돌려 준다."""
-    world = {"HRP": CF()}
-    rt = orient(*pose.get("Torso", [0, 0, 0]))
-    r = pose.get("Root", [0] * 6)
-    rootcf = cfp(r[0], r[1], r[2]) * orient(r[3], r[4], r[5])
-    for name in ORDER:
-        parent, C0, C1 = JOINTS[name]
-        v = pose.get(name, [0, 0, 0])
-        if name == "Torso":
-            R = rootcf * cfp(0, -1, 0) * rt * cfp(0, 1, 0)
-        elif name in ("RLeg", "LLeg"):
-            R = rt.inv() * orient(*v)
-        else:
-            R = orient(*v)
-        conj = C0.rot()
-        T = conj.inv() * R * conj
-        world[name] = world[parent] * C0 * T * C1.inv()
-    return world
+    다리 = 골반(Root) 기준이라 몸통 굽힘을 되돌려 준다. 숨은 윗팔·허벅지 포함 — 계산은 posecalc.solve 하나"""
+    return {k: CF(Matrix(c.R), Vector(c.p)) for k, c in posecalc.solve(pose).items()}
 
 
 def weapon_cf(world, hand, w):
