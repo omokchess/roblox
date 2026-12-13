@@ -21,7 +21,7 @@ M3(사용자 2026-12-13): "R6 아바타의 각 팔과 다리는 인간의 팔뚝
 점검(check()): 딛은 발 땅(±0.03)·묻힘 · 딛은 종아리가 무릎 앞으로 넘는 각(무릎 굽으면 20°, 곧으면 30° 까지) ·
   칼날이 몸·땅을 뚫음(키와 키 사이 표본) · 키마다 바뀐 마디 ≥ 4(M6, 끝 복귀 키 빼고) · 센 박 뒤 0.45초 안 Root 키(M6-1) · 스킬별 최대 떨어짐.
 
-쓰는 법(프로젝트 루트):
+쓰는 법(프로젝트 루트): ** 2026-12-13부터 파일은 duelist_v3.py 가 쓴다 — 이 파일을 돌리면 3판으로 넘긴다(2판 그대로는 --v2) **
   python tools/combat/design/duelist_v2.py            → Duelist.luau 쓰기 + 점검표
   python tools/combat/design/duelist_v2.py --check    → 쓰지 않고 점검만
 옛 생성기(duelist_gen·fbp·tt·guard·pb.py)는 옛 곧은 팔다리 자세(참고 기록).
@@ -1162,6 +1162,11 @@ def check(M):
 
 
 if __name__ == "__main__":
+    # 2026-12-13 3판부터 Duelist.luau 는 duelist_v3.py 가 쓴다(대기 계열 = 3f73730 글자 그대로). 이 파일을 돌려도 3판으로 넘긴다.
+    if "--v2" not in sys.argv:
+        import runpy
+        runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "duelist_v3.py"), run_name="__main__")
+        sys.exit(0)
     M = motions()
     maxL, bad = check(M)
     print("최대 떨어짐(윗팔·허벅지 길이 중 가장 큰 값):")
