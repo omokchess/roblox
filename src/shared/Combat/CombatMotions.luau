@@ -39,6 +39,14 @@ CombatMotions.Sets = {
 	-- 적이지만 사람 모양(히든 보스 칼리스토, 2026-10-31) — 연출이 Humanoid 배우로 다룬다
 	Callisto = require(Motions.Callisto),
 }
+--[[
+	사용자가 Eclipse Animator 로 짠 모션(2026-12-15 — "모션을 그냥 내가 짜야겠어"). 애니메이션 플레이스
+	(animation/DeProfundis_Animation.rbxl)에서 tools/anim/import_anim_place.luau 가 Motions/Authored/<직업> 으로 옮긴다.
+	있는 이름은 코드 모션보다 먼저 쓴다(없는 이름 — 쓰러짐 등 — 은 코드 모션 그대로). 다른 종류 무기를 들면(ByType) 그쪽이 먼저.
+]]
+CombatMotions.Authored = {
+	Musician = require(Motions.Authored.Musician),
+}
 -- 무기 종류별 묶음(직업과 다른 종류의 무기를 들었을 때)
 CombatMotions.ByType = {
 	-- 칼리스토 2·3페이즈 북두칠성 망치(대기·맞음·막음·피함·쓰러짐·버릇)
@@ -72,7 +80,9 @@ end
 function CombatMotions.Get(classId: string, name: string, weaponType: string?): any
 	local set = CombatMotions.Sets[classId]
 	local typed = weaponType and CombatMotions.ByType[weaponType]
+	local mine = CombatMotions.Authored[classId]
 	local code = if typed and typed[name] then typed[name]
+		elseif mine and mine[name] ~= nil then mine[name]
 		elseif set and set[name] then set[name]
 		else CombatMotions.Sets.Common[name]
 	return authored(classId, name, code) or code
@@ -81,7 +91,10 @@ end
 function CombatMotions.Skill(classId: string, skillId: string): any
 	local set = CombatMotions.Sets[classId]
 	local common = CombatMotions.Sets.Common.Skills
-	local code = if set and set.Skills and set.Skills[skillId] then set.Skills[skillId] else (common[skillId] or common.Default)
+	local mine = CombatMotions.Authored[classId]
+	local code = if mine and mine.Skills and mine.Skills[skillId] then mine.Skills[skillId]
+		elseif set and set.Skills and set.Skills[skillId] then set.Skills[skillId]
+		else (common[skillId] or common.Default)
 	return authored(classId, "Skill_" .. skillId, code) or code
 end
 

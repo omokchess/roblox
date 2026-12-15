@@ -221,7 +221,7 @@ local function check(file, name, motion)
 	end
 end
 for _, file in fs.readDir("src/shared/Combat/Motions") do
-	if file == "Slime.luau" or file == "Debug.luau" then
+	if file == "Slime.luau" or file == "Debug.luau" or not file:match("%.luau$") then
 		continue
 	end
 	local set = load("src/shared/Combat/Motions/" .. file)

@@ -10,11 +10,8 @@
 	require 를 이어 주고, 관절대로 부품 자리를 맞춘 뒤, 모듈은 빼고(플레이스엔 스크립트가 없다) 저장한다.
 ]]
 local fs = require("@lune/fs")
-local luau = require("@lune/luau")
-local serde = require("@lune/serde")
 local roblox = require("@lune/roblox")
 local process = require("@lune/process")
-local task = require("@lune/task")
 
 local Instance, CFrame, Vector3 = roblox.Instance, roblox.CFrame, roblox.Vector3
 local OUT_DIR = "animation"
@@ -27,70 +24,8 @@ if fs.isFile(OUT) and not force then
 end
 
 --=== 스튜디오와 같은 모듈 트리 ===--
-local game = Instance.new("DataModel")
-local workspace = game:GetService("Workspace")
-local sync = serde.decode("json", fs.readFile("tools/sync.json"))
-local tops = {}
-for _, item in sync do
-	local node = game
-	for i, name in item.path do
-		local child = node:FindFirstChild(name)
-		if i == 1 then
-			child = game:GetService(name)
-		elseif not child then
-			local class = if i == #item.path then item.class elseif i > item.base then (item.chain[i - item.base] or "Folder") else "Folder"
-			child = Instance.new(class)
-			child.Name = name
-			child.Parent = node
-		end
-		if i == 2 then
-			tops[child] = true
-		end
-		node = child
-	end
-	node:SetAttribute("LuneFile", item.file)
-end
-
-local GLOBALS = {
-	game = game,
-	workspace = workspace,
-	task = task,
-	Instance = Instance,
-	CFrame = CFrame,
-	Vector3 = Vector3,
-	Vector2 = roblox.Vector2,
-	Color3 = roblox.Color3,
-	UDim = roblox.UDim,
-	UDim2 = roblox.UDim2,
-	Rect = roblox.Rect,
-	Enum = roblox.Enum,
-	NumberSequence = roblox.NumberSequence,
-	NumberSequenceKeypoint = roblox.NumberSequenceKeypoint,
-	ColorSequence = roblox.ColorSequence,
-	ColorSequenceKeypoint = roblox.ColorSequenceKeypoint,
-	NumberRange = roblox.NumberRange,
-	warn = print,
-}
-
-local cache = {}
-local fakeRequire
-local function run(file: string, scriptInstance: any)
-	local env = table.clone(GLOBALS)
-	env.script = scriptInstance
-	env.require = fakeRequire
-	return luau.load(fs.readFile(file), { debugName = file, environment = env })()
-end
-function fakeRequire(target)
-	if typeof(target) ~= "Instance" then
-		return require(target)
-	end
-	if cache[target] == nil then
-		local file = target:GetAttribute("LuneFile")
-		assert(file, "파일이 없는 모듈: " .. target:GetFullName())
-		cache[target] = run(file, target)
-	end
-	return cache[target]
-end
+local G = require("./lune_game")()
+local game, workspace, tops, run = G.game, G.workspace, G.tops, G.run
 
 -- 편집 모드처럼 HumanoidRootPart(고정)에서 관절을 따라 부품 자리를 맞춘다(Transform 은 모두 0 으로 둔 뒤)
 local function solveJoints(root: any)
