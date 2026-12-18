@@ -1,0 +1,166 @@
+# -*- coding: utf-8 -*-
+"""gui_shot.luau 가 뜬 화면 나무(tools/ui/shots/*.json)를 PNG 로 그린다. 자리·크기·색·겹침 확인용(글꼴은 맑은 고딕으로 대신).
+쓰는 법: python tools/ui/gui_shot.py [이름 일부]"""
+import glob
+import json
+import math
+import os
+import sys
+from functools import lru_cache
+
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+OUT = os.path.join(ROOT, "tools", "ui", "shots")
+VIEW = (1600, 900)
+CROP = (0, 560, 1600, 900)  # 아래 띠만
+
+
+@lru_cache(None)
+def font(size):
+    return ImageFont.truetype("C:/Windows/Fonts/malgunbd.ttf", max(4, int(size)))
+
+
+@lru_cache(None)
+def picture(path):
+    return Image.open(os.path.join(ROOT, path[5:])).convert("RGBA")
+
+
+def rgb(c, default=(255, 255, 255)):
+    return tuple(int(round(v * 255)) for v in c) if c else default
+
+
+def child(node, cls):
+    return next((k for k in node["Kids"] if k["Class"] == cls), None)
+
+
+def wrap(text, f, width, wrapped):
+    lines = []
+    for raw in text.split("\n"):
+        cur = ""
+        for ch in raw:
+            if wrapped and cur and f.getlength(cur + ch) > width:
+                lines.append(cur)
+                cur = ch
+            else:
+                cur += ch
+        lines.append(cur)
+    return lines
+
+
+def draw(canvas, node, px, py, pw, ph, scale, rot, center):
+    """px,py = 부모 왼쪽 위(돌리기 전), pw,ph = 부모 크기(픽셀), rot/center = 부모까지 쌓인 회전"""
+    if node.get("Visible") is False:
+        return
+    cls = node["Class"]
+    if cls in ("UIStroke", "UIScale", "UICorner", "UIPadding", "UIGradient", "UIListLayout", "Camera"):
+        return
+    if cls == "ScreenGui":
+        box = (0, 0, VIEW[0], VIEW[1])
+        mine = 1.0
+    else:
+        sc = child(node, "UIScale")
+        own = (sc.get("Scale") or 1.0) if sc else 1.0
+        mine = scale * own
+        sx, ox, sy, oy = node.get("Size") or (0, 0, 0, 0)
+        w, h = (sx * pw + ox * scale) * own, (sy * ph + oy * scale) * own
+        ax, ay = node.get("AnchorPoint") or (0, 0)
+        qx, qo, ry, ro = node.get("Position") or (0, 0, 0, 0)
+        x, y = px + qx * pw + qo * scale - ax * w, py + ry * ph + ro * scale - ay * h
+        box = (x, y, w, h)
+        r = node.get("Rotation") or 0
+        if r and not rot:
+            rot, center = r, (x + w / 2, y + h / 2)
+        paint(canvas, node, box, mine, rot, center)
+    kids = sorted(node["Kids"], key=lambda k: k.get("ZIndex") or 1)
+    for kid in kids:
+        draw(canvas, kid, box[0], box[1], box[2], box[3], mine, rot, center)
+
+
+def paint(canvas, node, box, scale, rot, center):
+    x, y, w, h = box
+    if w < 1 or h < 1:
+        return
+    pad = 8
+    tile = Image.new("RGBA", (int(math.ceil(w)) + pad * 2, int(math.ceil(h)) + pad * 2), (0, 0, 0, 0))
+    d = ImageDraw.Draw(tile)
+    rect = (pad, pad, pad + w - 1, pad + h - 1)
+    corner = child(node, "UICorner")
+    radius = 0
+    if corner:
+        c = corner.get("CornerRadius") or [0, 8]
+        radius = min(w, h) * min(c[0], 0.5) + c[1] * scale
+    bt = node.get("BackgroundTransparency")
+    bt = 0 if bt is None else bt
+    image = node.get("Image") or ""
+    if bt < 1 and not image:
+        fill = rgb(node.get("BackgroundColor3"), (163, 162, 165)) + (int(255 * (1 - bt)),)
+        d.rounded_rectangle(rect, radius, fill=fill) if radius else d.rectangle(rect, fill=fill)
+    if image.startswith("file:"):
+        im = picture(image)
+        tw, th = int(round(w)), int(round(h))
+        if node.get("ScaleType") == "Fit":
+            k = min(tw / im.width, th / im.height)
+            im2 = im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.LANCZOS)
+        else:
+            im2 = im.resize((max(1, tw), max(1, th)), Image.LANCZOS)
+        tint = node.get("ImageColor3")
+        a = 1 - (node.get("ImageTransparency") or 0)
+        if tint or a < 1:
+            bands = im2.split()
+            t = tint or (1, 1, 1)
+            im2 = Image.merge("RGBA", [bands[i].point(lambda v, m=t[i]: int(v * m)) for i in range(3)] + [bands[3].point(lambda v: int(v * a))])
+        tile.alpha_composite(im2, (pad + (tw - im2.width) // 2, pad + (th - im2.height) // 2))
+    elif image:
+        d.rectangle(rect, fill=(58, 44, 34, 235))  # 올라가 있는 나무 판 그림 대신
+    for s in node["Kids"]:
+        if s["Class"] == "UIStroke" and node["Class"] != "TextLabel":
+            a = int(255 * (1 - (s.get("Transparency") or 0)))
+            t = max(1, int(round((s.get("Thickness") or 1) * scale)))
+            r2 = (rect[0] - t / 2, rect[1] - t / 2, rect[2] + t / 2, rect[3] + t / 2)
+            d.rounded_rectangle(r2, radius, outline=rgb(s.get("Color"), (0, 0, 0)) + (a,), width=t)
+    text = node.get("Text") or ""
+    if text:
+        size = (node.get("TextSize") or 14) * scale
+        f = font(size * 0.86)
+        a = int(255 * (1 - (node.get("TextTransparency") or 0)))
+        lines = wrap(text, f, w, node.get("TextWrapped"))
+        lh = size * 1.05
+        keep = max(1, int(h // lh)) if node.get("TextWrapped") else 1
+        lines = lines[:max(keep, 1)]
+        ya = node.get("TextYAlignment")
+        ty = pad + (h - lh * len(lines)) * (0 if ya == "Top" else 1 if ya == "Bottom" else 0.5)
+        for ln in lines:
+            while f.getlength(ln) > w + 1 and len(ln) > 1 and not node.get("TextWrapped"):
+                ln = ln[:-2] + "…" if len(ln) > 2 else ln[:1]
+            lw = f.getlength(ln)
+            xa = node.get("TextXAlignment")
+            tx = pad + (0 if xa == "Left" else w - lw if xa == "Right" else (w - lw) / 2)
+            d.text((tx, ty - size * 0.16), ln, font=f, fill=rgb(node.get("TextColor3"), (27, 42, 53)) + (a,))
+            ty += lh
+    ox, oy = x - pad, y - pad
+    if rot:
+        # 부모 회전 중심을 축으로 조각 가운데를 옮기고 조각도 돌린다
+        cx, cy = ox + tile.width / 2, oy + tile.height / 2
+        t = math.radians(rot)
+        dx, dy = cx - center[0], cy - center[1]
+        cx, cy = center[0] + dx * math.cos(t) - dy * math.sin(t), center[1] + dx * math.sin(t) + dy * math.cos(t)
+        tile = tile.rotate(-rot, expand=True, resample=Image.BICUBIC)
+        ox, oy = cx - tile.width / 2, cy - tile.height / 2
+    ox, oy = int(round(ox)), int(round(oy))
+    if ox < 0 or oy < 0:
+        tile = tile.crop((max(0, -ox), max(0, -oy), tile.width, tile.height))
+        ox, oy = max(0, ox), max(0, oy)
+    if ox < canvas.width and oy < canvas.height:
+        canvas.alpha_composite(tile, (ox, oy))
+
+
+if __name__ == "__main__":
+    want = sys.argv[1] if len(sys.argv) > 1 else ""
+    for path in sorted(glob.glob(os.path.join(OUT, "*.json"))):
+        if want not in os.path.basename(path):
+            continue
+        canvas = Image.new("RGBA", VIEW, (104, 112, 124, 255))
+        draw(canvas, json.load(open(path, encoding="utf-8")), 0, 0, VIEW[0], VIEW[1], 1.0, 0, (0, 0))
+        canvas.crop(CROP).convert("RGB").save(path[:-5] + ".png")
+        print(os.path.basename(path)[:-5])

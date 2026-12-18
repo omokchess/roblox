@@ -29,6 +29,7 @@ local BattleHud = require(script.Parent.BattleHud)
 local PartyDefinitions = require(ReplicatedStorage.Shared.PartyDefinitions)
 
 local UiSkin = require(script.Parent.UiSkin)
+local HandView = require(script.Parent.HandView)
 
 local PartyHud = {}
 PartyHud.__index = PartyHud
@@ -64,6 +65,18 @@ local AT: { [string]: { number } } = {
 	Right = { 788, 0, 204, 146 }, -- 초상화(위) + 상태이상(아래 한 줄)
 	Begin = { 800, -60, 180, 54 }, -- 턴 시작(띠 위)
 }
+-- 카드 전투(2026-12-18 사용자 "화이트스페이스가 너무 큼직하니까 조금만 줄이자"): 양옆 판을 좁혀 가운데를 패에 준다.
+-- 유닛 바꾸기 단추줄은 없다 — 유닛마다 패 머리글(이름)이 그 일을 한다
+local AT_CARDS: { [string]: { number } } = {
+	Info = { 4, 2, 202, 146 },
+	Name = { 14, 10, 182, 24 },
+	Hp = { 14, 37, 182, 24 },
+	Stamina = { 14, 64, 182, 20 },
+	Homing = { 14, 90, 182, 24 },
+	Actor = { 14, 119, 182, 24 },
+	Right = { 840, 2, 156, 146 },
+	Begin = { 832, -56, 164, 52 },
+}
 
 --[[
 	스킬 카드(전투 변화 9, 2026-12-11): 이번 턴 손패의 직업 스킬은 양피지 카드로 그린다. 종이는 512×830 이지만 아래 띠가 낮아서
@@ -78,20 +91,11 @@ local PAPER_INK = Color3.fromRGB(40, 26, 17)
 local PAPER_RED = Color3.fromRGB(150, 28, 22)
 local CARD_GAP = 8
 
---[[
-	카드 전투(2026-12-11, 회사/카드전투_사양.md): 패 7장 줄 = 판 아래쪽 줄(Class 자리 아래), 행동 칸 줄 = 판 위(턴 시작 왼쪽).
-	패 카드는 양피지 위쪽만 잘라 쓴다(그림·이름·한 줄 정보) + 맨 아래 유닛 색 띠에 유닛 이름.
-]]
-local HAND_AT = { 258, 58 } -- 패 줄 왼쪽 위(판 기준)
-local HAND_W, HAND_H, HAND_GAP, HAND_BAND = 71, 88, 4, 14
-local ACTION_Y, ACTION_H, ACTION_GAP, ACTION_MAX_W = -54, 46, 6, 118
-local ACTION_ROW_W = 460 -- 칸들이 쓸 폭(되돌리기 단추는 그 오른쪽)
-local DRAG_START = 8 -- 이만큼(px) 넘게 움직이면 끌기
-local GRADE_COLORS: { [string]: Color3 } = {
-	Bronze = Color3.fromRGB(176, 112, 64),
-	Silver = Color3.fromRGB(200, 205, 215),
-	Gold = Color3.fromRGB(236, 186, 78),
-}
+-- 카드 전투(회사/카드전투_사양.md): 움직이는 카드는 HandView, 여기서는 그 틀(머리글 · 행동 칸 · 리롤 · 되돌리기 · 더미)
+local HEAD_Y, HEAD_H = 22, 18
+local PLATE = Color3.fromRGB(30, 24, 20)
+local REROLL_NAMES: { [string]: string } = { Kind = "종류 리롤", Grade = "등급 리롤" }
+local REROLL_TIPS: { [string]: string } = { Kind = "스킬을 다시", Grade = "등급만 다시" }
 
 -- 직업 색(카드 띠 · 무대 인형 몸 색)
 local CLASS_COLORS: { [string]: Color3 } = {
@@ -326,8 +330,11 @@ export type Callbacks = {
 	-- 퍼펫티어 배우 선택: id 를 주면 '아군 고르기' 상태로, nil 이면 취소
 	ActorPick: ((id: string?) -> ())?,
 	-- 카드 전투(없으면 그 동작은 막힌다)
-	PlayCard: ((index: number) -> ())?,
-	MoveCard: ((from: number, to: number) -> ())?,
+	PlayCard: ((key: number) -> ())?,
+	MoveCard: ((key: number, to: number) -> ())?,
+	KeepCard: ((key: number) -> ())?,
+	Reroll: ((what: string) -> ())?,
+	ReturnCard: ((index: number) -> ())?,
 	UseSkill: ((id: string, skillId: string) -> ())?,
 	Undo: (() -> ())?,
 }
@@ -345,10 +352,7 @@ function PartyHud.new(gui: ScreenGui, callbacks: Callbacks)
 	self.standClone = nil :: Model?
 	self.standId = nil :: string?
 	self.standFailed = false
-	self.drag = nil :: any -- 패 카드 누름·끌기 상태
-	self.prevHand = nil :: { [number]: boolean }? -- 지난 패의 Key 들(합쳐짐 알림)
-	self.prevCount = 0
-	self.flash = nil :: { Keys: { [number]: boolean }, Until: number }?
+	self.hand = nil :: any -- 카드 전투 패(HandView, 처음 카드가 올 때 만든다)
 	self.conns = {} :: { RBXScriptConnection }
 
 	self.strip = make("Frame", {
@@ -392,64 +396,21 @@ function PartyHud.new(gui: ScreenGui, callbacks: Callbacks)
 		pcall(function()
 			table.insert(self.conns, UserInputService.InputChanged:Connect(function(input: InputObject)
 				if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-					self:_dragMove(input.Position)
+					if self.hand then
+						self.hand:PointerMove(input.Position)
+					end
 				end
 			end))
 			table.insert(self.conns, UserInputService.InputEnded:Connect(function(input: InputObject)
 				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-					self:_dragEnd()
+					if self.hand then
+						self.hand:PointerUp()
+					end
 				end
 			end))
 		end)
 	end
 	return self
-end
-
--- 끌기: 시작점에서 DRAG_START 넘게 움직이면 카드가 마우스를 따라오고 놓일 자리에 금색 테두리를 보인다
-function PartyHud:_dragMove(position: Vector3)
-	local drag = self.drag
-	if not drag or not drag.Button.Parent then
-		return
-	end
-	if not drag.Moving then
-		if (Vector2.new(position.X, position.Y) - drag.Start).Magnitude < DRAG_START then
-			return
-		end
-		drag.Moving = true
-		drag.Button.ZIndex = 20
-		drag.Mark.Visible = true
-	end
-	local origin = drag.Holder.AbsolutePosition
-	local scale = math.max(self.panelScale.Scale, 0.01)
-	local x, y = (position.X - origin.X) / scale, (position.Y - origin.Y) / scale
-	drag.Button.Position = UDim2.fromOffset(x - drag.W / 2, y - HAND_H / 2)
-	drag.To = math.clamp(math.floor(x / (drag.W + HAND_GAP)) + 1, 1, drag.Count)
-	drag.Mark.Position = UDim2.fromOffset((drag.To - 1) * (drag.W + HAND_GAP), 0)
-end
-
--- 뗌: 끌었으면 MoveCard, 아니면(누름) PlayCard
-function PartyHud:_dragEnd()
-	local drag = self.drag
-	self.drag = nil
-	if not drag then
-		return
-	end
-	if drag.Button.Parent then
-		drag.Button.ZIndex = 1
-		drag.Button.Position = UDim2.fromOffset((drag.Index - 1) * (drag.W + HAND_GAP), 0)
-		drag.Mark.Visible = false
-	end
-	if not drag.Moving then
-		local play = self.callbacks.PlayCard
-		if play then
-			play(drag.Index)
-		end
-	elseif drag.To ~= drag.Index then
-		local move = self.callbacks.MoveCard
-		if move then
-			move(drag.Index, drag.To)
-		end
-	end
 end
 
 function PartyHud:SetActive(on: boolean)
@@ -459,6 +420,9 @@ function PartyHud:SetActive(on: boolean)
 		self.banner.Visible = false
 		self.panel.Visible = false
 		self:_clear()
+		if self.hand then
+			self.hand:Reset()
+		end
 	end
 end
 
@@ -468,6 +432,10 @@ function PartyHud:Destroy()
 	end
 	table.clear(self.conns)
 	self:_clear()
+	if self.hand then
+		self.hand:Destroy()
+		self.hand = nil
+	end
 	if self.standClone then
 		self.standClone:Destroy()
 		self.standClone = nil
@@ -478,7 +446,6 @@ function PartyHud:Destroy()
 end
 
 function PartyHud:_clear()
-	self.drag = nil
 	table.clear(self.clicks)
 	table.clear(self.hovers)
 	table.clear(self.tips)
@@ -590,18 +557,20 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	local selMember = if selected then members[selected] else nil
 	local selUnit = if selected then units[selected] else nil
 	self:_rescale(PANEL_W)
+	local cardMode = party.Cards ~= nil
+	local at: { [string]: { number } } = if cardMode then AT_CARDS else AT
 
-	local function place(gui: any, at: { number })
-		gui.Position = UDim2.fromOffset(at[1], at[2])
-		gui.Size = UDim2.fromOffset(at[3], at[4])
+	local function place(gui: any, spot: { number })
+		gui.Position = UDim2.fromOffset(spot[1], spot[2])
+		gui.Size = UDim2.fromOffset(spot[3], spot[4])
 		table.insert(self.shown, gui)
 		return gui
 	end
 
-	place(board(self.panel, { Name = "Info" }), AT.Info)
+	place(board(self.panel, { Name = "Info" }), at.Info)
 	-- 유닛 바꾸기 단추줄(행동 순서대로 ①②③) — 3D 클릭이 안 돼도 고를 수 있다
-	local picks = place(make("Frame", { Name = "Picks", BackgroundTransparency = 1 }, self.panel), AT.Picks)
-	for index, id in (if party.Cards then PartyHud.RosterOf(snapshot) else order) do
+	local picks = if cardMode then nil else place(make("Frame", { Name = "Picks", BackgroundTransparency = 1 }, self.panel), AT.Picks)
+	for index, id in if picks then order else {} do
 		local pick = make("TextButton", {
 			Name = "Pick" .. index,
 			Position = UDim2.fromOffset((index - 1) * 42, 0),
@@ -620,7 +589,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	end
 
 	-- 턴 시작(초상화 칸 위)
-	local begin = place(make("ImageButton", { Name = "BeginTurn", AutoButtonColor = true, BackgroundColor3 = RED, BorderSizePixel = 0 }, self.panel), AT.Begin)
+	local begin = place(make("ImageButton", { Name = "BeginTurn", AutoButtonColor = true, BackgroundColor3 = RED, BorderSizePixel = 0 }, self.panel), at.Begin)
 	if not UiSkin.Set(begin, "TurnStart") then
 		label(begin, "턴 시작", UDim2.new(), UDim2.fromScale(1, 1), { Font = Enum.Font.GothamBlack, TextSize = 30, TextXAlignment = Enum.TextXAlignment.Center })
 	end
@@ -628,7 +597,6 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		self.callbacks.Begin()
 	end)
 
-	local cardMode = party.Cards ~= nil
 	if cardMode then
 		self:_cards(party.Cards, members, units, selected)
 	end
@@ -642,7 +610,9 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	local homing = place(make("TextButton", {
 		Name = "HomingButton",
 		AutoButtonColor = false,
-		BackgroundTransparency = 1,
+		BackgroundColor3 = PLATE,
+		BackgroundTransparency = 0.2,
+		BorderSizePixel = 0,
 		Text = if picking then "적을 고른다"
 			elseif attached then (if targetName then "유도 " .. targetName else "유도")
 			else string.format("유도 %d / %d", left2, per),
@@ -652,8 +622,8 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		Font = Enum.Font.GothamBlack,
 		TextSize = 20,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, self.panel), AT.Homing)
-	-- 단추인 줄 알게 상자(2026-12-07 사용자 "유도 버튼에 박스 넣고"): 어두운 바탕(UiSkin.DarkBoxes)에 테두리, 글은 안쪽으로
+	}, self.panel), at.Homing)
+	-- 단추인 줄 알게 상자(2026-12-07 사용자 "유도 버튼에 박스 넣고"): 어두운 바탕에 테두리, 글은 안쪽으로
 	make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = if picking or attached then RED else BONE, Thickness = 2, Transparency = if usable then 0.1 else 0.6 }, homing)
 	make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, homing)
 	onClick(self, homing, function()
@@ -681,7 +651,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Font = Enum.Font.GothamBlack,
 			TextSize = 18,
-		}, self.panel), AT.Actor)
+		}, self.panel), at.Actor)
 		onClick(self, actor, function()
 			local pick = self.callbacks.ActorPick :: (string?) -> ()
 			pick(if actorOn then nil else selected)
@@ -693,22 +663,21 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	end
 
 	-- 이름 · 체력(빨강) · 스테미나(초록) 막대: 수는 막대 안에
-	table.insert(self.shown, label(self.panel, selUnit.Name, UDim2.fromOffset(AT.Name[1], AT.Name[2]), UDim2.fromOffset(AT.Name[3], AT.Name[4]), { Font = Enum.Font.GothamBlack, TextSize = 20, TextTruncate = Enum.TextTruncate.AtEnd }))
-	local function bar(name: string, at: { number }, ratio: number, color: Color3, text: string)
-		local track = place(make("Frame", { Name = name, BackgroundColor3 = BONE, BackgroundTransparency = 0.82, BorderSizePixel = 0 }, self.panel), at)
+	table.insert(self.shown, label(self.panel, selUnit.Name, UDim2.fromOffset(at.Name[1], at.Name[2]), UDim2.fromOffset(at.Name[3], at.Name[4]), { Font = Enum.Font.GothamBlack, TextSize = 20, TextTruncate = Enum.TextTruncate.AtEnd }))
+	local function bar(name: string, spot: { number }, ratio: number, color: Color3, text: string)
+		local track = place(make("Frame", { Name = name, BackgroundColor3 = BONE, BackgroundTransparency = 0.82, BorderSizePixel = 0 }, self.panel), spot)
 		make("Frame", { Size = UDim2.fromScale(math.clamp(ratio, 0, 1), 1), BackgroundColor3 = color, BorderSizePixel = 0 }, track)
-		local words = label(track, text, UDim2.fromOffset(6, 0), UDim2.new(1, -12, 1, 0), { TextSize = at[4] - 4 })
+		local words = label(track, text, UDim2.fromOffset(6, 0), UDim2.new(1, -12, 1, 0), { TextSize = spot[4] - 4 })
 		make("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1, Transparency = 0.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, words)
 	end
-	bar("HpBar", AT.Hp, selUnit.Health / math.max(selUnit.MaxHealth, 1), RED, string.format("체력  %d / %d", math.ceil(selUnit.Health), selUnit.MaxHealth))
-	bar("StaminaBar", AT.Stamina, (selMember.Stamina or 0) / math.max(selMember.MaxStamina or 1, 1), GREEN, string.format("스테미나  %d / %d", math.floor(selMember.Stamina or 0), selMember.MaxStamina or 0))
+	bar("HpBar", at.Hp, selUnit.Health / math.max(selUnit.MaxHealth, 1), RED, string.format("체력  %d / %d", math.ceil(selUnit.Health), selUnit.MaxHealth))
+	bar("StaminaBar", at.Stamina, (selMember.Stamina or 0) / math.max(selMember.MaxStamina or 1, 1), GREEN, string.format("스테미나  %d / %d", math.floor(selMember.Stamina or 0), selMember.MaxStamina or 0))
 
 	-- 스킬 칸: Class = 1~3스킬, Upgrade = 서브클래스, Common = 가드·호흡. 버튼 이름 Slot<스킬 번호>(smoke_director 가 누른다)
 	-- 짜임: 윗줄 = 이름(왼쪽) + 피해(오른쪽), 붓줄 / 아랫줄 = 스테미나(왼쪽) + 범위 그림(오른쪽). 가드·호흡은 이름만
 	local basicId = if snapshot.Preview and snapshot.Preview[selected :: string] then snapshot.Preview[selected :: string].SkillId else nil
 	local function slot(parent: Instance, index: number, skill: any, x: number, w: number, h: number, size: string)
-		-- 카드 전투: 가드·호흡은 켜 둔 자세(Stances)가 붉게
-		local chosen = if cardMode then ((party.Cards.Stances or {})[selected :: string] == skill.Id) else selUnit.Chosen == skill.Id
+		local chosen = selUnit.Chosen == skill.Id
 		local cooldown = skill.CooldownLeft or 0
 		local lacking = (skill.StaminaCost or 0) > (selMember.Stamina or 0)
 		local why = if cooldown > 0 then string.format("대기 %d턴", cooldown) elseif skill.Blocked then "카드로 잠김" elseif lacking then "스테미나 부족" else nil
@@ -753,14 +722,6 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		end
 		local skillId = skill.Id
 		onClick(self, button, function()
-			if cardMode then
-				-- 카드 전투: 가드·호흡은 자세 켜고 끄기(칸 안 씀), 강화·풀기는 행동 칸 하나
-				local use = self.callbacks.UseSkill
-				if use then
-					use(selected :: string, skillId)
-				end
-				return
-			end
 			-- 이미 고른 스킬을 다시 누르면 고름을 지운다(기본 공격)
 			self.callbacks.Choose(selected :: string, if chosen then nil else skillId)
 		end)
@@ -796,7 +757,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			})
 			pcall(function()
-				words:SetAttribute("NoDarkBox", true)
+				words:SetAttribute("NoOutline", true)
 			end)
 		end
 		local nameFit = math.floor(PAPER_ART[3] * k / math.max(utf8.len(skill.Name) or #skill.Name, 1))
@@ -845,24 +806,25 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 			slot(box, entry.index, entry.skill, 0, w, AT.Class[4], "Class")
 		end
 	end
-	for _, kind in { "Upgrade", "Common" } do
-		local list, at = kinds[kind], placed[kind]
+	-- 카드 전투: 강화 스킬은 패의 플래티넘 카드, 가드·호흡은 패 머리글(_cards)
+	for _, kind in if cardMode then {} else { "Upgrade", "Common" } do
+		local list, spot = kinds[kind], placed[kind]
 		if #list > 0 then
-			local box = place(board(self.panel, { Name = kind .. "Skills" }), at)
-			local w = at[3] / #list
+			local box = place(board(self.panel, { Name = kind .. "Skills" }), spot)
+			local w = spot[3] / #list
 			for k, entry in list do
 				if k > 1 then
-					groove(box, math.floor((k - 1) * w) - 1, 8, at[4] - 16)
+					groove(box, math.floor((k - 1) * w) - 1, 8, spot[4] - 16)
 				end
-				slot(box, entry.index, entry.skill, math.floor((k - 1) * w), math.floor(w), at[4], kind)
+				slot(box, entry.index, entry.skill, math.floor((k - 1) * w), math.floor(w), spot[4], kind)
 			end
 		end
 	end
 
 	-- 오른쪽 칸: 위 초상화(그림이 올라오기 전엔 무대 인형 스탠딩) · 아래 상태이상 한 줄
-	local right = place(board(self.panel, { Name = "Right" }), AT.Right)
+	local right = place(board(self.panel, { Name = "Right" }), at.Right)
 	local portrait = PartyHud.PortraitKey(selMember)
-	local picW, picH = AT.Right[3] - 16, AT.Right[4] - 54
+	local picW, picH = at.Right[3] - 16, at.Right[4] - 54
 	if UiSkin.Has(portrait) then
 		local image = make("ImageLabel", { Name = "Portrait", Position = UDim2.fromOffset(8, 6), Size = UDim2.fromOffset(picW, picH), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop }, right)
 		UiSkin.Set(image, portrait)
@@ -886,7 +848,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		table.insert(effects, { Id = "ThreatMark", Name = "예고 칸", Glyph = "危", Color = RED, Desc = "적의 공격이 이 칸에 온다. 가드를 고르면 받는 피해가 절반이 된다." })
 	end
 	local CHIP = 0.82
-	local chipW = AT.Right[3] - 16
+	local chipW = at.Right[3] - 16
 	local chipRow = make("Frame", { Name = "Chips", Position = UDim2.fromOffset(8, picH + 15), Size = UDim2.fromOffset(math.floor(chipW / CHIP), 40), BackgroundTransparency = 1 }, right)
 	make("UIScale", { Scale = CHIP }, chipRow)
 	local perRow = math.max(1, math.floor(chipW / CHIP / 42))
@@ -902,231 +864,237 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	end
 end
 
--- 짧게 번쩍(합쳐짐 알림, 0.2초)
-local function flashCard(parent: Instance)
-	pcall(function()
-		local glow = make("Frame", { Name = "MergeFlash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 10 }, parent)
-		game:GetService("TweenService"):Create(glow, TweenInfo.new(0.2), { BackgroundTransparency = 1 }):Play()
-		task.delay(0.3, function()
-			glow:Destroy()
-		end)
-	end)
-end
-
 --[[
-	카드 전투 화면: 패 줄(왼쪽 → 오른쪽, 누르면 PlayCard · 끌면 MoveCard) + 행동 칸 줄(판 위, 넣은 순서) + 되돌리기.
-	카드 보기는 그 카드 유닛의 Members[유닛].Skills 에서 SkillId 로 찾는다.
+	카드 전투 화면의 틀: 유닛마다 패 머리글(이름 · 체력 · 가드 · 호흡), 행동 칸, 리롤 두 단추, 되돌리기, 더미.
+	카드 자체(뽑기·들기·날기·합치기·리롤·킵 움직임)는 HandView 가 맡고, 여기서는 카드마다 보일 글을 채워 넘긴다.
 ]]
 function PartyHud:_cards(cards: any, members: { [string]: any }, units: any, selected: string?)
-	local function viewOf(unitId: string?, skillId: string?): any
-		local member = if unitId then members[unitId] else nil
-		local list = if member then member.Skills else {}
-		for _, view in list do
-			if view.Id == skillId then
-				return view
-			end
-		end
-		return nil
-	end
-	local function classOf(unitId: string?): string?
-		local unit = if unitId then units[unitId] else nil
-		return if unit then unit.ClassId else nil
-	end
-	local function nameOf(unitId: string?): string
-		local unit = if unitId then units[unitId] else nil
-		return if unit then unit.Name else tostring(unitId)
-	end
-
-	-- 합쳐짐 알림: 카드 수가 줄었는데 새 Key 가 생겼으면 그 카드를 번쩍
-	local hand = cards.Hand
-	local keys: { [number]: boolean } = {}
-	for _, card in hand do
-		keys[card.Key] = true
-	end
-	if self.prevHand and #hand < self.prevCount then
-		local fresh: { [number]: boolean } = {}
-		local any = false
-		for _, card in hand do
-			if not self.prevHand[card.Key] then
-				fresh[card.Key] = true
-				any = true
-			end
-		end
-		if any then
-			self.flash = { Keys = fresh, Until = os.clock() + 0.5 }
-		end
-	end
-	self.prevHand, self.prevCount = keys, #hand
-	local flashing = if self.flash and os.clock() < self.flash.Until then self.flash.Keys else nil
-
-	-- 패 줄
-	local handMax = math.max(cards.HandMax or 7, 1)
-	local cw = math.min(HAND_W, math.floor((7 * HAND_W + 6 * HAND_GAP - (handMax - 1) * HAND_GAP) / handMax))
-	local k = cw / PAPER_W
-	local holder = make("Frame", { Name = "Hand", BackgroundTransparency = 1, Position = UDim2.fromOffset(HAND_AT[1], HAND_AT[2]), Size = UDim2.fromOffset(handMax * (cw + HAND_GAP), HAND_H) }, self.panel)
-	table.insert(self.shown, holder)
-	local mark = make("Frame", { Name = "DropMark", Size = UDim2.fromOffset(cw, HAND_H), BackgroundTransparency = 1, Visible = false, ZIndex = 15 }, holder)
-	make("UIStroke", { Color = GOLD, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, mark)
+	local stances = cards.Stances or {}
 	local mults = cards.GradeMult or {}
-	for index, card in hand do
-		local member = members[card.Unit]
-		local view = viewOf(card.Unit, card.SkillId)
-		local skillName = if view then view.Name else (nameOfId(tostring(card.SkillId)) or "?")
+	local full = #cards.Actions >= (cards.ActionMax or 0)
+	local function cardOf(entry: any): any
+		local member, view = members[entry.Unit], nil
+		for _, item in if member then member.Skills else {} do
+			if item.Id == entry.SkillId then
+				view = item
+			end
+		end
 		local why: string? = nil
-		if (cards.Stances or {})[card.Unit] then
+		if stances[entry.Unit] then
 			why = "가드·호흡 중"
-		elseif view and member then
-			if (view.CooldownLeft or 0) > 0 then
-				why = string.format("대기 %d턴", view.CooldownLeft)
-			elseif view.Blocked then
-				why = "잠김"
-			elseif (view.StaminaCost or 0) > (member.Stamina or 0) then
-				why = "스테미나 부족"
-			end
+		elseif view and (view.CooldownLeft or 0) > 0 then
+			why = string.format("대기 %d턴", view.CooldownLeft)
+		elseif view and view.Blocked then
+			why = "카드로 잠김"
+		elseif view and (view.StaminaCost or 0) > (member.Stamina or 0) then
+			why = "스테미나 부족"
 		end
-		local papered = UiSkin.Has("SkillPaper_" .. tostring(card.Grade))
-		local button = make("ImageButton", {
-			Name = "Hand" .. index,
-			Position = UDim2.fromOffset((index - 1) * (cw + HAND_GAP), 0),
-			Size = UDim2.fromOffset(cw, HAND_H),
-			AutoButtonColor = false,
-			BackgroundColor3 = Color3.fromRGB(43, 32, 24),
-			BackgroundTransparency = if papered then 1 else 0,
-			BorderSizePixel = 0,
-			ScaleType = Enum.ScaleType.Crop,
-			ClipsDescendants = true,
-		}, holder)
-		local ink = if papered then PAPER_INK else BONE
-		if papered then
-			UiSkin.Set(button, "SkillPaper_" .. tostring(card.Grade))
-			button.ImageRectSize = Vector2.new(PAPER_W, HAND_H / k)
-			if why then
-				button.ImageTransparency = 0.35
-			end
-			local art = UiSkin.SkillArt[tostring(card.SkillId)]
-			if art and art ~= "" then
-				make("ImageLabel", { Name = "Art", Image = art, BackgroundTransparency = 1, Position = UDim2.fromOffset(PAPER_ART[1] * k, PAPER_ART[2] * k), Size = UDim2.fromOffset(PAPER_ART[3] * k, PAPER_ART[4] * k), ScaleType = Enum.ScaleType.Fit }, button)
-			end
-		else
-			make("UIStroke", { Color = GRADE_COLORS[card.Grade] or BONE, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, button)
+		return {
+			Key = entry.Key,
+			Unit = entry.Unit,
+			SkillId = entry.SkillId,
+			Grade = entry.Grade,
+			Keep = entry.Keep,
+			From = entry.From,
+			Special = entry.Slot == nil,
+			Name = if view then view.Name else (nameOfId(tostring(entry.SkillId)) or "?"),
+			Damage = if view then math.floor((view.Damage or 0) * (mults[entry.Grade] or 1) + 0.5) else 0,
+			Stamina = if view then view.StaminaCost or 0 else 0,
+			Why = why,
+			View = view,
+		}
+	end
+	-- 유닛 순서 = 엔진의 패 순서(Id 순)
+	local groups: { any } = {}
+	local byUnit: { [string]: any } = {}
+	for id, member in members do
+		local unit = units[id]
+		if unit and unit.Alive and not unit.Summon and member.ClassId then
+			local group = { Unit = id, Cards = {} }
+			byUnit[id] = group
+			table.insert(groups, group)
 		end
-		local function words(text: string, y: number, h: number, size: number, color: Color3, wrapped: boolean?)
-			local item = label(button, text, UDim2.fromOffset(PAPER_ART[1] * k, y), UDim2.fromOffset(PAPER_ART[3] * k, h), {
-				Font = Enum.Font.GothamBold,
-				TextSize = size,
-				TextColor3 = color,
-				TextXAlignment = Enum.TextXAlignment.Center,
-				TextWrapped = wrapped == true,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-			})
-			pcall(function()
-				item:SetAttribute("NoDarkBox", true)
-			end)
+	end
+	table.sort(groups, function(a, b)
+		return a.Unit < b.Unit
+	end)
+	local kept = 0
+	for _, entry in cards.Hand do
+		kept += if entry.Keep then 1 else 0
+		if byUnit[entry.Unit] then
+			table.insert(byUnit[entry.Unit].Cards, cardOf(entry))
 		end
-		local nameY = if papered then PAPER_NAME_Y * k else 4
-		local nameSize = math.clamp(math.floor(PAPER_ART[3] * k / math.max(utf8.len(skillName) or #skillName, 1)), 8, 11)
-		words(skillName, nameY, 12, nameSize, ink)
-		local mult = mults[card.Grade] or 1
-		local info = if why then why elseif view and (view.Damage or 0) > 0 then string.format("피해 %d", math.floor(view.Damage * mult + 0.5)) else ""
-		words(info, nameY + 12, 11, 9, if why then PAPER_RED else ink)
-		words(string.format("스테미나 %d", if view then view.StaminaCost or 0 else 0), nameY + 22, 11, 8, ink)
-		-- 어느 유닛 것인지: 맨 아래 직업 색 띠 + 이름
-		local band = make("Frame", { Name = "Owner", Position = UDim2.fromOffset(0, HAND_H - HAND_BAND), Size = UDim2.fromOffset(cw, HAND_BAND), BackgroundColor3 = PartyHud.ClassColor(classOf(card.Unit)), BorderSizePixel = 0 }, button)
-		local owner = label(band, nameOf(card.Unit), UDim2.new(), UDim2.fromScale(1, 1), { TextSize = 10, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd })
-		pcall(function()
-			owner:SetAttribute("NoDarkBox", true)
+	end
+	local slots: { [number]: any } = {}
+	for i, action in cards.Actions do
+		if action.Kind == "Use" and action.Key then
+			local card = cardOf(action)
+			card.Why = nil -- 이미 넣은 카드는 흐리지 않는다
+			slots[i] = card
+		end
+	end
+
+	local frame = make("Frame", { Name = "CardFrame", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, self.panel)
+	table.insert(self.shown, frame)
+	local function plate(name: string, x: number, y: number, w: number, h: number, color: Color3, on: boolean): any
+		local button = make("TextButton", { Name = name, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), AutoButtonColor = on, Text = "", BackgroundColor3 = PLATE, BackgroundTransparency = if on then 0.1 else 0.55, BorderSizePixel = 0 }, frame)
+		make("UIStroke", { Color = color, Thickness = 1.5, Transparency = if on then 0.1 else 0.7, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, button)
+		return button
+	end
+	local function centered(parent: Instance, text: string, y: number, h: number, size: number, color: Color3, fade: number?)
+		label(parent, text, UDim2.fromOffset(0, y), UDim2.new(1, 0, 0, h), { TextXAlignment = Enum.TextXAlignment.Center, Font = Enum.Font.GothamBlack, TextSize = size, TextColor3 = color, TextTransparency = fade or 0 })
+	end
+
+	-- 유닛 머리글: 이름(누르면 그 유닛을 고른다) · 체력 줄 · 가드 · 호흡
+	local counts = {}
+	for i, group in groups do
+		counts[i] = #group.Cards
+	end
+	local rects = HandView.Layout(counts)
+	for i, group in groups do
+		local id, rect, unit, member = group.Unit, rects[i], units[group.Unit], members[group.Unit]
+		local color = PartyHud.ClassColor(unit.ClassId)
+		local head = plate("Head" .. i, rect.X, HEAD_Y, rect.W, HEAD_H, if id == selected then BONE else color, true)
+		make("Frame", { Size = UDim2.new(0, 4, 1, 0), BackgroundColor3 = color, BorderSizePixel = 0 }, head)
+		make("Frame", { Position = UDim2.new(0, 4, 1, -3), Size = UDim2.new(math.clamp(unit.Health / math.max(unit.MaxHealth, 1), 0, 1), -4, 0, 3), BackgroundColor3 = RED, BorderSizePixel = 0 }, head)
+		label(head, unit.Name, UDim2.fromOffset(8, 0), UDim2.new(1, -62, 1, -3), { TextSize = 10, TextTruncate = Enum.TextTruncate.AtEnd })
+		onClick(self, head, function()
+			self.callbacks.Select(id)
 		end)
-		if card.Unit == selected then
-			make("UIStroke", { Color = BONE, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, band)
-		end
-		if flashing and flashing[card.Key] then
-			flashCard(button)
-		end
-		-- 누름 · 끌기(입력은 UserInputService 가 이어받는다: _dragMove/_dragEnd)
-		local play = self.callbacks.PlayCard
-		self.clicks[button.Name] = function()
-			if play then
-				play(index)
+		local right = rect.X + rect.W - 2
+		for index = #member.Skills, 1, -1 do
+			local skill = member.Skills[index]
+			if skill.Kind ~= "Common" then
+				continue
 			end
-		end
-		pcall(function()
-			button.InputBegan:Connect(function(input: InputObject)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-					self.drag = { Index = index, Button = button, Holder = holder, Mark = mark, Count = #hand, W = cw, To = index, Moving = false, Start = Vector2.new(input.Position.X, input.Position.Y) }
+			right -= 26
+			local on = stances[id] == skill.Id
+			local button = make("TextButton", {
+				Name = "Stance" .. i .. skill.Id,
+				Position = UDim2.fromOffset(right, HEAD_Y + 2),
+				Size = UDim2.fromOffset(25, HEAD_H - 6),
+				AutoButtonColor = true,
+				BackgroundColor3 = if on then RED else Color3.fromRGB(58, 46, 36),
+				BorderSizePixel = 0,
+				Text = skill.Name,
+				Font = Enum.Font.GothamBlack,
+				TextSize = 9,
+				TextColor3 = BONE,
+			}, frame)
+			onClick(self, button, function()
+				local use = self.callbacks.UseSkill
+				if use then
+					use(id, skill.Id)
 				end
 			end)
-		end)
-		local unitId, skillId = card.Unit, card.SkillId
-		onHover(self, button, nil, function(on: boolean)
-			self.callbacks.Hover(if on then skillId else nil, unitId)
-			self.callbacks.TipSkill(if on and view then view else nil, button)
-		end)
-	end
-
-	-- 행동 칸 줄(판 위): 넣은 순서대로
-	local count = math.max(cards.ActionMax or 0, 1)
-	local w = math.clamp(math.floor((ACTION_ROW_W - (count - 1) * ACTION_GAP) / count), 40, ACTION_MAX_W)
-	local row = make("Frame", { Name = "Actions", BackgroundTransparency = 1, Position = UDim2.fromOffset(AT.Common[1], ACTION_Y), Size = UDim2.fromOffset(count * (w + ACTION_GAP) + 76, ACTION_H) }, self.panel)
-	table.insert(self.shown, row)
-	for i = 1, count do
-		local action = cards.Actions[i]
-		local slot = make("TextButton", {
-			Name = "Action" .. i,
-			Position = UDim2.fromOffset((i - 1) * (w + ACTION_GAP), 0),
-			Size = UDim2.fromOffset(w, ACTION_H),
-			AutoButtonColor = false,
-			Text = "",
-			BackgroundColor3 = Color3.fromRGB(30, 24, 20),
-			BackgroundTransparency = if action then 0.05 else 0.7,
-			BorderSizePixel = 0,
-		}, row)
-		local stroke = make("UIStroke", { Color = BONE, Thickness = 2, Transparency = if action then 0.3 else 0.75, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, slot)
-		if not action then
-			label(slot, tostring(i), UDim2.new(), UDim2.fromScale(1, 1), { TextSize = 18, TextColor3 = MUTED, TextTransparency = 0.5, TextXAlignment = Enum.TextXAlignment.Center })
-		elseif action.Kind == "Move" then
-			stroke.Color = MUTED
-			label(slot, "옮김", UDim2.new(), UDim2.fromScale(1, 1), { TextSize = 15, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Center })
-		else
-			local view = viewOf(action.Unit, action.SkillId)
-			make("Frame", { Size = UDim2.fromOffset(5, ACTION_H), BackgroundColor3 = PartyHud.ClassColor(classOf(action.Unit)), BorderSizePixel = 0 }, slot)
-			stroke.Color = GRADE_COLORS[action.Grade] or BONE
-			stroke.Transparency = 0
-			local title = if view then view.Name else (nameOfId(tostring(action.SkillId)) or "?")
-			label(slot, title, UDim2.fromOffset(10, 3), UDim2.fromOffset(w - 14, 24), {
-				Font = Enum.Font.GothamBlack,
-				TextSize = math.clamp(math.floor((w - 14) / math.max(utf8.len(title) or #title, 1)), 11, 15),
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				TextXAlignment = Enum.TextXAlignment.Left,
-			})
-			label(slot, nameOf(action.Unit), UDim2.fromOffset(10, 28), UDim2.fromOffset(w - 14, 14), { TextSize = 11, TextColor3 = MUTED, TextTruncate = Enum.TextTruncate.AtEnd })
-			local unitId, skillId = action.Unit, action.SkillId
-			onHover(self, slot, nil, function(on: boolean)
-				self.callbacks.Hover(if on then skillId else nil, unitId)
-				self.callbacks.TipSkill(if on and view then view else nil, slot)
+			onHover(self, button, nil, function(over: boolean)
+				self.callbacks.TipSkill(if over then skill else nil, button)
 			end)
 		end
 	end
-	if #cards.Actions > 0 then
-		local undo = make("TextButton", {
-			Name = "UndoButton",
-			Position = UDim2.fromOffset(count * (w + ACTION_GAP), 0),
-			Size = UDim2.fromOffset(70, ACTION_H),
-			AutoButtonColor = false,
-			BackgroundColor3 = Color3.fromRGB(30, 24, 20),
-			BackgroundTransparency = 0.05,
-			BorderSizePixel = 0,
-			Text = "되돌리기",
-			TextColor3 = BONE,
-			Font = Enum.Font.GothamBlack,
-			TextSize = 14,
-		}, row)
-		make("UIStroke", { Color = RED, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, undo)
-		onClick(self, undo, function()
-			local undoCallback = self.callbacks.Undo
-			if undoCallback then
-				undoCallback()
+
+	-- 행동 칸(카드 모양 자리). 넣은 카드는 HandView 가 그 위에 앉힌다. 누르면 되가져온다
+	local sw, sh = HandView.SLOT_W, HandView.SLOT_H
+	for i = 1, cards.ActionMax or 0 do
+		local action = cards.Actions[i]
+		local x = HandView.SLOT_X + (i - 1) * (sw + HandView.SLOT_GAP)
+		local slot = make("TextButton", { Name = "Action" .. i, Position = UDim2.fromOffset(x, HandView.SLOT_Y), Size = UDim2.fromOffset(sw, sh), AutoButtonColor = false, Text = "", BackgroundColor3 = PLATE, BackgroundTransparency = if action then 0.1 else 0.45, BorderSizePixel = 0 }, frame)
+		make("UIStroke", { Color = if action and action.Locked then MUTED else BONE, Thickness = 1.5, Transparency = if action then 0.3 else 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, slot)
+		if not action then
+			centered(slot, tostring(i), 0, sh, 22, MUTED, 0.4)
+		elseif action.Kind == "Reroll" then
+			centered(slot, if action.What == "Kind" then "종류" else "등급", 20, 16, 13, GOLD)
+			centered(slot, "리롤", 37, 14, 12, BONE)
+		elseif slots[i] then
+			local card = slots[i]
+			if not action.Locked then
+				onClick(self, slot, function()
+					local back = self.callbacks.ReturnCard
+					if back then
+						back(i)
+					end
+				end)
+			end
+			onHover(self, slot, nil, function(over: boolean)
+				self.callbacks.Hover(if over then card.SkillId else nil, card.Unit)
+				self.callbacks.TipSkill(if over then card.View else nil, slot)
+			end)
+		end
+	end
+
+	-- 리롤 두 단추 + 남은 횟수 점 · 되돌리기 · 킵 안내 · 더미
+	local x = HandView.SLOT_X + (cards.ActionMax or 0) * (sw + HandView.SLOT_GAP) + 8
+	local left, max = cards.RerollLeft or 0, cards.RerollMax or 0
+	for _, what in { "Kind", "Grade" } do
+		local on = left > 0 and not full
+		local button = plate("Reroll" .. what, x, HandView.SLOT_Y, 96, 40, GOLD, on)
+		centered(button, REROLL_NAMES[what], 5, 16, 14, if on then BONE else MUTED)
+		centered(button, REROLL_TIPS[what], 22, 12, 9, MUTED)
+		onClick(self, button, function()
+			local reroll = self.callbacks.Reroll
+			if on and reroll then
+				reroll(what)
 			end
 		end)
+		x += 102
+	end
+	local undo = plate("UndoButton", x, HandView.SLOT_Y, 66, 40, RED, cards.CanUndo == true)
+	centered(undo, "되돌리기", 0, 40, 12, if cards.CanUndo then BONE else MUTED)
+	onClick(self, undo, function()
+		local back = self.callbacks.Undo
+		if cards.CanUndo and back then
+			back()
+		end
+	end)
+	local noteX = HandView.SLOT_X + (cards.ActionMax or 0) * (sw + HandView.SLOT_GAP) + 8
+	for i = 1, max do
+		local dot = make("Frame", { Name = "RerollDot" .. i, Position = UDim2.fromOffset(noteX + (i - 1) * 12, -12), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = if i <= left then GOLD else MUTED, BackgroundTransparency = if i <= left then 0 else 0.6, BorderSizePixel = 0, Rotation = 45 }, frame)
+		dot.Parent = frame
+	end
+	label(frame, string.format("리롤 %d번 (칸 하나씩)     킵 %d / %d", left, kept, cards.KeepMax or 0), UDim2.fromOffset(noteX + max * 12 + 4, -15), UDim2.fromOffset(230, 14), { TextSize = 10, TextColor3 = if kept > 0 then GOLD else MUTED })
+	local deck = HandView.DECK
+	for i = 3, 1, -1 do
+		local back = make("Frame", { Name = "Deck" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(deck[1] - i * 1.5, deck[2] - i * 1.5), Size = UDim2.fromOffset(34, 55), BackgroundColor3 = Color3.fromRGB(52, 36, 28), BorderSizePixel = 0 }, frame)
+		make("UIStroke", { Color = Color3.fromRGB(150, 120, 76), Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, back)
+		if i == 1 then
+			local gem = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(15, 15), Rotation = 45, BackgroundTransparency = 1 }, back)
+			make("UIStroke", { Color = Color3.fromRGB(150, 120, 76), Thickness = 1.5 }, gem)
+		end
+	end
+
+	-- 움직이는 카드
+	local call = self.callbacks
+	if not self.hand then
+		self.hand = HandView.new(self.panel, {
+			Play = function(key: number)
+				if call.PlayCard then
+					call.PlayCard(key)
+				end
+			end,
+			Move = function(key: number, to: number)
+				if call.MoveCard then
+					call.MoveCard(key, to)
+				end
+			end,
+			Keep = function(key: number)
+				if call.KeepCard then
+					call.KeepCard(key)
+				end
+			end,
+			Hover = function(card: any?, gui: any)
+				call.Hover(if card then card.SkillId else nil, if card then card.Unit else nil)
+				call.TipSkill(if card then card.View else nil, gui)
+			end,
+		})
+	end
+	self.hand:Sync({ Serial = cards.Serial or 0, Event = cards.Last or "", Groups = groups, Slots = slots, SlotMax = cards.ActionMax or 0, SlotUsed = #cards.Actions })
+	-- 누름을 이름으로도(Lune 점검용)
+	for index, entry in cards.Hand do
+		self.clicks["Hand" .. index] = function()
+			if call.PlayCard then
+				call.PlayCard(entry.Key)
+			end
+		end
 	end
 end
 

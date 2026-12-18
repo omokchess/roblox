@@ -204,7 +204,7 @@ function BattleClient:_buildUi()
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, self.player:WaitForChild("PlayerGui"))
 	self.Gui = gui
-	UiSkin.DarkBoxes(gui) -- 전투 화면 글자마다 어두운 네모(2026-12-07)
+	UiSkin.Outline(gui) -- 전투 화면 글자 테두리(2026-12-18)
 
 	--[[
 		버튼·스킬 설명·QTE 는 BattleHud 가 그린다(2026-09-29 다시 그림: 버튼이 작고 설명이 읽기 힘들다는 요청).
@@ -266,14 +266,29 @@ function BattleClient:_buildUi()
 				self:_paintTiles()
 			end,
 			-- 카드 전투(회사/카드전투_사양.md): 패 카드 쓰기·옮기기, 카드 아닌 스킬, 되돌리기
-			PlayCard = function(index: number)
+			PlayCard = function(key: number)
 				if self:_partyCanEdit() then
-					self:_partySend({ Kind = "PlayCard", Index = index })
+					self:_partySend({ Kind = "PlayCard", Key = key })
 				end
 			end,
-			MoveCard = function(from: number, to: number)
+			MoveCard = function(key: number, to: number)
 				if self:_partyCanEdit() then
-					self:_partySend({ Kind = "MoveCard", From = from, To = to })
+					self:_partySend({ Kind = "MoveCard", Key = key, To = to })
+				end
+			end,
+			KeepCard = function(key: number)
+				if self:_partyCanEdit() then
+					self:_partySend({ Kind = "KeepCard", Key = key })
+				end
+			end,
+			Reroll = function(what: string)
+				if self:_partyCanEdit() then
+					self:_partySend({ Kind = "Reroll", What = what })
+				end
+			end,
+			ReturnCard = function(index: number)
+				if self:_partyCanEdit() then
+					self:_partySend({ Kind = "ReturnCard", Index = index })
 				end
 			end,
 			UseSkill = function(id: string, skillId: string)
@@ -1548,7 +1563,7 @@ function BattleClient:_ensureEnemyModel(id: string, name: string, home: CFrame, 
 		Font = Enum.Font.GothamBold,
 		TextSize = 12,
 	}, billboard)
-	UiSkin.DarkBoxes(billboard)
+	UiSkin.Outline(billboard)
 	return model
 end
 
@@ -3045,7 +3060,7 @@ function BattleClient:_partyPickEnemy(enemyId: string)
 	self:_paintTiles()
 end
 
--- 숫자키 1~6: 고른 유닛의 스킬 고르기. 카드 전투: 1~7 = 그 번호 패 카드 쓰기, Backspace = 되돌리기
+-- 숫자키 1~6: 고른 유닛의 스킬 고르기. 카드 전투: 숫자 = 고른 유닛의 몇 번째 카드 쓰기, Backspace = 되돌리기
 function BattleClient:_partyHotkey(input: InputObject)
 	local snapshot = self.snapshot
 	if snapshot and snapshot.Party and snapshot.Party.Cards then
@@ -3056,9 +3071,14 @@ function BattleClient:_partyHotkey(input: InputObject)
 			self:_partySend({ Kind = "Undo" })
 			return
 		end
-		local index = CARD_KEYS[input.KeyCode]
-		if index and snapshot.Party.Cards.Hand[index] then
-			self:_partySend({ Kind = "PlayCard", Index = index })
+		local left = CARD_KEYS[input.KeyCode]
+		for _, card in if left then snapshot.Party.Cards.Hand else {} do
+			if card.Unit == self.partySelected then
+				left -= 1
+				if left == 0 then
+					self:_partySend({ Kind = "PlayCard", Key = card.Key })
+				end
+			end
 		end
 		return
 	end

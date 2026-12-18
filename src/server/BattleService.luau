@@ -1136,8 +1136,8 @@ function BattleService:_runPartyTurn(player: Player)
 end
 
 -- 파티 세션의 GridAction. Place{Id,X,Y} · Choose{Id,SkillId|nil} · Homing{Id,On} · PickActor{Id=퍼펫티어,TargetId} · BeginTurn. 해소 중(Turning)에는 아무것도 못 바꾼다
--- 카드 전투(회사/카드전투_사양.md): PlayCard{Index} · MoveCard{From,To} · UseSkill{Id,SkillId} · Undo
-local CARD_KINDS = { PlayCard = true, MoveCard = true, UseSkill = true, Undo = true }
+-- 카드 전투(회사/카드전투_사양.md): PlayCard{Key} · MoveCard{Key,To} · KeepCard{Key} · Reroll{What} · ReturnCard{Index} · UseSkill{Id,SkillId} · Undo
+local CARD_KINDS = { PlayCard = true, MoveCard = true, KeepCard = true, Reroll = true, ReturnCard = true, UseSkill = true, Undo = true }
 function BattleService:_handlePartyAction(player: Player, session: Session, battle: GridBattle.State, kind: string, request: any)
 	if kind == "BeginTurn" then
 		self:_runPartyTurn(player)
@@ -1149,10 +1149,19 @@ function BattleService:_handlePartyAction(player: Player, session: Session, batt
 			return
 		end
 		local ok, why
+		local key = math.floor(tonumber(request.Key) or 0)
 		if kind == "PlayCard" then
-			ok, why = GridBattle.PlayCard(battle, math.floor(tonumber(request.Index) or 0))
+			ok, why = GridBattle.PlayCard(battle, key)
 		elseif kind == "MoveCard" then
-			ok, why = GridBattle.MoveCard(battle, math.floor(tonumber(request.From) or 0), math.floor(tonumber(request.To) or 0))
+			ok, why = GridBattle.MoveCard(battle, key, math.floor(tonumber(request.To) or 0))
+		elseif kind == "KeepCard" then
+			ok, why = GridBattle.KeepCard(battle, key)
+		elseif kind == "Reroll" then
+			ok, why = GridBattle.Reroll(battle, tostring(request.What), function()
+				return session.Rng:NextNumber()
+			end)
+		elseif kind == "ReturnCard" then
+			ok, why = GridBattle.ReturnCard(battle, math.floor(tonumber(request.Index) or 0))
 		elseif kind == "UseSkill" then
 			ok, why = GridBattle.UseSkill(battle, tostring(request.Id), tostring(request.SkillId))
 		else

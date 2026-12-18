@@ -32,6 +32,7 @@ UiSkin.Images = {
 	SkillPaper_Bronze = "",
 	SkillPaper_Silver = "",
 	SkillPaper_Gold = "",
+	SkillPaper_Platinum = "", -- 특수 스킬 카드(강화·연계)
 } :: { [string]: string }
 
 -- 스킬 카드 그림 512×360(tools/card_art/out/art/<스킬 Id>.png): 스킬 Id = "rbxassetid://번호". 없으면 그림 칸을 비워 둔다
@@ -106,47 +107,35 @@ function UiSkin.Icon(image: ImageLabel, key: string): boolean
 end
 
 --[[
-	전투 글자 어두운 네모(2026-12-07 사용자 "전투 진행중에 볼 수 있는 모든 텍스트 부분에 잘 보이도록 사각형 박스를 놔줘. 어둡게").
-	root 아래 바탕 없는 TextLabel·TextButton 마다 제 칸만 한 검은 바탕을 깐다(지금 있는 것 + 나중에 생기는 것).
-	글이 비거나 흐려지면(TextTransparency) 바탕도 같이 사라진다. 이미 바탕이 있는 글, 아이콘·단추 바탕을 꽉 채운 글자는 그대로.
-	빼고 싶은 글자는 속성 NoDarkBox = true.
+	전투 글자 테두리(2026-12-18 사용자 "글자마다 있는 검정색 박스는 없애자"). 2026-12-07 의 어두운 네모 대신
+	root 아래 바탕 없는 밝은 글자에 얇은 검은 테두리만 둘러 무대 위에서도 읽히게 한다(지금 있는 것 + 나중에 생기는 것).
+	이미 테두리가 있거나 어두운(종이 위 잉크) 글자, 속성 NoOutline = true 인 글자는 그대로.
 ]]
-local BOX_INK = Color3.fromRGB(10, 8, 8)
-local BOX_ALPHA = 0.3 -- 글이 다 보일 때 바탕 투명도
-local function darkBox(t: Instance)
-	if not (t:IsA("TextLabel") or t:IsA("TextButton")) or t:GetAttribute("NoDarkBox") then
+local function outline(t: Instance)
+	if not (t:IsA("TextLabel") or t:IsA("TextButton")) or t:GetAttribute("NoOutline") then
 		return
 	end
 	local label = t :: TextLabel
-	if label.BackgroundTransparency < 0.99 or label:GetAttribute("DarkBox") then
+	local color = label.TextColor3
+	if label.BackgroundTransparency < 0.5 or label.TextStrokeTransparency < 1 or math.max(color.R, color.G, color.B) < 0.4 then
 		return
 	end
-	local p = label.Parent
-	if p and p:IsA("GuiObject") and label.Size.X.Scale >= 0.9 and label.Size.Y.Scale >= 0.9 then
-		local img = (p:IsA("ImageLabel") or p:IsA("ImageButton")) and (p :: ImageLabel).Image ~= ""
-		if p.BackgroundTransparency < 0.5 or img then
-			return -- 부모(아이콘·단추)가 이미 네모
-		end
-	end
-	label:SetAttribute("DarkBox", true)
-	label.BackgroundColor3 = BOX_INK
-	label.BorderSizePixel = 0
-	local function sync()
-		label.BackgroundTransparency = if label.Text == "" then 1 else 1 - (1 - BOX_ALPHA) * (1 - label.TextTransparency)
-	end
-	sync()
-	label:GetPropertyChangedSignal("Text"):Connect(sync)
-	label:GetPropertyChangedSignal("TextTransparency"):Connect(sync)
+	label.TextStrokeColor3 = Color3.fromRGB(10, 8, 8)
+	label.TextStrokeTransparency = 0.25
+	-- 글이 흐려지면 테두리도 같이
+	label:GetPropertyChangedSignal("TextTransparency"):Connect(function()
+		label.TextStrokeTransparency = 0.25 + 0.75 * label.TextTransparency
+	end)
 end
 
-function UiSkin.DarkBoxes(root: Instance)
+function UiSkin.Outline(root: Instance)
 	pcall(function() -- 모의 실행(tools/combat/smoke_director)의 가짜 인스턴스엔 이 신호들이 없다
 		for _, d in root:GetDescendants() do
-			darkBox(d)
+			outline(d)
 		end
 		root.DescendantAdded:Connect(function(d)
 			-- 만드는 쪽이 부모를 먼저 달고 속성을 나중에 채우는 경우가 있어 한 박자 뒤에 본다
-			task.defer(darkBox, d)
+			task.defer(outline, d)
 		end)
 	end)
 end

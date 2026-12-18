@@ -1789,50 +1789,106 @@ local function runSkillDraw()
 	expect(near(tally[1], 3 / 7) and near(tally[2], 2 / 7) and near(tally[3], 2 / 7), "skill slots must come 3:2:2")
 	expect(near(gradeCount.Bronze, 3 / 6) and near(gradeCount.Silver, 2 / 6) and near(gradeCount.Gold, 1 / 6), "grades must come 3:2:1")
 
-	-- 첫 패: 7장, 행동 칸 = 살아 있는 파티원 수, 붙은 같은 카드·같은 등급은 이미 합쳐져 있다
+	-- 첫 패: 유닛마다 3장, 유닛끼리 이어져 있고, 붙은 같은 카드·같은 등급은 이미 합쳐져 있다
+	local function count(state: any, unit: string, special: boolean?): number
+		local n = 0
+		for _, c in state.Hand do
+			n += if c.Unit == unit and (c.Slot == nil) == (special == true) then 1 else 0
+		end
+		return n
+	end
 	local state = build(11)
 	local hero, axe = idOf(state, "Protagonist"), idOf(state, "Berserker")
-	expect(#state.Hand == GridBattle.HAND_MAX, "the hand must fill up to HAND_MAX")
+	local per = GridBattle.HAND_PER_UNIT
+	expect(count(state, hero) == per and count(state, axe) == per and #state.Hand == 2 * per, "every unit gets its own hand")
 	expect(GridBattle.ActionMax(state) == 4, "always four action slots (user C1)")
 	for i = 1, #state.Hand - 1 do
 		local l, r = state.Hand[i], state.Hand[i + 1]
 		expect(not (l.Unit == r.Unit and l.Slot == r.Slot and l.Grade == r.Grade and l.Grade ~= "Gold"), "settled hand must not hold a mergeable pair")
 	end
 
-	-- 합치기: 동+동 → 은, 은+은 → 금(이어서), 금+금은 그대로, 다른 카드·다른 등급은 안 합침
+	-- 합치기: 동+동 → 은, 은+은 → 금(이어서), 금+금·플래티넘은 그대로, 다른 카드·다른 등급은 안 합침
+	local function platinum(st: any, unit: string): any
+		st.CardSeq += 1
+		return { Key = st.CardSeq, Unit = unit, SkillId = "SelfCarve", Grade = "Platinum" }
+	end
 	state.Hand = { card(state, axe, 1, "Bronze"), card(state, axe, 1, "Bronze"), card(state, axe, 1, "Silver"), card(state, axe, 2, "Gold"), card(state, axe, 2, "Gold"), card(state, hero, 2, "Gold"), card(state, axe, 3, "Bronze") }
+	local k1 = state.Hand[1].Key
 	GridBattle.SettleHand(state)
 	expect(grades(state) == "G1 G2 G2 G2 B3", "chain merge: B+B -> S, S+S -> G; gold stays: " .. grades(state))
+	expect(#state.Hand[1].From == 3 and state.Hand[1].From[1] == k1, "a merged card tells which cards went in")
+	state.Hand = { platinum(state, axe), platinum(state, axe) }
+	GridBattle.SettleHand(state)
+	expect(#state.Hand == 2, "platinum cards never merge")
 
-	-- 쓰기: 틈이 닫혀 양옆이 같은 카드·같은 등급이면 합쳐진다 · 행동 칸에 들어간다
-	state.Hand = { card(state, axe, 1, "Bronze"), card(state, hero, 1, "Bronze"), card(state, axe, 1, "Bronze"), card(state, axe, 3, "Silver") }
-	expect((GridBattle.PlayCard(state, 2)), "a card in hand must be playable")
-	expect(grades(state) == "S1 S3", "closing the gap must merge neighbours: " .. grades(state))
-	expect(#state.Actions == 1 and state.Actions[1].Unit == hero and state.Actions[1].Grade == "Bronze", "the played card goes into the action slot")
-	-- 옮기기: 행동 칸 하나를 쓰고, 붙으면 합친다
-	state.Hand = { card(state, axe, 2, "Silver"), card(state, axe, 3, "Bronze"), card(state, axe, 2, "Silver") }
-	expect((GridBattle.MoveCard(state, 3, 2)), "a move must be allowed while slots are free")
-	expect(grades(state) == "G2 B3" and state.Actions[2].Kind == "Move", "moving next to the same card must merge: " .. grades(state))
-	-- 칸이 다 찼으면 더 못 넣는다(4칸: 쓰기·옮기기 + 옮기기 둘)
-	expect((GridBattle.MoveCard(state, 1, 2)) and (GridBattle.MoveCard(state, 1, 2)), "moves fill the rest of the slots")
-	expect(#state.Actions == 4 and not (GridBattle.PlayCard(state, 1)), "no more actions than ActionMax")
-	-- 되돌리기: 칸과 패가 그 전으로
-	expect((GridBattle.UndoAction(state)) and (GridBattle.UndoAction(state)), "undo the extra moves")
-	expect((GridBattle.UndoAction(state)), "undo must work")
-	expect(grades(state) == "S2 B3 S2" and #state.Actions == 1, "undo must restore the hand: " .. grades(state))
-	expect((GridBattle.UndoAction(state)) and #state.Actions == 0, "undo the play too")
+	-- 쓰기(Key 로): 틈이 닫혀 양옆이 같은 카드·같은 등급이면 합쳐진다 · 행동 칸에 들어간다
+	state.Hand = { card(state, axe, 1, "Bronze"), card(state, axe, 3, "Bronze"), card(state, axe, 1, "Bronze"), card(state, hero, 1, "Silver") }
+	local k3 = state.Hand[2].Key
+	expect((GridBattle.PlayCard(state, k3)), "a card in hand must be playable")
+	expect(not (GridBattle.PlayCard(state, k3)), "a played card is gone from the hand")
+	expect(grades(state) == "S1 S1", "closing the gap must merge neighbours of one unit: " .. grades(state))
+	expect(#state.Actions == 1 and state.Actions[1].Unit == axe and state.Actions[1].Grade == "Bronze", "the played card goes into the action slot")
+	-- 되가져오기: 칸 → 패, 무르기: 그 전으로
+	expect((GridBattle.ReturnCard(state, 1)) and #state.Actions == 0 and grades(state) == "S1 B3 S1", "a slot card returns to its own hand: " .. grades(state))
+	expect((GridBattle.UndoAction(state)) and #state.Actions == 1, "undo the return")
+	expect((GridBattle.UndoAction(state)) and #state.Actions == 0 and grades(state) == "B1 B3 B1 S1", "undo the play: " .. grades(state))
+	-- 옮기기: 칸을 안 쓰고, 그 유닛 패 안에서만, 붙으면 합친다
+	state.Hand = { card(state, axe, 2, "Silver"), card(state, axe, 3, "Bronze"), card(state, axe, 2, "Silver"), card(state, hero, 1, "Bronze") }
+	expect(not (GridBattle.MoveCard(state, state.Hand[4].Key, 2)), "no moving outside the unit's own hand")
+	expect((GridBattle.MoveCard(state, state.Hand[3].Key, 2)) and #state.Actions == 0, "a move is free")
+	expect(grades(state) == "G2 B3 B1", "moving next to the same card must merge: " .. grades(state))
+	expect((GridBattle.UndoAction(state)) and grades(state) == "S2 B3 S2 B1", "undo the move")
+
+	-- 킵: 파티 전체 2장. 리롤에 안 휘말린다. 특수 카드는 킵 대상이 아니고 리롤에도 그대로
+	state.Hand = { card(state, axe, 1, "Gold"), card(state, axe, 3, "Gold"), card(state, axe, 1, "Bronze"), platinum(state, axe), card(state, hero, 1, "Bronze") }
+	local keepA, keepB, loose, plat, strike = state.Hand[1], state.Hand[2], state.Hand[3], state.Hand[4], state.Hand[5]
+	expect((GridBattle.KeepCard(state, keepA.Key)) and (GridBattle.KeepCard(state, keepB.Key)), "keep two cards")
+	expect(not (GridBattle.KeepCard(state, loose.Key)) and not (GridBattle.KeepCard(state, plat.Key)), "no third keep, no keeping special cards")
+	expect((GridBattle.KeepCard(state, keepB.Key)) and not keepB.Keep and (GridBattle.KeepCard(state, keepB.Key)), "keep toggles")
+	-- 리롤: 종류만/등급만, 칸 하나씩, 턴당 두 번, 그 전에 넣은 칸은 확정
+	expect((GridBattle.PlayCard(state, strike.Key)), "play before a reroll")
+	local seq = { 0.99, 0.99, 0.99 }
+	local function fixed(): number
+		return table.remove(seq, 1) or 0.99
+	end
+	expect((GridBattle.Reroll(state, "Kind", fixed)), "kind reroll")
+	expect(keepA.Slot == 1 and keepB.Slot == 3 and loose.Slot == 3 and loose.Grade == "Bronze", "kind reroll changes only the loose card's skill")
+	expect(plat.SkillId == "SelfCarve" and plat.Grade == "Platinum" and table.find(state.Hand, plat) ~= nil, "special cards are not swept by rerolls")
+	expect(#state.Actions == 2 and state.Actions[2].Kind == "Reroll", "a reroll takes a slot")
+	expect(not (GridBattle.ReturnCard(state, 1)) and not (GridBattle.UndoAction(state)), "a reroll locks what came before")
+	expect((GridBattle.Reroll(state, "Grade", fixed)) and loose.Slot == 3, "grade reroll keeps the skill")
+	expect(#state.Actions == 3 and not (GridBattle.Reroll(state, "Kind", fixed)), "only two rerolls a turn")
+	expect(GridBattle.CardsView(state).RerollLeft == 0, "the view tells the rerolls left")
+	state.Actions, state.Undo = {}, {}
+
+	-- 재사용 대기가 있는 스킬은 한 턴에 한 번(같은 유닛·같은 스킬 두 장)
+	local mason = GridBattle.NewParty(1, { member("WallMason", 6, 2) }, { Name = "석공", Enemies = { "Slime" }, Cells = { { 1, 1 } }, HealthScale = 1000, PowerScale = 1 }, { Draw = true })
+	GridBattle.EnemyPlan(mason, rngFrom(4))
+	local mid = idOf(mason, "WallMason")
+	mason.Hand = { card(mason, mid, 2, "Bronze"), card(mason, mid, 2, "Gold") }
+	expect((GridBattle.PlayCard(mason, mason.Hand[1].Key)) and not (GridBattle.PlayCard(mason, mason.Hand[1].Key)), "a skill with a cooldown goes in once a turn")
+
+	-- 특수 카드: 늘 열린 제 살 깎기는 플래티넘으로 따로 들어오고, 쓰면 사라졌다가 대기가 끝나면 다시
+	local breaker, rb = GridBattle.NewParty(1, { member("WallBreaker", 6, 2) }, { Name = "허물기", Enemies = { "Slime" }, Cells = { { 1, 1 } }, HealthScale = 1000, PowerScale = 1 }, { Draw = true }), rngFrom(8)
+	GridBattle.EnemyPlan(breaker, rb)
+	local bid = idOf(breaker, "WallBreaker")
+	expect(count(breaker, bid) == per and count(breaker, bid, true) == 1, "special cards come on top of the hand")
+	local special = breaker.Hand[#breaker.Hand]
+	expect(special.SkillId == "SelfCarve" and special.Grade == "Platinum", "special cards are platinum")
+
 	-- 가드·호흡(사용자 C5): 칸을 쓰지 않는 자세, 다시 누르면 끔. 자세 유닛은 카드를 못 내고, 카드를 넣은 유닛은 자세를 못 잡는다
 	state.Hand = { card(state, axe, 1, "Bronze"), card(state, hero, 1, "Bronze") }
+	local axeKey, heroKey = state.Hand[1].Key, state.Hand[2].Key
 	expect((GridBattle.UseSkill(state, axe, "Guard")) and #state.Actions == 0 and state.Stances[axe] == "Guard", "guard takes no slot")
 	expect(GridBattle.IsDefending(state, axe), "a guard stance makes the unit defend")
-	expect(not (GridBattle.PlayCard(state, 1)), "a guarding unit cannot play its cards")
+	expect(not (GridBattle.PlayCard(state, axeKey)), "a guarding unit cannot play its cards")
 	expect((GridBattle.UseSkill(state, axe, "Guard")) and state.Stances[axe] == nil, "pressing guard again turns it off")
-	expect((GridBattle.PlayCard(state, 2)) and not (GridBattle.UseSkill(state, hero, "Meditate")), "a unit with a card in a slot cannot take a stance")
+	expect((GridBattle.PlayCard(state, heroKey)) and not (GridBattle.UseSkill(state, hero, "Meditate")), "a unit with a card in a slot cannot take a stance")
 	GridBattle.UndoAction(state)
 	expect(not (GridBattle.UseSkill(state, hero, "ProtagonistStrike")), "class skills only through cards")
 	expect(not (GridBattle.SetUnitSkill(state, axe, "Guard")), "the old per-unit choice is off in card battles")
 	-- 자세는 턴 처음에, 카드보다 먼저
-	expect((GridBattle.UseSkill(state, axe, "Meditate")) and (GridBattle.PlayCard(state, 2)), "stance + another unit's card")
+	expect((GridBattle.UseSkill(state, axe, "Meditate")) and (GridBattle.PlayCard(state, heroKey)), "stance + another unit's card")
 	local _, _, stanceOrder = GridBattle.BeginTurn(state)
 	expect(stanceOrder and #stanceOrder == 2 and stanceOrder[1] == axe and stanceOrder[2] == hero, "stances act before cards")
 	state.Round = { Phase = "Prepare", Order = {}, Next = 1 }
@@ -1855,7 +1911,7 @@ local function runSkillDraw()
 
 	-- 실행: 넣은 순서대로, 같은 유닛이 두 번도 행동한다
 	state.Hand = { card(state, axe, 1, "Bronze"), card(state, hero, 1, "Bronze"), card(state, axe, 1, "Gold") }
-	expect((GridBattle.PlayCard(state, 3)) and (GridBattle.PlayCard(state, 1)), "two cards of one unit")
+	expect((GridBattle.PlayCard(state, state.Hand[3].Key)) and (GridBattle.PlayCard(state, state.Hand[1].Key)), "two cards of one unit")
 	local ok, _, order = GridBattle.BeginTurn(state)
 	expect(ok and order and #order == 2 and order[1] == axe and order[2] == axe, "action order must follow the slots")
 	local snap = GridBattle.Snapshot(state).Party
@@ -1873,7 +1929,7 @@ local function runSkillDraw()
 			end
 		end
 		s2.Hand = { card(s2, id, 3, grade) } -- 폭발(Burst): 뒤열에서도 닿는다(처치 귀속 시험과 같은 자리)
-		GridBattle.PlayCard(s2, 1)
+		GridBattle.PlayCard(s2, s2.Hand[1].Key)
 		local before = s2.Units[enemyId :: string].Health
 		GridBattle.BeginTurn(s2)
 		local _, why = GridBattle.ResolveUnitSkill(s2, id, r2)
@@ -1884,17 +1940,33 @@ local function runSkillDraw()
 	local want = GridBattle.GRADE_MULT.Gold / GridBattle.GRADE_MULT.Bronze
 	expect(bronze > 0 and math.abs(gold / bronze - want) < 0.05, string.format("gold must hit x%.2f of bronze (%d vs %d)", want, gold, bronze))
 
-	-- 다음 턴: 남은 카드는 그대로, 7장까지 다시 채움, 칸은 비움
-	local s3, r3 = build(21)
-	GridBattle.PlayCard(s3, 1)
-	GridBattle.BeginTurn(s3)
-	while GridBattle.NextActor(s3) do
-		GridBattle.ResolveUnitSkill(s3, GridBattle.NextActor(s3) :: string, r3)
+	-- 다음 턴: 킵한 카드와 특수 카드만 남고 나머지는 다 새로, 칸은 비움
+	local function finishTurn(st: any, random: () -> number)
+		GridBattle.BeginTurn(st)
+		while GridBattle.NextActor(st) do
+			GridBattle.ResolveUnitSkill(st, GridBattle.NextActor(st) :: string, random)
+		end
+		GridBattle.ResolveEnemyPhase(st, random)
+		GridBattle.EndTurn(st)
+		GridBattle.EnemyPlan(st, random)
 	end
-	GridBattle.ResolveEnemyPhase(s3, r3)
-	GridBattle.EndTurn(s3)
-	GridBattle.EnemyPlan(s3, r3)
-	expect(#s3.Hand == GridBattle.HAND_MAX and #s3.Actions == 0, "next turn refills the hand and clears the slots")
+	local kept = breaker.Hand[2]
+	GridBattle.KeepCard(breaker, kept.Key)
+	local before: { [number]: boolean } = {}
+	for _, c in breaker.Hand do
+		before[c.Key] = true
+	end
+	finishTurn(breaker, rb)
+	local stayed = 0
+	for _, c in breaker.Hand do
+		stayed += if before[c.Key] then 1 else 0
+	end
+	expect(count(breaker, bid) == per and #breaker.Actions == 0, "next turn deals a full hand and clears the slots")
+	expect(stayed == 2 and table.find(breaker.Hand, kept) and table.find(breaker.Hand, special), "only the kept card and the special card stay")
+	expect((GridBattle.PlayCard(breaker, special.Key)), "the special card is playable on a later turn")
+	finishTurn(breaker, rb)
+	local again = count(breaker, bid, true)
+	expect(not table.find(breaker.Hand, special) and again <= 1, "a used special card leaves the hand")
 
 	-- 씨앗: 같은 씨앗이면 첫 패가 같다
 	local a1, a2 = build(5), build(5)
