@@ -101,12 +101,13 @@ function Fx.BloodBoil(ctx: any)
 	Vfx.Pack("Anime/Blood-02", CFrame.new(ctx.Root.Position), { Color = BLOOD, Size = 0.9, Count = 0.5 })
 end
 
+-- 원호 반지름은 새 대검 날 끝 거리에 맞춤(몸에서 5.3~6.9 스터드, 2026-12-18)
 -- 핏빛 분쇄: 핏빛 초승달이 내려꽂히고 구덩이에서 피가 솟구친다
 function Fx.BloodCrash(ctx: any, _ev: any, at: Vector3?)
 	local Vfx = ctx.Vfx
 	local p = at or ctx.Target
 	local ground = Vector3.new(p.X, ctx.Ground, p.Z)
-	Common.Arc(ctx, ctx.Root.Position + ctx.Forward * 2 + Vector3.new(0, 1, 0), 0, 160, -50, { Radius = 4.2, Color = BLOOD, Core = EMBER, Width = 1.3, Sweep = 0.04 })
+	Common.Arc(ctx, ctx.Root.Position + ctx.Forward * 2 + Vector3.new(0, 1, 0), 0, 160, -50, { Radius = 5.4, Color = BLOOD, Core = EMBER, Width = 1.3, Sweep = 0.04 })
 	Vfx.Flash(p, { Color = BLOOD, Size = 10, Life = 0.22, Brightness = 5 })
 	Vfx.Shockwave(ground + Vector3.new(0, 0.1, 0), { Color = BLOOD, Radius = 8, Life = 0.5 })
 	Vfx.Pillar(ground, { Color = BLOOD, Height = 8, Width = 3, Life = 0.4 })
@@ -131,7 +132,7 @@ end
 
 function Fx.AxeSlashA(ctx: any, _ev: any, at: Vector3?)
 	local p = at or ctx.Target
-	Common.Arc(ctx, ctx.Root.Position + ctx.Forward * 1.5 + Vector3.new(0, 1, 0), -45, 140, -60, { Radius = 4, Color = BLOOD, Core = EMBER, Width = 1.1, Sweep = 0.04 })
+	Common.Arc(ctx, ctx.Root.Position + ctx.Forward * 1.5 + Vector3.new(0, 1, 0), -45, 140, -60, { Radius = 5.8, Color = BLOOD, Core = EMBER, Width = 1.1, Sweep = 0.04 })
 	Common.Blood(ctx.Vfx, p, ctx.Forward + Vector3.new(0, 0.4, 0), 12, 20)
 	ctx.Vfx.Flash(p, { Color = BLOOD, Size = 6, Life = 0.16 })
 	fb(ctx, p, "BloodPunch", { Size = 4, Color = BLOODC, Life = 0.42, LightEmission = 0, Speed = 3, Spread = 25 })
@@ -141,7 +142,7 @@ end
 
 function Fx.AxeSlashB(ctx: any, _ev: any, at: Vector3?)
 	local p = at or ctx.Target
-	Common.Arc(ctx, ctx.Root.Position + ctx.Forward * 1.5 + Vector3.new(0, 1, 0), 45, 140, -60, { Radius = 4.4, Color = BLOOD, Core = EMBER, Width = 1.3, Sweep = 0.04 })
+	Common.Arc(ctx, ctx.Root.Position + ctx.Forward * 1.5 + Vector3.new(0, 1, 0), 45, 140, -60, { Radius = 5.8, Color = BLOOD, Core = EMBER, Width = 1.3, Sweep = 0.04 })
 	Common.Blood(ctx.Vfx, p, ctx.Forward + Vector3.new(0, 0.6, 0), 16, 24)
 	ctx.Vfx.Flash(p, { Color = BLOOD, Size = 7.5, Life = 0.2 })
 	ctx.Vfx.Ring(CFrame.lookAt(p, p + ctx.Forward), { R0 = 0.4, R1 = 3, Color = BLOOD, Life = 0.3, Width = 0.22, Facing = true })
@@ -153,7 +154,7 @@ end
 -- 회오리: 몸 둘레 핏빛 원호 + 흙먼지. 원호는 몸이 도는 쪽(모션 Root 돌림이 음수 = 위에서 보아 시계 방향)으로 돈다
 -- (2026-10-03 사용자: 회전 모션과 회전 이펙트 방향이 반대 — -180 → 180 으로 뒤집음)
 function Fx.Whirl(ctx: any)
-	Common.Arc(ctx, ctx.Root.Position + Vector3.new(0, 0.3, 0), 90, -180, 180, { Radius = 4.6, Color = BLOOD, Core = EMBER, Width = 1, Sweep = 0.22, Life = 0.25, Segments = 26 })
+	Common.Arc(ctx, ctx.Root.Position + Vector3.new(0, 0.3, 0), 90, -180, 180, { Radius = 6.2, Color = BLOOD, Core = EMBER, Width = 1, Sweep = 0.22, Life = 0.25, Segments = 26 })
 	local feet = Common.Feet(ctx)
 	fb(ctx, feet + Vector3.new(0, 1, 0), "Wave", { Size = 9, Color = BLOODC, Life = 0.3, LightEmission = 0.3, Transparency = 0.5 })
 	ctx.Vfx.Pack("Anime/Fire-01", CFrame.new(feet + Vector3.new(0, 0.6, 0)), { Color = EMBER, Size = 1.2, Count = 0.25 })

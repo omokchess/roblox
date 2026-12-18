@@ -7,7 +7,7 @@
 	원점 표지 WeaponsOrigin_Marker(무기 공간 1×1×1)로 원점(쥐는 점)과 스터드 배율을 되찾고,
 	MeshPart 마다 속성 Offset = 쥐는 점 기준 자리(CFrame)를 적는다 — CombatWeapons 가 이 값으로 Grip 에 용접한다.
 	색·재질은 여기서 안 입힌다(WeaponDefinitions 의 Skins 를 CombatWeapons 가 입힌다).
-	같은 무기를 다시 가져오면 그 묶음만 갈아 끼운다. 보고: /weaponmeshes
+	같은 무기를 다시 가져오면 그 조각(Main·Off)을 통째로 갈아 끼운다(옛 묶음은 지운다). 보고: /weaponmeshes
 ]]
 local HS = game:GetService("HttpService")
 local RS = game:GetService("ReplicatedStorage")
@@ -34,6 +34,13 @@ local ok, err = pcall(function()
 	end
 	local k = 1 / marker.Size.X
 	say("표지 크기 %.4f → 배율 %.4f", marker.Size.X, k)
+	-- 스튜디오가 GLB 를 세로축으로 반 바퀴 돌려 가져오면(2026-12-18 실제로 그랬다) 앞 표지가 +Z 에 온다 — 되돌린다
+	local front = imported:FindFirstChild("WeaponsFront_Marker", true)
+	local turn = CFrame.identity
+	if front and marker.CFrame:PointToObjectSpace(front.CFrame.Position).Z > 0 then
+		turn = CFrame.Angles(0, math.pi, 0)
+		say("가져온 모델이 뒤집혀 있어 180° 되돌림")
+	end
 	local root = RS:FindFirstChild("WeaponMeshes")
 	if not root then
 		root = Instance.new("Folder")
@@ -51,7 +58,7 @@ local ok, err = pcall(function()
 	end
 	local n, pieces = 0, {}
 	for _, mp in imported:GetDescendants() do
-		if not mp:IsA("MeshPart") or mp == marker then
+		if not mp:IsA("MeshPart") or mp == marker or mp == front then
 			continue
 		end
 		local wid, piece, group = string.match(mp.Name, "^(%w+)_(%a+)_(%w+)")
@@ -60,12 +67,12 @@ local ok, err = pcall(function()
 			continue
 		end
 		local holder = child(child(root, wid, "Folder"), piece, "Model")
-		local old = holder:FindFirstChild(group)
-		if old then
-			old:Destroy()
+		-- 이번에 가져온 조각은 옛 묶음을 다 비운다(2026-12-16 고급판은 묶음 이름이 바뀌어 옛 것이 남으면 겹친다)
+		if not pieces[wid .. "." .. piece] then
+			holder:ClearAllChildren()
 		end
 		local rel = marker.CFrame:ToObjectSpace(mp.CFrame)
-		local offset = CFrame.new(rel.Position * k) * rel.Rotation
+		local offset = turn * CFrame.new(rel.Position * k) * rel.Rotation
 		mp.Size = mp.Size * k
 		mp.Anchored = true
 		mp.CanCollide, mp.CanQuery, mp.CanTouch = false, false, false

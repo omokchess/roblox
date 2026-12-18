@@ -122,7 +122,14 @@ local weapons: { [string]: Weapon } = {
 				P("Hair", "Block", { 0.06, 2.62, 0.012 }, { 0, 1.33, -0.16, 0, 0, 0 }, { 236, 230, 214 }, "SmoothPlastic"),
 			},
 			Sockets = { Base = { 0, 0.1, -0.16 }, Tip = { 0, 2.6, -0.16 } },
-			Skins = { Wood = S({ 118, 52, 28 }, "Wood"), Ebony = S(EBONY, "SmoothPlastic"), Silver = S({ 200, 200, 206 }, "Metal"), Hair = S({ 236, 230, 214 }, "SmoothPlastic") },
+			-- 블렌더 고급판(2026-12-16, models/weapons/hq_Violin.py) 묶음
+			Skins = {
+				ViolinBow = S({ 115, 49, 26 }, "Wood"),
+				ViolinEbony = S({ 30, 25, 23 }, "SmoothPlastic"),
+				ViolinSilver = S({ 214, 216, 222 }, "Metal"),
+				ViolinHair = S({ 236, 230, 214 }, "SmoothPlastic"),
+				ViolinPearl = S({ 240, 236, 226 }, "SmoothPlastic"),
+			},
 			Trail = { 255, 214, 120 },
 		},
 		Off = {
@@ -148,7 +155,14 @@ local weapons: { [string]: Weapon } = {
 				P("Strings", "Block", { 0.07, 1.55, 0.012 }, { 0, -0.5, -0.19, 0, 0, 0 }, { 232, 226, 210 }, "Neon", 0.3),
 			},
 			Sockets = { Base = { 0, -0.85, -0.2 }, Tip = { 0, 0.53, -0.03 } },
-			Skins = { Varnish = S(VARNISH, "Wood"), Spruce = S(SPRUCE, "Wood"), Maple = S(MAPLE, "Wood"), Ebony = S(EBONY, "SmoothPlastic"), Bridge = S({ 226, 200, 150 }, "Wood"), Strings = S({ 232, 226, 210 }, "Neon", 0.3) },
+			Skins = {
+				ViolinTop = S({ 193, 112, 44 }, "Wood"),
+				ViolinMaple = S({ 131, 58, 23 }, "Wood"),
+				ViolinEbony = S({ 30, 25, 23 }, "SmoothPlastic"),
+				ViolinBridge = S({ 228, 202, 152 }, "Wood"),
+				ViolinString = S({ 226, 218, 200 }, "Neon", 0.3),
+				ViolinSilver = S({ 214, 216, 222 }, "Metal"),
+			},
 		},
 	},
 	-- 결투사: 17세기 스웹트 힐트 레이피어(카포 페로 시대) — 가늘고 긴 찌르기 날, 십자 날밑, 너클 보우(-Z 쪽 = 칼날 쪽).
@@ -177,7 +191,15 @@ local weapons: { [string]: Weapon } = {
 				P("Pommel", "Ball", { 0.3, 0.3, 0.3 }, { 0, -0.44, 0, 0, 0, 0 }, GOLD, "Metal"),
 			},
 			Sockets = { Base = { 0, 0.8, 0 }, Tip = { 0, 4.55, 0 } },
-			Skins = { Steel = S(STEEL, "Metal"), Gold = S(GOLD, "Metal"), Grip = S({ 40, 34, 30 }, "Fabric") },
+			-- 블렌더 고급판(2026-12-16, models/weapons/hq_Rapier.py) 묶음
+			Skins = {
+				RapierSteel = S({ 214, 220, 230 }, "Metal"),
+				RapierBlued = S({ 48, 58, 88 }, "Metal"),
+				RapierGold = S({ 216, 172, 84 }, "Metal"),
+				RapierGrip = S({ 112, 26, 38 }, "Leather"),
+				RapierWire = S({ 226, 230, 238 }, "Metal"),
+				RapierRuby = S({ 196, 18, 40 }, "Neon"),
+			},
 			Trail = { 214, 236, 255 },
 		},
 	},
@@ -211,7 +233,15 @@ local weapons: { [string]: Weapon } = {
 				P("PointL", "Wedge", { 0.2, 0.7, 0.45 }, { -0.225, 6.55, 0, 0, 90, 0 }, { 70, 74, 104 }, "Metal"),
 			},
 			Sockets = { Base = { 0, 2.0, 0 }, Tip = { 0, 6.8, 0 } },
-			Skins = { Void = S(VOID, "Metal"), Leather = S(LEATHER, "Fabric"), Gem = S({ 170, 140, 255 }, "Neon"), Blade = S({ 34, 34, 52 }, "Metal"), Edge = S({ 70, 74, 104 }, "Metal"), Core = S({ 140, 110, 255 }, "Neon") },
+			-- 블렌더 고급판(2026-12-16, models/weapons/hq_Greatsword.py) 묶음
+			Skins = {
+				GsVoid = S({ 46, 40, 66 }, "Metal"),
+				GsBlade = S({ 24, 24, 38 }, "Metal"),
+				GsEdge = S({ 150, 156, 200 }, "Metal"),
+				GsLeather = S({ 58, 38, 56 }, "Leather"),
+				GsCore = S({ 136, 92, 255 }, "Neon"),
+				GsStar = S({ 200, 230, 255 }, "Neon"),
+			},
 			Trail = { 150, 120, 255 },
 		},
 	},
@@ -229,7 +259,15 @@ local weapons: { [string]: Weapon } = {
 				P("Band2", "Block", { 0.08, 0.08, 1.18 }, { 0, 0, 0, 30, 0, 0 }, { 60, 110, 170 }, "Metal"),
 			},
 			Sockets = { Base = { 0, 0, 0 }, Tip = { 0, 0, 0 } },
-			Skins = { Shell = S({ 110, 220, 255 }, "Glass", 0.35), Core = S({ 150, 240, 255 }, "Neon"), Band = S({ 60, 110, 170 }, "Metal") },
+			-- 블렌더 고급판(2026-12-17, models/weapons/hq_Orbs.py) 묶음
+			Skins = {
+				OrbGlass = S({ 110, 220, 255 }, "Glass", 0.35),
+				OrbCore = S({ 170, 245, 255 }, "Neon"),
+				OrbNebula = S({ 96, 72, 236 }, "Neon", 0.45),
+				OrbBand = S({ 48, 84, 150 }, "Metal"),
+				OrbGilt = S({ 214, 176, 96 }, "Metal"),
+				OrbStar = S({ 235, 250, 255 }, "Neon"),
+			},
 			Trail = { 110, 220, 255 },
 		},
 		Orbit = { Count = 3, Radius = 2.6, Height = 1.6, Speed = 1.1 },
@@ -253,7 +291,15 @@ local weapons: { [string]: Weapon } = {
 				P("Ribbon", "Block", { 0.05, 0.9, 0.18 }, { 0.2, 0.05, 0.1, 0, 0, -8 }, { 150, 40, 40 }, "Fabric"),
 			},
 			Sockets = { Base = { 0, 0.4, 0 }, Tip = { 0, 2.85, 0 } },
-			Skins = { Head = S({ 70, 66, 62 }, "CorrodedMetal"), Iron = S(IRON, "CorrodedMetal"), Cloth = S({ 140, 36, 36 }, "Fabric") },
+			-- 블렌더 고급판(2026-12-17, models/weapons/hq_PilgrimNails.py) 묶음
+			Skins = {
+				NailIron = S({ 84, 78, 74 }, "CorrodedMetal"),
+				NailHead = S({ 60, 56, 54 }, "CorrodedMetal"),
+				NailWorn = S({ 178, 172, 164 }, "Metal"),
+				NailCloth = S({ 140, 36, 36 }, "Fabric"),
+				NailCord = S({ 96, 72, 48 }, "Fabric"),
+				NailTag = S({ 156, 118, 66 }, "Metal"),
+			},
 			Trail = { 255, 190, 150 },
 		},
 		Off = {
@@ -268,7 +314,14 @@ local weapons: { [string]: Weapon } = {
 				P("PointL", "Wedge", { 0.18, 0.38, 0.09 }, { -0.045, 2.37, 0, 0, 90, 0 }, IRON, "CorrodedMetal"),
 			},
 			Sockets = { Base = { 0, 0.4, 0 }, Tip = { 0, 2.55, 0 } },
-			Skins = { Head = S({ 70, 66, 62 }, "CorrodedMetal"), Iron = S(IRON, "CorrodedMetal"), Cloth = S({ 140, 36, 36 }, "Fabric") },
+			Skins = {
+				NailIron = S({ 84, 78, 74 }, "CorrodedMetal"),
+				NailHead = S({ 60, 56, 54 }, "CorrodedMetal"),
+				NailWorn = S({ 178, 172, 164 }, "Metal"),
+				NailCloth = S({ 140, 36, 36 }, "Fabric"),
+				NailCord = S({ 96, 72, 48 }, "Fabric"),
+				NailTag = S({ 156, 118, 66 }, "Metal"),
+			},
 			Trail = { 255, 190, 150 },
 		},
 	},
@@ -291,7 +344,14 @@ local weapons: { [string]: Weapon } = {
 				P("PeenLow", "Wedge", { 0.56, 0.28, 0.5 }, { 0, 2.06, 0.9, 180, 0, 0 }, STEEL_DK, "Metal"),
 			},
 			Sockets = { Base = { 0, 1.6, 0 }, Tip = { 0, 2.2, -0.8 } },
-			Skins = { Wood = S(WOOD, "Wood"), Leather = S(LEATHER, "Fabric"), Head = S({ 120, 118, 112 }, "Metal"), Dark = S(STEEL_DK, "Metal") },
+			-- 블렌더 고급판(2026-12-17, models/weapons/hq_MasonHammer.py) 묶음
+			Skins = {
+				MasonIron = S({ 84, 82, 80 }, "CorrodedMetal"),
+				MasonEdge = S({ 200, 200, 196 }, "Metal"),
+				MasonAsh = S({ 142, 106, 68 }, "Wood"),
+				MasonLeather = S({ 86, 54, 36 }, "Leather"),
+				MasonBrass = S({ 204, 166, 92 }, "Metal"),
+			},
 			Trail = { 230, 222, 200 },
 		},
 		Off = {
@@ -303,7 +363,13 @@ local weapons: { [string]: Weapon } = {
 				P("Bit", "Wedge", { 0.2, 0.32, 0.2 }, { 0, -0.86, 0, 0, 0, 0 }, STEEL, "Metal"),
 			},
 			Sockets = { Base = { 0, 0, 0 }, Tip = { 0, -1.02, -0.1 } },
-			Skins = { Steel = S(STEEL, "Metal"), Dark = S(STEEL_DK, "Metal"), Leather = S(LEATHER, "Fabric") },
+			Skins = {
+				MasonSteel = S({ 150, 152, 158 }, "Metal"),
+				MasonIron = S({ 84, 82, 80 }, "CorrodedMetal"),
+				MasonEdge = S({ 200, 200, 196 }, "Metal"),
+				MasonLeather = S({ 86, 54, 36 }, "Leather"),
+				MasonBrass = S({ 204, 166, 92 }, "Metal"),
+			},
 		},
 	},
 	-- 월 브레이커: 곡괭이 머리를 단 쿼터스태프(두 손) — 앞 곡괭이 날(살짝 아래로 굽음) + 뒤 망치 면,
@@ -331,7 +397,15 @@ local weapons: { [string]: Weapon } = {
 				P("ButtSpike", "Wedge", { 0.24, 0.3, 0.24 }, { 0, -1.58, 0, 180, 0, 0 }, IRON, "Metal"),
 			},
 			Sockets = { Base = { 0, 3.6, 0 }, Tip = { 0, 3.8, -2.3 } },
-			Skins = { Wood = S(WOOD_DK, "Wood"), Leather = S(LEATHER, "Fabric"), Rope = S({ 150, 132, 96 }, "Fabric"), Iron = S(IRON, "Metal"), Steel = S(STEEL, "Metal"), Crystal = S({ 255, 160, 90 }, "Neon") },
+			-- 블렌더 고급판(2026-12-17, models/weapons/hq_PickStaff.py) 묶음
+			Skins = {
+				PickWood = S({ 48, 34, 26 }, "Wood"),
+				PickLeather = S({ 78, 48, 32 }, "Leather"),
+				PickRope = S({ 156, 136, 98 }, "Fabric"),
+				PickIron = S({ 70, 66, 64 }, "CorrodedMetal"),
+				PickSteel = S({ 184, 186, 192 }, "Metal"),
+				PickAmber = S({ 255, 150, 60 }, "Neon"),
+			},
 			Trail = { 255, 170, 100 },
 		},
 	},
@@ -352,7 +426,15 @@ local weapons: { [string]: Weapon } = {
 				P("Cork", "Cylinder", { 0.22, 0.26, 0.26 }, { 0, 1.42, 0, 0, 0, 90 }, { 150, 110, 70 }, "Wood"),
 			},
 			Sockets = { Base = { 0, 0.42, 0 }, Tip = { 0, 1.42, 0 } },
-			Skins = { Glass = S({ 200, 236, 230 }, "Glass", 0.45), Liquid = S({ 120, 230, 110 }, "Neon", 0.1), Twine = S({ 176, 146, 96 }, "Fabric"), Cork = S({ 150, 110, 70 }, "Wood") },
+			-- 블렌더 고급판(2026-12-16, models/weapons/hq_Flask.py) 묶음
+			Skins = {
+				FlaskGlass = S({ 200, 236, 230 }, "Glass", 0.45),
+				FlaskPotion = S({ 120, 230, 110 }, "Neon", 0.1),
+				FlaskCork = S({ 140, 102, 64 }, "Wood"),
+				FlaskTwine = S({ 176, 146, 96 }, "Fabric"),
+				FlaskBrass = S({ 206, 164, 80 }, "Metal"),
+				FlaskLabel = S({ 226, 208, 168 }, "Fabric"),
+			},
 		},
 		Off = {
 			Hand = "Left",
@@ -365,7 +447,13 @@ local weapons: { [string]: Weapon } = {
 				P("Seal", "Cylinder", { 0.06, 0.3, 0.3 }, { 0, 1.0, 0, 0, 0, 90 }, { 150, 30, 30 }, "SmoothPlastic"),
 			},
 			Sockets = { Base = { 0, 0.3, 0 }, Tip = { 0, 1.08, 0 } },
-			Skins = { Glass = S({ 200, 236, 230 }, "Glass", 0.45), Liquid = S({ 255, 120, 60 }, "Neon", 0.1), Cork = S({ 150, 110, 70 }, "Wood"), Seal = S({ 150, 30, 30 }, "SmoothPlastic") },
+			Skins = {
+				FlaskGlass = S({ 200, 236, 230 }, "Glass", 0.45),
+				VialPotion = S({ 255, 120, 60 }, "Neon", 0.1),
+				FlaskCork = S({ 140, 102, 64 }, "Wood"),
+				VialWax = S({ 150, 30, 30 }, "SmoothPlastic"),
+				FlaskTwine = S({ 176, 146, 96 }, "Fabric"),
+			},
 		},
 	},
 	-- 광전사: 데인 액스 — 긴 자루, 얇고 넓은 초승달 날(아래로 긴 턱), 머리 쪽 쇠띠, 핏빛 룬.
@@ -394,6 +482,136 @@ local weapons: { [string]: Weapon } = {
 			Sockets = { Base = { 0, 2.3, -1.3 }, Tip = { 0, 4.4, -1.3 } },
 			Skins = { Wood = S(WOOD_DK, "Wood"), Leather = S(LEATHER, "Fabric"), Steel = S(STEEL, "Metal"), Dark = S(STEEL_DK, "Metal"), Edge = S({ 226, 230, 236 }, "Metal"), Rune = S({ 255, 50, 40 }, "Neon") },
 			Trail = { 255, 70, 50 },
+		},
+	},
+	-- 광전사 새 무기(2026-12-16 사용자: "버서커 무기는 대검으로 다시 모델링"): 피의 참마대검 — 긴 두 손 자루(y -0.8 ~ 1.42, 핏빛 끈·쇠띠),
+	-- 타원 코등이 y 1.5, 끝으로 넓어지는 외날(앞날 -Z, 두꺼운 등 +Z), 붉은 룬 피 홈. 데인 액스 모션(Axe2H — 오른손 y -0.15 ~ 1.15,
+	-- 왼손 y -0.5)을 그대로 쓰도록 자루가 두 손 자리를 다 덮는다. 블렌더 models/weapons/hq_Bloodsword.py
+	Bloodsword = {
+		Id = "Bloodsword",
+		Name = "피의 참마대검",
+		Type = "Axe2H",
+		Main = {
+			Hand = "Right",
+			-- 2026-12-18 사용자 "손잡이 부분은 1/4정도만 남게": 온 길이 6.45(y -1.15~5.3) 중 손잡이+자루끝 1.45
+			Parts = {
+				P("Grip", "Block", { 0.24, 1.22, 0.26 }, { 0, -0.31, 0, 0, 0, 0 }, { 112, 20, 22 }, "Fabric"),
+				P("Pommel", "Block", { 0.34, 0.23, 0.42 }, { 0, -1.03, 0, 0, 0, 0 }, { 72, 68, 68 }, "Metal"),
+				P("Guard", "Block", { 0.5, 0.2, 1.66 }, { 0, 0.4, -0.05, 0, 0, 0 }, { 72, 68, 68 }, "Metal"),
+				P("Blade", "Block", { 0.16, 4.2, 1.12 }, { 0, 2.6, 0, 0, 0, 0 }, { 58, 54, 56 }, "Metal"),
+				P("Edge", "Block", { 0.07, 4.6, 0.26 }, { 0, 2.8, -0.68, 2, 0, 0 }, { 200, 202, 208 }, "Metal"),
+				P("Rune", "Block", { 0.18, 2.4, 0.08 }, { 0, 2.2, 0.22, 0, 0, 0 }, { 255, 46, 34 }, "Neon"),
+			},
+			Skins = {
+				BloodSteel = S({ 58, 54, 56 }, "Metal"),
+				WornEdge = S({ 200, 202, 208 }, "Metal"),
+				BlackIron = S({ 72, 68, 68 }, "Metal"),
+				DarkLeather = S({ 52, 34, 28 }, "Leather"),
+				BloodCord = S({ 112, 20, 22 }, "Fabric"),
+				BloodRune = S({ 255, 46, 34 }, "Neon"),
+			},
+			Sockets = { Base = { 0, 0.75, -0.07 }, Tip = { 0, 5.2, -0.5 } },
+			Trail = { 255, 60, 45 },
+		},
+	},
+	-- 퍼펫티어 무기(2026-12-16, 사양 "사용 무기: 실"): 실 꿴 큰 바늘 — 은 바늘 날(밑동 바늘귀에 실 세 바퀴), 날밑 = 마리오네트 조종 십자
+	-- (짙은 나무·놋쇠 고리 여섯·라벤더 보석, 고리 사이 늘어진 실), 손잡이 = 실패, 폼멜 = 은 골무. 레이피어 치수 그대로라
+	-- 결투사 찌르기 모션(Thrust1H)을 쓴다. 블렌더 models/weapons/hq_Needle.py
+	Needle = {
+		Id = "Needle",
+		Name = "실 꿴 바늘",
+		Type = "Thrust1H",
+		Main = {
+			Hand = "Right",
+			Parts = {
+				P("Blade", "Cylinder", { 3.7, 0.08, 0.08 }, { 0, 2.7, 0, 0, 0, 90 }, { 222, 226, 234 }, "Metal"),
+				P("Cross", "Block", { 1.3, 0.1, 0.1 }, { 0, 0.44, 0, 0, 0, 0 }, { 74, 52, 38 }, "Wood"),
+				P("CrossZ", "Block", { 0.1, 0.1, 0.7 }, { 0, 0.44, 0, 0, 0, 0 }, { 74, 52, 38 }, "Wood"),
+				P("Spool", "Cylinder", { 0.62, 0.2, 0.2 }, { 0, 0.02, 0, 0, 0, 90 }, { 216, 198, 240 }, "Fabric"),
+				P("Thimble", "Ball", { 0.26, 0.26, 0.26 }, { 0, -0.44, 0, 0, 0, 0 }, { 222, 226, 234 }, "Metal"),
+			},
+			Skins = {
+				Silver = S({ 222, 226, 234 }, "Metal"),
+				DarkWood = S({ 74, 52, 38 }, "Wood"),
+				Brass = S({ 206, 164, 80 }, "Metal"),
+				Thread = S({ 216, 198, 240 }, "Fabric"),
+				Gem = S({ 200, 180, 220 }, "Neon"),
+			},
+			Sockets = { Base = { 0, 0.8, 0 }, Tip = { 0, 4.55, 0 } },
+			Trail = { 200, 180, 220 },
+		},
+	},
+	-- 플로리스트 무기(2026-12-16, 사양 "사용 무기: 꽃다발"): 피로 물든 꽃다발 — 검붉은 장미·붓꽃·서향·털부처꽃, 핏방울 흐르는 상아 포장지,
+	-- 검붉은 리본 손잡이 + 나비매듭. 왼손은 긴 줄기 붓꽃 한 송이. 플라스크 치수 그대로라 연금술사 던지기 모션(Throwable)을 쓴다.
+	-- 블렌더 models/weapons/hq_Bouquet.py
+	Bouquet = {
+		Id = "Bouquet",
+		Name = "피로 물든 꽃다발",
+		Type = "Throwable",
+		Main = {
+			Hand = "Right",
+			Parts = {
+				P("Stems", "Cylinder", { 0.9, 0.24, 0.24 }, { 0, -0.1, 0, 0, 0, 90 }, { 122, 14, 26 }, "Fabric"),
+				P("Wrap", "Cylinder", { 0.7, 0.8, 0.8 }, { 0, 0.65, 0, 0, 0, 90 }, { 236, 226, 210 }, "Fabric"),
+				P("Roses", "Ball", { 0.8, 0.6, 0.8 }, { 0, 1.05, 0, 0, 0, 0 }, { 122, 14, 26 }, "SmoothPlastic"),
+				P("Iris", "Ball", { 0.4, 0.4, 0.4 }, { 0.2, 1.3, -0.1, 0, 0, 0 }, { 110, 52, 150 }, "SmoothPlastic"),
+				P("Daphne", "Ball", { 0.34, 0.34, 0.34 }, { -0.22, 1.2, 0.1, 0, 0, 0 }, { 240, 150, 190 }, "SmoothPlastic"),
+			},
+			Skins = {
+				Leaf = S({ 52, 86, 50 }, "SmoothPlastic"),
+				Wrap = S({ 236, 226, 210 }, "Fabric"),
+				Crimson = S({ 122, 14, 26 }, "SmoothPlastic"),
+				Pink = S({ 240, 150, 190 }, "SmoothPlastic"),
+				Violet = S({ 110, 52, 150 }, "SmoothPlastic"),
+				Pollen = S({ 240, 196, 60 }, "SmoothPlastic"),
+			},
+			Sockets = { Base = { 0, 0.85, 0 }, Tip = { 0, 1.45, 0 } },
+		},
+		Off = {
+			Hand = "Left",
+			Parts = {
+				P("Stem", "Cylinder", { 1.1, 0.06, 0.06 }, { 0, 0.2, 0, 0, 0, 90 }, { 52, 86, 50 }, "SmoothPlastic"),
+				P("Iris", "Ball", { 0.36, 0.36, 0.36 }, { 0, 0.95, 0, 0, 0, 0 }, { 110, 52, 150 }, "SmoothPlastic"),
+			},
+			Skins = {
+				Leaf = S({ 52, 86, 50 }, "SmoothPlastic"),
+				Crimson = S({ 122, 14, 26 }, "SmoothPlastic"),
+				Violet = S({ 110, 52, 150 }, "SmoothPlastic"),
+				Pollen = S({ 240, 196, 60 }, "SmoothPlastic"),
+			},
+			Sockets = { Base = { 0, 0.86, 0 }, Tip = { 0, 1.12, 0 } },
+		},
+	},
+	-- 주인공 무기(2026-12-16 사용자: "주인공 무기는 대낫" → 12-17 "사신의 대낫같은 느낌으로" → "해골 빼" → 참고 사진 "모양만 참고해.
+	-- 색깔이랑 이런 건 단색 위주로"): 사신의 대낫 3판 — 곧고 가는 쇠 자루, 머리 위로 솟았다가 앞으로 휘어 내려오는 큰 초승달 날
+	-- (뿌리에 눈물 구멍 셋), 뒤로 말린 작은 갈고리, 목 톱니, 꼰 쇠 바구니 물미 + 원뿔 끝. 차가운 회청 강철 한 빛깔(명도 차이만).
+	-- 쥐는 법은 월 브레이커 곡괭이 지팡이와 같다(Polearm2H — 그 모션을 빌려 쓴다). 블렌더 models/weapons/hq_Scythe.py,
+	-- 모양 참고 사진 models/weapons/ref/scythe_shape_ref.webp
+	Scythe = {
+		Id = "Scythe",
+		Name = "사신의 대낫",
+		Type = "Polearm2H",
+		Main = {
+			Hand = "Right",
+			Parts = {
+				P("Snath", "Block", { 0.16, 5.6, 0.16 }, { 0, 1.2, 0, 0, 0, 0 }, { 34, 36, 43 }, "Metal"),
+				P("WrapA", "Block", { 0.2, 0.6, 0.2 }, { 0, 0.05, 0, 0, 0, 0 }, { 44, 46, 54 }, "Fabric"),
+				P("WrapB", "Block", { 0.2, 0.5, 0.2 }, { 0, 1.35, 0, 0, 0, 0 }, { 44, 46, 54 }, "Fabric"),
+				P("Head", "Block", { 0.1, 0.7, 0.9 }, { 0, 4.2, -0.15, 0, 0, 0 }, { 52, 56, 66 }, "Metal"),
+				P("Blade", "Block", { 0.06, 0.4, 1.6 }, { 0, 4.25, -1.3, -14, 0, 0 }, { 52, 56, 66 }, "Metal"),
+				P("BladeTip", "Wedge", { 0.06, 0.45, 0.9 }, { 0, 3.55, -2.45, 0, 180, -40 }, { 178, 186, 200 }, "Metal"),
+				P("Hook", "Wedge", { 0.06, 0.5, 0.4 }, { 0, 3.8, 0.6, 0, 0, 0 }, { 52, 56, 66 }, "Metal"),
+				P("Spike", "Block", { 0.12, 0.5, 0.12 }, { 0, -1.4, 0, 0, 0, 0 }, { 178, 186, 200 }, "Metal"),
+			},
+			Skins = {
+				ReaperBlade = S({ 52, 56, 66 }, "Metal"),
+				ReaperEdge = S({ 178, 186, 200 }, "Metal"),
+				ReaperShaft = S({ 34, 36, 43 }, "Metal"),
+				ReaperTrim = S({ 96, 102, 116 }, "Metal"),
+				ReaperWrap = S({ 44, 46, 54 }, "Fabric"),
+			},
+			Sockets = { Base = { 0, 4.18, -0.89 }, Tip = { 0, 3.12, -2.92 } }, -- 2026-12-18 날 1.1배
+			Trail = { 200, 210, 225 },
 		},
 	},
 	--[[
@@ -477,14 +695,14 @@ local weapons: { [string]: Weapon } = {
 				PK("Kissaki", "Wedge", { 0.065, 0.42, 0.22 }, { 0, 4.25, 0.307, 9.15, 0, 0 }, { 214, 232, 255 }, "Metal"),
 			},
 			Sockets = { Base = KV({ 0, 1.0, 0 }), Tip = KV({ 0, 4.4, 0.33 }) },
+			-- 블렌더 고급판(2026-12-16, models/weapons/hq_Odachi.py) 묶음
 			Skins = {
-				Wrap = S({ 30, 44, 92 }, "Fabric"),
-				Same = S({ 226, 222, 208 }, "SmoothPlastic"),
-				Fittings = S({ 176, 184, 204 }, "Metal"),
-				Tsuba = S({ 40, 46, 70 }, "Metal"),
-				Blade = S({ 196, 204, 218 }, "Metal"),
-				Edge = S({ 214, 232, 255 }, "Metal"),
-				Hi = S({ 120, 128, 146 }, "Metal"),
+				OdachiBlade = S({ 196, 204, 218 }, "Metal"),
+				OdachiEdge = S({ 226, 238, 255 }, "Metal"),
+				OdachiIron = S({ 40, 46, 70 }, "Metal"),
+				OdachiFittings = S({ 176, 184, 204 }, "Metal"),
+				OdachiWrap = S({ 30, 44, 92 }, "Fabric"),
+				OdachiSame = S({ 226, 222, 208 }, "SmoothPlastic"),
 			},
 			Trail = { 140, 200, 255 },
 		},
@@ -502,7 +720,7 @@ local weapons: { [string]: Weapon } = {
 			},
 			Sockets = { Base = KV({ 0, -0.35, 0 }), Tip = KV({ 0, 3.78, 0.36 }) },
 			-- 검집은 검은 아바타와도 갈리게 밝은 청색(2026-10-25 전시장 확인 뒤 22,36,84 → 34,74,168)
-			Skins = { Saya = S({ 34, 74, 168 }, "SmoothPlastic"), Fittings = S({ 176, 184, 204 }, "Metal"), Sageo = S({ 96, 176, 255 }, "Fabric") },
+			Skins = { OdachiSaya = S({ 34, 74, 168 }, "SmoothPlastic"), OdachiFittings = S({ 176, 184, 204 }, "Metal"), OdachiSageo = S({ 96, 176, 255 }, "Fabric") },
 		},
 	},
 	--[[
@@ -623,8 +841,6 @@ local weapons: { [string]: Weapon } = {
 	},
 }
 
-local FLORIST_WEAPON = "Flask" -- 임시(꽃다발 모델 전)
-local PUPPETEER_WEAPON = "Rapier" -- 임시(실 모델 전)
 
 -- 직업 → 기본 무기(탑에서는 이것을 자동으로 든다: 추가&수정.md `#### 탑 시스템`)
 local classWeapon: { [string]: string } = {
@@ -636,13 +852,15 @@ local classWeapon: { [string]: string } = {
 	WallMason = "MasonHammer",
 	WallBreaker = "PickStaff",
 	Alchemist = "Flask",
-	Berserker = "Greataxe",
+	Berserker = "Bloodsword", -- 2026-12-16 데인 액스(Greataxe) → 피의 참마대검(같은 Axe2H 쥐는 법)
 	Attuner = "SevenStars",
 	AzureBlade = "Odachi",
-	-- 플로리스트: 꽃다발 모델은 아트가 나중에 만든다 — 그때 이 한 줄(아래 FLORIST_WEAPON)만 새 무기 Id 로 바꾼다. 지금은 연금술사 플라스크를 임시로 든다
-	Florist = FLORIST_WEAPON,
-	-- 퍼펫티어: 실 모델은 아트가 나중에 만든다 — 그때 이 한 줄(위 PUPPETEER_WEAPON)만 새 무기 Id 로 바꾼다. 지금은 결투사 레이피어를 임시로 든다
-	Puppeteer = PUPPETEER_WEAPON,
+	-- 플로리스트: 꽃다발(2026-12-16, 플라스크 치수 — 연금술사 던지기 모션)
+	Florist = "Bouquet",
+	-- 퍼펫티어: 실 꿴 바늘(2026-12-16, 레이피어 치수 — 결투사 찌르기 모션)
+	Puppeteer = "Needle",
+	-- 주인공(2026-12-16 사용자: "주인공 무기는 대낫")
+	Protagonist = "Scythe",
 }
 
 local WeaponDefinitions = {}
