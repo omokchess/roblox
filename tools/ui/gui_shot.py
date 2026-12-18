@@ -102,6 +102,11 @@ def paint(canvas, node, box, scale, rot, center):
         if node.get("ScaleType") == "Fit":
             k = min(tw / im.width, th / im.height)
             im2 = im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.LANCZOS)
+        elif node.get("ScaleType") == "Crop":
+            k = max(tw / im.width, th / im.height)
+            im2 = im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.LANCZOS)
+            cx, cy = (im2.width - tw) // 2, (im2.height - th) // 2
+            im2 = im2.crop((cx, cy, cx + tw, cy + th))
         else:
             im2 = im.resize((max(1, tw), max(1, th)), Image.LANCZOS)
         tint = node.get("ImageColor3")

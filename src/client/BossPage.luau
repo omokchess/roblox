@@ -150,7 +150,7 @@ function BossPage._hero(self: BossPage, page: Frame, view: View, names: { string
 	}, page)
 	UiSkin.Set(plate, "BossPlate_" .. view.Art)
 	local phases = make("Frame", { Position = UDim2.fromOffset(LEFT + 2, 54), Size = UDim2.fromOffset(500, 36), BackgroundTransparency = 1 }, page)
-	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 22) }, phases)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 16) }, phases)
 	for i, name in view.Phases do
 		local here = i == view.Phase
 		local button = make("TextButton", {
@@ -194,7 +194,7 @@ function BossPage._hero(self: BossPage, page: Frame, view: View, names: { string
 		text(page, view.Name, 76, BONE, true, { Position = UDim2.fromOffset(LEFT - 2, 98), Size = UDim2.fromOffset(600, 90) })
 	end
 	local row = make("Frame", { Position = UDim2.fromOffset(LEFT, 218), Size = UDim2.new(1, -LEFT * 2, 0, 46), BackgroundTransparency = 1 }, page)
-	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 34) }, row)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 26) }, row)
 	for i, name in names do
 		local here = name == self.tab
 		local button = make("TextButton", {
@@ -328,7 +328,7 @@ end
 -- 항목 하나: [아이콘] 이름(아이콘 밑단) / 설명(전체 폭)
 function BossPage._item(self: BossPage, body: Instance, item: Item, order: number)
 	local box = make("Frame", { Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order }, body)
-	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 12) }, box)
+	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 9) }, box)
 	local top = make("Frame", { Size = UDim2.new(1, 0, 0, ICON), BackgroundTransparency = 1, LayoutOrder = 1 }, box)
 	local icon = make("ImageLabel", { Size = UDim2.fromOffset(ICON, ICON), BackgroundTransparency = 1 }, top)
 	local x = ICON + 20
@@ -396,7 +396,7 @@ function BossPage._draw(self: BossPage)
 		ScrollBarImageColor3 = BONE,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 	}, page)
-	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 20) }, body)
+	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 15) }, body)
 	make("UIPadding", { PaddingRight = UDim.new(0, 16), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 40) }, body)
 	for i, item in items :: { Item } do
 		rule(body, i * 2 - 1)

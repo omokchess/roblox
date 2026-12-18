@@ -58,7 +58,7 @@ function WordTip._card(self: WordTip, name: string, info: Info, icon: string?, c
 	UiSkin.Set(card, "WordTip")
 	make("UIScale", { Scale = self.scale }, card)
 	local inner = make("Frame", { Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 40 }, card)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 22), PaddingRight = UDim.new(0, 20), PaddingTop = UDim.new(0, 16), PaddingBottom = UDim.new(0, 20) }, inner)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 17), PaddingRight = UDim.new(0, 16), PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 15) }, inner)
 	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }, inner)
 	local head = make("Frame", { Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, LayoutOrder = 1, ZIndex = 40 }, inner)
 	local x = 0

@@ -225,11 +225,11 @@ local function paint(face: any, card: Card)
 	local grade = GRADE_COLORS[card.Grade] or WHITE
 	face.edge = make("UIStroke", { Color = grade, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, body)
 	make("Frame", { Name = "GradeBand", Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = grade, BorderSizePixel = 0 }, body)
-	-- 그림도 글처럼 보이는 폭에 맞춘다(겹쳐 있어도 상징이 통째로 보이게)
+	-- 그림도 보이는 폭에 맞춘다: 겹쳐 있으면 가운데를 크게 잘라 보이고(상징은 그림 가운데에 있다), 다 펴지면 통째로
 	local art = UiSkin.SkillArt[tostring(card.SkillId)]
 	face.art = nil
 	if art and art ~= "" then
-		face.art = make("ImageLabel", { Name = "Art", Image = art, ImageTransparency = if card.Why then 0.45 else 0, BackgroundTransparency = 1, Position = UDim2.new(0, 2, 0.035, 0), Size = UDim2.new(0, face.seen - 4, 0.42, 0), ScaleType = Enum.ScaleType.Fit }, body)
+		face.art = make("ImageLabel", { Name = "Art", Image = art, ImageTransparency = if card.Why then 0.45 else 0, BackgroundTransparency = 1, Position = UDim2.new(0, 2, 0.035, 0), Size = UDim2.new(0, face.seen - 4, 0.42, 0), ScaleType = Enum.ScaleType.Crop }, body)
 	end
 	-- 글: 겹쳐서 보이는 폭(face.seen) 안에 놓는다. 올리면 온 폭
 	local words = make("Frame", { Name = "Words", BackgroundTransparency = 1, Size = UDim2.fromOffset(face.seen, CH) }, body)

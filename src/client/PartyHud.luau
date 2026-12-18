@@ -42,7 +42,7 @@ local RED = Color3.fromRGB(216, 57, 44)
 
 local GREEN = Color3.fromRGB(104, 178, 88) -- 스테미나(2026-12-05 사용자 "파랑은 저거 초록색으로")
 
-local CARD_W, CARD_H = 158, 48
+local CARD_W, CARD_H = 144, 48
 --[[
 	아래 띠 자리(판 왼쪽 위 기준 { x, y, 폭, 높이 }, 판 1000 × 150 — 화면 폭에 꽉 차게 키운다).
 	2026-12-05 사용자 그림(보스 기믹 · 가드|호흡 · 서브클래스 · 체력/스테미나 · 1~3스킬 · 초상화+상태이상)을 바탕으로,
@@ -369,7 +369,7 @@ function PartyHud.new(gui: ScreenGui, callbacks: Callbacks)
 		FillDirection = Enum.FillDirection.Horizontal,
 		VerticalAlignment = Enum.VerticalAlignment.Center,
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 5),
+		Padding = UDim.new(0, 2),
 	}, self.strip)
 
 	-- 실행 중엔 아래 판이 없으니 그 자리에(위쪽은 기록 줄·보스 막대가 쓴다)

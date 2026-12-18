@@ -1197,10 +1197,10 @@ function BattleHud:_buildTip()
 		LayoutOrder = 3,
 	}, inner)
 	make("UIPadding", {
-		PaddingLeft = UDim.new(0, 16),
-		PaddingRight = UDim.new(0, 12),
-		PaddingTop = UDim.new(0, 10),
-		PaddingBottom = UDim.new(0, 14),
+		PaddingLeft = UDim.new(0, 13),
+		PaddingRight = UDim.new(0, 10),
+		PaddingTop = UDim.new(0, 8),
+		PaddingBottom = UDim.new(0, 10),
 	}, pad)
 	-- 설명: 높이는 글 길이만큼, 화면을 넘으면 잘라서 스크롤
 	self.tipBody = make("ScrollingFrame", {
@@ -1318,10 +1318,10 @@ function BattleHud:ShowSkillTip(skill: any, anchor: GuiObject, key: any)
 		}, self.gloss)
 		box = make("Frame", { Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, box)
 		make("UIPadding", {
-			PaddingLeft = UDim.new(0, 18),
-			PaddingRight = UDim.new(0, 14),
-			PaddingTop = UDim.new(0, 12),
-			PaddingBottom = UDim.new(0, 14),
+			PaddingLeft = UDim.new(0, 14),
+			PaddingRight = UDim.new(0, 12),
+			PaddingTop = UDim.new(0, 9),
+			PaddingBottom = UDim.new(0, 11),
 		}, box)
 		make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 3) }, box)
 		make("TextLabel", {

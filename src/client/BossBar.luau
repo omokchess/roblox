@@ -97,8 +97,8 @@ function BossBar.new(gui: Instance, name: string, open: () -> (), tip: Tip)
 	UiSkin.Set(root, "BossTop")
 	-- 판 테두리(Rim)가 안쪽 여백·줄 세우기에 끌려가지 않게 글은 한 겹 안에 둔다
 	local body = make("Frame", { Name = "Body", Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, root)
-	make("UIPadding", { PaddingLeft = UDim.new(0, PAD), PaddingRight = UDim.new(0, PAD), PaddingTop = UDim.new(0, 14), PaddingBottom = UDim.new(0, 16) }, body)
-	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8) }, body)
+	make("UIPadding", { PaddingLeft = UDim.new(0, PAD), PaddingRight = UDim.new(0, PAD), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 12) }, body)
+	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 5) }, body)
 	local self = setmetatable({ Root = root, Body = body, Scale = make("UIScale", {}, root) :: UIScale, tip = tip, drawn = "", over = nil :: GuiObject? }, BossBar)
 	listen(root, "InputBegan", function(input: InputObject)
 		local press = input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
