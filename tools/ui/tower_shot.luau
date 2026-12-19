@@ -189,30 +189,34 @@ while profile.TowerRun do
 	assert(steps < 900, "끝나지 않음: " .. run.Phase .. " " .. run.Floor)
 	run = profile.TowerRun
 	if run.Phase == "Map" then
+		if run.Floor == 10 or run.Floor == 41 or run.Floor == 49 then
+			-- 유물 줄은 끝까지 채우고 못 들어간 것만 +n. 단추나 +n 을 누르면 전부
+			local more, count = find("MoreRelics"), #run.Relics
+			assert((more ~= nil) == (count > 17), "+n 칸 " .. count)
+			if more then
+				assert(more.Text == "+" .. count - 16, "+n 의 수")
+				Env.Fire(more, "MouseEnter")
+				assert(find("Tip"), "남은 유물 판")
+				once("more" .. run.Floor)
+				Env.Fire(more, "MouseLeave")
+				assert(not find("Tip"), "판 지우기")
+			end
+			press(if more then "MoreRelics" else "AllRelics")
+			for _, id in run.Relics do
+				assert(find("Relic_" .. id), "목록에 없는 유물 " .. id)
+			end
+			once("relics" .. run.Floor)
+			press("RelicsBack")
+			assert(not find("RelicsBack"), "목록 닫기")
+			press("AllRelics")
+			press("Unit_" .. run.Units[2].ClassId)
+			assert(not find("RelicsBack") and find("DeckBack"), "목록에서 카드로")
+			press("DeckBack")
+		end
 		if run.Floor == 10 or run.Floor == 41 then
 			once("map" .. run.Floor)
 			press("Unit_" .. run.Units[2].ClassId)
 			once("deck" .. run.Floor)
-			-- 유물: 앞의 넷만 보이고 나머지는 "+n" 에 올리면
-			local more, extra = find("MoreRelics"), #run.Relics - 4
-			assert((more ~= nil) == (extra > 0), "+n 칸")
-			if more then
-				assert(more.Text == "+" .. extra, "+n 의 수")
-				Env.Fire(more, "MouseEnter")
-				assert(find("Tip"), "남은 유물 판")
-				once("relics" .. run.Floor)
-				Env.Fire(more, "MouseLeave")
-				assert(not find("Tip"), "판 지우기")
-			end
-			-- 유물을 다 모아도 판이 화면을 안 넘는다
-			local every = {}
-			for _, relic in Relics.All() do
-				table.insert(every, relic.Id)
-			end
-			local tip = ui:_relicTip(table.move(every, 5, #every, 1, {}), 420, 547)
-			assert(tip.Position.Y.Offset >= 10 and tip.Position.X.Offset + tip.Size.X.Offset <= 1260, "유물 판 크기")
-			spill(ui.Gui)
-			tip:Destroy()
 			press("DeckInfo")
 			assert(find("InfoList"), "등반 중 유닛 정보")
 			press("Info_돌아가기")
@@ -226,7 +230,14 @@ while profile.TowerRun do
 				go = room
 			end
 		end
-		press("Go" .. go.Lane)
+		if run.Floor == 10 then
+			-- 목록을 연 채 지도에서 들어가도 새 방이 보인다
+			press("AllRelics")
+			press(string.format("Room%d_%d", run.Floor + 1, go.Lane))
+			assert(not ui.relics, "목록이 새 방을 가림")
+		else
+			press("Go" .. go.Lane)
+		end
 		assert(last.Op == "Enter", "들어가기를 보내지 않음")
 	elseif run.Phase == "Battle" then
 		ui.toggle.Visible = true

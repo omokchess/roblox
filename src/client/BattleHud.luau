@@ -139,19 +139,22 @@ local NUMBER = '<font color="#fff2d2"><b>%0</b></font>'
 function BattleHud.Markup(text: string): string
 	local out = {}
 	local last = 1
+	local function numbers(s: string): string
+		return (escape(s):gsub("[%+%-]?%d+%%?", NUMBER):gsub('−(<font color="#%x+"><b>)', "%1−"))
+	end
 	-- `기술 이름` 은 기호를 빼고 하늘색 굵은 글씨로
 	local function plain(s: string)
 		local from = 1
 		for start, name, stop in s:gmatch("()`([^`]+)`()") do
-			table.insert(out, (escape(s:sub(from, (start :: any) - 1)):gsub("[%+%-]?%d+%%?", NUMBER)))
+			table.insert(out, numbers(s:sub(from, (start :: any) - 1)))
 			table.insert(out, string.format('<font color="#9cc4f0"><b>%s</b></font>', escape(name)))
 			from = stop :: any
 		end
-		table.insert(out, (escape(s:sub(from)):gsub("[%+%-]?%d+%%?", NUMBER)))
+		table.insert(out, numbers(s:sub(from)))
 	end
 	for start, name, stop in text:gmatch("()%[([^%]]+)%]()") do
 		plain(text:sub(last, (start :: any) - 1))
-		local keyword = Keywords.ByName(name)
+		local keyword = Keywords.ByName((name:gsub("\n", " ")))
 		local color = if keyword and (keyword :: any).Color then (keyword :: any).Color else hex(GOLD)
 		table.insert(out, string.format('<font color="%s"><b>%s</b></font>', color, escape(name)))
 		last = stop :: any

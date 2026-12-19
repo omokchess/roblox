@@ -19,7 +19,7 @@ InkUi.PLATE = Color3.fromRGB(32, 26, 22)
 InkUi.LIT = Color3.fromRGB(58, 47, 39) -- 고른 판
 InkUi.BONE = Color3.fromRGB(235, 226, 205)
 InkUi.BODY = Color3.fromRGB(206, 197, 178)
-InkUi.MUTED = Color3.fromRGB(146, 138, 124)
+InkUi.MUTED = Color3.fromRGB(172, 163, 146)
 InkUi.GOLD = Color3.fromRGB(236, 186, 78)
 InkUi.RED = Color3.fromRGB(216, 57, 44)
 InkUi.PAPER = Color3.fromRGB(214, 196, 158)
@@ -61,13 +61,13 @@ function InkUi.Canvas(gui: ScreenGui): Frame
 end
 
 --[[
-	낱말 사이에서만 줄을 바꾸고, 끝 낱말만 덩그러니 떨어지면 줄 폭을 고르게 좁힌다(사용자 2026-12-19: "줄바꿈 적절하게 해서 글이 잘리지 않게"). 줄 바꾼 글과 줄 수를 돌려준다.
+	글의 [키워드]·`이름` 기호는 화면에 안 나오므로 빼고 잰다. 낱말 사이에서만 줄을 바꾸고, 끝 낱말만 덩그러니 떨어지면 줄 폭을 고르게 좁힌다(사용자 2026-12-19: "줄바꿈 적절하게 해서 글이 잘리지 않게"). 줄 바꾼 글과 줄 수를 돌려준다.
 	자동 줄바꿈(TextWrapped)에 맡기지 않고 직접 재서 끊는다 — 몇 줄인지 알아야 칸 높이도 맞춘다.
 ]]
 function InkUi.Wrap(content: string, width: number, size: number, font: Enum.Font): (string, number)
 	local limit = width * 0.97 -- 화면 배율에 따라 글자 폭이 조금 달라진다
 	local function measure(s: string): number
-		return TextService:GetTextSize(s, size, font, Vector2.new(10000, 10000)).X
+		return TextService:GetTextSize((s:gsub("[%[%]`]", "")), size, font, Vector2.new(10000, 10000)).X
 	end
 	local function flow(raw: string, most: number): { string }
 		local out, line = {}, ""
@@ -281,10 +281,11 @@ function InkUi.Tween(instance: Instance, seconds: number, goal: { [string]: any 
 	TweenService:Create(instance, TweenInfo.new(seconds, Enum.EasingStyle.Quart, Enum.EasingDirection.Out, 0, false, delay or 0), goal):Play()
 end
 
--- 종이 위 설명: 백틱은 떼고 수치만 굵은 붉은 잉크로
-function InkUi.Figures(content: string): string
+-- 설명 글: 백틱은 떼고 수치만 굵은 색 글씨로(기본은 종이 위 붉은 잉크). color = "#rrggbb"
+function InkUi.Figures(content: string, color: string?): string
+	local open = string.format('<font color="%s"><b>', color or "#961c16")
 	local safe = content:gsub("`", ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
-	return (safe:gsub("%d+%.?%d*%%?", '<font color="rgb(150,28,22)"><b>%0</b></font>'))
+	return (safe:gsub("%+?%d+%.?%d*%%?", open .. "%0</b></font>"):gsub("−" .. open, open .. "−"))
 end
 
 --[[

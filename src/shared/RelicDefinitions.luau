@@ -5,12 +5,13 @@
 	탑 안에서만 듣고 등반이 끝나면 사라진다. 같은 유물은 한 번만 얻는다.
 	  Tier 1  정예·상점·사건   Tier 2  보스(세지만 값을 치르는 것이 많다)
 	  Values  글의 {1}, {2} 에 들어가는 수. 전투 효과(CardEffects/Relic)와 등반 효과(TowerRun)가 **같은 값**을 읽는다.
+	  Cost    글의 마지막 줄이 대가(화면에서 붉게)
 	  Battle  전투 안에서 도는 유물(CardEffects/Relic 에 같은 Id 의 처리기가 있어야 한다 — tools/tower_test 가 본다)
 
 	단순 능력치만 올리는 유물은 두지 않는다 — 자리·순서·체력 상태·처치에 걸린 조건을 건다.
 ]]
 
-export type Relic = { Id: string, Name: string, Tier: number, Text: string, Values: { number }, Battle: boolean? }
+export type Relic = { Id: string, Name: string, Tier: number, Text: string, Values: { number }, Battle: boolean?, Cost: boolean? }
 
 local relics: { Relic } = {
 	--=== 자리 ===--
@@ -40,10 +41,10 @@ local relics: { Relic } = {
 	{ Id = "Bandage", Name = "붕대 한 두루마리", Tier = 1, Values = { 8 }, Text = "전투에서 이길 때마다 모두 최대 체력의 {1}%를 회복함." },
 	{ Id = "FourthChair", Name = "네 번째 의자", Tier = 1, Values = {}, Text = "전투 보상 카드가 한 장 더 나옴." },
 	--=== 보스 ===--
-	{ Id = "BlackHeart", Name = "검은 숯", Tier = 2, Battle = true, Values = { 35 }, Text = "[가하는 피해량] +{1}%.\n쉼터에서 회복할 수 없음." },
+	{ Id = "BlackHeart", Cost = true, Name = "검은 숯", Tier = 2, Battle = true, Values = { 35 }, Text = "[가하는 피해량] +{1}%.\n쉼터에서 회복할 수 없음." },
 	{ Id = "KingSlime", Name = "왕의 점액", Tier = 2, Battle = true, Values = { 30 }, Text = "전투를 시작할 때 모두 최대 체력 {1}%의 보호막을 얻음." },
-	{ Id = "BrokenCrown", Name = "깨진 왕관", Tier = 2, Values = {}, Text = "카드를 얻을 때 레벨이 하나 더 오름.\n전투에서 프론을 얻지 못함." },
-	{ Id = "AbyssEye", Name = "심연의 눈", Tier = 2, Battle = true, Values = { 45, 20 }, Text = "[가하는 피해량] +{1}%.\n[받는 피해량] +{2}%." },
+	{ Id = "BrokenCrown", Cost = true, Name = "깨진 왕관", Tier = 2, Values = {}, Text = "카드를 얻을 때 레벨이 하나 더 오름.\n전투에서 프론을 얻지 못함." },
+	{ Id = "AbyssEye", Cost = true, Name = "심연의 눈", Tier = 2, Battle = true, Values = { 45, 20 }, Text = "[가하는 피해량] +{1}%.\n[받는 피해량] +{2}%." },
 	{ Id = "SixScales", Name = "여섯 신의 저울", Tier = 2, Battle = true, Values = { 4 }, Text = "턴 시작마다 모두 최대 체력의 {1}%를 회복함." },
 	{ Id = "IronVow", Name = "쇠로 쓴 맹세", Tier = 2, Battle = true, Values = { 2, 30 }, Text = "앞 {1}열에 선 유닛의 [받는 피해량] −{2}%." },
 	{ Id = "GuillotineRope", Name = "끊어진 밧줄", Tier = 2, Battle = true, Values = { 50, 35 }, Text = "체력이 {1}% 아래인 유닛의 [가하는 피해량] +{2}%." },

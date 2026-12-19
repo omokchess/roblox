@@ -75,6 +75,7 @@ function TowerUi.new(remotes: Folder)
 	self.menu = nil :: any -- 누른 유닛의 할 일 목록 { ClassId, X, Y, W }
 	self.placing = nil :: string? -- 놓을 칸을 고르는 중인 유닛
 	self.info = nil :: string? -- 정보를 보고 있는 유닛
+	self.relics = false -- 유물 목록을 보는 중
 	self.gear = { Class = PartyDefinitions.PROTAGONIST_ID }
 	self.sig = ""
 
@@ -168,7 +169,7 @@ function TowerUi:SetOpen(open: boolean, units: { any }?)
 		return
 	end
 	self.open = open
-	self.deck, self.giveUp, self.sig = nil, false, ""
+	self.deck, self.relics, self.giveUp, self.sig = nil, false, false, ""
 	self.menu, self.placing, self.info = nil, nil, nil
 	if units and not self.packet.Run then
 		self.ended = nil
@@ -252,8 +253,33 @@ local function foes(encounter: any): { { Def: any, Count: number } }
 	return out
 end
 
-local function relicText(id: string): string
-	return plain(RelicDefinitions.Describe(RelicDefinitions.Get(id) :: any))
+-- 유물 설명을 적고 높이를 돌려준다. 색은 둘만: 수치는 금색, 대가(Cost) 줄은 붉은색
+local COST = "#ef6a58"
+local function relicAbout(parent: Instance, id: string, x: number, y: number, w: number, size: number, props: { [string]: any }?): number
+	local relic = RelicDefinitions.Get(id) :: any
+	local rows, count = RelicDefinitions.Describe(relic):split("\n"), 0
+	for index, row in rows do
+		local wrapped, lines = InkUi.Wrap(row, w, size, Enum.Font.GothamMedium)
+		rows[index] = if relic.Cost and index == #rows then string.format('<font color="%s">%s</font>', COST, plain(wrapped)) else InkUi.Figures(plain(wrapped), "#ecba4e")
+		count += lines
+	end
+	local h = count * math.ceil(size * 1.27)
+	local base: { [string]: any } = { TextSize = size, RichText = true, TextYAlignment = TOP, TextColor3 = BONE }
+	for key, value in props or {} do
+		base[key] = value
+	end
+	text(parent, table.concat(rows, "\n"), x, y, w, h, base)
+	return h
+end
+
+-- 보스 유물은 이름도 금색
+local function relicName(parent: Instance, id: string, x: number, y: number, w: number, size: number, props: { [string]: any }?)
+	local relic = RelicDefinitions.Get(id) :: any
+	local base: { [string]: any } = { Font = BLACK, TextSize = size, TextColor3 = if relic.Tier >= 2 then GOLD else BONE }
+	for key, value in props or {} do
+		base[key] = value
+	end
+	text(parent, relic.Name, x, y, w, size + 6, base)
 end
 
 -- 유물 그림(그림이 없으면 이름 첫 글자)
@@ -284,35 +310,27 @@ function TowerUi:_hover(gui: GuiObject, draw: () -> Frame)
 	end)
 end
 
--- 떠 있는 판 하나. bottom = 판 아래 끝
-function TowerUi:_tipBox(x: number, bottom: number, w: number, h: number): Frame
-	local tip = make("Frame", { Name = "Tip", Position = UDim2.fromOffset(math.min(x, X + W - w), bottom - h), Size = UDim2.fromOffset(w, h), BackgroundColor3 = INK, ZIndex = 60 }, self.page)
-	make("UIStroke", { Color = BONE, Thickness = 1.5 }, tip)
-	return tip
-end
-
--- 유물들의 그림·이름·설명을 한 판에(여섯 개마다 한 단, 많아야 네 단)
-local TIP_W, TIP_ICON, TIP_PAD = 254, 34, 14
+-- 유물들의 그림·이름·설명을 한 판에(여섯 개마다 한 단, 많아야 세 단). bottom = 판 아래 끝
+local TIP_W, TIP_ICON, TIP_PAD = 254, 36, 14
 function TowerUi:_relicTip(ids: { string }, x: number, bottom: number): Frame
-	local cols = math.clamp(math.ceil(#ids / 6), 1, 4)
-	local tw = TIP_W - TIP_ICON - 10
-	local tops, y = {}, TIP_PAD
+	local cols = math.clamp(math.ceil(#ids / 6), 1, 3)
+	local tip = make("Frame", { Name = "Tip", BackgroundColor3 = INK, ZIndex = 60 }, self.page)
+	make("UIStroke", { Color = BONE, Thickness = 1.5 }, tip)
+	local y = TIP_PAD
 	for first = 1, #ids, cols do
 		local tall = TIP_ICON
 		for index = first, math.min(first + cols - 1, #ids) do
-			local _, lines = InkUi.Wrap(relicText(ids[index]), tw, 13, Enum.Font.GothamMedium)
-			tall = math.max(tall, 20 + 16 * lines)
-			tops[index] = y
+			local left = TIP_PAD + (index - first) * (TIP_W + TIP_PAD)
+			relicIcon(tip, ids[index], left, y, TIP_ICON)
+			left += TIP_ICON + 10
+			relicName(tip, ids[index], left, y - 3, TIP_W - TIP_ICON - 10, 15)
+			tall = math.max(tall, 20 + relicAbout(tip, ids[index], left, y + 20, TIP_W - TIP_ICON - 10, 14))
 		end
 		y += tall + 12
 	end
-	local tip = self:_tipBox(x, bottom, TIP_PAD + cols * (TIP_W + TIP_PAD), y - 12 + TIP_PAD)
-	for index, id in ids do
-		local left, top = TIP_PAD + (index - 1) % cols * (TIP_W + TIP_PAD), tops[index]
-		relicIcon(tip, id, left, top, TIP_ICON)
-		text(tip, (RelicDefinitions.Get(id) :: any).Name, left + TIP_ICON + 10, top - 2, tw, 20, { TextColor3 = BONE, Font = BLACK, TextSize = 15 })
-		text(tip, relicText(id), left + TIP_ICON + 10, top + 19, tw, 68, { TextSize = 13, TextWrapped = true, TextYAlignment = TOP })
-	end
+	local w, h = TIP_PAD + cols * (TIP_W + TIP_PAD), y - 12 + TIP_PAD
+	tip.Size = UDim2.fromOffset(w, h)
+	tip.Position = UDim2.fromOffset(math.min(x, X + W - w), bottom - h)
 	return tip
 end
 
@@ -349,6 +367,7 @@ function TowerUi:_render()
 		self.tab,
 		self.deck or "",
 		self.info or "",
+		tostring(self.relics),
 		if run then run.Phase .. run.Floor .. "/" .. #run.Offers else "",
 		if offer then tostring(offer.Picks[1].CardId or offer.Picks[1].Id) else "",
 		tostring(self.ended ~= nil),
@@ -379,7 +398,9 @@ function TowerUi:_render()
 	self:_map(page, run)
 	self:_relics(page, run)
 	self:_party(page, run)
-	if self.info then
+	if self.relics then
+		self:_relicList(page, run)
+	elseif self.info then
 		self:_info(page, 430)
 	elseif self.deck then
 		self:_deck(page, run)
@@ -528,32 +549,39 @@ end
 
 function TowerUi:_enter(room: any)
 	self.entering = true
+	self.deck, self.info, self.relics = nil, nil, false -- 보던 목록이 새 방을 가리지 않게
 	self:Send({ Op = "Enter", Index = room.Lane })
 end
 
 --=== 아래: 유물과 파티 ===--
 
--- 유물 줄: 이름표 + 앞의 넷, 나머지는 "+n" 칸에 올리면 한꺼번에(사용자 2026-12-19). 위아래 선이 카드·유닛 칸과 나눈다
-local RELIC_Y, RELIC_SIZE, RELIC_SHOWN = 555, 32, 4
+-- 유물 줄(파티 공용): 칸을 끝까지 채우고 못 들어간 것만 맨 끝 "+n". 왼쪽 단추나 +n 을 누르면 전체 목록(사용자 2026-12-19)
+local RELIC_Y, RELIC_SIZE, RELIC_STEP, RELIC_LEFT = 555, 32, 42, X + 86
 function TowerUi:_relics(page: Instance, run: any)
 	local count = #run.Relics
 	if count == 0 then
 		return
 	end
-	text(page, "유물", X, RELIC_Y, 46, RELIC_SIZE, { Font = BLACK, TextSize = 15, TextColor3 = MUTED })
-	for index = 1, math.min(count, RELIC_SHOWN) do
-		local id, x = run.Relics[index], X + 50 + (index - 1) * 44
+	local function all()
+		self.deck, self.info, self.relics = nil, nil, not self.relics
+		self:_render()
+	end
+	button(page, "유물 " .. count, X, RELIC_Y, 74, RELIC_SIZE, all, { Name = "AllRelics", TextSize = 14, BackgroundColor3 = if self.relics then LIT else PLATE })
+	local room = (X + W - RELIC_LEFT) // RELIC_STEP
+	local shown = if count > room then room - 1 else count
+	for index = 1, shown do
+		local id, x = run.Relics[index], RELIC_LEFT + (index - 1) * RELIC_STEP
 		local icon = relicIcon(page, id, x, RELIC_Y, RELIC_SIZE)
 		icon.Active = true
 		self:_hover(icon, function()
 			return self:_relicTip({ id }, x, RELIC_Y - 8)
 		end)
 	end
-	if count > RELIC_SHOWN then
-		local x = X + 50 + RELIC_SHOWN * 44
-		local more = button(page, "+" .. (count - RELIC_SHOWN), x, RELIC_Y, 44, RELIC_SIZE, function() end, { Name = "MoreRelics", TextSize = 15, TextColor3 = BONE })
+	if count > shown then
+		local x = RELIC_LEFT + shown * RELIC_STEP
+		local more = button(page, "+" .. (count - shown), x, RELIC_Y, X + W - x, RELIC_SIZE, all, { Name = "MoreRelics", TextSize = 15 })
 		self:_hover(more, function()
-			return self:_relicTip(table.move(run.Relics, RELIC_SHOWN + 1, count, 1, {}), X, RELIC_Y - 8)
+			return self:_relicTip(table.move(run.Relics, shown + 1, count, 1, {}), X, RELIC_Y - 8)
 		end)
 	end
 	for _, y in { 550, 593 } do
@@ -561,12 +589,40 @@ function TowerUi:_relics(page: Instance, run: any)
 	end
 end
 
+-- 가진 유물 전부(두 줄로, 넘치면 굴린다)
+function TowerUi:_relicList(page: Instance, run: any)
+	self:_title(page, "유물 " .. #run.Relics)
+	text(page, "파티 모두에게 적용됩니다.", X + 130, TOP_Y + 6, 300, 24, { TextSize = 15 })
+	button(page, "돌아가기", X + W - 104, TOP_Y, 104, 32, function()
+		self.relics = false
+		self:_render()
+	end, { Name = "RelicsBack", TextSize = 14 })
+	local list = InkUi.Scroller(page, X, TOP_Y + 46, W, 388)
+	local w, y = (W - 18 - 12) / 2, 2
+	for first = 1, #run.Relics, 2 do
+		local boxes, tall = {}, 76
+		for index = first, math.min(first + 1, #run.Relics) do
+			local id = run.Relics[index]
+			local box = plate(list, 2 + (index - first) * (w + 12), y, w, tall, nil, { Name = "Relic_" .. id })
+			relicIcon(box, id, 12, 12, 52)
+			relicName(box, id, 78, 10, w - 90, 18)
+			tall = math.max(tall, 38 + relicAbout(box, id, 78, 38, w - 90, 15) + 12)
+			table.insert(boxes, box)
+		end
+		for _, box in boxes do
+			box.Size = UDim2.fromOffset(w, tall)
+		end
+		y += tall + 10
+	end
+	list.CanvasSize = UDim2.fromOffset(0, y)
+end
+
 function TowerUi:_party(page: Instance, run: any)
 	local w = (W - 3 * 12) / 4
 	for index, unit in run.Units do
 		local picked = self.deck == unit.ClassId
 		local box = plate(page, X + (index - 1) * (w + 12), 602, w, 80, function()
-			self.deck, self.info = if picked then nil else unit.ClassId, nil
+			self.deck, self.info, self.relics = if picked then nil else unit.ClassId, nil, false
 			self:_render()
 		end, { Name = "Unit_" .. unit.ClassId, BackgroundColor3 = if picked then LIT else PLATE })
 		local low = unit.Hp < 0.35
@@ -649,8 +705,8 @@ function TowerUi:_reward(page: Instance, run: any)
 		local box = plate(page, left, y, w, 340, take, { Name = "Pick" .. index })
 		if offer.Kind == "Relic" then
 			relicIcon(box, pick.Id, (w - 108) / 2, 26, 108)
-			text(box, (RelicDefinitions.Get(pick.Id) :: any).Name, 16, 150, w - 32, 30, { Font = BLACK, TextSize = 20, TextColor3 = BONE, TextXAlignment = CENTER })
-			text(box, relicText(pick.Id), 20, 194, w - 40, 130, { TextSize = 16, TextWrapped = true, TextYAlignment = TOP, TextXAlignment = CENTER })
+			relicName(box, pick.Id, 16, 152, w - 32, 20, { TextXAlignment = CENTER })
+			relicAbout(box, pick.Id, 20, 194, w - 40, 16, { TextXAlignment = CENTER })
 		else
 			GearUi.Describe(box, ItemCatalog.Get(pick.Id) :: any, 20, 20, w - 40)
 		end
@@ -756,12 +812,15 @@ function TowerUi:_shop(page: Instance, run: any)
 		local faded = { ImageTransparency = if entry.Sold then 0.6 else 0 }
 		if entry.Kind == "Relic" then
 			relicIcon(box, entry.Id, 10, 12, 52, faded)
+			relicName(box, entry.Id, 72, 9, w - 154, 16, if entry.Sold then { TextColor3 = MUTED } else nil)
+			relicAbout(box, entry.Id, 72, 36, w - 84, 14, if entry.Sold then { TextTransparency = 0.5 } else nil)
 		else
 			InkUi.Icon(box, "방_Rest", 10, 12, 52, "쉼", faded)
+			local ink2 = if entry.Sold then MUTED else BONE
+			text(box, "치료", 72, 9, w - 154, 22, { Font = BLACK, TextSize = 16, TextColor3 = ink2 })
+			text(box, string.format("모두 체력 %d%% 회복", TowerRewardDefinitions.SHOP_HEAL * 100), 72, 36, w - 84, 20, { TextSize = 14, TextColor3 = ink2 })
 		end
-		text(box, if entry.Kind == "Relic" then (RelicDefinitions.Get(entry.Id) :: any).Name else "치료", 72, 10, w - 154, 22, { Font = BLACK, TextSize = 16, TextColor3 = if entry.Sold then MUTED else BONE })
 		text(box, tag, w - 92, 10, 80, 22, { Font = BLACK, TextSize = 15, TextColor3 = ink, TextXAlignment = RIGHT })
-		text(box, if entry.Kind == "Relic" then relicText(entry.Id) else string.format("모두 체력 %d%% 회복", TowerRewardDefinitions.SHOP_HEAL * 100), 72, 36, w - 84, h - 42, { TextSize = 13, TextWrapped = true, TextYAlignment = TOP, TextColor3 = if entry.Sold then MUTED else BODY })
 	end
 	self:_leave(page, "나가기")
 end

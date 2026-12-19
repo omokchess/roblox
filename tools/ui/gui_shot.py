@@ -39,6 +39,22 @@ def child(node, cls):
     return next((k for k in node["Kids"] if k["Class"] == cls), None)
 
 
+def colored(text, base):
+    """RichText → (글, 글자마다 색). font color 만 본다"""
+    out, colors, stack = [], [], [base]
+    for part in re.split(r"(<[^>]+>)", text):
+        if part.startswith("<font"):
+            m = re.search(r'color="(?:#([0-9a-fA-F]{6})|rgb\((\d+),\s*(\d+),\s*(\d+)\))"', part)
+            stack.append(stack[-1] if not m else tuple(bytes.fromhex(m[1])) if m[1] else tuple(int(v) for v in m.groups()[1:]))
+        elif part == "</font>":
+            stack.pop()
+        elif not part.startswith("<"):
+            part = part.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+            out.append(part)
+            colors += [stack[-1]] * len(part)
+    return "".join(out), colors
+
+
 def wrap(text, f, width, wrapped):
     lines = []
     for raw in text.split("\n"):
@@ -144,8 +160,9 @@ def paint(canvas, node, box, scale, rot, center):
             d.rounded_rectangle(r2, radius, outline=rgb(s.get("Color"), (0, 0, 0)) + (a,), width=t)
     text = (node.get("Text") or "").replace("\u2212", "-")   # 맑은 고딕에 없는 빼기 기호
     if text:
+        ink, inks, at = rgb(node.get("TextColor3"), (27, 42, 53)), None, 0
         if node.get("RichText"):
-            text = re.sub(r"<[^>]+>", "", text).replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+            text, inks = colored(text, ink)
         size = (node.get("TextSize") or 14) * scale
         if node.get("TextScaled"):
             limit = child(node, "UITextSizeConstraint") or {}
@@ -166,7 +183,22 @@ def paint(canvas, node, box, scale, rot, center):
             lw = f.getlength(ln)
             xa = node.get("TextXAlignment")
             tx = pad + (0 if xa == "Left" else w - lw if xa == "Right" else (w - lw) / 2)
-            d.text((tx, ty - size * 0.16), ln, font=f, fill=rgb(node.get("TextColor3"), (27, 42, 53)) + (a,))
+            start = 0
+            while start < len(ln):  # 같은 색끼리 이어서 그린다
+                color, stop = ink, len(ln)
+                if inks:
+                    for i in range(start, len(ln)):
+                        k = text.find(ln[i], at)
+                        k = at if k < 0 else k
+                        tone = inks[min(k, len(inks) - 1)]
+                        if i == start:
+                            color = tone
+                        elif tone != color:
+                            stop = i
+                            break
+                        at = k + 1
+                d.text((tx + f.getlength(ln[:start]), ty - size * 0.16), ln[start:stop], font=f, fill=color + (a,))
+                start = stop
             ty += lh
     ox, oy = x - pad, y - pad
     if rot:
