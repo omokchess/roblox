@@ -1186,7 +1186,7 @@ local function runParty()
 	expect(not pcall(GridBattle.NewParty, 1, over, { Enemies = { "Slime" } }), "NewParty must refuse an over-cost party")
 	table.remove(over)
 	expect(PartyDefinitions.Validate(over, true), "the same party without the last class must fit the limit")
-	-- 2026-11-28: 편성은 4인 고정 + 0코스트 주인공 필수(엔진 NewParty 는 인원을 안 따진다)
+	-- 2026-12-19: 주인공 말고 3명 이상, 모두 4명까지. 주인공은 안 넣어도 된다(엔진 NewParty 는 인원을 안 따진다)
 	local four = {
 		{ ClassId = "Protagonist", X = 3, Y = 2 },
 		{ ClassId = "Pulsar", X = 1, Y = 1 },
@@ -1195,8 +1195,9 @@ local function runParty()
 	}
 	expect(PartyDefinitions.Validate(four), "protagonist + three classes must be a valid party")
 	expect(PartyDefinitions.Cost("Protagonist") == 0, "protagonist costs 0")
-	expect(not PartyDefinitions.Validate({ four[1], four[2], four[3] }), "three units must be rejected (party is fixed at four)")
-	expect(not PartyDefinitions.Validate({ four[2], four[3], four[4], { ClassId = "Alchemist", X = 4, Y = 1 } }), "a party without the protagonist must be rejected")
+	expect(not PartyDefinitions.Validate({ four[1], four[2], four[3] }), "the protagonist plus two must be rejected")
+	expect(PartyDefinitions.Validate({ four[2], four[3], four[4], { ClassId = "Alchemist", X = 4, Y = 1 } }), "four units without the protagonist must be valid")
+	expect(PartyDefinitions.Validate({ four[2], four[3], four[4] }), "three units without the protagonist must be valid")
 	expect(not PartyDefinitions.Validate({ four[1], four[2], four[3], four[4], { ClassId = "Alchemist", X = 4, Y = 1 } }), "five units must be rejected")
 	expect(
 		not PartyDefinitions.Validate({ { ClassId = "Pulsar", X = 1, Y = 1 }, { ClassId = "Pulsar", X = 2, Y = 1 } }),
@@ -2122,7 +2123,7 @@ function PrototypeTests.RunSystems()
 		expect(not ItemDefinitions.IsCraftable("Legendary", false), "legendary needs the material quest")
 		expect(ItemDefinitions.IsCraftable("Legendary", true), "material quest must unlock legendary craft")
 		expect(not ItemDefinitions.IsCraftable("Abyss", true), "abyss must never be craftable")
-		expect(ItemDefinitions.ClampRequirement("Abyss", 250) == 8, "stat requirement must cap at 8")
+		expect(ItemDefinitions.ClampRequirement("Abyss", 250) == 10, "stat requirement must cap at 10")
 
 		local greatsword = {
 			Id = "TestGreatsword",

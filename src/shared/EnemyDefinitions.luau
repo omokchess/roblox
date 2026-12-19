@@ -249,14 +249,15 @@ local definitions: { [string]: EnemyDefinition } = {
 		기믹: 서브코어-삭제가 아군 칸을 지운다 · 서브코어-패치가 버프/버그 칸을 깐다(그 칸에 서 있을 때만 효과) ·
 		      코어 덤프는 버프 칸만 비켜 간다. 자세한 규칙은 GridBattle 의 보스 절.
 	]]
-	-- 체력·공격력은 60레벨 최종 장비·카드 기준(한 방 20만까지 나온다 — 2026-09-29 사용자).
-	-- 낮은 레벨로 시험할 때는 디버그 패널 적 체력 ×0.001·공격력 ½ 정도(부위 비율은 그대로).
+	-- 체력·공격력은 카드 없는 파티 + 장비 기준(2026-12-19). 세기 재기: tools/boss_party_sim.luau
 	Debug = {
 		Id = "Debug",
 		Name = "디버그",
 		-- 2026-09-29: 20만 딜은 무기 공격력을 크게 올린 값이었다(사용자) → 부위 합 10만으로 낮춤
-		MaxHealth = 100000, -- 부위 합(디버그 패널 표시용)
-		Power = 40,
+		-- 2026-12-19 사용자: "보스 스펙도 낮춰야지" → 레벨·카드 없는 파티(고정 스탯 30 + 장비)에 맞춤. 합 10만 → 6만, 공격력 40 → 20.
+		-- tools/boss_party_sim.luau Debug 0.6: 맨몸 1할 · 희귀 4할 · 특별 5할 · 전설 9할
+		MaxHealth = 60000, -- 부위 합(디버그 패널 표시용)
+		Power = 20,
 		Color = Color3.fromRGB(190, 60, 255),
 		MotionId = "Debug",
 		Behavior = "Boss",
@@ -294,7 +295,7 @@ local definitions: { [string]: EnemyDefinition } = {
 			{
 				Key = "Head",
 				Name = "중단점 머리",
-				Health = 20000,
+				Health = 12000,
 				Cells = { { 1, 2 }, { 2, 2 } },
 				Color = Color3.fromRGB(255, 70, 70),
 				Moves = {
@@ -308,7 +309,7 @@ local definitions: { [string]: EnemyDefinition } = {
 			{
 				Key = "DeleteArm",
 				Name = "서브코어-삭제",
-				Health = 16000,
+				Health = 10000,
 				Cells = { { 1, 1 }, { 2, 1 } },
 				Color = Color3.fromRGB(255, 80, 210),
 				Moves = {
@@ -322,7 +323,7 @@ local definitions: { [string]: EnemyDefinition } = {
 			{
 				Key = "PatchArm",
 				Name = "서브코어-패치",
-				Health = 16000,
+				Health = 10000,
 				Cells = { { 1, 3 }, { 2, 3 } },
 				Color = Color3.fromRGB(70, 235, 110),
 				Moves = {
@@ -341,7 +342,7 @@ local definitions: { [string]: EnemyDefinition } = {
 			{
 				Key = "Core",
 				Name = "디버그 코어",
-				Health = 48000,
+				Health = 28000,
 				Cells = CORE_CELLS,
 				Color = Color3.fromRGB(150, 110, 255),
 				Moves = {
@@ -367,7 +368,8 @@ local definitions: { [string]: EnemyDefinition } = {
 	Callisto = {
 		Id = "Callisto",
 		Name = "칼리스토",
-		MaxHealth = 50000,
+		-- 2026-12-19 사용자: "보스 스펙도 낮춰야지" → 5만·20만·30만에서 레벨·카드 없는 파티 기준으로(boss_party_sim: 맨몸 거의 못 이김 · 희귀 3할 · 특별 4할 · 전설 모두)
+		MaxHealth = 2000,
 		Power = 0,
 		Color = Color3.fromRGB(150, 175, 255),
 		MotionId = "Callisto",
@@ -391,7 +393,7 @@ local definitions: { [string]: EnemyDefinition } = {
 		Pages = {
 			[1] = {
 				Name = "관찰자 칼리스토",
-				Health = 50000,
+				Health = 2000,
 				Weapon = "의체 — 손에서 칼날이 나오고 손목에서 카메라가 나옴",
 				Passives = {
 					{ Name = "뭇별의 시선", Description = "- 대상에게 [뭇별]이 있으면 칼리스토가 주는 피해 +15%." },
@@ -410,7 +412,7 @@ local definitions: { [string]: EnemyDefinition } = {
 			},
 			[2] = {
 				Name = "성위 품은 자 칼리스토",
-				Health = 200000,
+				Health = 6000,
 				Weapon = "북두칠성 모양 망치",
 				Passives = {
 					{ Name = "성위 품은 자", Description = "- 스킬을 써서 적중시키지 못하면 자신에게 [성위 - 점멸]." },
@@ -431,7 +433,7 @@ local definitions: { [string]: EnemyDefinition } = {
 			},
 			[3] = {
 				Name = "뭇별의 어머니 칼리스토",
-				Health = 300000,
+				Health = 10000,
 				Weapon = "북두칠성 모양 망치(2페이즈와 같음)",
 				Gimmick = "10턴 동안 광역 장판 피해 버티기",
 				Passives = {

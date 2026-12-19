@@ -33,7 +33,7 @@ local relics: { Relic } = {
 	{ Id = "WetFlint", Name = "젖은 부싯돌", Tier = 1, Battle = true, Values = { 22 }, Text = "[출혈]·[독]·[화상]에 걸린 적에게 가하는 피해 +{1}%." },
 	{ Id = "ThornCrown", Name = "가시관", Tier = 1, Battle = true, Values = { 12 }, Text = "적에게 맞으면 자기 최대 체력의 {1}%만큼 그 적에게 피해를 되돌림." },
 	--=== 등반 ===--
-	{ Id = "ThickPurse", Name = "두툼한 지갑", Tier = 1, Values = { 15 }, Text = "전투에서 이길 때마다 주화 {1}을 더 얻음." },
+	{ Id = "ThickPurse", Name = "두툼한 지갑", Tier = 1, Values = { 15 }, Text = "전투에서 이길 때마다 프론 {1}을 더 얻음." },
 	{ Id = "PeddlerCard", Name = "행상의 명함", Tier = 1, Values = { 30 }, Text = "상점의 모든 값 −{1}%." },
 	{ Id = "WarmBlanket", Name = "데운 담요", Tier = 1, Values = { 25 }, Text = "쉼터에서 회복하면 최대 체력의 {1}%를 더 회복함." },
 	{ Id = "CloudyMirror", Name = "흐린 거울", Tier = 1, Values = {}, Text = "층마다 첫 리롤이 공짜." },
@@ -42,7 +42,7 @@ local relics: { Relic } = {
 	--=== 보스 ===--
 	{ Id = "BlackHeart", Name = "검은 심장", Tier = 2, Battle = true, Values = { 35 }, Text = "[가하는 피해량] +{1}%.\n쉼터에서 회복할 수 없음." },
 	{ Id = "KingSlime", Name = "왕의 점액", Tier = 2, Battle = true, Values = { 30 }, Text = "전투를 시작할 때 모두 최대 체력 {1}%의 보호막을 얻음." },
-	{ Id = "BrokenCrown", Name = "깨진 왕관", Tier = 2, Values = {}, Text = "카드를 얻을 때 레벨이 하나 더 오름.\n전투에서 주화를 얻지 못함." },
+	{ Id = "BrokenCrown", Name = "깨진 왕관", Tier = 2, Values = {}, Text = "카드를 얻을 때 레벨이 하나 더 오름.\n전투에서 프론을 얻지 못함." },
 	{ Id = "AbyssEye", Name = "심연의 눈", Tier = 2, Battle = true, Values = { 45, 20 }, Text = "[가하는 피해량] +{1}%.\n[받는 피해량] +{2}%." },
 	{ Id = "SixScales", Name = "여섯 신의 저울", Tier = 2, Battle = true, Values = { 4 }, Text = "턴 시작마다 모두 최대 체력의 {1}%를 회복함." },
 	{ Id = "IronVow", Name = "쇠로 쓴 맹세", Tier = 2, Battle = true, Values = { 2, 30 }, Text = "앞 {1}열에 선 유닛의 [받는 피해량] −{2}%." },

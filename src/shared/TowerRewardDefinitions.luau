@@ -1,6 +1,6 @@
 --!strict
 --[[
-	TowerRewardDefinitions — 탑 로그라이크의 수(주화·리롤·상점·회복·전리품). 2026-12-18, 사양: 회사/탑_로그라이크_사양.md.
+	TowerRewardDefinitions — 탑 로그라이크의 수(프론·리롤·상점·회복·전리품). 2026-12-18, 사양: 회사/탑_로그라이크_사양.md.
 
 	리롤은 옛 규칙 그대로: 10 → 15 → 22.5(23) …, 층을 옮기면 처음 값으로.
 	프리셋 슬롯 값(무료 3개, 하나 더 100로벅스)도 여기 있다.
@@ -12,7 +12,7 @@ T.MAX_FLOOR = 50
 T.FREE_PRESETS = 3
 T.EXTRA_PRESET_ROBUX = 100
 
--- 이겼을 때 주화
+-- 이겼을 때 프론
 T.COIN = { Battle = 30, Elite = 45, Boss = 60 } :: { [string]: number }
 T.REROLL_BASE_COST = 10
 T.REROLL_GROWTH = 1.5

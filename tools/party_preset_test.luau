@@ -104,7 +104,12 @@ do
 	rejected("코스트 초과", function(u) u[1].ClassId = "Attuner"; u[2].ClassId = "Berserker"; u[3].ClassId = "WallPilgrim"; for _, unit in u do unit.Cards = {} end end)
 	rejected("5명", function(u) table.insert(u, { ClassId = "Attuner", X = 1, Y = 3, Cards = {} }) end)
 	rejected("3명", function(u) table.remove(u, 1) end)
-	rejected("주인공 없음", function(u) u[4].ClassId = "Attuner"; u[4].Cards = {} end)
+	do
+		local units = exampleUnits(1)
+		table.remove(units) -- 맨 뒤가 주인공
+		check(store:Handle(1, { Op = "Save", Name = "셋", Units = units }).Error == nil, "주인공 없이 셋도 된다")
+		check(store:Handle(1, { Op = "Delete", Name = "셋" }).Error == nil, "지우기")
+	end
 	rejected("유닛 없음", function(u) for i = #u, 1, -1 do u[i] = nil end end)
 	rejected("이름 41자", function() end, string.rep("가", 41))
 	rejected("이름 없음", function() end, "   ")

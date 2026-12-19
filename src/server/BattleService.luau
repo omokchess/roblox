@@ -332,7 +332,7 @@ function BattleService:_publish(player: Player, message: string?)
 	local config = session.Config
 
 	local classes = {}
-	-- 주인공(고를 수 있는 직업 목록 밖): 편성 창이 늘 넣어 두고 뺄 수 없다. 창이 직업 목록에서 거른다(Protagonist = true)
+	-- 주인공(고를 수 있는 직업 목록 밖): 안 넣어도 된다(2026-12-19). 창이 직업 목록에서 거른다(Protagonist = true)
 	local hero = CharacterDefinitions.Get("Protagonist")
 	table.insert(classes, { Id = hero.Id, Name = hero.Name, Role = hero.Role, Color = hero.Color, BasicPower = hero.BasicPower, Conditional = false, Protagonist = true })
 	for _, definition in CharacterDefinitions.All() do
@@ -779,10 +779,13 @@ function BattleService:_buildParty(player: Player, party: any, cards: boolean): 
 	if not clean then
 		return nil, why
 	end
-	-- 주인공이 첫 유닛("player" Id = 플레이어 자신의 캐릭터)이다
-	table.sort(clean, function(left, right)
-		return left.ClassId == PartyDefinitions.PROTAGONIST_ID and right.ClassId ~= PartyDefinitions.PROTAGONIST_ID
-	end)
+	-- 주인공이 있으면 첫 유닛("player" Id = 플레이어 자신의 캐릭터)이다. 없으면 편성 차례 그대로
+	for index, unit in clean do
+		if unit.ClassId == PartyDefinitions.PROTAGONIST_ID then
+			table.insert(clean, 1, table.remove(clean, index) :: any)
+			break
+		end
+	end
 	local items = self.ItemsOf and self.ItemsOf(player) or {}
 	for _, unit in clean do
 		local sheet = Gear.Sheet(unit.ClassId, items)

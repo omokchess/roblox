@@ -100,17 +100,17 @@ local TowerDefinitions = {}
 
 TowerDefinitions.THEMES = THEMES
 TowerDefinitions.THEME_FLOORS = 7
-TowerDefinitions.HEALTH_BASE = 2.1
+TowerDefinitions.HEALTH_BASE = 2.3
 TowerDefinitions.HEALTH_GROWTH = 1.04 -- 층마다 ×
 TowerDefinitions.POWER_BASE = 3
-TowerDefinitions.POWER_PER_FLOOR = 0.2
+TowerDefinitions.POWER_PER_FLOOR = 0.24
 TowerDefinitions.ELITE_HEALTH = 1.35
 TowerDefinitions.ELITE_POWER = 1.15
 TowerDefinitions.BOSS_HEALTH = 1
 TowerDefinitions.BOSS_POWER = 0.55
--- 디버그는 부위 체력 합이 10만이라 층 배율을 쓰지 않고 따로 정한다
-TowerDefinitions.FINAL_HEALTH = 0.2
-TowerDefinitions.FINAL_POWER = 0.6
+-- 디버그는 부위 체력 합이 6만이라 층 배율을 쓰지 않고 따로 정한다
+TowerDefinitions.FINAL_HEALTH = 0.6
+TowerDefinitions.FINAL_POWER = 0.9
 
 -- 몇 번째 테마인가(1~8)
 function TowerDefinitions.Act(floor: number): number

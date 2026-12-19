@@ -23,8 +23,9 @@ local function rng(): number
 	return seed / 2147483647
 end
 
+-- 규칙 숫자(한 방에 안 죽고 몇 턴을 버티는 체력)로 본다: 2026-12-19 낮춘 체력 × 25 · 피해 × 2 = 옛 세기. 진짜 값은 1번 절에서 따로 확인
 local function battle(scale: number?)
-	return GridBattle.New(1, "시험", 5000, 20, "Berserker", 20, 999, {}, { Name = "칼리스토 시험", Enemies = { "Callisto", "Callisto", "Slime" }, HealthScale = scale or 1, PowerScale = 1 })
+	return GridBattle.New(1, "시험", 5000, 20, "Berserker", 20, 999, {}, { Name = "칼리스토 시험", Enemies = { "Callisto", "Callisto", "Slime" }, HealthScale = (scale or 1) * 25, PowerScale = 2 })
 end
 
 local function boss(s): any
@@ -55,6 +56,8 @@ do
 	check(#enemies == 1, "칼리스토는 편성에 있으면 혼자 선다 — " .. #enemies)
 	local b = boss(s)
 	check(b.DefId == "Callisto" and b.Power == 0, "DefId·공격력 0")
+	local raw = GridBattle.New(1, "시험", 5000, 20, "Berserker", 20, 999, {}, { Name = "진짜 값", Enemies = { "Callisto" } })
+	check(boss(raw).MaxHealth == 2000 and raw.Callisto.PowerScale == 1, "편성 배율이 없으면 체력 2000 · 피해 1배")
 	check(b.MaxHealth == 50000, "1페이즈 체력 50000 — " .. b.MaxHealth)
 	local snap = GridBattle.Snapshot(s)
 	check(snap.Callisto and snap.Callisto.Page == 1 and snap.Units[b.Id].DefId == "Callisto", "스냅샷 Callisto·DefId")
@@ -163,15 +166,15 @@ do
 	local b = boss(s)
 	local ally = GridBattle.Ally(s)
 	GridBattle.DebugHitPart(s, b.Id, 999999)
-	check(b.Alive and s.Callisto.Page == 2 and b.MaxHealth == 200000 and b.Health == 200000, "1페이즈가 다하면 2페이즈 체력 200000 — " .. s.Callisto.Page .. " " .. b.Health)
+	check(b.Alive and s.Callisto.Page == 2 and b.MaxHealth == 150000 and b.Health == 150000, "1페이즈가 다하면 2페이즈 체력 150000 — " .. s.Callisto.Page .. " " .. b.Health)
 	GridBattle.DebugHitPart(s, b.Id, 999999)
-	check(b.Alive and s.Callisto.Page == 3 and b.MaxHealth == 300000 and b.Health == 300000, "2페이즈가 다하면 3페이즈 체력 300000 — " .. s.Callisto.Page .. " " .. b.Health)
+	check(b.Alive and s.Callisto.Page == 3 and b.MaxHealth == 250000 and b.Health == 250000, "2페이즈가 다하면 3페이즈 체력 250000 — " .. s.Callisto.Page .. " " .. b.Health)
 	check(s.Outcome == "Ongoing", "페이즈 넘김은 승리가 아님")
 	GridBattle.EndTurn(s)
 	local first = playTurn(s)
 	check(first[1] == "CallistoSubmerge", "3페이즈 첫 턴 뭇별 아래에 잠기리 — " .. tostring(first[1]))
 	check(s.Callisto.Field == 9, "장판 남은 9턴(깐 턴 포함 10) — " .. s.Callisto.Field)
-	check(b.Health == 270000, "잠기리로 칼리스토 10% — " .. b.Health)
+	check(b.Health == 225000, "잠기리로 칼리스토 10% — " .. b.Health)
 	local order = {}
 	for i = 1, 12 do
 		if s.Outcome ~= "Ongoing" then
@@ -218,7 +221,7 @@ end
 
 --=== 7. 결투사(회피 없이 패리만)도 끝까지 돈다 ===--
 do
-	local s = GridBattle.New(1, "시험", 5000, 20, "Duelist", 20, 999, {}, { Name = "칼리스토 시험", Enemies = { "Callisto" }, HealthScale = 0.01, PowerScale = 1 })
+	local s = GridBattle.New(1, "시험", 5000, 20, "Duelist", 20, 999, {}, { Name = "칼리스토 시험", Enemies = { "Callisto" }, HealthScale = 0.25, PowerScale = 2 })
 	for _ = 1, 30 do
 		if s.Outcome ~= "Ongoing" then
 			break
@@ -247,7 +250,7 @@ do
 	local t1 = playTurn(s)
 	check(#t1 == 0, "2페이즈 첫 턴은 소환(예고 칸 없음) — " .. table.concat(t1, ","))
 	local alcor = s.Units[s.Callisto.AlcorId :: string]
-	check(alcor and alcor.Alive and alcor.DefId == "Alcor" and alcor.MaxHealth == 20000, "알코르 소환(체력 2페이즈의 10%)")
+	check(alcor and alcor.Alive and alcor.DefId == "Alcor" and alcor.MaxHealth == 15000, "알코르 소환(체력 2페이즈의 10%)")
 	check(stack(ally, ClassResources.ALKAID) == 1, "알코르를 못 잡아 미자르 → 알카이드 1 — " .. stack(ally, ClassResources.ALKAID))
 	local t2 = playTurn(s)
 	check(t2[1] == "CallistoAlioth", "다음은 알리오스 — " .. tostring(t2[1]))
@@ -1098,7 +1101,7 @@ do
 		GridBattle.ResolveDodge(s, tb.Id, "Fail", 1)
 		return before - a.Health
 	end
-	check(battle().Callisto.PowerScale == 2, "편성 배율 1 → 칼리스토 PowerScale 2")
+	check(battle().Callisto.PowerScale == 2, "편성 배율 2 → 칼리스토 PowerScale 2")
 	local one, two = trohiaHit(1), trohiaHit(2)
 	check(one > 0 and math.abs(two - one * 2) <= 1, string.format("칼리스토 피해 2배 — %d → %d", one, two))
 

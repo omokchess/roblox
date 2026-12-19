@@ -902,8 +902,8 @@ local function rollVariant(state: State)
 	pushLog(state, string.format("판 변주 — [%s] %s", v.Name, v.Text))
 end
 
--- 칼리스토가 주는 모든 피해 배율(2026-11-08 사용자: "긴장감이 없다" — 2배). 체력 배율은 그대로. callistoBase·알카이드·두베 …가 곱하는 PowerScale 에 처음부터 들어간다
-local CALLISTO_DAMAGE_MULT = 2
+-- 칼리스토가 주는 모든 피해 배율(2026-11-08 사용자: "긴장감이 없다" — 2배 → 2026-12-19 레벨·카드가 빠져 도로 1배). 체력 배율은 그대로. callistoBase·알카이드·두베 …가 곱하는 PowerScale 에 처음부터 들어간다
+local CALLISTO_DAMAGE_MULT = 1
 GridBattle.CallistoDamage = CALLISTO_DAMAGE_MULT -- 보스 설명 창이 실제 피해를 적을 때 쓴다
 
 local function spawnBoss(state: State, def: EnemyDefinitions.EnemyDefinition, healthScale: number, powerScale: number)
@@ -5612,7 +5612,7 @@ end
 -- 성위는 떠돌이, 갈 곳 잃은 아이를 바로잡아: 적 칸 빈 곳에 알코르(공격 없음)를 세우고 아군에게 [미자르]
 local function summonAlcor(state: State, c: CallistoState, unit: Unit, ally: Unit, rng: () -> number)
 	local page = (EnemyDefinitions.Get("Callisto").Pages or {})[2]
-	local health = math.max(1, math.floor((if page then page.Health else 200000) * c.HealthScale * ALCOR_RATIO))
+	local health = math.max(1, math.floor((if page then page.Health else 8000) * c.HealthScale * ALCOR_RATIO))
 	c.AlcorCount += 1
 	local id = "alcor" .. c.AlcorCount
 	state.Units[id] = {

@@ -305,20 +305,15 @@ M.AzureBlade_R_FalseGap = {
 
 --=== 일반 ===--
 
--- 민첩성: 필드 이동 속도 +10%(BattleService 가 FieldMoveSpeed 로 묻는다), 전투에서 이동한 턴엔 자동 패링 +12%
+-- 민첩성: 이동한 턴엔 자동 패링 +12%. 필드 이동 속도는 2026-12-19 뺐다(사용자: 이동 속도는 모두 같게, 탈것을 더함)
 -- (2026-10-28 리메 — 옛 이동 +5%·민첩 +2)
 M.AzureBlade_C_Agility = {
-	Rules = {
-		FieldMoveSpeed = function(c: Card, value: number): number
-			return value + c.P(1)
-		end,
-	},
 	Move = function(c: Card)
 		c.Mem.movedTurn = turn(c)
 	end,
 	BeforeTaken = function(c: Card, info: any)
 		if c.Mem.movedTurn == turn(c) then
-			info.AutoParry += c.P(2)
+			info.AutoParry += c.P(1)
 			return true
 		end
 		return false

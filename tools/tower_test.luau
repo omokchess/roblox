@@ -15,6 +15,7 @@ local ItemDefinitions = loadShared("ItemDefinitions")
 local PartyBalance = loadShared("PartyBalance")
 local PlayerProfile = loadShared("PlayerProfile")
 local RelicDefinitions = loadShared("RelicDefinitions")
+local StatDefinitions = loadShared("StatDefinitions")
 local TowerDefinitions = loadShared("TowerDefinitions")
 local TowerEvents = loadShared("TowerEvents")
 local TowerMap = loadShared("TowerMap")
@@ -99,11 +100,14 @@ for _, tier in ItemDefinitions.AllRarities() do
 	end
 end
 for classId, stats in PartyBalance.STATS do
-	local sum = 0
-	for _, points in stats do
-		sum += points
+	local sum, most = 0, 0
+	for _, id in StatDefinitions.Order do
+		check((stats[id] or 0) >= 1, "여섯 스탯 모두 1 이상: " .. classId)
+		sum += stats[id]
+		most = math.max(most, stats[id])
 	end
-	check(sum == 20, "고정 스탯 합 20: " .. classId)
+	check(sum == 30, "고정 스탯 합 30: " .. classId)
+	check(most >= (ItemDefinitions.GetRarity("Legendary") :: any).MaxStatRequirement, "주력 스탯이 전설 무기 제한 이상: " .. classId)
 end
 
 --=== 전리품 ===--
@@ -144,7 +148,7 @@ for climb = 1, 300 do
 		local run = profile.TowerRun
 		steps += 1
 		check(steps < 600, "끝나지 않는 등반")
-		check(run.Coin >= 0, "주화가 음수")
+		check(run.Coin >= 0, "프론이 음수")
 		coin, relics = run.Coin, #run.Relics
 		if run.Phase == "Map" then
 			local nexts = TowerRun.NextRooms(run)
@@ -292,7 +296,7 @@ do
 end
 
 print(string.format(
-	"등반 %d번 완주 · 끝날 때 평균 주화 %.0f · 유물 %.1f · 카드 %.1f장(레벨 합 %.1f)",
+	"등반 %d번 완주 · 끝날 때 평균 프론 %.0f · 유물 %.1f · 카드 %.1f장(레벨 합 %.1f)",
 	cleared, coinSum / cleared, relicSum / cleared, cardSum / cleared, levelSum / cleared
 ))
 local line = {}

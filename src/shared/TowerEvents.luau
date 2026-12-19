@@ -4,12 +4,12 @@
 
 	고르는 줄에는 결과가 **그대로** 붙는다(TowerEvents.Describe) — 모르고 당하는 선택은 두지 않는다.
 	결과(Effects)
-	  { "Coin", n }        주화 ±n                 { "Heal", r } / { "Hurt", r }  모두 최대 체력의 r 만큼(이걸로 쓰러지지 않음)
+	  { "Coin", n }        프론 ±n                 { "Heal", r } / { "Hurt", r }  모두 최대 체력의 r 만큼(이걸로 쓰러지지 않음)
 	  { "Card", 등급 }     그 등급 카드 셋 중 하나   { "Relic", 티어 }              유물 셋 중 하나
 	  { "Train", n }       무작위 카드 n장 +1레벨    { "LoseCard" }                 무작위 카드 한 장을 잃음
 	  { "LoseRelic" }      무작위 유물 하나를 잃음   { "Elite" }                    정예와 싸움(이기면 정예 보상)
 	  { "Flip", A, B }     반반으로 A 또는 B
-	Need = 있어야 고를 수 있는 것: Coin 주화 · Card/Relic 가진 장수
+	Need = 있어야 고를 수 있는 것: Coin 프론 · Card/Relic 가진 장수
 ]]
 
 export type Effect = { any }
@@ -22,7 +22,7 @@ local events: { Event } = {
 		Name = "눈먼 악사",
 		Text = "계단참에 앉은 악사가 줄 하나 남은 바이올린을 켠다.\n곡이 끝나면 다음 곡의 값을 묻는다.",
 		Options = {
-			{ Text = "주화를 놓고 끝까지 듣는다", Need = { Coin = 30 }, Effects = { { "Coin", -30 }, { "Train", 2 } } },
+			{ Text = "프론을 놓고 끝까지 듣는다", Need = { Coin = 30 }, Effects = { { "Coin", -30 }, { "Train", 2 } } },
 			{ Text = "한 곡만 듣고 일어선다", Effects = { { "Heal", 0.1 } } },
 		},
 	},
@@ -68,7 +68,7 @@ local events: { Event } = {
 		Name = "저울을 든 손",
 		Text = "천장에서 내려온 커다란 손이 저울을 들고 있다.\n한쪽 접시는 비어 있고, 다른 쪽에는 낡은 유물이 놓여 있다.",
 		Options = {
-			{ Text = "주화를 올린다", Need = { Coin = 70 }, Effects = { { "Coin", -70 }, { "Relic", 1 } } },
+			{ Text = "프론을 올린다", Need = { Coin = 70 }, Effects = { { "Coin", -70 }, { "Relic", 1 } } },
 			{ Text = "피를 올린다", Effects = { { "Hurt", 0.3 }, { "Relic", 1 } } },
 			{ Text = "유물을 올린다", Need = { Relic = 1 }, Effects = { { "LoseRelic" }, { "Coin", 110 } } },
 		},
@@ -151,7 +151,7 @@ local GRADES: { [string]: string } = { Common = "일반", Rare = "희귀", Essen
 local function one(effect: Effect): string
 	local kind, value = effect[1], effect[2]
 	if kind == "Coin" then
-		return string.format("주화 %s%d", if value >= 0 then "+" else "−", math.abs(value))
+		return string.format("프론 %s%d", if value >= 0 then "+" else "−", math.abs(value))
 	elseif kind == "Heal" then
 		return string.format("모두 체력 %d%% 회복", value * 100)
 	elseif kind == "Hurt" then

@@ -170,7 +170,7 @@ local function offer(run: Run, kind: string, gradeOrTier: any)
 	else
 		made = { Kind = "Relic", Tier = gradeOrTier, Picks = relicPicks(run, gradeOrTier, 3) }
 	end
-	-- 고를 것이 바닥났으면 주화로
+	-- 고를 것이 바닥났으면 프론으로
 	if #made.Picks == 0 then
 		run.Coin += 40
 	else
@@ -428,7 +428,7 @@ function TowerRun.Won(profile: Profile, health: { [string]: number }): (boolean,
 	end
 	local coin = if TowerRun.HasRelic(run, "BrokenCrown") then 0 else R.COIN[fight] + relicValue(run, "ThickPurse")
 	run.Coin += coin
-	run.Note = if coin > 0 then string.format("주화 +%d", coin) else nil
+	run.Note = if coin > 0 then string.format("프론 +%d", coin) else nil
 	if run.Floor >= TowerMap.FLOORS then
 		offerLoot(run)
 	elseif fight == "Boss" then
@@ -490,7 +490,7 @@ function TowerRun.Reroll(profile: Profile): (boolean, string?)
 	end
 	local price = TowerRun.RerollPrice(run)
 	if run.Coin < price then
-		return false, string.format("주화가 모자랍니다 (%d 필요).", price)
+		return false, string.format("프론이 모자랍니다 (%d 필요).", price)
 	end
 	local picks = if now.Kind == "Card" then cardPicks(run, now.Grade :: string) else relicPicks(run, now.Tier :: number, 3)
 	run.Coin -= price
@@ -541,7 +541,7 @@ local function applyEffect(run: Run, effect: TowerEvents.Effect, notes: { string
 	local kind, value = effect[1], effect[2]
 	if kind == "Coin" then
 		run.Coin = math.max(0, run.Coin + value)
-		table.insert(notes, string.format("주화 %s%d", if value >= 0 then "+" else "−", math.abs(value)))
+		table.insert(notes, string.format("프론 %s%d", if value >= 0 then "+" else "−", math.abs(value)))
 	elseif kind == "Heal" or kind == "Hurt" then
 		shiftHp(run, if kind == "Heal" then value else -value)
 		table.insert(notes, string.format("모두 체력 %d%% %s", value * 100, if kind == "Heal" then "회복" else "잃음"))
@@ -615,7 +615,7 @@ function TowerRun.Choose(profile: Profile, choice: any): (boolean, string?)
 		end
 		local price = TowerRun.Price(run, entry)
 		if run.Coin < price then
-			return false, string.format("주화가 모자랍니다 (%d 필요).", price)
+			return false, string.format("프론이 모자랍니다 (%d 필요).", price)
 		end
 		run.Coin -= price
 		entry.Sold = true

@@ -10,7 +10,7 @@
 	2026-11-28 사용자: "전투 디버그 패널도 솔플은 빼고, 지금은 파티 편성중이니까 파티 편성 기능, 몹 배치 뭐 이런 것들만 두자."
 	솔로 전투(직업 하나 고르기·솔로 시작·필드 몹 세우기·성장 탭·카드 탭·QTE 자동)는 뺐다.
 	탭
-	  파티·적 편성  파티 편성 창 열기(주인공 + 3명) · 전장 · 적 수·종류·배치(격자 클릭) · 체력/공격 배율 · 무기 공격력 · 무적 · 쿨타임 없음 · 아군 피해 배율
+	  파티·적 편성  파티 편성 창 열기(최대 4명) · 전장 · 적 수·종류·배치(격자 클릭) · 체력/공격 배율 · 무기 공격력 · 무적 · 쿨타임 없음 · 아군 피해 배율
 	  전투 중       즉시 승리·패배 · 재시작(같은 편성) · 그만두기 · 쿨타임 초기화 · 회복 · 적·아군 체력 · 직업 자원 · 상태이상
 
 	모든 것은 서버에 **의도만** 보낸다(BattleAction). 판정·값 검사는 `BattleService` 가 한다.
@@ -90,7 +90,6 @@ function DebugBattlePanel.new(remotes: Folder, towerUi: any)
 	self.party = { Units = {}, Brush = nil, Selected = nil, Lifted = false, Data = nil, PresetKey = nil, Confirm = nil, Msg = "", Valid = false, ServerMsg = "" } :: any
 	-- 클라이언트에도 카드 풀을 등록한다(순수 자료). 카드 탭이 직업 카드 전부를 보여 준다.
 	AbilityCards.Register()
-	self:_partyEnsureHero(self.party.Units)
 	self:_build()
 	RunService.RenderStepped:Connect(function()
 		self:_pollHover()
@@ -540,10 +539,10 @@ function DebugBattlePanel:_setupTab(section: (string?, number?) -> Frame)
 	local state = self.state
 	local config = state.Config
 
-	-- 파티 편성 창(주인공 + 3명 · 프리셋)이 전투를 여는 유일한 길이다(솔로 전투 시작은 2026-11-28 뺐다)
+	-- 파티 편성 창(최대 4명 · 프리셋)이 전투를 여는 유일한 길이다(솔로 전투 시작은 2026-11-28 뺐다)
 	local top = section(nil)
 	local partyLine = row(top, 1, 40)
-	button(partyLine, "파티 편성 열기 — 주인공 + 3명 · 배치 · 카드 · 프리셋 · 전투 시작", PANEL_WIDTH - 60, BAD, function()
+	button(partyLine, "파티 편성 열기 — 최대 4명 · 배치 · 카드 · 프리셋 · 전투 시작", PANEL_WIDTH - 60, BAD, function()
 		self:SetPartyOpen(true)
 	end, 1)
 	if state.InBattle then
@@ -1363,35 +1362,6 @@ end
 
 --=== 편성 상태 ===--
 
--- 주인공(0코스트 · 플레이어 캐릭터)은 늘 편성에 있다. 없으면 빈 칸(가운데 행 앞쪽부터)에 넣는다
-function DebugBattlePanel:_partyEnsureHero(units: { any })
-	for _, unit in units do
-		if unit.ClassId == PartyDefinitions.PROTAGONIST_ID then
-			return
-		end
-	end
-	local taken: { [string]: boolean } = {}
-	for _, unit in units do
-		taken[unit.X .. "," .. unit.Y] = true
-	end
-	for _, y in { 2, 1, 3 } do
-		for x = 3, 1, -1 do
-			if not taken[x .. "," .. y] then
-				table.insert(units, { ClassId = PartyDefinitions.PROTAGONIST_ID, X = x, Y = y, Cards = {} })
-				return
-			end
-		end
-	end
-	for y = 1, BattleGrid.DEFAULT_HEIGHT do
-		for x = 1, BattleGrid.DEFAULT_WIDTH do
-			if not taken[x .. "," .. y] then
-				table.insert(units, { ClassId = PartyDefinitions.PROTAGONIST_ID, X = x, Y = y, Cards = {} })
-				return
-			end
-		end
-	end
-end
-
 function DebugBattlePanel:_partyUnitAt(x: number, y: number): any
 	for _, unit in self.party.Units do
 		if unit.X == x and unit.Y == y then
@@ -1437,7 +1407,7 @@ function DebugBattlePanel:_partyCell(x: number, y: number)
 		if existing then
 			existing.X, existing.Y = x, y
 		elseif #p.Units >= PartyDefinitions.PARTY_SIZE then
-			self:_partyMsg(string.format("파티는 %d명까지입니다(주인공 포함) — 다른 유닛을 먼저 빼세요.", PartyDefinitions.PARTY_SIZE), true)
+			self:_partyMsg(string.format("파티는 %d명까지입니다. 다른 유닛을 먼저 빼세요.", PartyDefinitions.PARTY_SIZE), true)
 			return
 		else
 			table.insert(p.Units, { ClassId = p.Brush, X = x, Y = y, Cards = {} })
@@ -1465,10 +1435,6 @@ end
 
 function DebugBattlePanel:_partyRemove(classId: string)
 	local p = self.party
-	if classId == PartyDefinitions.PROTAGONIST_ID then
-		self:_partyMsg("주인공은 뺄 수 없습니다 — 칸만 옮길 수 있습니다.", true)
-		return
-	end
 	for index, unit in p.Units do
 		if unit.ClassId == classId then
 			table.remove(p.Units, index)
@@ -1732,11 +1698,9 @@ function DebugBattlePanel:_partyEditor()
 		unit.Cards = {}
 		self:_partyRefresh()
 	end, 2)
-	if unit.ClassId ~= PartyDefinitions.PROTAGONIST_ID then
-		button(actions, "유닛 빼기", 84, BAD, function()
-			self:_partyRemove(unit.ClassId)
-		end, 3)
-	end
+	button(actions, "유닛 빼기", 84, BAD, function()
+		self:_partyRemove(unit.ClassId)
+	end, 3)
 
 	local have: { [string]: number } = {}
 	for _, card in unit.Cards do
@@ -1938,24 +1902,16 @@ function DebugBattlePanel:_partyLoad()
 		return
 	end
 	p.Units = copyUnits(entry.Units)
-	-- 옛 프리셋(2026-11-28 이전)엔 주인공이 없고 4명이 넘을 수 있다 — 주인공을 넣고, 넘치면 뒤쪽 유닛부터 뺀다
-	local added = #p.Units
-	self:_partyEnsureHero(p.Units)
-	added = #p.Units - added
+	-- 옛 프리셋(2026-11-28 이전)은 4명이 넘을 수 있다 — 넘치면 뒤쪽 유닛부터 뺀다
 	local dropped = 0
 	while #p.Units > PartyDefinitions.PARTY_SIZE do
-		for index = #p.Units, 1, -1 do
-			if p.Units[index].ClassId ~= PartyDefinitions.PROTAGONIST_ID then
-				table.remove(p.Units, index)
-				dropped += 1
-				break
-			end
-		end
+		table.remove(p.Units)
+		dropped += 1
 	end
 	local first = PartyDefinitions.ActionOrder(p.Units)[1]
 	p.Selected, p.Brush, p.Lifted, p.Confirm = if first then first.ClassId else nil, nil, false, nil
 	self:_partyMsg(
-		string.format("'%s' 을 불러왔습니다.%s%s", entry.Name, if added > 0 then " 주인공을 넣었습니다." else "", if dropped > 0 then string.format(" 4명을 넘어 %d명을 뺐습니다.", dropped) else ""),
+		string.format("'%s' 을 불러왔습니다.%s", entry.Name, if dropped > 0 then string.format(" 4명을 넘어 %d명을 뺐습니다.", dropped) else ""),
 		false
 	)
 	self:_partyRefresh()

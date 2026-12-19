@@ -47,11 +47,11 @@ local TOP_Y = 112 -- 오른쪽 내용 첫 줄
 
 -- 방 → 무엇을 얻나(갈 방 줄에 붙는다)
 local ROOM_GAIN: { [string]: string } = {
-	Battle = string.format("주화 %d · 카드 한 장", TowerRewardDefinitions.COIN.Battle),
-	Elite = string.format("주화 %d · 희귀 카드 · 유물", TowerRewardDefinitions.COIN.Elite),
-	Boss = string.format("주화 %d · 희귀 카드 · 보스 유물", TowerRewardDefinitions.COIN.Boss),
+	Battle = string.format("프론 %d · 카드 한 장", TowerRewardDefinitions.COIN.Battle),
+	Elite = string.format("프론 %d · 희귀 카드 · 유물", TowerRewardDefinitions.COIN.Elite),
+	Boss = string.format("프론 %d · 희귀 카드 · 보스 유물", TowerRewardDefinitions.COIN.Boss),
 	Rest = "회복하거나 카드 한 장을 올림",
-	Shop = "주화로 카드 · 유물 · 치료를 삼",
+	Shop = "프론으로 카드 · 유물 · 치료를 삼",
 	Event = "가 봐야 앎",
 	Treasure = "필수 카드 한 장",
 }
@@ -616,7 +616,7 @@ function TowerUi:_reward(page: Instance, run: any)
 		return
 	end
 	local price = TowerRun.RerollPrice(run)
-	button(page, if price == 0 then "다시 뽑기 · 공짜" else string.format("다시 뽑기 · 주화 %d", price), X + W / 2 - 196, TOP_Y + 396, 190, 38, if run.Coin >= price then function()
+	button(page, if price == 0 then "다시 뽑기 · 공짜" else string.format("다시 뽑기 · 프론 %d", price), X + W / 2 - 196, TOP_Y + 396, 190, 38, if run.Coin >= price then function()
 		self:Send({ Op = "Reroll" })
 	end else nil, { Name = "Reroll" })
 	button(page, "받지 않음", X + W / 2 + 6, TOP_Y + 396, 190, 38, function()
@@ -690,7 +690,7 @@ function TowerUi:_shop(page: Instance, run: any)
 				self:Send({ Op = "Choose", Choice = { Kind = "Buy", Index = index } })
 			end
 			else nil
-		local tag = if entry.Sold then "팔림" else "주화 " .. price
+		local tag = if entry.Sold then "팔림" else "프론 " .. price
 		local ink = if entry.Sold then MUTED elseif can then GOLD else RED
 		if entry.Kind == "Card" then
 			local x = X + cards * (cw + gap)
@@ -841,13 +841,11 @@ function TowerUi:_unitAt(x: number, y: number): any
 	return nil
 end
 
--- 파티에 넣거나 뺀다(주인공은 늘 있다). 새 유닛은 앞쪽 가운데부터 빈자리에
+-- 파티에 넣거나 뺀다. 새 유닛은 앞쪽 가운데부터 빈자리에
 function TowerUi:_toggleClass(classId: string)
 	for index, unit in self.units do
 		if unit.ClassId == classId then
-			if classId ~= PartyDefinitions.PROTAGONIST_ID then
-				table.remove(self.units, index)
-			end
+			table.remove(self.units, index)
 			return
 		end
 	end
@@ -900,14 +898,16 @@ function TowerUi:_start(page: Instance)
 	-- 직업(두 줄 × 일곱)
 	local unlocked = self.packet.Classes or {}
 	local index, cw, ch = 0, (W - 6 * 8) / 7, 66
-	for _, class in CharacterDefinitions.All() do
+	local classes = CharacterDefinitions.All()
+	table.insert(classes, 1, CharacterDefinitions.Get(PartyDefinitions.PROTAGONIST_ID)) -- 직업 목록 밖이라 따로. 뺐다가 다시 넣을 수 있게
+	for _, class in classes do
 		local price = PartyDefinitions.Cost(class.Id)
 		if not price then
 			continue
 		end
 		local x, y = X + (index % 7) * (cw + 8), TOP_Y + 42 + (index // 7) * (ch + 8)
 		index += 1
-		local on, free = inParty[class.Id] == true, table.find(unlocked, class.Id) ~= nil
+		local on, free = inParty[class.Id] == true, class.Id == PartyDefinitions.PROTAGONIST_ID or table.find(unlocked, class.Id) ~= nil
 		local box = plate(page, x, y, cw, ch, if free then function()
 			self:_toggleClass(class.Id)
 			self:_render()

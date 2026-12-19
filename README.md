@@ -34,7 +34,7 @@ R6 캐릭터용 모션을 직접 제작하고, 고정 스탯 캐릭터 파티로
 ## 50층 탑
 
 - 규칙은 `회사/탑_로그라이크_사양.md`, 수치는 `TowerDefinitions.luau`·`TowerRewardDefinitions.luau`에 있습니다.
-- 카드·유물·주화는 등반하는 동안에만 있고, 가지고 나오는 것은 클리어했을 때의 장비뿐입니다.
+- 카드·유물·프론은 등반하는 동안에만 있고, 가지고 나오는 것은 클리어했을 때의 장비뿐입니다.
 - 레벨은 없습니다. 유닛 스탯은 직업마다 고정이고 탑 밖에서는 장비로 늘립니다.
 - 점검: `lune run tools/tower_test.luau`, 난이도 재기: `lune run tools/tower_sim.luau`, 화면 보기: `lune run tools/ui/tower_shot.luau && python tools/ui/gui_shot.py tower_`.
 

@@ -9,7 +9,7 @@
 	  - 각 아이템은 취급 스탯에 대한 제한이 걸린다. (예: 힘 40 이상)
 	  - 제한 미달이어도 착용은 가능하되 **그 무기 대미지가 50% 감소**한다.
 	  - 제한 판정에는 **메인 스탯만** 쓴다. 아이템이 준 스탯(서브)은 제한 충족으로 치지 않는다.
-	  - 스탯 제한은 등급 순서대로 1~8(유닛 메인 스탯이 고정 20점이 되어 옛 15~100 을 줄임). 절대 상한 100 은 그대로.
+	  - 스탯 제한은 1·2·4·5·6·8·9·10(유닛 메인 스탯이 고정 30점, 주력은 10 이상이라 옛 15~100 을 줄임). 절대 상한 100 은 그대로.
 	  - 칸: 무기·방어구·장신구. 물건 표는 ItemCatalog, 장착은 Gear.
 	  - 대장간 제작은 통달(Supreme)까지. 전설은 고급 재료 조달 퀘스트 완료 시 해금.
 ]]
@@ -21,7 +21,7 @@ export type Rarity = "Common" | "Uncommon" | "Rare" | "Epic" | "Unique" | "Supre
 export type RarityDefinition = {
 	Id: Rarity,
 	Name: string,
-	Tier: number, -- 1(일반) ~ 8(심연)
+	Tier: number, -- 1(허름) ~ 8(심연)
 	Color: Color3,
 	MaxStatRequirement: number, -- 이 등급 아이템이 걸 수 있는 스탯 제한 상한
 	TowerObtainable: boolean, -- 탑에서 얻을 수 있는가
@@ -55,7 +55,7 @@ local MAX_STAT_REQUIREMENT = 100
 local rarities: { RarityDefinition } = {
 	{
 		Id = "Common",
-		Name = "일반",
+		Name = "허름", -- 2026-12-19 사용자: 언커먼 이름이 "일반" → 커먼은 겹치지 않게 한 단계 아래 이름으로
 		Tier = 1,
 		Color = Color3.fromRGB(158, 158, 158), -- 회색
 		MaxStatRequirement = 1,
@@ -65,7 +65,7 @@ local rarities: { RarityDefinition } = {
 	},
 	{
 		Id = "Uncommon",
-		Name = "응가",
+		Name = "일반",
 		Tier = 2,
 		Color = Color3.fromRGB(140, 200, 90), -- 연두색
 		MaxStatRequirement = 2,
@@ -78,7 +78,7 @@ local rarities: { RarityDefinition } = {
 		Name = "희귀",
 		Tier = 3,
 		Color = Color3.fromRGB(70, 130, 220), -- 파란색
-		MaxStatRequirement = 3,
+		MaxStatRequirement = 4,
 		TowerObtainable = true,
 		Craftable = true,
 		CraftMaterialCount = 7,
@@ -88,7 +88,7 @@ local rarities: { RarityDefinition } = {
 		Name = "특별",
 		Tier = 4,
 		Color = Color3.fromRGB(150, 90, 210), -- 보라색
-		MaxStatRequirement = 4,
+		MaxStatRequirement = 5,
 		TowerObtainable = true,
 		Craftable = true,
 		CraftMaterialCount = 11,
@@ -98,7 +98,7 @@ local rarities: { RarityDefinition } = {
 		Name = "고유",
 		Tier = 5,
 		Color = Color3.fromRGB(200, 60, 60), -- 붉은색
-		MaxStatRequirement = 5,
+		MaxStatRequirement = 6,
 		TowerObtainable = true,
 		Craftable = true,
 		CraftMaterialCount = 16,
@@ -108,7 +108,7 @@ local rarities: { RarityDefinition } = {
 		Name = "통달",
 		Tier = 6,
 		Color = Color3.fromRGB(230, 140, 50), -- 주황색
-		MaxStatRequirement = 6,
+		MaxStatRequirement = 8,
 		TowerObtainable = true,
 		Craftable = true, -- 대장간 제작 상한
 		CraftMaterialCount = 22,
@@ -118,7 +118,7 @@ local rarities: { RarityDefinition } = {
 		Name = "전설",
 		Tier = 7,
 		Color = Color3.fromRGB(240, 210, 70), -- 노란색
-		MaxStatRequirement = 7,
+		MaxStatRequirement = 9,
 		TowerObtainable = true, -- 탑에서 얻을 수 있는 마지막 등급
 		Craftable = false, -- 고급 재료 조달 퀘스트 완료 시에만 해금
 		CraftMaterialCount = 30,
@@ -128,7 +128,7 @@ local rarities: { RarityDefinition } = {
 		Name = "심연",
 		Tier = 8,
 		Color = Color3.fromRGB(30, 45, 110), -- 남색
-		MaxStatRequirement = 8, -- 상한
+		MaxStatRequirement = 10, -- 상한
 		TowerObtainable = false,
 		Craftable = false,
 		CraftMaterialCount = 40,
@@ -164,7 +164,7 @@ function ItemDefinitions.RarityTier(id: Rarity): number
 	return rarity and rarity.Tier or 0
 end
 
--- 스탯 제한 값을 등급 상한과 절대 상한(8) 안으로 조인다.
+-- 스탯 제한 값을 등급 상한과 절대 상한 안으로 조인다.
 function ItemDefinitions.ClampRequirement(rarityId: Rarity, requirement: number): number
 	local rarity = ItemDefinitions.GetRarity(rarityId)
 	local cap = rarity and rarity.MaxStatRequirement or MAX_STAT_REQUIREMENT

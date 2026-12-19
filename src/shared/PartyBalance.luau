@@ -39,7 +39,7 @@ PartyBalance.COSTS = {
 	AzureBlade = 3,
 	Florist = 5, -- 사용자 확정(2026-11-29): 디버핑 딜러 + 파티 회복 저수지
 	Puppeteer = 3, -- 사용자 확정(2026-11-29): 소환사(물몸). 마리오네트·퍼펫으로 값을 한다
-	Protagonist = 0, -- 주인공(플레이어 캐릭터): 4인 편성에 늘 들어가 코스트를 쓰지 않는다
+	Protagonist = 0, -- 주인공(플레이어 캐릭터): 코스트를 쓰지 않는다. 2026-12-19 부터 안 넣어도 된다
 } :: { [string]: number }
 
 -- 직업 Id → 역할군(한국어 한 낱말: 딜러·탱커·지원·디버퍼·회복 …)과 그 코스트 근거 한 줄
@@ -61,7 +61,7 @@ PartyBalance.ROLES = {
 } :: { [string]: string }
 
 PartyBalance.REASONS = {
-	Protagonist = "주인공 — 플레이어가 직접 싸우는 캐릭터. 편성에 반드시 들어가며 코스트 0. 직업·스킬은 아직 미정이라 지금은 평타 하나뿐.",
+	Protagonist = "주인공 — 플레이어가 직접 싸우는 캐릭터. 코스트 0. 카드와 스킬이 만들어질 때까지는 평타 하나뿐이라 빼고 편성해도 됨.",
 	Attuner = "깡딜러(사용자 2026-11-08 지정). 코스트 4는 사용자 지정. 메그레즈·메라크·알리오스·셉텐트리오네스 모두 대상 [융해] 1당 피해 +15%(최대 +300%)를 받고, 융해를 스킬 시작에 걸어 같은 스킬의 타격이 먹는다(메그레즈 +15%·메라크 +30%·알리오스 +75%·셉텐트리오네스 +75%에 [화상] 몫이 더해짐). 시뮬(tools/attuner_party_sim.luau 슬라임, 단독·카드 없음): 직접 피해 턴당 57 → 98(청의 검사 67·광전사 49), damage_sim 1843 → 2179·처치 5 → 4턴. 미자르·두베·페크다·알카이드 지원은 그대로 남아 딜 4코 값에 지원이 덤으로 붙는다.",
 	AzureBlade = "딜러 최상급. 진 발도술 33×1.2 행 전체(재사용 2), 발도술의 절정 48×1.2 최대 4명(재사용 4). 시뮬 턴당 188.6·2턴 처치로 11직업 중 1위. 자기 행만 베므로 행 맞추기가 관건, 방어 수단은 도발 정도.",
 	Berserker = "딜러 상급(유리대포). 분쇄 23(분노 4면 3×3)·횡베기 30 3줄·종베기 50, 분노 1당 피해 +10%. 시뮬 턴당 166.6·2턴 처치. 쓸 때마다 체력 3~5를 잃어 받은 피해 368(2위로 많음) — 파티에선 회복이 필요하다.",
@@ -79,23 +79,24 @@ PartyBalance.REASONS = {
 
 --[[
 	직업 고정 스탯(2026-12-18 사용자: "유닛별로 스탯을 고정시켜두고, 아이템같은거로 스탯을 늘릴 수 있게"). 레벨·스탯 포인트는 없다.
-	직업마다 합 20. 주력 스탯(그 직업의 피해가 타는 스탯)은 8 이상 — 장비 스탯 제한이 전설까지 1~7 이다(ItemDefinitions).
+	직업마다 합 30, 여섯 스탯 모두 1 이상(2026-12-19 사용자: "합 30. 스탯이 전체적으로 찍혀있긴 해야됨").
+	주력 스탯(그 직업의 피해가 타는 스탯)은 10 이상 — 무기 스탯 제한이 전설까지 1~9 다(ItemDefinitions).
 ]]
 PartyBalance.STATS = {
-	Musician = { Intellect = 8, Luck = 6, Vitality = 4, Agility = 2 },
-	Duelist = { Agility = 8, Strength = 4, Vitality = 4, Luck = 4 },
-	Quasar = { Strength = 8, Vitality = 10, Luck = 2 },
-	Pulsar = { Intellect = 8, Vitality = 10, Agility = 2 },
-	WallPilgrim = { Strength = 8, Faith = 8, Vitality = 4 },
-	WallMason = { Strength = 8, Faith = 6, Vitality = 6 },
-	WallBreaker = { Strength = 12, Vitality = 4, Faith = 4 },
-	Alchemist = { Intellect = 10, Luck = 6, Vitality = 4 },
-	Berserker = { Strength = 14, Agility = 4, Luck = 2 },
-	Attuner = { Faith = 14, Luck = 4, Vitality = 2 },
-	AzureBlade = { Agility = 10, Strength = 6, Luck = 4 },
-	Florist = { Intellect = 10, Faith = 6, Vitality = 4 },
-	Puppeteer = { Agility = 8, Vitality = 8, Luck = 4 },
-	Protagonist = { Strength = 8, Agility = 4, Vitality = 4, Luck = 4 },
+	Musician = { Strength = 1, Intellect = 11, Agility = 3, Vitality = 5, Luck = 7, Faith = 3 },
+	Duelist = { Strength = 6, Intellect = 1, Agility = 11, Vitality = 5, Luck = 5, Faith = 2 },
+	Quasar = { Strength = 10, Intellect = 2, Agility = 2, Vitality = 12, Luck = 3, Faith = 1 },
+	Pulsar = { Strength = 2, Intellect = 10, Agility = 3, Vitality = 12, Luck = 1, Faith = 2 },
+	WallPilgrim = { Strength = 10, Intellect = 1, Agility = 2, Vitality = 5, Luck = 2, Faith = 10 },
+	WallMason = { Strength = 10, Intellect = 1, Agility = 1, Vitality = 8, Luck = 2, Faith = 8 },
+	WallBreaker = { Strength = 14, Intellect = 1, Agility = 2, Vitality = 6, Luck = 2, Faith = 5 },
+	Alchemist = { Strength = 1, Intellect = 13, Agility = 2, Vitality = 5, Luck = 7, Faith = 2 },
+	Berserker = { Strength = 16, Intellect = 1, Agility = 5, Vitality = 3, Luck = 4, Faith = 1 },
+	Attuner = { Strength = 1, Intellect = 3, Agility = 2, Vitality = 3, Luck = 5, Faith = 16 },
+	AzureBlade = { Strength = 8, Intellect = 1, Agility = 12, Vitality = 3, Luck = 5, Faith = 1 },
+	Florist = { Strength = 1, Intellect = 13, Agility = 2, Vitality = 5, Luck = 2, Faith = 7 },
+	Puppeteer = { Strength = 1, Intellect = 3, Agility = 10, Vitality = 10, Luck = 5, Faith = 1 },
+	Protagonist = { Strength = 10, Intellect = 2, Agility = 5, Vitality = 6, Luck = 5, Faith = 2 },
 } :: { [string]: { [string]: number } }
 
 -- 예시 프리셋 3개(지울 수 없음). Cards 는 AbilityCardDefinitions 의 실제 Id·최대 레벨 안(2026-11-08 lune 으로 검사).
