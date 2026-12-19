@@ -55,11 +55,10 @@ def build():
     steel = mat("Steel", 0.85, 0.22, 0.9, axis=R @ A(0, 0.35, 1), sep=0.9)
     blued = mat("Blued", 0.16, 0.3, 0.8, axis=R[:, 2], sep=0.8)
     gold = mat("Gold", 0.62, 0.28, 0.8, axis=R[:, 2], sep=0.75, line=0.85)
-    grip = mat("Grip", 0.22, 0.6, axis=R[:, 2], sep=0.75)
+    grip = mat("Grip", 0.30, 0.6, red=True, axis=R[:, 2], sep=0.75)
     wire = mat("Wire", 0.9, 0.3, 0.6, axis=R[:, 2], sep=0.7, line=0.6)
     silver = mat("Silver", 0.92, 0.7, 0.0, axis=R @ A(1, 0.4, 0.25), sep=0.95, line=0.95)
     silver2 = mat("Silver2", 0.60, 0.7, 0.0, axis=R @ A(0.4, 1, 0.25), sep=0.95, line=0.95)
-    red = mat("Blood", 0.12, 0.25, red=True, sep=0.8, axis=(0, 0, 1))
 
     def warp(V, key):
         if key in ("RapierSteel", "RapierBlued"):
@@ -68,14 +67,10 @@ def build():
         else:
             V[:, :2] *= 1.15
         return V
-    weapon("Rapier_Main", dict(RapierSteel=steel, RapierBlued=blued, RapierGold=gold, RapierGrip=grip, RapierWire=wire, RapierRuby=gold), R, warp=warp)
+    weapon("Rapier_Main", dict(RapierSteel=steel, RapierBlued=blued, RapierGold=gold, RapierGrip=grip, RapierWire=wire, RapierRuby=grip), R, warp=warp)
     ax = R[:, 2]
     R1 = basis(ax + A(0.10, 0, 0.16), A(1, 0, 0))
     R2 = basis(ax + A(-0.16, 0.0, -0.10), A(1, 0, 0))
     coin("Front", ax * 2.02, R1, 0.78, silver, 3, 14, [([(0.05, 0.02), (0.22, 0.10), (0.30, 0.04), (0.52, 0.16)], 0.045), ([(-0.03, -0.05), (-0.10, -0.20), (-0.02, -0.34), (-0.10, -0.50)], 0.04),
                                                          ([(-0.05, 0.03), (-0.16, 0.14), (-0.22, 0.12), (-0.33, 0.26)], 0.035)])
     coin("Back", ax * 1.52 + A(-0.06, 0, 0.05), R2, 0.80, silver2, 11, 40, [])
-    # 칼끝에 맺힌 방울
-    tip = ax * (0.78 + 3.84 * 0.56)
-    h = np.linspace(0, 1, 40)
-    tube("Drop", tip + np.stack([0.01 + 0 * h, 0 * h, 0.01 - 0.34 * h], -1), np.interp(h, [0, 0.35, 0.6, 0.8, 0.93, 1], [0.012, 0.035, 0.078, 0.092, 0.066, 0.015]), red, n=32)

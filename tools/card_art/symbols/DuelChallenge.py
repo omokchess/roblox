@@ -16,6 +16,7 @@ def build():
     R = R if R[2, 1] > 0 else basis(A(-0.86, 0.46, 0.0), -A(0.46, 0.86, 0.0))      # 손등(국소 y)이 위로
     white = mat("Kid", 0.86, 0.75, axis=R @ A(0.12, 0.1, 1))
     ink = black()
+    horn = mat("Horn", 0.9, 0.4, sep=0.75, axis=R[:, 2])
     red = mat("Ribbon", 0.16, 0.5, red=True, sep=0.75, axis=R[:, 2])
     ob = glove(white, fingers=SPLAY, thumb=THUMB, seed=12, cuff=(0.34, 0.58), deep=0.8)
 
@@ -43,9 +44,12 @@ def build():
     for k, p in enumerate(SPLAY):
         p = spline(p, 60)[12:50]
         stitches("Fi%d" % k, hit(w(p + A(-0.055, 0, 0)), down, 0.004), ink, r=0.009, on=0.05, off=0.05)
-    # 손목의 붉은 단추
+    # 손목 단추, 소매 끝의 붉은 단
     b = hit(w(A(0.10, 0.2, -0.70)), down, 0.0)[0]
-    lathe("Button", [(0.10, -0.02), (0.112, 0.01), (0.10, 0.042), (0.066, 0.05), (0.052, 0.036), (0.001, 0.034)], red, n=40, at=b, R=basis(A(0.1, -0.25, 1), A(1, 0, 0)))
+    lathe("Button", [(0.10, -0.02), (0.112, 0.01), (0.10, 0.042), (0.066, 0.05), (0.052, 0.036), (0.001, 0.034)], horn, n=40, at=b, R=basis(A(0.1, -0.25, 1), A(1, 0, 0)))
+
+    trim = hit(w(np.stack([np.linspace(-0.56, 0.56, 90), 0.2 + 0 * np.linspace(0, 1, 90), -1.165 + 0 * np.linspace(0, 1, 90)], -1)), down, 0.0)
+    tube("Trim", trim, 0.036, red, n=10)
 
     # 바닥 판돌의 이음(굵기가 변하는 펜 선)과 잔금. 장갑 밑은 자연히 가려진다
     rng = np.random.default_rng(4)

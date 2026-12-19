@@ -26,7 +26,7 @@ local relics: { Relic } = {
 	{ Id = "DryWell", Name = "마르지 않는 우물", Tier = 1, Battle = true, Values = { 50, 5 }, Text = "체력이 {1}% 아래인 유닛은 턴 시작에 최대 체력의 {2}%를 회복함." },
 	{ Id = "LastCandle", Name = "마지막 촛불", Tier = 1, Battle = true, Values = { 35, 35 }, Text = "체력이 {1}% 아래인 유닛의 [받는 피해량] −{2}%." },
 	{ Id = "FullCup", Name = "넘치는 잔", Tier = 1, Battle = true, Values = { 90, 20 }, Text = "체력이 {1}% 위인 유닛의 치명타 확률 +{2}%." },
-	{ Id = "BloodTooth", Name = "피 묻은 이빨", Tier = 1, Battle = true, Values = { 10 }, Text = "적을 쓰러뜨린 유닛은 최대 체력의 {1}%를 회복함." },
+	{ Id = "BloodTooth", Name = "짐승 이빨", Tier = 1, Battle = true, Values = { 10 }, Text = "적을 쓰러뜨린 유닛은 최대 체력의 {1}%를 회복함." },
 	--=== 적 ===--
 	{ Id = "HunterMark", Name = "사냥꾼의 표식", Tier = 1, Battle = true, Values = { 45 }, Text = "체력이 가득 찬 적에게 가하는 피해 +{1}%." },
 	{ Id = "CoffinNail", Name = "관 뚜껑 못", Tier = 1, Battle = true, Values = { 30, 45 }, Text = "체력이 {1}% 아래인 적에게 가하는 피해 +{2}%." },
@@ -40,7 +40,7 @@ local relics: { Relic } = {
 	{ Id = "Bandage", Name = "붕대 한 두루마리", Tier = 1, Values = { 8 }, Text = "전투에서 이길 때마다 모두 최대 체력의 {1}%를 회복함." },
 	{ Id = "FourthChair", Name = "네 번째 의자", Tier = 1, Values = {}, Text = "전투 보상 카드가 한 장 더 나옴." },
 	--=== 보스 ===--
-	{ Id = "BlackHeart", Name = "검은 심장", Tier = 2, Battle = true, Values = { 35 }, Text = "[가하는 피해량] +{1}%.\n쉼터에서 회복할 수 없음." },
+	{ Id = "BlackHeart", Name = "검은 숯", Tier = 2, Battle = true, Values = { 35 }, Text = "[가하는 피해량] +{1}%.\n쉼터에서 회복할 수 없음." },
 	{ Id = "KingSlime", Name = "왕의 점액", Tier = 2, Battle = true, Values = { 30 }, Text = "전투를 시작할 때 모두 최대 체력 {1}%의 보호막을 얻음." },
 	{ Id = "BrokenCrown", Name = "깨진 왕관", Tier = 2, Values = {}, Text = "카드를 얻을 때 레벨이 하나 더 오름.\n전투에서 프론을 얻지 못함." },
 	{ Id = "AbyssEye", Name = "심연의 눈", Tier = 2, Battle = true, Values = { 45, 20 }, Text = "[가하는 피해량] +{1}%.\n[받는 피해량] +{2}%." },

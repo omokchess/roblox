@@ -2,7 +2,7 @@
 """종베기 — 위에서 아래로 둘로 쪼개진 통나무 그루터기와 땅의 금"""
 import numpy as np
 from carve import A, cells, ink_mat, sdf, shard, stone_mats
-from lib import OPT, fbm3, mat, mesh, noise3, rot, spline, sstep, tube, unit
+from lib import OPT, grid, fbm3, mat, mesh, noise3, rot, spline, sstep, tube, unit
 
 H = 2.35
 
@@ -17,7 +17,7 @@ def build():
     OPT.update(el=25, az=-12, lens=75, sep=11.5, fill=0.97, gamma=1.0, sky=0.75, amb=0.42, crease=0.12)
     bark = mat("Bark", 0.40, 0.9, hd=True, sep=0.95)
     wood = mat("Wood", 0.80, 0.85, hd=True, sep=0.9)
-    sap = mat("Sap", 0.12, 0.3, red=True, sep=0.7, crease=False)
+    sap = mat("Band", 0.36, 0.8, hd=True, red=True, sep=0.8, crease=False)
     black = ink_mat()
     stone = stone_mats()[0]
 
@@ -66,10 +66,13 @@ def build():
             b = A(jag(A(0, y, z)[None])[0], y, z)
             d = unit(A(-s * o, -0.25, 1.0))
             tube("Sp%s%d" % (nm, k), np.array([b + d * l * u - A(-s * 0.06, 0, 0) * np.sin(np.pi * u) for u in np.linspace(-0.25, 1, 12)]) @ R.T + at, np.linspace(0.075, 0.005, 12), wood, n=6, hd="v", flat=0.5)
-        if s < 0:
-            q = spline([(-0.22, -0.95, H - 0.16), (-0.24, -1.13, H - 0.30), (-0.27, -1.17, H - 0.62), (-0.23, -1.19, H - 0.95), (-0.28, -1.22, H - 1.28)], 70)
-            q[:, 1] -= 0.10
-            tube("Sap", q @ R.T + at, np.interp(np.linspace(0, 1, 70), [0, 0.1, 0.5, 0.82, 0.94, 1], [0.04, 0.085, 0.055, 0.07, 0.105, 0.02]), sap, n=14)
+        th = np.linspace(-np.pi, np.pi, 420)[None]
+        zb = 1.42 + np.linspace(-0.17, 0.17, 16)[:, None] + 0.04 * np.sin(th * 3)
+        u = np.stack([np.cos(th) + 0 * zb, np.sin(th) + 0 * zb, zb], -1)
+        rb = rad(u.reshape(-1, 3)).reshape(zb.shape)
+        rb = np.maximum(rb, sum(np.roll(rb, i, 1) for i in range(-6, 7)) / 13) + 0.05
+        B = np.stack([rb * np.cos(th), rb * np.sin(th), zb], -1)
+        grid("Band" + nm, B @ R.T + at, sap, hd="u", solid=0.03, keep=s * (B[..., 0] - jag(B.reshape(-1, 3)).reshape(zb.shape)) > 0.02)
     # 땅의 금: 그루터기 밑에서 앞뒤로 갈라진다(손 좌표, 폭)
     for k, (pts, w) in enumerate((([(0.0, 1.6), (0.02, -0.4), (0.10, -1.35), (-0.10, -1.75), (0.16, -2.15), (0.02, -2.60), (0.20, -3.05)], 0.24),
                                   ([(0.12, -2.12), (0.55, -2.30), (0.72, -2.58), (1.15, -2.72)], 0.10), ([(-0.08, -1.75), (-0.52, -1.98), (-0.70, -2.30), (-1.15, -2.42)], 0.11),

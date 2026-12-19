@@ -2,6 +2,7 @@
 """분쇄 — 정수리가 우그러져 깨진 투구(T 자 바르부타)"""
 import bpy
 import numpy as np
+from bloom import sheet
 from lib import OPT, ball, fbm3, grid, mat, noise3, rot, seg_dist, spline, sstep, tube, unit
 
 TILT = rot((0, 1, 0), 9) @ rot((1, 0, 0), -6)
@@ -35,7 +36,8 @@ def build():
     steel = mat("Steel", 0.62, 0.34, 0.75, axis=unit([0.12, -0.1, 1]))
     inner = mat("Inner", 0.0, 1.0)
     rivet = mat("Rivet", 0.8, 0.3, 0.6, sep=0.7)
-    blood = mat("Blood", 0.10, 0.3, red=True, sep=0.7, crease=False)
+    plume = mat("Plume", 0.34, 0.8, hd=True, red=True, sep=0.75, crease=False)
+    quill = mat("Quill", 0.9, 0.7, hatch=False)
 
     nu, nv = 1100, 800
     th = np.linspace(-np.pi, np.pi, nu, endpoint=False)[None]
@@ -103,11 +105,10 @@ def build():
     for k, (thv, zv) in enumerate(((0.36, 0.28), (0.36, 0.62), (0.40, 0.94), (-0.36, 0.28), (-0.36, 0.62), (-0.40, 0.94))):
         ball("Rw%d" % k, put(thv, zv, 0.0), 0.045, rivet, 12)
 
-    # 금에서 이마로 흐른 피 한 줄기
-    path = [(-0.62, 2.20), (-0.66, 2.05), (-0.63, 1.92), (-0.68, 1.80), (-0.67, 1.68)]
-    q = spline([put(a_, b_, 0.012) for a_, b_ in path], 60)
-    r = np.interp(np.linspace(0, 1, 60), [0, 0.15, 0.6, 0.86, 0.95, 1], [0.02, 0.05, 0.032, 0.06, 0.055, 0.02])
-    tube("Blood", q, r, blood, n=14)
+    # 투구에서 떨어진 붉은 깃 장식
+    ln = [(-0.55, -2.05, 0.10), (0.10, -2.10, 0.22), (0.85, -2.00, 0.26), (1.60, -1.72, 0.10)]
+    sheet("Plume", ln, (0, -0.55, 0.85), [0.05, 0.20, 0.27, 0.29, 0.24, 0.02], plume, vein=38, ridge=0.012, saw=0.16, nsaw=15, wave=0.06, seed=4, solid=0.02)
+    tube("Quill", spline([(-1.05, -1.95, 0.05)] + ln, 60) + [0, -0.03, 0.035], np.linspace(0.034, 0.006, 60), quill, n=8)
     # 떨어진 쇳조각 둘(손 좌표)
     for k, (x, y, sc, a_) in enumerate(((1.75, -0.55, 0.36, 25), (1.25, -1.35, 0.24, 100), (-1.30, -0.95, 0.24, 200), (2.35, -0.95, 0.15, 60))):
         tri = np.array([(-0.9, -0.5), (0.2, -0.75), (1.0, 0.1), (0.1, 0.35), (-0.5, 0.8)]) * sc

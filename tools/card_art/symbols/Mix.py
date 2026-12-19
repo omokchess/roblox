@@ -39,8 +39,8 @@ def build():
     rim = mat("Rim", 0.85, 0.2, 0.2, hd=True, sep=0.8)
     darkl = mat("DarkLiquid", 0.12, 0.35, hd=True, crease=False)
     light = mat("LightLiquid", 0.92, 0.35, hd=True, sep=1.05, crease=False)
-    redl = mat("RedLiquid", 0.25, 0.4, hd=True, red=True, sep=0.8, crease=False)
-    cork = mat("Cork", 0.5, 0.9, axis=(0, 0, 1), sep=0.8)
+    redl = mat("MidLiquid", 0.50, 0.4, hd=True, sep=0.9, crease=False)
+    cork = mat("Cord", 0.45, 0.9, red=True, axis=(0, 0, 1), sep=0.8)
     v = view()
     e1 = A(1.0, 0, 0)
     e2 = np.cross(v, e1)                                                             # 화면 위쪽

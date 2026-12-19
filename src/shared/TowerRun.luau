@@ -631,7 +631,7 @@ function TowerRun.Choose(profile: Profile, choice: any): (boolean, string?)
 	-- 쉼터
 	if kind == "Heal" then
 		if TowerRun.HasRelic(run, "BlackHeart") then
-			return false, "검은 심장 때문에 회복할 수 없습니다."
+			return false, "검은 숯 때문에 회복할 수 없습니다."
 		end
 		local amount = R.REST_HEAL + relicValue(run, "WarmBlanket") / 100
 		shiftHp(run, amount)

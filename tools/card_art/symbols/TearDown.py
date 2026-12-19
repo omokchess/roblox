@@ -2,7 +2,7 @@
 """허물다 — 벽은 다 무너지고 문틀만 남은 폐허"""
 import numpy as np
 from carve import A, box, brick, planes, rough, sdf, shard, stone_mats
-from lib import OPT, fbm3, grid, mat, rot, seg_dist, spline, sstep, unit
+from lib import OPT, fbm3, grid, mat, rot, seg_dist, spline, sstep, unit, tube
 
 
 def build():
@@ -59,14 +59,13 @@ def build():
                 x += l + G
                 n += 1
 
-    # 인방에 걸린 채 찢겨 나부끼는 붉은 천
-    c = spline([(-0.62, -0.42, 3.72), (-0.60, -0.50, 3.30), (-0.42, -0.58, 2.80), (-0.50, -0.50, 2.25), (-0.18, -0.60, 1.70)], 140)
+    # 문틀에 건 장대와 찢긴 붉은 깃발(제비 꼬리)
+    tube("Rod", np.array([(-0.95, -0.46, 3.42), (0.95, -0.46, 3.48)]), 0.055, bb, n=10)
     s = np.linspace(0, 1, 140)[:, None]
-    t = np.linspace(-1, 1, 70)[None]
-    w = 0.30 - 0.04 * s
-    end = 1 - 0.30 * np.abs(((t * 1.5 + 0.3) % 1) - 0.5) - 0.10 * t                    # 갈가리 찢긴 아랫단
-    P = c[:, None] + np.stack([t * w, 0.07 * np.sin(t * 5 + s * 4) * sstep(0, 0.3, s) + 0 * t, -0.03 * np.abs(t) * s], -1)
-    grid("Rag", P, cloth, hd="v", solid=0.015, keep=(s < end) & ~((np.abs(t - 0.45 - 0.1 * s) < 0.10 * sstep(0.45, 1.0, s)) & (s > 0.45)))
+    t = np.linspace(-1, 1, 110)[None]
+    end = 0.58 + 0.36 * np.abs(t) + 0.04 * np.abs(np.sin(t * 8 + 0.5)) - 0.10 * (t > 0.2)
+    P = np.stack([0.50 * t * (1 - 0.06 * s) + 0.05 * np.sin(s * 5), -0.50 - 0.10 * np.sin(t * 6.5) * sstep(0, 0.25, s) - 0.04 * s, 3.46 + 0.02 * t - 1.75 * s], -1)
+    grid("Flag", P, cloth, hd="v", solid=0.015, keep=s < end)
 
     # 흩어진 잔해(손 좌표)
     for k, (x, y, z, l, a1, a2, m) in enumerate(((-1.95, -1.35, 0.16, 0.72, 4, 25, ba), (-2.75, -0.85, 0.16, 0.6, -6, -20, bc), (2.15, -1.15, 0.16, 0.72, 5, -28, bb), (2.95, -0.6, 0.16, 0.55, 0, 30, ba),

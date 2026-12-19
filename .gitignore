@@ -15,3 +15,4 @@ animation/AnimWeaponPack.rbxm
 animation/*.lock
 # 무기 GLB(28MB) — build_hq.py -- export 로 다시 만든다. 가져온 결과는 animation/WeaponMeshes.rbxm
 models/weapons/WeaponsHQ*.glb
+tools/arena/out/

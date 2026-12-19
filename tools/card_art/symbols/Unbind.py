@@ -13,8 +13,8 @@ def build():
     bows = mat("Bow", 0.16, 0.3, 0.5, axis=unit([0.6, 0.3, 1]), sep=0.85, crease=False)
     brass = mat("Screw", 0.85, 0.3, 0.6, hd=True, sep=0.75)
     slot = mat("Slot", 0.0, 1.0, hatch=False, line=0.4)
-    rope = mat("Rope", 0.95, 0.8, hd=True, sep=0.8, crease=False)
-    red = mat("Red", 0.34, 0.7, hd=True, red=True, sep=0.75, crease=False)
+    rope = mat("Rope", 0.60, 0.8, hd=True, red=True, sep=0.8, crease=False)
+    red = rope
     # 한 짝(국소): 사북이 원점, 날은 +z, 손잡이는 -z. 날은 안쪽(x=0)이 곧고 등이 휜다
     BL = 2.65
     bowc = spline([(0.60, -1.35, 0), (0.98, -1.62, 0), (1.10, -2.08, 0), (0.92, -2.56, 0), (0.56, -2.72, 0), (0.28, -2.46, 0), (0.24, -1.98, 0), (0.36, -1.58, 0)], 60, closed=True)[:, :2]

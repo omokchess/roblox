@@ -2,6 +2,7 @@
 """못질 — 나무 기둥에 비스듬히 박힌 굵은 못, 벌어진 나뭇결"""
 import numpy as np
 from carve import A, frame_to, ink_mat
+from Chorale import ribbon
 from lib import OPT, fbm3, grid, grid_faces, mat, mesh, noise3, seg_dist, spline, tube, unit
 
 W, D, H = 1.50, 1.0, 2.05      # 기둥 반폭·반깊이·반높이
@@ -13,7 +14,7 @@ def build():
     end = mat("End", 0.80, 0.85, hd=True, sep=0.9)
     iron = mat("Iron", 0.10, 0.36, 0.5, hd=True, sep=0.85)
     head = mat("Head", 0.20, 0.40, 0.5, axis=(0.3, 0.2, 1), sep=0.8)
-    sap = mat("Sap", 0.12, 0.3, red=True, sep=0.7, crease=False)
+    sap = mat("Rag", 0.34, 0.8, hd=True, red=True, sep=0.8, crease=False)
     black = ink_mat()
 
     # 옆면: 모를 조금 죽인 네모 기둥. 자리마다 세로로 결이 흐른다
@@ -93,9 +94,12 @@ def build():
         rows.append(np.stack([x, y, z], -1))
     grid("NailHead", np.array(rows) @ R.T + hole + up * (L - 0.04), head, cu=True)
 
-    # 금 아래로 밴 붉은 진
-    q = spline([(x, -D - 0.09, z) for x, z in ((-0.16, -0.12), (-0.13, -0.35), (-0.17, -0.65), (-0.11, -0.95), (-0.13, -1.22))], 80)
-    tube("Sap", q, np.interp(np.linspace(0, 1, 80), [0, 0.12, 0.5, 0.80, 0.94, 1], [0.05, 0.10, 0.055, 0.075, 0.11, 0.02]), sap, n=16)
+    # 못대에 감아 묶은 붉은 헝겊
+    t = np.linspace(0, 3.2 * 2 * np.pi, 220)
+    tube("Wrap", np.stack([0.30 * np.cos(t), 0.30 * np.sin(t), 1.62 + 0.13 * t / (2 * np.pi)], -1) @ R.T + hole, 0.075, sap, n=12)
+    e = hole + up * 1.80 + A(0.05, -0.34, -0.22)
+    for k, p in enumerate((((-0.10, -0.08, -0.45), (0.04, -0.10, -0.95), (-0.14, -0.08, -1.45)), ((0.20, -0.06, -0.38), (0.12, -0.08, -0.76), (0.30, -0.06, -1.08)))):
+        ribbon("Tail%d" % k, [e] + [e + A(*q) for q in p], 0.12, sap, tw=1.0 - 2.0 * k)
     # 튀어 오른 가시 셋
     for k, (x, z, dx, dz, l) in enumerate(((-0.16, 0.62, -0.45, 1, 0.75), (0.52, 0.40, 0.65, 1, 0.95), (0.46, -0.50, 0.7, -1, 0.8))):
         u = unit([dx, -0.55, dz])

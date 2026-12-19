@@ -13,7 +13,7 @@ def build():
     mirror = mat("Mirror", 1.0, 0.9, hatch=False, line=0.35, crease=False)
     leaf = mat("Leaf", 0.50, 0.6, hd=True, sep=0.85, crease=False)
     vein = mat("Vein", 0.95, 0.8, hatch=False, line=0.5)
-    red = mat("Edge", 0.3, 0.8, red=True, hatch=False, line=0.75)
+    red = mat("Lacquer", 0.36, 0.5, hd=True, red=True, sep=0.85, crease=False)
 
     # 다완: 손으로 빚어 조금 일그러진 사발, 물레 자국, 위쪽만 검은 유약이 흘러내림
     a = np.linspace(0, 2 * np.pi, 300, endpoint=False)[None]
@@ -28,7 +28,9 @@ def build():
     ob = grid("Bowl", P, clay, cu=True, hd="u")
     F = grid_faces(300, 300, True)
     ob.data.materials.append(glaze)
-    ob.data.polygons.foreach_set("material_index", ((z + 0 * a > drip).ravel()[F].sum(1) >= 2).astype(np.int32))
+    ob.data.materials.append(red)
+    band = ((z > 1.62) & (z < 1.80) & (s < 0.64)) + 0 * a > 0
+    ob.data.polygons.foreach_set("material_index", np.where(band.ravel()[F].sum(1) >= 2, 2, ((z + 0 * a > drip).ravel()[F].sum(1) >= 2)).astype(np.int32))
     ZT = 1.74
     lathe("Tea", [(0.001, ZT), (0.9, ZT), (1.69, ZT)], tea, n=120)
 
@@ -46,7 +48,7 @@ def build():
         R = rot((0, 1, 0), -7 * sg)
         mv_ = lambda P, R=R, sg=sg: (P - piv) @ R.T + piv + mv[sg]
         sheet("Leaf" + nm, line, up, wd, leaf, cup=0.28, vein=52, ridge=0.012, saw=0.085, nsaw=34, ns=ns, nt=nt, solid=0.03, keep=lambda u, v, sg=sg: sg * g(u, v) > 0, after=mv_)
-        # 맥(밝은 줄)과 칼금 가장자리(붉은 살)
+        # 맥(밝은 줄)과 칼금 가장자리(흰 속살)
         c = spline(line, ns)
         T = unit(np.gradient(c, axis=0))
         S = unit(np.cross(T, np.broadcast_to(up, T.shape)))
@@ -71,7 +73,7 @@ def build():
                 if m_.sum() > 5:
                     tube("V%s%d%d" % (nm, j, q), at(ue[m_], v[m_]), np.linspace(0.013, 0.005, m_.sum()), vein, n=6)
         v = np.linspace(-0.615, 0.615, 40)
-        tube("Cut" + nm, at(0.50 + k * v / L, v), 0.034, red, n=8)
+        tube("Cut" + nm, at(0.50 + k * v / L, v), 0.034, vein, n=8)
         # 잔물에 비친 그림자(흔들림 없이 또렷한 두 조각)
         th = np.linspace(0, 1, 120)
         wv = spline(np.stack([np.linspace(0, 1, 7), wd, 0 * np.array(wd)], -1), 120)[:, 1]

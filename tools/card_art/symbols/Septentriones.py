@@ -9,7 +9,7 @@ from lib import MATS, OPT, RH, RW, fbm3, grid, lathe, mat, noise3, spline, tube
 SEVEN = [(-3.10, 2.45, 0.0), (-2.28, 3.45, 0.3), (-1.38, 3.42, 0.1), (-0.42, 2.98, 0.45), (0.38, 1.50, -0.45), (1.92, 1.30, -0.40), (2.48, 3.18, 0.40)]
 
 
-def candle(k, x, y, top, r, wax, drip):
+def candle(k, x, y, top, r, wax):
     rng = np.random.default_rng(20 + k)
     a = np.linspace(0, 2 * np.pi, 120, endpoint=False)[None]
     z = np.linspace(0, 1, 90)[:, None]
@@ -24,13 +24,13 @@ def candle(k, x, y, top, r, wax, drip):
         L = rng.uniform(0.35, 0.85) * min(top * 0.55, 1.1) * (1.25 if j == 2 else 1)
         e = r * 1.02
         p = [(x + e * 0.86 * np.cos(w), y + e * 0.86 * np.sin(w), top - 0.0)] + [(x + e * np.cos(w + 0.05 * np.sin(q * 9 + j)), y + e * np.sin(w), top - 0.04 - L * q) for q in (0, 0.3, 0.6, 1)]
-        tube("Dr%d_%d" % (k, j), spline(p, 40), np.interp(np.linspace(0, 1, 40), [0, 0.3, 0.8, 0.94, 1], [0.05, 0.048, 0.042, 0.068, 0.05]) * r / 0.27, drip if (k, j) in ((4, 1), (4, 2), (4, 3)) else wax, n=14)
+        tube("Dr%d_%d" % (k, j), spline(p, 40), np.interp(np.linspace(0, 1, 40), [0, 0.3, 0.8, 0.94, 1], [0.05, 0.048, 0.042, 0.068, 0.05]) * r / 0.27, wax, n=14)
 
 
 def build():
     OPT.update(el=7, az=0, lens=90, sep=11.5, fill=0.95, gamma=1.7, sky=0.7, amb=0.75, sun=2.2, zj=0.02, crease=0.16, shadow=1.1, frame=[(-3.75, 0, -0.05), (3.15, 0, -0.05), (0, 0, 4.25)])
     wax = mat("Wax", 0.97, 0.9, hd=True, sep=1.1, crease=False)
-    drip = mat("Drip", 0.34, 0.6, hd=True, red=True, sep=0.8, crease=False)
+    redw = mat("RedWax", 0.62, 0.6, hd=True, red=True, sep=0.8, crease=False)
     wick = mat("Wick", 0.0, 1.0, hatch=False, line=0.6)
     flame = mat("Flame", 1.0, 1.0, hatch=False, glow=2.0, line=1.1)
     inner = mat("Inner", 0.6, 1.0, axis=(0, 0, 1), sep=0.6, line=0.45, crease=False)
@@ -38,7 +38,7 @@ def build():
     for k, (x, z, y) in enumerate(SEVEN):
         r = 0.31 if k in (4, 5) else 0.27
         top = z - 0.42
-        candle(k, x, y, top, r, wax, drip)
+        candle(k, x, y, top, r, redw if k == 4 else wax)
         tube("Wk%d" % k, spline([(x, y, top - 0.12), (x + 0.01, y, top + 0.06), (x + 0.04, y, top + 0.16)], 12), 0.022, wick, n=8)
         fl = spline([(0.004, 0.05, 0), (0.075, 0.12, 0), (0.135, 0.28, 0), (0.12, 0.44, 0), (0.06, 0.64, 0), (0.004, 0.88, 0)], 50)
         lathe("Fl%d" % k, fl[:, :2], flame, at=(x, y, top), n=28)

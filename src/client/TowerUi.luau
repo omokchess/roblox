@@ -652,7 +652,7 @@ function TowerUi:_rest(page: Instance, run: any)
 	end, { Name = "Heal" })
 	InkUi.Icon(box, "방_Rest", (left - 120) / 2, 44, 120, "쉼", { ImageTransparency = if blocked then 0.6 else 0 })
 	text(box, "쉬기", 0, 190, left, 34, { Font = BLACK, TextSize = 24, TextColor3 = if blocked then MUTED else BONE, TextXAlignment = CENTER })
-	text(box, if blocked then "검은 심장 때문에\n회복할 수 없음" else string.format("모두 체력 %d%% 회복", math.floor(heal + 0.5)), 16, 232, left - 32, 44, { TextSize = 15, TextXAlignment = CENTER, TextYAlignment = TOP, TextWrapped = true })
+	text(box, if blocked then "검은 숯 때문에\n회복할 수 없음" else string.format("모두 체력 %d%% 회복", math.floor(heal + 0.5)), 16, 232, left - 32, 44, { TextSize = 15, TextXAlignment = CENTER, TextYAlignment = TOP, TextWrapped = true })
 
 	local lx, lw = X + left + 24, W - left - 24
 	text(page, "카드 한 장 +1레벨", lx, y, 400, 24, { Font = BOLD, TextSize = 17, TextColor3 = BONE })

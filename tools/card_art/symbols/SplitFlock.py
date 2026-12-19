@@ -2,6 +2,7 @@
 """갈라진 신도 — 한가운데로 쩍 갈라진 양 머리 석상"""
 import numpy as np
 from carve import A, box, cap, cells, chain, ell, scoops, sdf, shard, smax, smin, stone_mats
+from Chorale import ribbon
 from lib import OPT, fbm3, mat, noise3, rot, spline, tube
 
 
@@ -42,7 +43,7 @@ def build():
     OPT.update(el=8, az=0, lens=80, sep=11.5, fill=0.97, gamma=0.8, sky=0.6, amb=0.42, light=(-0.40, -0.45, 0.85), crease=0.12)
     stone, broken, black = stone_mats()
     hornm = mat("Horn", 0.60, 0.8, hd=True, sep=0.9)
-    blood = mat("Blood", 0.12, 0.3, red=True, sep=0.7, crease=False)
+    band = mat("Band", 0.34, 0.8, hd=True, red=True, sep=0.8, crease=False)
     t = np.linspace(0, 1, 420)
     hr = np.interp(t, [0, 0.25, 0.6, 0.85, 1], [0.36, 0.37, 0.27, 0.15, 0.05]) * (0.95 + 0.10 * np.abs(np.sin(t * np.pi * 17)) ** 0.6)   # 마디진 뿔
 
@@ -66,10 +67,13 @@ def build():
         sdf("Half" + nm, f, lo, hi, 0.019, stone, disp=disp, m2=broken, pick=pick, R=R, at=at)
         k = 420 if s < 0 else 335                                             # 오른 뿔은 끝이 부러졌다
         tube("Horn" + nm, (HORN * A(s, 1, 1))[:k] @ R.T + at, hr[:k], hornm, n=48)
-    # 한쪽 눈에서만 흐르는 붉은 눈물
+    # 한쪽 뿔에만 맨 붉은 띠
     R, at = place[-1]
-    q = spline([(-0.66, -1.00, 2.22), (-0.64, -1.10, 2.04), (-0.60, -1.24, 1.80), (-0.58, -1.38, 1.58), (-0.60, -1.46, 1.34)], 70)
-    tube("Tear", q @ R.T + at, np.interp(np.linspace(0, 1, 70), [0, 0.1, 0.5, 0.82, 0.94, 1], [0.04, 0.085, 0.05, 0.07, 0.10, 0.02]), blood, n=14)
+    k0, k1 = 205, 232
+    tube("Band", (HORN * A(-1, 1, 1))[k0:k1] @ R.T + at, hr[k0:k1] + 0.05, band, n=40)
+    e = (HORN * A(-1, 1, 1))[218] @ R.T + at + A(0.02, -0.30, -0.10)
+    for k, p in enumerate((((-0.16, -0.10, -0.40), (-0.02, -0.12, -0.80), (-0.20, -0.10, -1.18)), ((0.20, -0.12, -0.34), (0.16, -0.14, -0.66), (0.34, -0.12, -0.92)))):
+        ribbon("Tail%d" % k, [e] + [e + A(*q) for q in p], 0.095, band, tw=0.9 - 1.9 * k)
     for k, (x, y, z, r) in enumerate(((0.02, -1.15, 0.12, 0.20), (-0.28, -1.70, 0.09, 0.14), (0.42, -1.75, 0.08, 0.13), (1.45, -0.8, 0.12, 0.20), (1.80, -0.4, 0.08, 0.13),
                                       (-1.55, -0.6, 0.10, 0.16), (0.10, -0.6, 3.75, 0.11), (-0.12, -0.6, 4.0, 0.07))):
         shard("Chip%d" % k, (x, y, z), r, stone, 60 + k)

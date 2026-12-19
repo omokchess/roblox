@@ -34,7 +34,7 @@ def build():
     leafm = mat("Leaf", 0.40, 0.8, hd=True, sep=0.85, crease=False)
     pet = mat("Petal", 0.78, 0.8, hd=True, sep=0.9, crease=False)
     core = mat("Core", 0.25, 0.9, axis=(0, 0, 1), sep=0.7)
-    red = mat("RedPetal", 0.32, 0.7, hd=True, red=True, sep=0.8, crease=False)
+    red = mat("Enamel", 0.32, 0.7, hd=True, red=True, sep=0.8, crease=False)
 
     # 잔: 마디 있는 대, 배에 아칸서스 홈
     G = A(-1.30, 0, 0)
@@ -50,7 +50,7 @@ def build():
     r = q[:, :1] + flute
     grid("Cup", np.stack([r * np.cos(a), r * np.sin(a), q[:, 1:] + 0 * a], -1) + G, silver, cu=True, hd="u")
     t = np.linspace(0, 2 * np.pi, 90, endpoint=False)
-    tube("Belt", np.stack([1.07 * np.cos(t), 1.07 * np.sin(t), 0 * t + 2.42], -1) + G, 0.04, silver, closed=True, n=12)
+    tube("Belt", np.stack([1.07 * np.cos(t), 1.07 * np.sin(t), 0 * t + 2.42], -1) + G, 0.085, red, closed=True, n=12)
 
     # 넘치는 액: 볼록한 윗면, 테를 넘어 흘러내린 굵은 줄기들과 발치에 고인 웅덩이
     rp, zp = p[:, 0], p[:, 1]
@@ -109,7 +109,7 @@ def build():
     petal("Lf0", (2.26, 0.33, 2.35), (0.9, -0.35, 0.30), 1.20, 0.26, leafm, droop=1.05, curl=0.6, twist=0.7, seed=21)
     petal("Lf1", (2.08, 0.33, 1.35), (-0.75, -0.65, 0.35), 0.95, 0.22, leafm, droop=1.0, curl=0.6, twist=-0.6, seed=23)
     petal("Lf2", (1.96, 0.33, 0.75), (0.95, -0.40, 0.35), 1.05, 0.23, leafm, droop=0.75, curl=0.5, twist=0.5, seed=25)
-    # 떨어지는 붉은 꽃잎 하나(한 곳만)와 바닥의 마른 꽃잎
-    petal("Red", (0.22, -0.95, 1.42), (0.80, -0.15, -0.50), 0.92, 0.30, red, droop=-0.35, curl=0.55, twist=0.8, seed=31)
+    # 떨어지는 꽃잎 하나와 바닥의 마른 꽃잎
+    petal("Red", (0.22, -0.95, 1.42), (0.80, -0.15, -0.50), 0.92, 0.30, pet, droop=-0.35, curl=0.55, twist=0.8, seed=31)
     petal("Fl0", (1.05, -1.25, 0.10), (0.9, -0.2, 0.10), 0.75, 0.25, pet, droop=0.12, curl=0.45, seed=33)
     petal("Fl1", (2.45, -0.75, 0.10), (0.7, -0.5, 0.12), 0.62, 0.22, pet, droop=0.14, curl=0.45, seed=35)

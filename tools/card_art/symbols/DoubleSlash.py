@@ -29,7 +29,7 @@ def shield(P):
 def build():
     OPT.update(el=20, az=-20, lens=75, sep=11.5, ground=False, fill=0.95, gamma=1.0, sky=0.95, amb=0.4, crease=0.13)
     steel = mat("Steel", 0.60, 0.36, 0.7, axis=unit([0.10, 1, 0.12]))
-    cut = mat("Cut", 0.22, 0.5, red=True, sep=0.75, axis=(1, 0.2, 0), crease=False)
+    paint = mat("Paint", 0.36, 0.6, red=True, sep=0.8, axis=unit([0.10, 1, 0.12]), crease=False)
     rivet = mat("Rivet", 0.85, 0.3, 0.6, sep=0.7)
     ray = mat("Ray", 0.0, 1.0, hatch=False, line=0.5, crease=False)
 
@@ -46,8 +46,8 @@ def build():
             return g
 
         lo, hi = A(-2.4, -1.5, -0.12 if s > 0 else -2.4), A(2.4, 0.5, 2.4 if s > 0 else 0.12)
-        sdf("Half" + nm, f, lo, hi, 0.018, steel, disp=lambda V: 0.016 * np.clip(fbm3(V, 2.4, 7, 3), 0, 1), m2=cut if s < 0 else None,
-            pick=(lambda V: (slope(V) > -0.016)) if s < 0 else None, R=R, at=t)
+        sdf("Half" + nm, f, lo, hi, 0.018, steel, disp=lambda V: 0.016 * np.clip(fbm3(V, 2.4, 7, 3), 0, 1), m2=paint,
+            pick=lambda V: (np.abs(np.hypot(V[:, 0], V[:, 2]) - 1.36) < 0.10) & (V[:, 1] < -0.2) & (s * slope(V) > 0.03), R=R, at=t)
         for k in range(16):                                                              # 테의 징
             w = 2 * np.pi * (k + 0.5) / 16
             p = A(1.74 * np.cos(w), 0, 1.74 * np.sin(w))

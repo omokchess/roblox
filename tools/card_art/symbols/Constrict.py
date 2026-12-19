@@ -1,75 +1,45 @@
 # -*- coding: utf-8 -*-
-"""옥죄임 — 실에 칭칭 감겨 조여든 심장, 실 끝에 매달린 바늘"""
-import bpy
+"""옥죄임 — 실에 칭칭 감겨 허리가 잘록해진 자루, 실 끝을 팽팽히 당긴 바늘"""
 import numpy as np
-from lib import OPT, ball, fbm3, mat, mesh, seg_dist, spline, sstep, tube, unit
+from lib import OPT, fbm3, grid_faces, mat, mesh, noise3, spline, sstep, tube, unit
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
-
-def body(blobs):
-    """덩어리들을 한 겹 살로 합친다(복셀 리메시 + 다듬기) → 꼭짓점·면"""
-    bpy.ops.object.select_all(action="DESELECT")
-    for o in blobs:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = blobs[0]
-    bpy.ops.object.join()
-    o = bpy.context.view_layer.objects.active
-    r = o.modifiers.new("R", "REMESH")
-    r.mode, r.voxel_size, r.use_smooth_shade = "VOXEL", 0.022, True
-    s = o.modifiers.new("S", "CORRECTIVE_SMOOTH")
-    s.factor, s.iterations, s.use_only_smooth = 0.9, 24, True
-    me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
-    V = np.empty(len(me.vertices) * 3, np.float32)
-    me.vertices.foreach_get("co", V)
-    F = np.empty(len(me.polygons) * 4, np.int32)
-    me.polygons.foreach_get("vertices", F)
-    bpy.data.objects.remove(o)
-    return V.reshape(-1, 3).astype(np.float64), F.reshape(-1, 4)
+A = lambda *v: np.array(v, np.float64)
 
 
 def build():
-    OPT.update(el=17, az=0, lens=80, sep=11.5, ground=False, fill=0.96, gamma=1.0, sky=0.7, amb=0.5, crease=0.16)
-    flesh = mat("Flesh", 0.50, 0.42, axis=unit([0.42, 0.15, 1]))
-    vein = mat("Vein", 0.6, 0.5, hd=True, sep=0.8)
-    lumen = mat("Lumen", 0.0, 1.0)
+    OPT.update(el=17, az=0, lens=80, sep=11.5, ground=False, fill=0.96, gamma=1.0, sky=0.7, amb=0.5, crease=0.14)
+    cloth = mat("Sack", 0.66, 0.85, axis=unit([0.30, 0.15, 1]))
     thread = mat("Thread", 0.95, 0.8, hd=True, hatch=False, line=0.85, crease=False)
     steel = mat("Needle", 0.6, 0.25, 0.9, hd=True, sep=0.8, line=0.9)
-    blood = mat("Drop", 0.12, 0.2, red=True, sep=0.8, axis=(0, 0, 1))
-    tmp = mat("Tmp", 0.5)
+    lumen = mat("Eye", 0.0, 1.0)
+    cord = mat("Cord", 0.34, 0.7, hd=True, red=True, sep=0.75, crease=False)
 
-    # 심실: 왼쪽 위가 넓고 끝(심첨)이 오른쪽 아래로 처진 덩어리
-    ax = spline([(-0.16, 0, 0.95), (-0.06, 0, 0.45), (0.14, -0.02, -0.15), (0.50, -0.05, -0.78), (0.92, -0.06, -1.42)], 40)
-    rad = np.interp(np.linspace(0, 1, 40), [0, 0.12, 0.3, 0.5, 0.7, 0.86, 1], [0.62, 1.06, 1.26, 1.15, 0.82, 0.44, 0.08])
-    B = [tube("V", ax, rad, tmp, n=64, flat=0.86)]
-    B.append(ball("RA", (-1.10, -0.12, 0.72), 0.54, tmp, 32, sq=(0.8, 0.8, 1.15)))          # 우심방
-    B.append(ball("LA", (0.95, 0.10, 0.85), 0.42, tmp, 32, sq=(1.05, 0.8, 0.8)))              # 좌심방귀
-    tubes = {"Aorta": (spline([(-0.30, 0.05, 0.75), (-0.36, 0.05, 1.35), (-0.18, 0.08, 1.95), (0.34, 0.15, 2.16), (0.84, 0.28, 1.86), (0.98, 0.38, 1.40)], 60), 0.335),
-             "Pulm": (spline([(0.02, -0.45, 0.65), (0.14, -0.50, 1.10), (0.40, -0.36, 1.42), (0.86, -0.16, 1.52), (1.34, -0.06, 1.62)], 60), 0.29),
-             "SVC": (spline([(-0.98, 0.02, 0.7), (-0.98, 0.05, 1.3), (-0.92, 0.08, 2.02)], 40), 0.235),
-             "Br1": (spline([(-0.26, 0.08, 1.9), (-0.40, 0.08, 2.25), (-0.46, 0.08, 2.62)], 30), 0.15),
-             "Br2": (spline([(0.14, 0.12, 2.1), (0.12, 0.12, 2.40), (0.16, 0.12, 2.74)], 30), 0.13),
-             "Br3": (spline([(0.48, 0.18, 2.1), (0.58, 0.18, 2.36), (0.70, 0.18, 2.62)], 30), 0.13)}
-    for nm, (p, r) in tubes.items():
-        rr = np.full(len(p), r)
-        rr[-4:] *= np.array([1.02, 1.08, 1.12, 1.12])     # 잘린 끝은 살짝 벌어짐
-        B.append(tube(nm, p, rr, tmp, n=32))
-    V, F = body(B)
+    # 자루: 불룩한 배, 목에서 주름 잡혀 조이고 주둥이가 꽃처럼 벌어진다
+    nv, nu = 620, 900
+    a = np.linspace(0, 2 * np.pi, nu, endpoint=False)[None]
+    c = spline([(0.02, -1.66, 0), (0.80, -1.62, 0), (1.42, -1.25, 0), (1.62, -0.50, 0), (1.50, 0.30, 0), (1.02, 0.92, 0), (0.46, 1.24, 0),
+                (0.31, 1.40, 0), (0.46, 1.60, 0), (0.74, 1.86, 0), (0.92, 2.14, 0)], nv)
+    r, z = c[:, :1], c[:, 1:2]
+    ring = np.stack([np.cos(a), np.sin(a), 0 * a], -1)
+    n = noise3(ring, 1.8, 4)
+    pleat = np.abs(np.sin(a * 7 + 2.2 * n)) ** 0.7 - 0.55                               # 목 둘레 주름
+    r = r * (1 + 0.30 * pleat * np.interp(z, [0.35, 1.0, 1.4, 1.7, 2.15], [0, 0.45, 0.75, 1.0, 0.75])) + 0.05 * fbm3(np.stack([np.cos(a) + 0 * z, np.sin(a) + 0 * z, z + 0 * a], -1), 1.3, 7)
+    top = 0.13 * pleat * sstep(1.7, 2.15, z) + 0.10 * n * sstep(1.6, 2.15, z)
+    V = np.stack([r * np.cos(a), r * np.sin(a) * 0.92, z + top], -1).reshape(-1, 3)
+    F = grid_faces(nv, nu, True)
 
-    # 실: 손 좌표(화면 앞면 높이·기울기)로 감고, 살에 파묻힌 만큼 살을 조인다
+    # 실: 손 좌표(높이·기울기)로 감고, 실이 파고든 만큼 자루를 조인다
     bvh = BVHTree.FromPolygons([Vector(v) for v in V], F.tolist())
-    turns = ((0.92, 0.10), (0.66, 0.34), (0.22, 0.06), (0.02, 0.42), (-0.46, 0.14), (-0.62, 0.50), (-0.98, 0.22))
     wraps = []
-    for k, (zc, tl) in enumerate(turns):
-        a = np.linspace(0, 2 * np.pi, 220, endpoint=False)
-        cx = np.interp(zc, ax[::-1, 2], ax[::-1, 0])
-        c = np.array([cx, 0, zc])
+    for k, (zc, tl) in enumerate(((0.52, 0.16), (0.20, 0.40), (-0.22, 0.05), (-0.34, 0.24), (-0.46, 0.10), (-0.92, 0.34), (-1.12, 0.12))):
         pts = []
-        for th in a:
-            d = unit([np.cos(th), np.sin(th), tl * np.cos(th) * (1 if k % 2 else -0.6) + 0.06 * np.sin(2 * th + k)])
-            hit = bvh.ray_cast(Vector(c + d * 4), Vector(-d))[0]
-            pts.append(np.array(hit) if hit else c + d * 0.5)
+        for th in np.linspace(0, 2 * np.pi, 220, endpoint=False):
+            d = unit([np.cos(th), np.sin(th), tl * np.cos(th) * (1 if k % 2 else -0.6) + 0.05 * np.sin(2 * th + k)])
+            hit = bvh.ray_cast(Vector(A(0, 0, zc) + d * 4), Vector(-d))[0]
+            pts.append(np.array(hit))
         pts = np.array(pts)
         for _ in range(5):
             pts = (np.roll(pts, 1, 0) + 2 * pts + np.roll(pts, -1, 0)) / 4
@@ -80,37 +50,31 @@ def build():
         kd.insert(Vector(p), i)
     kd.balance()
     dist = np.array([kd.find(Vector(v))[2] for v in V])
-    cen = np.stack([np.interp(V[:, 2], ax[::-1, 2], ax[::-1, 0]), V[:, 1] * 0, V[:, 2]], -1)
-    low = 1 - sstep(1.05, 1.5, V[:, 2])
-    inward = unit(cen - V)
-    V2 = V + inward * ((0.15 * np.exp(-(dist / 0.085) ** 2) - 0.05 * np.exp(-((dist - 0.18) / 0.11) ** 2)) * low)[:, None]
-    V2 -= inward * (0.020 * fbm3(V, 3.2, 4))[:, None]
-    mesh("Heart", V2, F, flesh)
+    low = 1 - sstep(0.85, 1.15, V[:, 2])
+    waist = lambda P: 0.34 * np.exp(-((P[:, 2] + 0.34) / 0.30) ** 2)                     # 세 줄이 겹친 허리는 깊이 조인다
+    ax = A(1, 1, 0)
+    inward = unit(-V * ax)
+    th = np.arctan2(V[:, 1], V[:, 0])
+    pucker = 0.030 * np.sin(th * 34 + 3 * noise3(V, 2.0, 9)) * np.exp(-(dist / 0.26) ** 2)
+    d = (0.20 * np.exp(-(dist / 0.10) ** 2) - 0.07 * np.exp(-((dist - 0.24) / 0.13) ** 2) + waist(V) + pucker) * low
+    mesh("Sack", V + inward * d[:, None], F, cloth, solid=0.02)
     for k, p in enumerate(wraps):
-        cc = np.stack([np.interp(p[:, 2], ax[::-1, 2], ax[::-1, 0]), p[:, 1] * 0, p[:, 2]], -1)
-        tube("Thread%d" % k, p + unit(cc - p) * 0.075, 0.046, thread, closed=True, n=12)
+        tube("Thread%d" % k, p + unit(-p * ax) * (0.13 + waist(p))[:, None], 0.050, thread, closed=True, n=12)
 
-    # 잘린 핏줄 끝의 어두운 구멍
-    for nm, (p, r) in tubes.items():
-        if nm == "Aorta":
-            continue
-        t = unit(p[-1] - p[-3])
-        tube("L" + nm, np.array([p[-1] - t * 0.02, p[-1] + t * 0.035]), r * 0.80, lumen, n=32)
+    # 목을 묶은 붉은 끈
+    t = np.linspace(0, 2 * np.pi * 2.6, 240)
+    tube("Tie", np.stack([0.40 * np.cos(t), 0.38 * np.sin(t), 1.32 + 0.16 * t / t[-1]], -1), 0.065, cord, n=12)
+    for k, q in enumerate(([(-0.10, -0.42, 1.40), (-0.42, -0.62, 1.52), (-0.66, -0.74, 1.24), (-0.50, -0.86, 0.92)], [(0.02, -0.42, 1.40), (0.30, -0.66, 1.46), (0.42, -0.80, 1.12), (0.26, -0.98, 0.74)])):
+        tube("End%d" % k, spline(q, 50), np.interp(np.linspace(0, 1, 50), [0, 0.9, 1], [0.052, 0.052, 0.075]), cord, n=10)
 
-    # 실 끝: 심장에서 오른쪽 위로 팽팽히 당겨져 바늘귀로
-    eye = np.array([2.75, -0.55, 1.05])
-    s0 = wraps[1][np.argmax(wraps[1] @ unit([0.8, -0.6, 0]))]
-    tube("Pull", spline([s0, (s0 + eye) / 2 + [0, 0, -0.035], eye], 40), 0.042, thread, n=12)
-    nd = unit(np.array([0.34, 0.0, -1.0]))
-    L = 2.75
+    # 실 끝: 오른쪽 위로 팽팽히 당겨져 바늘귀로
+    eye = A(2.85, -0.55, 0.95)
+    p = wraps[0] + unit(-wraps[0] * ax) * 0.10
+    s0 = p[np.argmax(p @ unit([0.8, -0.6, 0]))]
+    tube("Pull", spline([s0, (s0 + eye) / 2 + [0, 0, -0.03], eye], 40), 0.044, thread, n=12)
+    nd = unit(A(0.30, 0.0, -1.0))
     q = np.linspace(0, 1, 80)
-    top = eye - nd * 0.20
-    r = np.interp(q, [0, 0.02, 0.06, 0.14, 0.2, 0.7, 1], [0.03, 0.07, 0.095, 0.095, 0.075, 0.06, 0.006])
-    tube("Needle", top + np.outer(q * L, nd), r, steel, n=24)
+    tube("Needle", eye - nd * 0.20 + np.outer(q * 2.75, nd), np.interp(q, [0, 0.02, 0.06, 0.14, 0.2, 0.7, 1], [0.03, 0.07, 0.095, 0.095, 0.075, 0.06, 0.006]), steel, n=24)
     tube("Eye", np.array([eye - nd * 0.10, eye + nd * 0.12]) + [0, -0.085, 0], 0.032, lumen, n=12)
     tail = spline([eye, eye + [0.16, -0.02, 0.02], eye + [0.34, 0, -0.30], eye + [0.22, 0, -0.75], eye + [0.42, 0, -1.05]], 50)
     tube("Tail", tail, np.linspace(0.04, 0.026, 50), thread, n=10)
-
-    # 쥐어짜여 떨어지는 핏방울 하나
-    h = np.linspace(0, 1, 40)
-    tube("Drop", np.stack([1.02 + 0 * h, -0.05 + 0 * h, -1.70 - 0.42 * h], -1), np.interp(h, [0, 0.3, 0.6, 0.8, 0.93, 1], [0.008, 0.05, 0.115, 0.13, 0.09, 0.02]), blood, n=32)
