@@ -15,6 +15,7 @@ local MotionValidator = require(script.MotionValidator)
 local PlazaService = require(script.PlazaService)
 local PrototypeTests = require(script.PrototypeTests)
 local BattleService = require(script.BattleService)
+local TowerService = require(script.TowerService)
 local TowerRun = require(ReplicatedStorage.Shared.TowerRun)
 
 Players.CharacterAutoLoads = false
@@ -23,7 +24,7 @@ Players.CharacterAutoLoads = false
 	직업 카드를 실제로 등록한다.
 
 	`AbilityCardDefinitions`는 빈 표로 시작하고, 각 직업 카드 모듈을 여기서 밀어
-	넣어야 `DrawForFloor`가 뭔가를 돌려준다. 그런데 이 호출이 지금까지
+	넣어야 `Draw`가 뭔가를 돌려준다. 그런데 이 호출이 지금까지
 	**PrototypeTests 안에만** 있었다 — 테스트가 검증하는 김에 등록까지 대신 해 준
 	것이었다.
 
@@ -83,8 +84,8 @@ local creatingCharacters: { [Player]: boolean } = {}
 	곳이 없었다. 이제 저장 단위는 v3 하나다.
 
 	  Account   모션 팩·장착·명예·프리셋 슬롯·최고 층 (계정 귀속)
-	  Slots     프리셋별 레벨·스탯·아이템
-	  TowerRun  등반 중에만 존재
+	  Slots     프리셋별 장비·골드·선악
+	  TowerRun  등반 중에만 존재(방을 지날 때마다 저장, 다시 들어오면 이어 오른다)
 
 	모션 에디터·인벤토리 UI 와 그 리모트는 2026-09-29 뺐다(다시 설계할 때까지).
 	저장된 모션 팩(Account.Packs·Equipped)은 지우지 않고 계속 검증·저장한다.
@@ -141,6 +142,30 @@ local function persistProfile(player: Player, profile: any): boolean
 	return saved
 end
 
+--[[
+	저장 예약. DataStore 는 같은 키에 6초에 한 번만 쓰므로 몰아서 쓰고, 나갈 때·서버가 닫힐 때 남은 것을 바로 쓴다.
+	불러오기에 실패한 사람은 저장하지 않는다 — 빈 프로필이 진짜 저장본을 덮어쓰면 안 된다.
+]]
+local SAVE_EVERY = 8
+local dirty: { [Player]: boolean } = {}
+local unsaved: { [Player]: boolean } = {}
+
+local function flushProfile(player: Player)
+	local profile = sessionProfiles[player.UserId]
+	if dirty[player] and profile then
+		dirty[player] = nil
+		persistProfile(player, profile)
+	end
+end
+
+local function saveSoon(player: Player)
+	if unsaved[player] or dirty[player] then
+		return
+	end
+	dirty[player] = true
+	task.delay(SAVE_EVERY, flushProfile, player)
+end
+
 local function ensureR6(player: Player): Model?
 	while creatingCharacters[player] do
 		task.wait()
@@ -183,7 +208,15 @@ end
 ]]
 local battles = BattleService.new(remoteFolder, function(player: Player)
 	plaza:PlacePlayer(player)
+end, function(player: Player)
+	local profile = sessionProfiles[player.UserId]
+	return if profile then PlayerProfile.ActiveSlot(profile).Items else nil
 end)
+
+-- 탑 등반(방·보상·장비). 싸움은 battles 가 연다
+local towers = TowerService.new(remoteFolder, battles, function(player: Player)
+	return sessionProfiles[player.UserId]
+end, saveSoon)
 
 remoteFolder.BattleAction.OnServerEvent:Connect(function(player, request)
 	battles:HandleAction(player, request)
@@ -202,7 +235,7 @@ presetRemote.Parent = remoteFolder
 	if not battles:CanDebug(player) then
 		return { Presets = {}, Examples = PartyDefinitions.Examples(), Persistent = false, Error = "디버그 권한이 없습니다." }
 	end
-	local ok, reply = pcall(presetStore.Handle, presetStore, player.UserId, request, battles:PartyLevelOf(player))
+	local ok, reply = pcall(presetStore.Handle, presetStore, player.UserId, request)
 	if not ok then
 		warn("PartyPresets:", reply)
 		return { Presets = {}, Examples = PartyDefinitions.Examples(), Persistent = false, Error = "저장소 오류." }
@@ -214,7 +247,9 @@ local function onPlayerAdded(player: Player)
 	task.spawn(function()
 		local rawProfile, loadError = MotionStorage.LoadProfile(player.UserId)
 		local profile = sanitizeProfile(rawProfile)
+		TowerRun.Repair(profile) -- 나갔다 온 등반을 지금 자료와 맞춘다(카드 등록 뒤라야 한다)
 		sessionProfiles[player.UserId] = profile
+		unsaved[player] = loadError ~= nil or nil
 		if loadError then
 			warn("Profile DataStore load failed:", player.UserId, loadError)
 		end
@@ -223,16 +258,8 @@ local function onPlayerAdded(player: Player)
 			plaza:PlacePlayer(player)
 			remoteFolder.PlazaState:FireClient(player, "Ready")
 		end
-		--[[
-			탑 입장을 걷어냈으므로 저장본에 **살아 있는 등반**이 남아 있으면 끝내 준다.
-			등반을 시작할 때 장비를 보관함(StoredItems)으로 옮겼기 때문에, 그대로 두면 장비가 갇힌다.
-		]]
-		if profile.TowerRun and profile.TowerRun.Active then
-			local summary = TowerRun.Exit(profile)
-			warn(string.format("[Battle] %s 의 남은 탑 등반을 끝냄 — 장비 %d개 돌려줌", player.Name, summary.ReturnedItems))
-			persistProfile(player, profile)
-		end
 		battles:Hello(player)
+		towers:Publish(player, if loadError then "저장소를 읽지 못해 이번 기록은 저장되지 않습니다." else nil)
 	end)
 end
 
@@ -244,5 +271,13 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	battles:Remove(player)
 	creatingCharacters[player] = nil
+	flushProfile(player)
+	unsaved[player] = nil
 	sessionProfiles[player.UserId] = nil
+end)
+
+game:BindToClose(function()
+	for _, player in Players:GetPlayers() do
+		flushProfile(player)
+	end
 end)

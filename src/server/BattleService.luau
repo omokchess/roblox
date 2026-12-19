@@ -10,18 +10,15 @@
 	(GridAction: 이동·스킬·회피 대기열)은 그대로 옮겨 왔다 — 판정은 여전히 `GridBattle` 이 한다.
 
 	--------------------------------------------------------------------------
-	입장 길 두 가지
-	  1. 디버그 패널의 "전투 시작"  → 설정(직업·레벨·적 편성·배율·전장)대로 바로 싸운다
-	  2. 필드 만남 몹(Critical Adventure 방식, 사양 `오픈월드에서 전투에 돌입하는 방법`)
-	     → 패널에서 내 앞에 슬라임을 세우고, 닿으면 그 자리에서 전투가 열린다
+	입장 길
+	  1. F2 패널의 "전투 시작"  → 설정(적 편성·배율·전장)과 편성대로 시험 싸움. 카드를 넣어 볼 수 있다
+	  2. 필드 만남 몹·들판 보스 자리 → 닿은 그 자리에서. 마지막 편성 + 장비로 싸운다
+	  3. 탑(`TowerService`) → 하늘 전장에서 방 하나의 싸움. 끝나면 `Spec.OnEnd` 로 알린다
+	탑의 카드는 탑 안에서만 쓴다(2026-12-18 사용자) — 2번은 카드를 빼고 연다. 레벨·스탯 포인트는 없앴다.
 
 	전장
 	  Sky    하늘 전장 칸(`SkyArena`) 하나를 배정. 남과 겹치지 않는다. 끝나면 원래 자리로 돌려보낸다
 	  Field  지금 서 있는 곳(또는 만난 몹 자리)에 격자를 깐다. 지형 높이는 칸마다 맞춘다
-
-	성장(레벨업·카드)은 **이 세션 안에서만** 굴린다(저장하지 않는다 — 디버그 빌드가 실제 프로필을 건드리지 않게).
-	  이기면: 승수 +1 → 레벨 +1(5승마다 +2 더) → 스탯 포인트 3/레벨 → 카드 제시(CardDraft, 탑 층 규칙 그대로)
-	  카드 그릇은 `PlayerProfile.NewTowerRun()` 을 그대로 쓴다(CardDraft 가 그 모양을 안다).
 
 	권한: Studio, 또는 이 게임의 주인(CreatorId). 서버가 판정한다 — 리모트는 누구나 쏠 수 있다.
 
@@ -39,26 +36,22 @@ local AbilityCardDefinitions = require(ReplicatedStorage.Shared.AbilityCardDefin
 local BattleGrid = require(ReplicatedStorage.Shared.BattleGrid)
 local BattleArena = require(ReplicatedStorage.Shared.BattleArena)
 local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
-local CardDraft = require(ReplicatedStorage.Shared.CardDraft)
 local CardEffects = require(ReplicatedStorage.Shared.CardEffects)
 local CharacterDefinitions = require(ReplicatedStorage.Shared.CharacterDefinitions)
 local ClassResources = require(ReplicatedStorage.Shared.ClassResources)
 local CombatMotions = require(ReplicatedStorage.Shared.Combat.CombatMotions)
 local EnemyDefinitions = require(ReplicatedStorage.Shared.EnemyDefinitions)
+local Gear = require(ReplicatedStorage.Shared.Gear)
 local GridBattle = require(ReplicatedStorage.Shared.GridBattle)
 local GroggyGauge = require(ReplicatedStorage.Shared.GroggyGauge)
 local PartyDefinitions = require(ReplicatedStorage.Shared.PartyDefinitions)
 local PartyPresetStore = require(script.Parent.PartyPresetStore)
 local SlimeMotions = require(ReplicatedStorage.Shared.Combat.Motions.Slime)
 local PlayerProfile = require(ReplicatedStorage.Shared.PlayerProfile)
-local ProgressionDefinitions = require(ReplicatedStorage.Shared.ProgressionDefinitions)
 local SkyArena = require(ReplicatedStorage.Shared.SkyArena)
-local StatDefinitions = require(ReplicatedStorage.Shared.StatDefinitions)
-local TowerRewardDefinitions = require(ReplicatedStorage.Shared.TowerRewardDefinitions)
 
 local VALID_GRADES: { [string]: boolean } = { Success = true, Partial = true, Fail = true }
 local AUTO_QTE: { [string]: boolean } = { Off = true, Success = true, Partial = true, Fail = true }
-local MAX_LEVEL = 60
 local MAX_ENEMIES = BattleGrid.DEFAULT_WIDTH * BattleGrid.DEFAULT_HEIGHT
 -- 필드 만남 몹: 한 사람당 최대 수, 닿았다고 보는 거리
 local MAX_ENCOUNTERS = 6
@@ -69,7 +62,6 @@ local FRONT_OFFSET = 7
 local RETURN_DELAY = 3
 
 export type Config = {
-	ClassId: string,
 	Enemies: { string },
 	Cells: { { number } },
 	HealthScale: number,
@@ -82,29 +74,44 @@ export type Config = {
 	WeaponPower: number, -- 0 이면 직업 기본 무기(BasicPower)
 }
 
+export type ArenaInfo = {
+	Kind: string,
+	X: number,
+	Y: number,
+	Z: number,
+	Yaw: number,
+	Slot: number?,
+	FlatY: number?,
+	BaseY: number?,
+	Theme: string?, -- 하늘 전장 배경(ArenaThemes 의 Id)
+}
+
+-- 싸움 하나를 여는 조건. 적을 안 정하면 F2 설정의 편성·배율
+export type Spec = {
+	FieldAt: CFrame?, -- 이 자리에서(필드). 없으면 Arena, 그것도 없으면 설정대로
+	Arena: string?,
+	Theme: string?,
+	Enemies: { string }?,
+	Encounter: { Name: string, Enemies: { string }, HealthScale: number, PowerScale: number }?, -- 통째로 정한 편성(탑). F2 시험 설정(무적 등)도 안 먹인다
+	Floor: number?,
+	OnEnd: ((outcome: string, battle: GridBattle.State) -> ())?, -- 이기거나 지면 한 번. 그만두거나 나가면 안 부른다
+}
+
 export type Session = {
 	Config: Config,
-	Run: PlayerProfile.TowerRun,
-	Level: number,
-	Stats: StatDefinitions.StatBlock,
-	Points: number,
-	Wins: number,
 	Battle: GridBattle.State?,
 	Threats: { any },
-	Offered: { AbilityCardDefinitions.AbilityCard },
 	Rng: Random,
-	Arena: { Kind: string, X: number, Y: number, Z: number, Yaw: number, Slot: number?, FlatY: number?, BaseY: number? }?,
+	Arena: ArenaInfo?,
 	ReturnCFrame: CFrame?,
-	LevelUp: { From: number, To: number, Points: number, Seq: number }?,
-	LevelUpSeq: number,
 	BattleSeq: number,
 	SpectatePacket: any?,
 	-- 파티 전투(2026-11-08): 이 전투가 파티 세션인가 · 턴 시작 뒤 서버가 순서대로 해소하는 중인가
 	PartyMode: boolean?,
-	LastParty: any?, -- 마지막으로 연 파티 편성 요청(재시작용)
+	LastParty: any?, -- 마지막으로 연 파티 편성 요청(재시작·필드 싸움용)
 	Turning: boolean?,
-	-- 편성 레벨(디버그 세션 값, 저장하지 않는다): 파티 유닛의 실제 레벨 = 유닛 레벨 + 이 값. 파티 승리마다 +1
-	PartyLevel: number,
+	OnEnd: ((string, GridBattle.State) -> ())?,
+	Tower: boolean?, -- 지금 싸움이 탑의 싸움인가
 	-- 파티 명령이 거절된 까닭(다음 스냅샷에 실어 화면 기록 줄에 띄운다)
 	Notice: string?,
 }
@@ -118,7 +125,6 @@ local STUDIO_TEST = RunService:IsStudio()
 
 local function defaultConfig(): Config
 	return {
-		ClassId = "Duelist",
 		Enemies = { "Slime" },
 		Cells = {},
 		HealthScale = if STUDIO_TEST then 10 else 1,
@@ -135,11 +141,13 @@ end
 --[[
 	returnHome: 전투가 끝난 사람을 세계로 돌려보낼 때(하늘 전장에서 원래 자리를 모를 때) 부르는 함수.
 	보통은 전투 직전 자리(ReturnCFrame)로 돌려보내고, 그게 없을 때만 스폰으로 보낸다.
+	itemsOf: 그 사람이 가진 장비(없으면 nil — 장비 없이 싸운다).
 ]]
-function BattleService.new(remotes: Folder, returnHome: ((Player) -> ())?)
+function BattleService.new(remotes: Folder, returnHome: ((Player) -> ())?, itemsOf: ((Player) -> { PlayerProfile.OwnedItem }?)?)
 	local self = setmetatable({}, BattleService)
 	self.Remotes = remotes
 	self.ReturnHome = returnHome
+	self.ItemsOf = itemsOf
 	self.Sessions = {} :: { [Player]: Session }
 	-- 하늘 전장 칸 배정(두 방향: 칸 → 사람, 사람 → 칸)
 	self.Slots = {} :: { [number]: Player }
@@ -183,15 +191,10 @@ function BattleService:CanDebug(player: Player): boolean
 	return game.CreatorType == Enum.CreatorType.User and player.UserId == game.CreatorId
 end
 
--- 이 사람의 편성 레벨(프리셋 저장 검사가 스탯 포인트 한도에 쓴다)
-function BattleService:PartyLevelOf(player: Player): number
-	return self:_session(player).PartyLevel
-end
-
 --=== 하늘 전장 ===--
 
 --[[
-	하늘에 전장 바닥을 SLOT_COUNT 개 지어 둔다. 전투 중엔 캐릭터를 고정하지만 레벨업 화면에서는
+	하늘에 전장 바닥을 SLOT_COUNT 개 지어 둔다. 전투 중엔 캐릭터를 고정하지만 끝난 뒤 잠깐은
 	풀어 주므로 발판이 있어야 떨어지지 않는다. 난간은 반투명(카메라 시야를 가리지 않게).
 ]]
 function BattleService:_buildSkyArenas()
@@ -308,112 +311,25 @@ function BattleService:_session(player: Player): Session
 	if not session then
 		session = {
 			Config = defaultConfig(),
-			Run = PlayerProfile.NewTowerRun(),
-			Level = 1,
-			Stats = StatDefinitions.NewBlock(),
-			Points = 0,
-			Wins = 0,
 			Battle = nil,
 			Threats = {},
-			Offered = {},
 			Rng = Random.new(os.clock() * 1000 + player.UserId),
 			Arena = nil,
 			ReturnCFrame = nil,
-			LevelUp = nil,
-			LevelUpSeq = 0,
 			BattleSeq = 0,
 			PartyMode = false,
 			Turning = false,
-			PartyLevel = 0,
 		}
-		session.Run.Active = true
 		self.Sessions[player] = session
 	end
 	return session
 end
 
-local function spentPoints(stats: StatDefinitions.StatBlock): number
-	local total = 0
-	for _, id in StatDefinitions.Order do
-		total += stats.Main[id] or 0
-	end
-	return total
-end
-
-local function cardInfo(card: AbilityCardDefinitions.AbilityCard, level: number, shownLevel: number): any
-	return {
-		Id = card.Id,
-		Name = card.Name,
-		Grade = card.Grade,
-		ClassId = card.ClassId,
-		Tags = card.Tags,
-		Art = card.Art,
-		Level = level,
-		MaxLevel = AbilityCardDefinitions.MaxLevelFor(card),
-		Description = AbilityCardDefinitions.Describe(card, math.max(shownLevel, 1)),
-		-- 파티 전제 카드 · 함께 들 수 없는 필수(이름) — 카드 위 띠로 보인다
-		Party = card.Party == true,
-		Excludes = (function()
-			local names = {}
-			for _, id in card.Excludes or {} do
-				local other = AbilityCardDefinitions.Get(id)
-				table.insert(names, if other then other.Name else id)
-			end
-			return names
-		end)(),
-	}
-end
-
 --=== 보내기 ===--
-
---[[
-	필드 걷기 속도(2026-10-25 청의 검사 `민첩성` — 사용자: 필드에선 속도가 빨라지게). 카드 규칙 `FieldMoveSpeed` 를
-	전투 밖에서 묻는다. 플레이어 속성 FieldSpeed 로 두면 전투가 끝날 때 클라이언트(BattleClient)·광장(PlazaService)이
-	16 대신 이 값으로 되돌린다.
-]]
-local BASE_WALK = 16
-
-function BattleService:_applyFieldSpeed(player: Player)
-	local session = self:_session(player)
-	local runtime = CardEffects.NewRuntime(nil, session.Run.Cards, nil, nil)
-	local speed = BASE_WALK * (1 + CardEffects.Query(runtime, "FieldMoveSpeed", 0))
-	if player:GetAttribute("FieldSpeed") ~= speed then
-		player:SetAttribute("FieldSpeed", speed)
-		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if humanoid and not session.Battle and humanoid.WalkSpeed > 0 then
-			humanoid.WalkSpeed = speed
-		end
-	end
-end
 
 function BattleService:_publish(player: Player, message: string?)
 	local session = self:_session(player)
-	local run = session.Run
 	local config = session.Config
-	self:_applyFieldSpeed(player)
-
-	local owned = {}
-	for _, progress in run.Cards do
-		local card = AbilityCardDefinitions.Get(progress.CardId)
-		if card then
-			table.insert(owned, cardInfo(card, progress.Level, progress.Level))
-		end
-	end
-	table.sort(owned, function(a, b)
-		local order = { Essential = 1, Rare = 2, Common = 3 }
-		if a.Grade ~= b.Grade then
-			return (order[a.Grade] or 9) < (order[b.Grade] or 9)
-		end
-		return a.Name < b.Name
-	end)
-
-	-- 제시 카드는 **고르면 되는 레벨**의 수치로 보여 준다(지금 레벨 + 1)
-	local offered = {}
-	for _, card in session.Offered do
-		local level = CardDraft.CardLevel(run, card.Id)
-		table.insert(offered, cardInfo(card, level, level + 1))
-	end
 
 	local classes = {}
 	-- 주인공(고를 수 있는 직업 목록 밖): 편성 창이 늘 넣어 두고 뺄 수 없다. 창이 직업 목록에서 거른다(Protagonist = true)
@@ -431,7 +347,6 @@ function BattleService:_publish(player: Player, message: string?)
 			Hall = definition.Hall,
 		})
 	end
-	local class = CharacterDefinitions.Get(config.ClassId)
 
 	self.Remotes.BattleState:FireClient(player, {
 		CanDebug = self:CanDebug(player),
@@ -444,26 +359,8 @@ function BattleService:_publish(player: Player, message: string?)
 			end
 			return list
 		end)(),
-		Level = session.Level,
-		MaxLevel = MAX_LEVEL,
-		Points = session.Points,
-		PartyLevel = session.PartyLevel,
-		Stats = session.Stats.Main,
-		MaxHealth = ProgressionDefinitions.MaxHealthWithStats(session.Level, session.Stats, CharacterDefinitions.BattleHealth(config.ClassId)),
-		Power = if config.WeaponPower > 0 then config.WeaponPower else class.BasicPower,
-		Wins = session.Wins,
-		Owned = owned,
-		Offer = if #offered > 0
-			then {
-				Cards = offered,
-				Floor = run.Floor,
-				Cost = run.Cost,
-				RerollCost = TowerRewardDefinitions.RerollCost(run.RerollCount),
-				Remaining = math.max(AbilityCardDefinitions.AcquireSlotsForFloor(run.Floor) - run.AcquiredThisFloor, 0),
-			}
-			else nil,
-		LevelUp = session.LevelUp,
 		InBattle = session.Battle ~= nil,
+		InTower = session.Battle ~= nil and session.Tower == true,
 		Arena = session.Arena,
 		BattleSeq = session.BattleSeq,
 		Encounters = self:_encounterCount(player),
@@ -573,20 +470,7 @@ function BattleService:_applyConfig(player: Player, patch: any): string?
 	end
 	local session = self:_session(player)
 	local config = session.Config
-	local note: string? = nil
 
-	-- 조건부 획득 직업은 아직 조건이 없어 디버그로만 연다(SetConfig 는 디버그 권한 없이도 오므로 여기서 막는다)
-	if type(patch.ClassId) == "string" and CharacterDefinitions.Get(patch.ClassId).Conditional and not self:CanDebug(player) then
-		return string.format("%s — 아직 얻지 못한 직업입니다(조건부 획득).", CharacterDefinitions.Get(patch.ClassId).Name)
-	end
-	if type(patch.ClassId) == "string" and CharacterDefinitions.IsValid(patch.ClassId) and patch.ClassId ~= config.ClassId then
-		config.ClassId = patch.ClassId
-		-- 카드는 직업 것이다. 직업을 바꾸면 빌드를 새로 시작한다.
-		session.Run = PlayerProfile.NewTowerRun()
-		session.Run.Active = true
-		session.Offered = {}
-		note = string.format("%s — 카드 빌드를 비웠습니다.", CharacterDefinitions.Get(config.ClassId).Name)
-	end
 	if type(patch.Enemies) == "table" then
 		local list = {}
 		for _, id in patch.Enemies do
@@ -644,7 +528,7 @@ function BattleService:_applyConfig(player: Player, patch: any): string?
 	end
 
 	-- 전투 중이면 판정 쪽 디버그 깃발은 바로 먹인다(편성·직업은 다음 전투부터)
-	if session.Battle then
+	if session.Battle and not session.Tower then
 		session.Battle.Debug = {
 			God = config.God,
 			AllyDamageScale = config.AllyDamageScale,
@@ -652,19 +536,13 @@ function BattleService:_applyConfig(player: Player, patch: any): string?
 			AutoDodge = config.AutoQte ~= "Off",
 		}
 	end
-	return note
+	return nil
 end
 
 --=== 전투 시작·끝 ===--
 
---[[
-	설정대로 전투를 연다.
-	fieldAt 이 오면(만남 몹) 그 자리에서, 아니면 설정의 전장(Sky/Field)에서.
-]]
--- enemyIds: 들판 보스 자리처럼 편성을 정해 여는 싸움(없으면 F2 편성)
--- 솔로(옛): party 없이 부르는 길은 더는 쓰이지 않는다(필드·보스·디버그 모두 StartFieldBattle). 지울지는 사용자 판단
--- party: 파티 전투 멤버(StartParty 가 검사해 만든 GridBattle.PartyMember 목록). 있으면 NewParty 로 세운다
-function BattleService:StartBattle(player: Player, fieldAt: CFrame?, enemyIds: { string }?, party: { GridBattle.PartyMember }?): (boolean, string?)
+-- 싸움 하나를 연다. members: 파티(_buildParty · TowerRun.Members 가 만든 GridBattle.PartyMember 목록)
+function BattleService:StartBattle(player: Player, members: { GridBattle.PartyMember }, spec: Spec): (boolean, string?)
 	local session = self:_session(player)
 	local root = rootOf(player)
 	if not root then
@@ -674,17 +552,21 @@ function BattleService:StartBattle(player: Player, fieldAt: CFrame?, enemyIds: {
 		return false, "이미 전투 중입니다."
 	end
 	local config = session.Config
+	local fieldAt = spec.FieldAt
 
 	-- 전장
-	local arenaKind = if fieldAt then "Field" else config.Arena
+	local arenaKind = if fieldAt then "Field" else spec.Arena or config.Arena
 	if arenaKind == "Sky" then
 		local slot = self:_allocateSlot(player)
 		if not slot then
 			return false, "하늘 전장이 모두 찼습니다. 필드 전장을 쓰세요."
 		end
 		local origin = SkyArena.SlotOrigin(slot)
-		session.Arena = { Kind = "Sky", X = origin.X, Y = origin.Y, Z = origin.Z, Yaw = 0, Slot = slot }
-		session.ReturnCFrame = root.CFrame
+		session.Arena = { Kind = "Sky", X = origin.X, Y = origin.Y, Z = origin.Z, Yaw = 0, Slot = slot, Theme = spec.Theme }
+		-- 방금 끝난 싸움의 하늘 칸에 아직 서 있으면 적어 둔 돌아갈 자리를 그대로 쓴다
+		if root.Position.Y < SkyArena.ZONE_Y - 100 then
+			session.ReturnCFrame = root.CFrame
+		end
 		local stand = SkyArena.SlotStand(slot)
 		local position = Vector3.new(stand.X, stand.Y + 4, stand.Z)
 		local character = player.Character :: Model
@@ -711,43 +593,34 @@ function BattleService:StartBattle(player: Player, fieldAt: CFrame?, enemyIds: {
 	end
 	self:_levelArena(session.Arena)
 
-	local class = CharacterDefinitions.Get(config.ClassId)
-	local health = ProgressionDefinitions.MaxHealthWithStats(session.Level, session.Stats, CharacterDefinitions.BattleHealth(config.ClassId))
-	local power = if config.WeaponPower > 0 then config.WeaponPower else class.BasicPower
-	local faith = StatDefinitions.TotalValue(session.Stats, "Faith")
-	-- 스탯(메인+서브 합) — 피해(힘·민첩·지력)·치명(운)에 쓴다
-	local allyStats = {}
-	for _, id in StatDefinitions.Order do
-		allyStats[id] = StatDefinitions.TotalValue(session.Stats, id)
-	end
-	local encounter = {
-		Name = if enemyIds then "들판 보스" elseif fieldAt then "필드 만남" else "시험 전투",
-		Enemies = table.clone(enemyIds or config.Enemies),
-		HealthScale = config.HealthScale,
-		PowerScale = config.PowerScale,
-		Cells = table.clone(config.Cells),
-	}
-	local battle: GridBattle.State
-	if party then
-		local built, result = pcall(GridBattle.NewParty, math.max(1, session.Wins + 1), party, encounter, { Draw = true })
-		if not built then
-			-- 전장을 이미 깔았으니 되돌린다(하늘 칸을 놓고 원래 자리로)
-			self:_freeSlot(player)
-			session.Arena = nil
-			local back = session.ReturnCFrame
-			session.ReturnCFrame = nil
-			if back and player.Character then
-				player.Character:PivotTo(back)
-			end
-			return false, tostring(result)
+	local encounter: any = spec.Encounter
+		or {
+			Name = if spec.Enemies then "들판 보스" elseif fieldAt then "필드 만남" else "시험 전투",
+			Enemies = table.clone(spec.Enemies or config.Enemies),
+			HealthScale = config.HealthScale,
+			PowerScale = config.PowerScale,
+			Cells = table.clone(config.Cells),
+		}
+	local built, result = pcall(GridBattle.NewParty, spec.Floor or 1, members, encounter, { Draw = true })
+	if not built then
+		-- 전장을 이미 깔았으니 되돌린다(하늘 칸을 놓고 원래 자리로)
+		self:_freeSlot(player)
+		session.Arena = nil
+		local back = session.ReturnCFrame
+		session.ReturnCFrame = nil
+		if back and player.Character then
+			player.Character:PivotTo(back)
 		end
-		battle = result :: any
-	else
-		battle = GridBattle.New(math.max(1, session.Wins + 1), player.DisplayName, health, power, config.ClassId, faith, nil, session.Run.Cards, encounter, allyStats)
+		return false, tostring(result)
 	end
-	session.PartyMode = party ~= nil
+	local battle: GridBattle.State = result :: any
+	session.PartyMode = true
+	session.Tower = spec.Encounter ~= nil
+	session.OnEnd = spec.OnEnd
 	session.Turning = false
-	battle.Debug = { God = config.God, AllyDamageScale = config.AllyDamageScale, NoCooldown = config.NoCooldown, AutoDodge = config.AutoQte ~= "Off" }
+	if not session.Tower then
+		battle.Debug = { God = config.God, AllyDamageScale = config.AllyDamageScale, NoCooldown = config.NoCooldown, AutoDodge = config.AutoQte ~= "Off" }
+	end
 	session.Battle = battle
 	session.Threats = {}
 	session.BattleSeq += 1
@@ -755,7 +628,7 @@ function BattleService:StartBattle(player: Player, fieldAt: CFrame?, enemyIds: {
 	GridBattle.EnemyPlan(battle, function()
 		return session.Rng:NextNumber()
 	end)
-	self:_publish(player, string.format("%s 전투 시작 — %s", if arenaKind == "Sky" then "하늘" else "필드", if party then "파티" else class.Name))
+	self:_publish(player, string.format("전투를 시작합니다 (%s).", encounter.Name))
 	self:_publishBattle(player)
 	return true, nil
 end
@@ -764,6 +637,8 @@ end
 function BattleService:_closeBattle(player: Player, delay: number)
 	local session = self:_session(player)
 	session.Battle = nil
+	session.OnEnd = nil
+	session.Tower = false
 	session.PartyMode = false
 	session.Turning = false
 	session.Threats = {}
@@ -772,14 +647,14 @@ function BattleService:_closeBattle(player: Player, delay: number)
 	session.Arena = nil
 	if arena and arena.Kind == "Sky" then
 		local seq = session.BattleSeq
-		local back = session.ReturnCFrame
-		session.ReturnCFrame = nil
 		task.delay(delay, function()
 			-- 그 사이 새 전투를 시작했으면(재시작) 그 전투가 칸을 이어 쓴다 — 건드리지 않는다
 			if not player.Parent or session.BattleSeq ~= seq or session.Battle then
 				return
 			end
 			self:_freeSlot(player)
+			local back = session.ReturnCFrame
+			session.ReturnCFrame = nil
 			local character = player.Character
 			if back and character then
 				character:PivotTo(back)
@@ -790,54 +665,21 @@ function BattleService:_closeBattle(player: Player, delay: number)
 	end
 end
 
---[[
-	이겼다. 승수 → 레벨 → 스탯 포인트 → 카드 제시(탑 층 규칙: 코스트 +30, 리롤 가격 초기화,
-	5의 배수 승이면 2장, 필수 카드 층이면 필수 먼저).
-]]
-function BattleService:_grantVictory(player: Player)
-	local session = self:_session(player)
-	local run = session.Run
-	session.Wins += 1
-	-- 파티 승리: 솔로 빌드의 레벨·스탯 포인트·카드 제시(LevelUpUi)는 올리지 않는다. 승수를 세고 편성 레벨 +1.
-	if session.PartyMode and session.Battle then
-		session.PartyLevel = math.min(MAX_LEVEL - 1, session.PartyLevel + 1)
-		return
-	end
-	local gained = ProgressionDefinitions.LevelGainForFloor(session.Wins)
-	local from = session.Level
-	session.Level = math.min(MAX_LEVEL, session.Level + gained)
-	local points = (session.Level - from) * StatDefinitions.POINTS_PER_LEVEL
-	session.Points += points
-	run.AcquiredThisFloor = 0
-	local draft = CardDraft.BeginFloor(run, session.Config.ClassId, session.Wins, session.Rng:NextInteger(1, 2 ^ 30))
-	session.Offered = draft.Cards
-	session.LevelUpSeq += 1
-	session.LevelUp = { From = from, To = session.Level, Points = points, Seq = session.LevelUpSeq }
-end
-
 function BattleService:_settle(player: Player): boolean
 	local session = self:_session(player)
 	local battle = session.Battle
 	if not battle then
 		return false
 	end
-	if battle.Outcome == "Victory" then
+	if battle.Outcome == "Victory" or battle.Outcome == "Defeat" then
 		-- 마지막 일격을 그릴 수 있게 끝나기 직전 상태를 먼저 보낸다
 		self:_publishBattle(player)
-		local party = session.PartyMode
-		local partyFrom = session.PartyLevel
-		self:_grantVictory(player)
+		local onEnd = session.OnEnd
 		self:_closeBattle(player, RETURN_DELAY)
-		if party then
-			self:_publish(player, string.format("파티 승리 — %d승 · 편성 레벨 %d → %d", session.Wins, partyFrom, session.PartyLevel))
-		else
-			self:_publish(player, string.format("승리 — %d승", session.Wins))
+		self:_publish(player, if battle.Outcome == "Victory" then "이겼습니다." else "졌습니다.")
+		if onEnd then
+			onEnd(battle.Outcome, battle)
 		end
-		return true
-	elseif battle.Outcome == "Defeat" then
-		self:_publishBattle(player)
-		self:_closeBattle(player, RETURN_DELAY)
-		self:_publish(player, "패배")
 		return true
 	end
 	return false
@@ -916,7 +758,8 @@ local ACTION_PAD = 0.7
 local MAX_ACTION_SECONDS = 8
 
 -- StartParty 요청의 Party → GridBattle.PartyMember 목록. 틀리면 (nil, 사유)
-function BattleService:_buildParty(player: Player, party: any): ({ GridBattle.PartyMember }?, string?)
+-- cards: 편성의 카드를 들고 싸우나(F2 시험 싸움만 — 카드는 탑 안에서만 쓴다)
+function BattleService:_buildParty(player: Player, party: any, cards: boolean): ({ GridBattle.PartyMember }?, string?)
 	local session = self:_session(player)
 	if typeof(party) ~= "table" or typeof(party.Units) ~= "table" then
 		return nil, "파티 정보가 없습니다."
@@ -931,10 +774,8 @@ function BattleService:_buildParty(player: Player, party: any): ({ GridBattle.Pa
 			return nil, string.format("%s — 아직 얻지 못한 직업입니다(조건부 획득).", class.Name)
 		end
 	end
-	-- 카드·레벨·스탯 검사는 프리셋 저장과 같은 함수 하나(PartyPresetStore.CleanUnits)
-	local deps = PartyPresetStore.RealDeps(nil)
-	deps.MaxUnitLevel = MAX_LEVEL
-	local clean, why = PartyPresetStore.CleanUnits(deps, party.Units, { LevelBonus = session.PartyLevel, DefaultLevel = session.Level })
+	-- 카드·구성 검사는 프리셋 저장과 같은 함수 하나(PartyPresetStore.CleanUnits)
+	local clean, why = PartyPresetStore.CleanUnits(PartyPresetStore.RealDeps(nil), party.Units)
 	if not clean then
 		return nil, why
 	end
@@ -942,49 +783,40 @@ function BattleService:_buildParty(player: Player, party: any): ({ GridBattle.Pa
 	table.sort(clean, function(left, right)
 		return left.ClassId == PartyDefinitions.PROTAGONIST_ID and right.ClassId ~= PartyDefinitions.PROTAGONIST_ID
 	end)
+	local items = self.ItemsOf and self.ItemsOf(player) or {}
 	for _, unit in clean do
-		local class = CharacterDefinitions.Get(unit.ClassId)
-		-- 실제 레벨 = 유닛 레벨(없으면 세션 레벨) + 편성 레벨. 스탯은 유닛이 정한 것만(없으면 0 — 자동 분배 없음)
-		local level = math.min(MAX_LEVEL, (unit.Level or session.Level) + session.PartyLevel)
-		local block = StatDefinitions.NewBlock()
-		for id, points in unit.Stats or {} do
-			block.Main[id :: any] = points
-		end
-		local stats = {}
-		for _, id in StatDefinitions.Order do
-			stats[id] = StatDefinitions.TotalValue(block, id)
-		end
-		local cards: { CardEffects.Owned } = {}
-		for _, entry in unit.Cards do
+		local sheet = Gear.Sheet(unit.ClassId, items)
+		local owned: { CardEffects.Owned } = {}
+		for _, entry in if cards then unit.Cards else {} do
 			local card = AbilityCardDefinitions.Get(entry.CardId) :: AbilityCardDefinitions.AbilityCard
-			table.insert(cards, { CardId = card.Id, Grade = card.Grade, Level = entry.Level })
+			table.insert(owned, { CardId = card.Id, Grade = card.Grade, Level = entry.Level })
 		end
 		table.insert(members, {
 			ClassId = unit.ClassId,
 			X = unit.X,
 			Y = unit.Y,
-			Cards = cards,
-			Name = class.Name,
-			Health = ProgressionDefinitions.MaxHealthWithStats(level, block, CharacterDefinitions.BattleHealth(unit.ClassId)),
-			Power = if session.Config.WeaponPower > 0 then session.Config.WeaponPower else class.BasicPower,
-			Stats = stats,
-			Faith = StatDefinitions.TotalValue(block, "Faith"),
+			Cards = owned,
+			Name = CharacterDefinitions.Get(unit.ClassId).Name,
+			Health = sheet.Health,
+			Power = if session.Config.WeaponPower > 0 then session.Config.WeaponPower else sheet.Power,
+			Stats = sheet.Stats,
+			Faith = sheet.Faith,
 		})
 	end
 	return members, nil
 end
 
 --[[
-	BattleAction StartParty {Party = {Units = {{ClassId, X, Y, Cards = {{CardId, Level}}, Level?, Stats?}}}, Config? = SetConfig 조각}
+	BattleAction StartParty {Party = {Units = {{ClassId, X, Y, Cards = {{CardId, Level}}}}}, Config? = SetConfig 조각}
 	구성(코스트 8 · 같은 직업 · 칸)을 PartyDefinitions.Validate 로 검사해 거절하면 BattleState.Message 로 까닭을 보낸다.
 	이미 전투 중이면 닫고 다시 연다(Restart 와 같다).
 ]]
-function BattleService:StartParty(player: Player, request: any, fieldAt: CFrame?, enemyIds: { string }?): (boolean, string?)
+function BattleService:StartParty(player: Player, request: any): (boolean, string?)
 	local session = self:_session(player)
 	if typeof(request.Config) == "table" then
 		self:_applyConfig(player, request.Config)
 	end
-	local members, why = self:_buildParty(player, request.Party)
+	local members, why = self:_buildParty(player, request.Party, true)
 	if not members then
 		return false, why
 	end
@@ -992,13 +824,16 @@ function BattleService:StartParty(player: Player, request: any, fieldAt: CFrame?
 		self:_closeBattle(player, 0)
 	end
 	session.LastParty = request.Party -- 재시작이 같은 편성으로 다시 연다
-	return self:StartBattle(player, fieldAt, enemyIds, members)
+	return self:StartBattle(player, members, {})
 end
 
--- 필드 몹 접촉·보스 트리거·디버그 Start 가 쓰는 파티 전투: 마지막 편성(없으면 기본 편성)으로 연다
+-- 필드 몹 접촉·보스 자리가 여는 싸움: 마지막 편성(없으면 기본 편성), 카드 없이 장비만
 function BattleService:StartFieldBattle(player: Player, fieldAt: CFrame?, enemyIds: { string }?): (boolean, string?)
-	local session = self:_session(player)
-	return self:StartParty(player, { Party = PartyDefinitions.FieldParty(session.LastParty) }, fieldAt, enemyIds)
+	local members, why = self:_buildParty(player, PartyDefinitions.FieldParty(self:_session(player).LastParty), false)
+	if not members then
+		return false, why
+	end
+	return self:StartBattle(player, members, { FieldAt = fieldAt, Enemies = enemyIds })
 end
 
 -- 준비 화면 미리보기: 살아 있는 아군마다 이번에 쓸 스킬(고른 것 → 기본 공격)이 칠할 칸(유도 반영)
@@ -1274,16 +1109,11 @@ function BattleService:HandleGridAction(player: Player, request: any)
 	end
 end
 
---=== 리모트: BattleAction (입장·디버그·성장) ===--
+--=== 리모트: BattleAction (입장·디버그) ===--
 
--- 디버그 권한 없이도 되는 것: 상태 받기, 레벨업 화면의 카드 고르기·리롤·건너뛰기, 스탯 찍기, 전투 포기
+-- 디버그 권한 없이도 되는 것: 상태 받기, 시험 싸움 열기, 전투 포기
 local PUBLIC: { [string]: boolean } = {
 	Hello = true,
-	Acquire = true,
-	Reroll = true,
-	SkipOffer = true,
-	SpendStat = true,
-	DismissLevelUp = true,
 	End = true,
 	Start = true,
 	SetConfig = true,
@@ -1303,16 +1133,19 @@ function BattleService:HandleAction(player: Player, request: any)
 		return
 	end
 	local session = self:_session(player)
-	local run = session.Run
 	local battle = session.Battle
 	local message: string? = nil
+	if session.Tower and (kind == "Start" or kind == "StartParty" or kind == "Restart") then
+		self:_publish(player, "탑에서 싸우는 중입니다.")
+		return
+	end
 
 	if kind == "Hello" then
 		message = nil
 	elseif kind == "SetConfig" then
 		message = self:_applyConfig(player, request.Config)
 	elseif kind == "Start" then
-		local ok, reason = self:StartFieldBattle(player) -- 솔로(옛): StartBattle(player)
+		local ok, reason = self:StartFieldBattle(player)
 		if not ok then
 			message = reason
 		else
@@ -1334,7 +1167,7 @@ function BattleService:HandleAction(player: Player, request: any)
 		if lastParty then
 			ok, reason = self:StartParty(player, { Party = lastParty })
 		else
-			ok, reason = self:StartFieldBattle(player) -- 솔로(옛): StartBattle(player)
+			ok, reason = self:StartFieldBattle(player)
 		end
 		if not ok then
 			message = reason
@@ -1488,151 +1321,6 @@ function BattleService:HandleAction(player: Player, request: any)
 			self:_queueThreats(player)
 		end
 		return
-	elseif kind == "SetPartyLevel" then
-		session.PartyLevel = math.floor(clampNumber(request.Value, 0, MAX_LEVEL - 1, session.PartyLevel))
-		message = string.format("편성 레벨 %d (다음 파티 전투부터)", session.PartyLevel)
-	elseif kind == "SetLevel" then
-		local level = math.floor(clampNumber(request.Level, 1, MAX_LEVEL, session.Level))
-		session.Level = level
-		local total = ProgressionDefinitions.TotalStatPoints(level)
-		if spentPoints(session.Stats) > total then
-			session.Stats = StatDefinitions.NewBlock()
-		end
-		session.Points = total - spentPoints(session.Stats)
-		message = string.format("레벨 %d (다음 전투부터)", level)
-	elseif kind == "LevelUp" then
-		-- 이긴 것처럼 성장만 준다(카드 제시·레벨·포인트). 전투 중에도 된다.
-		self:_grantVictory(player)
-		message = string.format("레벨 업 — %d승 판정", session.Wins)
-	elseif kind == "DismissLevelUp" then
-		session.LevelUp = nil
-	elseif kind == "SpendStat" then
-		local statId = tostring(request.StatId)
-		if not StatDefinitions.Get(statId :: any) then
-			return
-		end
-		local amount = math.floor(clampNumber(request.Amount, -100, 100, 1))
-		-- 되돌리기(음수)는 디버그에서만. 레벨업 화면은 +1 만 보낸다.
-		if amount < 0 and not self:CanDebug(player) then
-			return
-		end
-		local current = session.Stats.Main[statId] or 0
-		if amount > 0 then
-			amount = math.min(amount, session.Points)
-		else
-			amount = math.max(amount, -current)
-		end
-		if amount == 0 then
-			message = if session.Points <= 0 then "찍을 수 있는 포인트가 없습니다." else nil
-		else
-			session.Stats.Main[statId] = current + amount
-			session.Points -= amount
-		end
-	elseif kind == "ResetStats" then
-		session.Points += spentPoints(session.Stats)
-		session.Stats = StatDefinitions.NewBlock()
-	elseif kind == "ResetBuild" then
-		session.Run = PlayerProfile.NewTowerRun()
-		session.Run.Active = true
-		session.Offered = {}
-		session.Level = 1
-		session.Stats = StatDefinitions.NewBlock()
-		session.Points = 0
-		session.Wins = 0
-		session.LevelUp = nil
-		message = "빌드를 처음으로 되돌렸습니다."
-	elseif kind == "Reroll" then
-		if #session.Offered == 0 then
-			return
-		end
-		local draft = CardDraft.Reroll(run, session.Config.ClassId, session.Rng:NextInteger(1, 2 ^ 30))
-		if draft.Ok then
-			session.Offered = draft.Cards
-		end
-		message = draft.Reason
-	elseif kind == "GiveCost" then
-		run.Cost += math.floor(clampNumber(request.Amount, -9999, 9999, 30))
-	elseif kind == "Acquire" then
-		local cardId = tostring(request.CardId)
-		local chosen: AbilityCardDefinitions.AbilityCard? = nil
-		-- 제시한 목록 안에서만 고를 수 있다
-		for _, card in session.Offered do
-			if card.Id == cardId then
-				chosen = card
-			end
-		end
-		if not chosen then
-			message = "제시된 카드가 아닙니다."
-		else
-			local ok, reason = CardDraft.Acquire(run, chosen, run.AcquiredThisFloor)
-			if ok then
-				run.AcquiredThisFloor += 1
-				local remaining = AbilityCardDefinitions.AcquireSlotsForFloor(run.Floor) - run.AcquiredThisFloor
-				if remaining > 0 then
-					-- 필수 층에서 필수를 고른 직후면 다음 화면은 희귀·일반이다(AcquiredThisFloor 로 가른다)
-					session.Offered = AbilityCardDefinitions.DrawForFloor(
-						session.Config.ClassId,
-						run.Floor,
-						session.Rng:NextInteger(1, 2 ^ 30),
-						CardDraft.MaxedCardIds(run),
-						run.AcquiredThisFloor,
-						run.Cards
-					)
-					message = string.format("%s 획득 — %d장 더", chosen.Name, remaining)
-				else
-					session.Offered = {}
-					message = string.format("%s 획득", chosen.Name)
-				end
-			else
-				message = reason
-			end
-		end
-	elseif kind == "SkipOffer" then
-		session.Offered = {}
-		message = "카드를 고르지 않고 넘어갔습니다."
-	elseif kind == "AddCard" then
-		local card = AbilityCardDefinitions.Get(tostring(request.CardId))
-		if not card or card.ClassId ~= session.Config.ClassId then
-			message = "이 직업의 카드가 아닙니다."
-		else
-			local level = math.floor(clampNumber(request.Level, 1, AbilityCardDefinitions.MaxLevelFor(card), 1))
-			local found = false
-			for _, progress in run.Cards do
-				if progress.CardId == card.Id then
-					progress.Level = level
-					found = true
-				end
-			end
-			if not found then
-				table.insert(run.Cards, { CardId = card.Id, Grade = card.Grade, Level = level })
-			end
-			message = string.format("%s Lv.%d%s", card.Name, level, if battle then " (다음 전투부터)" else "")
-		end
-	elseif kind == "RemoveCard" then
-		for index = #run.Cards, 1, -1 do
-			if run.Cards[index].CardId == request.CardId then
-				table.remove(run.Cards, index)
-			end
-		end
-	elseif kind == "ClearCards" then
-		table.clear(run.Cards)
-		message = "카드를 모두 뺐습니다."
-	elseif kind == "RandomBuild" then
-		-- 필수 1 · 희귀 3 · 일반 6, 레벨은 무작위(상한 안에서)
-		table.clear(run.Cards)
-		local rng = session.Rng
-		for grade, count in { Essential = 1, Rare = 3, Common = 6 } do
-			local pool = table.clone(AbilityCardDefinitions.GetPool(session.Config.ClassId, grade :: any))
-			for _ = 1, math.min(count, #pool) do
-				local card = table.remove(pool, rng:NextInteger(1, #pool))
-				table.insert(run.Cards, {
-					CardId = card.Id,
-					Grade = card.Grade,
-					Level = rng:NextInteger(1, AbilityCardDefinitions.MaxLevelFor(card)),
-				})
-			end
-		end
-		message = "무작위 빌드"
 	elseif kind == "SpawnEncounter" then
 		message = self:_spawnEncounter(player)
 	elseif kind == "ClearEncounters" then

@@ -703,6 +703,7 @@ end
 
 -- 2026-12-05 사용자: 디버그 보스전은 칸 18개 대신 부위마다 큰 칸 하나(위치·크기 = 부위 정의의 Cells), 맨 아래에 깐다.
 -- 칸 파트는 그대로(광선·자리 계산용)이고 이 판은 광선에 안 맞는다. 부위가 부서지면 회색.
+-- 2026-12-19 사용자: "각 디버그 코어의 색깔에 맞는 색으로 장판을 칠하고, 써놓은 글씨는 지우는거야" — 색은 DebugBoss 몸의 네온색과 같은 값.
 local PART_TILE_COLOR: { [string]: Color3 } = {
 	DeleteArm = Color3.fromRGB(255, 48, 60),
 	Head = Color3.fromRGB(50, 170, 210),
@@ -758,7 +759,7 @@ function BattleStage.SetPartTiles(tiles: { [string]: { { BasePart } } }, layout:
 		local d = a:VectorToObjectSpace(b.Position - a.Position)
 		local isDead = dead[part.Key] == true
 		local color = if isDead then Color3.fromRGB(110, 110, 116) else PART_TILE_COLOR[part.Key] or part.Color
-		-- 적 칸 CFrame 은 거울상(왼손 좌표)이라 위 면 글씨가 뒤집혀 보였다(2026-12-06 사용자 사진) → 같은 앞·위를 보는 오른손 회전으로
+		-- 적 칸 CFrame 은 거울상(왼손 좌표)이라 같은 앞·위를 보는 오른손 회전으로 바꿔 놓는다
 		local turn = CFrame.lookAt(Vector3.zero, a.LookVector, a.UpVector)
 		local slab = fxPart("PartTile_" .. part.Key, turn + (a.Position + b.Position) / 2 + Vector3.new(0, 0.2, 0), Vector3.new(math.abs(d.X) + pitch.X - 0.2, 0.05, math.abs(d.Z) + pitch.Z - 0.2), Color3.fromRGB(14, 14, 20), 0.35, folder)
 		slab.Material = Enum.Material.SmoothPlastic
@@ -771,24 +772,11 @@ function BattleStage.SetPartTiles(tiles: { [string]: { { BasePart } } }, layout:
 		gui.Parent = slab
 		local box = Instance.new("Frame")
 		box.Size = UDim2.fromScale(1, 1)
-		box.BackgroundTransparency = 1
+		box.BackgroundColor3, box.BackgroundTransparency = color, 0.3
 		box.BorderMode = Enum.BorderMode.Inset
 		box.BorderSizePixel = 12 -- 0.3 스터드
 		box.BorderColor3 = color
 		box.Parent = gui
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.GothamBlack
-		label.TextScaled = true
-		label.TextColor3 = color
-		label.TextStrokeTransparency = 0.3
-		label.AutoLocalize = false
-		label.Text = part.Name
-		local pad = Instance.new("UIPadding")
-		pad.PaddingTop, pad.PaddingBottom, pad.PaddingLeft, pad.PaddingRight = UDim.new(0.25, 0), UDim.new(0.25, 0), UDim.new(0.1, 0), UDim.new(0.1, 0)
-		pad.Parent = label
-		label.Parent = box
 	end
 end
 

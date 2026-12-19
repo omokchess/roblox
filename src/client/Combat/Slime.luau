@@ -19,13 +19,13 @@ local JELLY = Color3.fromRGB(96, 214, 88)
 local CORE = Color3.fromRGB(40, 120, 44)
 
 -- 바닥 가운데 기준 자리(At = 부품 가운데)
-local function specs(color: Color3): { PartSpec }
+local function specs(color: Color3, crown: boolean): { PartSpec }
 	local dk = color:Lerp(Color3.new(0, 0, 0), 0.28)
-	return {
+	local list: { PartSpec } = {
 		{ Name = "Base", Size = Vector3.new(3.6, 1.3, 3.6), At = Vector3.new(0, 0.65, 0), Color = color, Material = Enum.Material.Glass, Alpha = 0.3 },
 		{ Name = "Mid", Size = Vector3.new(3.2, 0.9, 3.2), At = Vector3.new(0, 1.75, 0), Color = color, Material = Enum.Material.Glass, Alpha = 0.3 },
 		{ Name = "Top", Size = Vector3.new(2.4, 0.55, 2.4), At = Vector3.new(0, 2.47, 0), Color = color, Material = Enum.Material.Glass, Alpha = 0.3 },
-		{ Name = "Core", Size = Vector3.new(1.1, 1.1, 1.1), At = Vector3.new(0.2, 1.2, 0.4), Color = CORE, Material = Enum.Material.SmoothPlastic, Alpha = 0.05, Spin = 38 },
+		{ Name = "Core", Size = Vector3.new(1.1, 1.1, 1.1), At = Vector3.new(0.2, 1.2, 0.4), Color = if color == JELLY then CORE else color:Lerp(Color3.new(0, 0, 0), 0.5), Material = Enum.Material.SmoothPlastic, Alpha = 0.05, Spin = 38 },
 		{ Name = "Glint", Size = Vector3.new(0.5, 0.18, 0.5), At = Vector3.new(-0.8, 2.78, -0.5), Color = Color3.new(1, 1, 1), Material = Enum.Material.Neon, Alpha = 0.35 },
 		{ Name = "EyeL", Size = Vector3.new(0.42, 0.66, 0.1), At = Vector3.new(-0.62, 1.7, -1.62), Color = Color3.fromRGB(24, 30, 26), Material = Enum.Material.SmoothPlastic, Alpha = 0, Face = true },
 		{ Name = "EyeR", Size = Vector3.new(0.42, 0.66, 0.1), At = Vector3.new(0.62, 1.7, -1.62), Color = Color3.fromRGB(24, 30, 26), Material = Enum.Material.SmoothPlastic, Alpha = 0, Face = true },
@@ -38,9 +38,26 @@ local function specs(color: Color3): { PartSpec }
 		{ Name = "DripB", Size = Vector3.new(0.5, 0.26, 0.5), At = Vector3.new(-1.8, 0.13, -0.9), Color = dk, Material = Enum.Material.Glass, Alpha = 0.25 },
 		{ Name = "DripC", Size = Vector3.new(0.45, 0.22, 0.45), At = Vector3.new(-1.3, 0.11, 1.8), Color = dk, Material = Enum.Material.Glass, Alpha = 0.25 },
 	}
+	if crown then
+		-- 왕 슬라임: 정수리에 조금 비뚤게 얹힌 쇠 왕관(띠 + 높이가 다른 뿔 넷 + 앞 보석)
+		local iron = Color3.fromRGB(196, 160, 70)
+		for _, c in {
+			{ "CrownBand", 1.7, 0.34, 1.7, 0.1, 2.92, 0 },
+			{ "CrownA", 0.34, 0.62, 0.34, -0.62, 3.36, -0.62 },
+			{ "CrownB", 0.34, 0.5, 0.34, 0.8, 3.3, -0.66 },
+			{ "CrownC", 0.34, 0.72, 0.34, 0.78, 3.4, 0.66 },
+			{ "CrownD", 0.34, 0.44, 0.34, -0.6, 3.28, 0.64 },
+		} do
+			table.insert(list, { Name = c[1] :: string, Size = Vector3.new(c[2] :: number, c[3] :: number, c[4] :: number), At = Vector3.new(c[5] :: number, c[6] :: number, c[7] :: number), Color = iron, Material = Enum.Material.Metal, Alpha = 0 })
+		end
+		table.insert(list, { Name = "CrownGem", Size = Vector3.new(0.36, 0.36, 0.14), At = Vector3.new(0.1, 2.94, -0.88), Color = Color3.fromRGB(190, 40, 46), Material = Enum.Material.SmoothPlastic, Alpha = 0, Spin = 0 })
+	end
+	return list
 end
 
-function Slime.Build(name: string, color: Color3?): Model
+-- scale 이 1보다 크면 왕 슬라임(왕관을 쓴다)
+function Slime.Build(name: string, color: Color3?, scale: number?): Model
+	local k = scale or 1
 	local model = Instance.new("Model")
 	model.Name = name
 	local pivot = Instance.new("Part")
@@ -51,10 +68,10 @@ function Slime.Build(name: string, color: Color3?): Model
 	pivot.CanCollide, pivot.CanQuery, pivot.CanTouch = false, false, false
 	pivot.Parent = model
 	model.PrimaryPart = pivot
-	for _, s in specs(color or JELLY) do
+	for _, s in specs(color or JELLY, k > 1) do
 		local p = Instance.new("Part")
 		p.Name = s.Name
-		p.Size = s.Size
+		p.Size = s.Size * k
 		p.Color = s.Color
 		p.Material = s.Material
 		p.Transparency = s.Alpha
@@ -64,9 +81,9 @@ function Slime.Build(name: string, color: Color3?): Model
 		p.CanQuery = false
 		p.CastShadow = s.Material ~= Enum.Material.Neon
 		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-		p:SetAttribute("RestX", s.At.X)
-		p:SetAttribute("RestY", s.At.Y)
-		p:SetAttribute("RestZ", s.At.Z)
+		p:SetAttribute("RestX", s.At.X * k)
+		p:SetAttribute("RestY", s.At.Y * k)
+		p:SetAttribute("RestZ", s.At.Z * k)
 		p:SetAttribute("Spin", s.Spin or 0)
 		p:SetAttribute("Face", s.Face == true)
 		p:SetAttribute("Alpha", s.Alpha)

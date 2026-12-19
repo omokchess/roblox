@@ -5,7 +5,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CharacterDefinitions = require(ReplicatedStorage.Shared.CharacterDefinitions)
 local EnemyDefinitions = require(ReplicatedStorage.Shared.EnemyDefinitions)
 local TowerDefinitions = require(ReplicatedStorage.Shared.TowerDefinitions)
-local UpgradeDefinitions = require(ReplicatedStorage.Shared.UpgradeDefinitions)
 local MotionTimeline = require(ReplicatedStorage.Shared.MotionTimeline)
 local MotionValidator = require(script.Parent.MotionValidator)
 local R6RigFactory = require(script.Parent.R6RigFactory)
@@ -22,7 +21,7 @@ local AfterlifeDefinitions = require(ReplicatedStorage.Shared.AfterlifeDefinitio
 local RuneDefinitions = require(ReplicatedStorage.Shared.RuneDefinitions)
 local PrayerDefinitions = require(ReplicatedStorage.Shared.PrayerDefinitions)
 local PlayerProfile = require(ReplicatedStorage.Shared.PlayerProfile)
-local TowerRun = require(ReplicatedStorage.Shared.TowerRun)
+local RelicDefinitions = require(ReplicatedStorage.Shared.RelicDefinitions)
 local GridBattle = require(ReplicatedStorage.Shared.GridBattle)
 local BattleArena = require(ReplicatedStorage.Shared.BattleArena)
 local CardArt = require(ReplicatedStorage.Shared.CardArt)
@@ -71,25 +70,15 @@ function PrototypeTests.Run()
 	-- 적은 지금 슬라임 한 종뿐이다(2026-09-28 요청). 보스 층도 슬라임.
 	expect(#EnemyDefinitions.FirstEncounter() == 1, "first encounter must be the slime")
 	expect(EnemyDefinitions.Boss().Id == "Slime", "boss floors must fall back to the slime")
-	expect(TowerDefinitions.Count() == 30, "tower must contain exactly 30 floors")
-	expect(TowerDefinitions.Get(10).Kind == "Boss", "floor 10 must be a boss floor")
-	expect(TowerDefinitions.Get(20).Enemies[1] == "Slime", "floor 20 must spawn the slime")
-	expect(TowerDefinitions.Get(30).Enemies[1] == "Slime", "floor 30 must spawn the slime")
-	for expectedFloor, floor in TowerDefinitions.All() do
-		expect(floor.Floor == expectedFloor, "tower floor numbers must be contiguous")
-		expect(floor.HealthScale > 0 and floor.PowerScale > 0, "tower scaling must be positive")
-		expect(floor.GimmickName ~= "" and floor.GimmickDescription ~= "", "tower floor rule is incomplete")
-		for _, enemyId in floor.Enemies do
-			expect(EnemyDefinitions.IsValid(enemyId), "tower references an unknown enemy")
-		end
+	-- 탑 규칙(지도·등반·보상)은 tools/tower_test.luau 가 본다. 여기서는 자료가 서로 맞는지만.
+	for _, enemyId in TowerDefinitions.AllEnemies() do
+		expect(EnemyDefinitions.IsValid(enemyId), "tower references an unknown enemy: " .. enemyId)
 	end
-	expect(
-		TowerDefinitions.Get(30).HealthScale > TowerDefinitions.Get(1).HealthScale,
-		"tower health scaling must increase across the run"
-	)
-	local choices = UpgradeDefinitions.PickThree(77)
-	expect(#choices == 3, "upgrade draft must contain 3 choices")
-	expect(choices[1].Id ~= choices[2].Id and choices[2].Id ~= choices[3].Id, "upgrade choices must be unique")
+	for floor = 1, TowerRewardDefinitions.MAX_FLOOR do
+		local encounter = TowerDefinitions.Encounter(floor, "Battle", 0.5)
+		expect(#encounter.Enemies > 0, "every tower floor must have enemies")
+		expect(encounter.HealthScale > 0 and encounter.PowerScale > 0, "tower scaling must be positive")
+	end
 
 	local validMotion = {
 		Id = "Basic",
@@ -549,6 +538,7 @@ local function runCardEffects()
 		expect(
 			AbilityCardDefinitions.Get(cardId) ~= nil
 				or string.find(cardId, "_Kit$") ~= nil
+				or (string.sub(cardId, 1, 6) == "Relic_" and RelicDefinitions.Get(string.sub(cardId, 7)) ~= nil) -- 탑 유물
 				or string.find(cardId, "^%a+_%u%a+$") ~= nil, -- 직업 패시브(Berserker_Fury 처럼 등급 글자가 없다)
 			string.format("CardEffects lists '%s' but no card, kit or passive has that id", cardId)
 		)
@@ -581,25 +571,12 @@ local function runCardEffects()
 	-- 철벽을 들었으면 광검·양날(전직 배타)은 필수 화면에 나오지 않는다
 	local ironWall = { { CardId = "Duelist_E_IronWall", Level = 1 } }
 	for seed = 1, 20 do
-		for _, card in AbilityCardDefinitions.DrawForFloor("Duelist", 10, seed, nil, 0, ironWall) do
+		for _, card in AbilityCardDefinitions.Draw("Duelist", "Essential", 3, seed, ironWall) do
 			expect(
 				card.Id ~= "Duelist_E_LightBlade" and card.Id ~= "Duelist_E_DoubleEdge",
 				"an excluded essential must never be offered (" .. card.Id .. ")"
 			)
 		end
-	end
-	-- 갈림길: 일반 화면에는 가진 축 밖의 카드가 적어도 한 장 있다
-	local oneAxis = { { CardId = "Berserker_C_Bite", Level = 1 } } -- 피(Blood)
-	for seed = 1, 20 do
-		local fresh = false
-		for _, card in AbilityCardDefinitions.DrawForFloor("Berserker", 7, seed, nil, 0, oneAxis) do
-			for _, tag in card.Tags do
-				if card.Grade == "Common" and tag ~= "Blood" then
-					fresh = true
-				end
-			end
-		end
-		expect(fresh, "a common screen must keep at least one card outside the build's axes")
 	end
 	print(string.format("[PorcelainTests] card effects wired: %d / %d", wired, total))
 end
@@ -2128,31 +2105,24 @@ function PrototypeTests.RunSystems()
 	expect(math.abs(derived.PhysicalDamage - 3.6) < 1e-9, "strength must give 5% physical damage per point")
 	expect(derived.MaxHealth == 72, "strength must give 1 max health per point")
 
-	--=== 레벨 · 체력 · 스테미나 ===--
-	expect(ProgressionDefinitions.MaxHealth(1) == 60, "level 1 base health must be 60")
-	expect(ProgressionDefinitions.MaxHealth(6) == 70, "max health must grow 10 per 5 levels")
-	expect(ProgressionDefinitions.MaxHealth(11) == 80, "max health must grow 10 per 5 levels")
+	--=== 체력 · 스테미나(레벨은 없다) ===--
+	expect(ProgressionDefinitions.MaxHealthWithStats(block) == 60 + 72, "max health must be class health plus stat health")
+	expect(ProgressionDefinitions.MaxHealthWithStats(block, 110) == 110 + 72, "class health must replace the base health")
 	expect(ProgressionDefinitions.HealthRegen(60) == 3, "health regen must be 5% of max per turn")
-	expect(ProgressionDefinitions.MaxStamina(1) == 60, "level 1 base stamina must be 60")
+	expect(ProgressionDefinitions.MaxStamina() == 60, "base stamina must be 60")
 	expect(ProgressionDefinitions.StaminaRegen(nil) == 8, "stamina regen must be flat 8 per turn")
 	expect(ProgressionDefinitions.StaminaRegen(0.5) == 12, "buff efficiency must raise stamina regen")
-	-- 층마다 1레벨, 5층마다 2레벨 추가. 30층 완주 → 1 + 30 + 12 = 43
-	expect(ProgressionDefinitions.LevelForFloors(5) == 8, "5 floors must give level 8")
-	expect(ProgressionDefinitions.LevelForFloors(30) == 43, "30 floors must give level 43")
-	expect(ProgressionDefinitions.LevelGainForFloor(5) == 3, "every 5th floor must give 3 levels")
-	expect(ProgressionDefinitions.LevelGainForFloor(4) == 1, "normal floor must give 1 level")
-	expect(ProgressionDefinitions.TotalStatPoints(43) == 126, "each level must give 3 stat points")
 
 	--=== 아이템 등급 · 착용 제한 ===--
 	do
 		expect(#ItemDefinitions.AllRarities() == 8, "there must be 8 item rarities")
-		expect(ItemDefinitions.IsTowerObtainable("Epic"), "tower must drop up to epic")
-		expect(not ItemDefinitions.IsTowerObtainable("Unique"), "unique and above must be field-only")
+		expect(ItemDefinitions.IsTowerObtainable("Legendary"), "tower must drop up to legendary")
+		expect(not ItemDefinitions.IsTowerObtainable("Abyss"), "abyss must never drop from the tower")
 		expect(ItemDefinitions.IsCraftable("Supreme", false), "forge must craft up to supreme")
 		expect(not ItemDefinitions.IsCraftable("Legendary", false), "legendary needs the material quest")
 		expect(ItemDefinitions.IsCraftable("Legendary", true), "material quest must unlock legendary craft")
 		expect(not ItemDefinitions.IsCraftable("Abyss", true), "abyss must never be craftable")
-		expect(ItemDefinitions.ClampRequirement("Abyss", 250) == 100, "stat requirement must cap at 100")
+		expect(ItemDefinitions.ClampRequirement("Abyss", 250) == 8, "stat requirement must cap at 8")
 
 		local greatsword = {
 			Id = "TestGreatsword",
@@ -2191,13 +2161,11 @@ function PrototypeTests.RunSystems()
 	expect(AfterlifeDefinitions.ResolveRealm(99, 99) == "SpiritWorld", "neither 100 must go to spirit world")
 
 	--=== 탑 보상 · 리롤 ===--
-	expect(TowerRewardDefinitions.COST_PER_FLOOR == 30, "each floor must give 30 cost")
 	expect(TowerRewardDefinitions.RerollCost(0) == 10, "first reroll must cost 10")
 	expect(TowerRewardDefinitions.RerollCost(1) == 15, "second reroll must cost 15")
 	-- 22.5는 반올림해서 23으로 차감한다
 	expect(math.abs(TowerRewardDefinitions.RawRerollCost(2) - 22.5) < 1e-9, "third reroll raw cost must be 22.5")
 	expect(TowerRewardDefinitions.RerollCost(2) == 23, "third reroll must round to 23")
-	expect(TowerRewardDefinitions.ResetRerollCount() == 0, "changing floors must reset reroll price")
 	expect(TowerRewardDefinitions.PresetSlotPrice(2) == 0, "first 3 preset slots must be free")
 	expect(TowerRewardDefinitions.PresetSlotPrice(3) == 100, "4th preset slot must cost 100 robux")
 
@@ -2217,18 +2185,6 @@ function PrototypeTests.RunSystems()
 	expect(AbilityCardDefinitions.Rules.Essential.PoolSizePerClass == 4, "4 essential cards per class")
 	expect(AbilityCardDefinitions.Rules.Rare.PoolSizePerClass == 10, "10 rare cards per class")
 	expect(AbilityCardDefinitions.Rules.Common.PoolSizePerClass == 20, "20 common cards per class")
-	--[[
-		필수 카드는 요청대로 **5 · 10 · 20 · 25층에서 한 번씩만** 나온다.
-		15층과 30층은 빠져 있어서 주기 계산으로는 표현되지 않는다.
-	]]
-	for _, floor in { 5, 10, 20, 25 } do
-		expect(AbilityCardDefinitions.IsEssentialFloor(floor), "essential cards must appear on floor " .. floor)
-	end
-	for _, floor in { 1, 4, 11, 15, 19, 30 } do
-		expect(not AbilityCardDefinitions.IsEssentialFloor(floor), "essential cards must not appear on floor " .. floor)
-	end
-	expect(AbilityCardDefinitions.AcquireSlotsForFloor(1) == 1, "one card per floor at the start")
-
 	--=== 직업 카드 데이터 ===--
 	local AbilityCards = require(ReplicatedStorage.Shared.AbilityCards)
 	local registeredClasses = AbilityCards.Register()
@@ -2295,159 +2251,19 @@ function PrototypeTests.RunSystems()
 	expect(supportLeaning >= 2, "musician needs at least 2 support-leaning essential cards (spec example)")
 
 	-- 서로 다른 직업의 카드가 섞여 나오면 안 된다.
-	for _, card in AbilityCardDefinitions.DrawForFloor("Musician", 10, 99) do
-		expect(card.ClassId == "Musician", "draws must only return the requested class's cards")
-	end
-
-	-- 일반 층: 희귀 2 + 일반 4 = 6종.
-	local floor7 = AbilityCardDefinitions.DrawForFloor("Berserker", 7, 1234)
-	expect(#floor7 == 6, "a normal floor must offer 2 rare + 4 common")
-	for _, card in floor7 do
-		expect(card.Grade ~= "Essential", "a normal floor must never show essential cards")
-	end
-
-	--[[
-		필수 층은 **두 화면**이다
-		(요청: "필수 카드 먼저 나오고 일반 희귀 카드가 나오도록").
-
-		  아직 안 골랐을 때(0) → 필수 3종
-		  한 장 고른 뒤(1)     → 희귀 2 + 일반 4
-
-		예전에는 셋이 한 줄에 섞여 9장이 깔렸다.
-	]]
-	for _, essentialFloor in { 5, 10, 20, 25 } do
-		local firstScreen = AbilityCardDefinitions.DrawForFloor("Berserker", essentialFloor, 1234, nil, 0)
-		expect(#firstScreen == 3, "an essential floor must open with exactly 3 cards")
-		for _, card in firstScreen do
-			expect(card.Grade == "Essential", "the first essential-floor screen must be essential only")
-		end
-
-		local secondScreen = AbilityCardDefinitions.DrawForFloor("Berserker", essentialFloor, 1234, nil, 1)
-		expect(#secondScreen == 6, "the second essential-floor screen must offer 2 rare + 4 common")
-		for _, card in secondScreen do
-			expect(card.Grade ~= "Essential", "the second screen must not repeat essential cards")
+	for _, grade in { "Essential", "Rare", "Common" } do
+		local drawn = AbilityCardDefinitions.Draw("Musician", grade :: any, 3, 99)
+		expect(#drawn == 3, "a draw must return as many cards as asked")
+		for _, card in drawn do
+			expect(card.ClassId == "Musician" and card.Grade == grade, "draws must stay in the requested class and grade")
 		end
 	end
-
-	--[[
-		5의 배수지만 필수 층이 아닌 15·30층은 처음부터 희귀·일반이다.
-		두 장을 고를 수 있다는 것과 필수가 나온다는 것은 별개다.
-	]]
-	for _, plainFive in { 15, 30 } do
-		local drawn = AbilityCardDefinitions.DrawForFloor("Berserker", plainFive, 1234, nil, 0)
-		expect(#drawn == 6, "floors 15 and 30 give two picks but no essential screen")
-	end
-
 	-- 최대 레벨에 도달한 카드는 후보에서 빠져야 한다.
-	local maxed: { [string]: boolean } = {}
+	local maxed = {}
 	for _, card in AbilityCardDefinitions.GetPool("Berserker", "Rare") do
-		maxed[card.Id] = true
+		table.insert(maxed, { CardId = card.Id, Level = AbilityCardDefinitions.MaxLevelFor(card) })
 	end
-	local noRare = AbilityCardDefinitions.DrawForFloor("Berserker", 7, 1234, maxed)
-	expect(#noRare == 4, "maxed cards must be excluded from the draw")
-
-	--=== 층별 보상 흐름 (뽑기 → 리롤 → 업그레이드 → 마무리) ===--
-	local CardDraft = require(ReplicatedStorage.Shared.CardDraft)
-
-	local runProfile = PlayerProfile.New()
-	runProfile.TowerRun = PlayerProfile.NewTowerRun()
-	runProfile.TowerRun.Active = true
-	local run = runProfile.TowerRun :: any
-
-	-- 1층 클리어: 코스트 30, 리롤 초기화, 카드 6종
-	local first = CardDraft.BeginFloor(run, "Berserker", 1, 42)
-	expect(first.Ok, "beginning a floor must succeed")
-	expect(run.Cost == 30, "clearing a floor must grant 30 cost")
-	expect(#first.Cards == 6, "a normal floor offers 2 rare + 4 common")
-	expect(first.NextRerollCost == 10, "the first reroll must cost 10")
-	expect(run.PendingLevel == 1, "a normal floor must bank 1 level")
-
-	-- 리롤 두 번: 10 차감 → 15 차감. 남은 코스트 5.
-	local r1 = CardDraft.Reroll(run, "Berserker", 42)
-	expect(r1.Ok and run.Cost == 20, "first reroll must charge 10")
-	expect(r1.NextRerollCost == 15, "second reroll must cost 15")
-	local r2 = CardDraft.Reroll(run, "Berserker", 42)
-	expect(r2.Ok and run.Cost == 5, "second reroll must charge 15")
-	expect(r2.NextRerollCost == 23, "third reroll must cost 23 (22.5 rounded)")
-
-	-- 코스트가 모자라면 실패하고 상태가 그대로여야 한다.
-	local costBefore, rerollBefore = run.Cost, run.RerollCount
-	local r3 = CardDraft.Reroll(run, "Berserker", 42)
-	expect(not r3.Ok, "a reroll must fail when cost is short")
-	expect(run.Cost == costBefore, "a failed reroll must not spend cost")
-	expect(run.RerollCount == rerollBefore, "a failed reroll must not advance the price")
-
-	-- 획득: 1층에는 1장만 얻을 수 있다
-	local pick = first.Cards[1]
-	local upOk = CardDraft.Acquire(run, pick, 0)
-	expect(upOk, "the first acquisition of a floor must succeed")
-	expect(CardDraft.CardLevel(run, pick.Id) == 1, "a newly acquired card must be level 1")
-	local upBlocked = CardDraft.Acquire(run, pick, 1)
-	expect(not upBlocked, "floor 1 only grants one card")
-
-	-- 사양 핵심: **같은 카드를 다시 얻으면 강화된다** (별도 업그레이드 행동이 없다)
-	expect(CardDraft.Acquire(run, pick, 0), "acquiring a duplicate must be allowed")
-	expect(CardDraft.CardLevel(run, pick.Id) == 2, "a duplicate acquisition must level the card up")
-
-	-- 층을 넘기면 리롤 가격이 초기화된다 (사양)
-	local second = CardDraft.BeginFloor(run, "Berserker", 2, 43)
-	expect(run.RerollCount == 0, "changing floors must reset the reroll price")
-	expect(second.NextRerollCost == 10, "reroll price must be back to 10")
-	expect(run.Cost == costBefore + 30, "the new floor must add another 30 cost")
-
-	-- 5층은 3레벨을 준다 (1 + 2)
-	local before5 = run.PendingLevel
-	CardDraft.BeginFloor(run, "Berserker", 5, 44)
-	expect(run.PendingLevel == before5 + 3, "every 5th floor must bank 3 levels")
-	--[[
-		요청: "5층 단위로 1개씩 늘어나는 게 아니라, 5층마다 2개씩 선택."
-		→ 5의 배수 층에서만 2장이고, 그 밖에는 계속 1장이다.
-	]]
-	expect(AbilityCardDefinitions.AcquireSlotsForFloor(5) == 2, "floor 5 must grant 2 card acquisitions")
-	expect(AbilityCardDefinitions.AcquireSlotsForFloor(1) == 1, "floor 1 grants a single card")
-	expect(AbilityCardDefinitions.AcquireSlotsForFloor(10) == 2, "every fifth floor grants exactly 2")
-	expect(AbilityCardDefinitions.AcquireSlotsForFloor(25) == 2, "picks must not keep growing with depth")
-	expect(AbilityCardDefinitions.AcquireSlotsForFloor(24) == 1, "non-multiples of five grant a single card")
-
-	-- 필수 카드는 레벨 2가 상한. 획득이 곧 강화이므로 세 번째 획득은 막혀야 한다.
-	local essential = AbilityCardDefinitions.GetPool("Berserker", "Essential")[1]
-	expect(CardDraft.Acquire(run, essential, 0), "essential card acquisition 1 must work")
-	expect(CardDraft.Acquire(run, essential, 0), "essential card acquisition 2 must work (levels to 2)")
-	expect(CardDraft.CardLevel(run, essential.Id) == 2, "two acquisitions must put an essential at level 2")
-	local overCap = CardDraft.Acquire(run, essential, 0)
-	expect(not overCap, "essential cards must cap at level 2")
-	expect(CardDraft.MaxedCardIds(run)[essential.Id] == true, "a capped card must be marked maxed")
-
-	-- 최대 레벨 카드는 이후 뽑기에서 빠진다
-	for _, card in AbilityCardDefinitions.DrawForFloor("Berserker", 10, 7, CardDraft.MaxedCardIds(run)) do
-		expect(card.Id ~= essential.Id, "maxed cards must not be offered again")
-	end
-
-	-- 도중 이탈: 장비는 돌려주되 레벨은 확정되지 않는다
-	local bailProfile = PlayerProfile.New()
-	bailProfile.TowerRun = PlayerProfile.NewTowerRun()
-	bailProfile.TowerRun.Active = true
-	(bailProfile.TowerRun :: any).PendingLevel = 9
-	(bailProfile.TowerRun :: any).Floor = 12
-	table.insert((bailProfile.TowerRun :: any).StoredItems, { Id = "x", Name = "보관 장비" })
-	local levelBefore = PlayerProfile.ActiveSlot(bailProfile).Level
-	local returned, gained = CardDraft.FinishRun(bailProfile, false)
-	expect(returned == 1, "stored gear must always come back")
-	expect(gained == 0, "leaving early must not bank levels")
-	expect(PlayerProfile.ActiveSlot(bailProfile).Level == levelBefore, "level must not change on an early exit")
-	expect(bailProfile.Account.HighestFloor == 12, "highest floor must still be recorded")
-	expect(bailProfile.TowerRun == nil, "finishing must clear the run")
-
-	-- 완주: 레벨과 스탯 포인트가 확정된다
-	local doneProfile = PlayerProfile.New()
-	doneProfile.TowerRun = PlayerProfile.NewTowerRun()
-	doneProfile.TowerRun.Active = true
-	(doneProfile.TowerRun :: any).PendingLevel = 9
-	(doneProfile.TowerRun :: any).Floor = 30
-	local _, gainedDone = CardDraft.FinishRun(doneProfile, true)
-	expect(gainedDone == 9, "completing the tower must bank the pending levels")
-	expect(PlayerProfile.ActiveSlot(doneProfile).Level == 10, "levels must apply on completion")
-	expect(PlayerProfile.ActiveSlot(doneProfile).UnspentPoints == 27, "each level must grant 3 stat points")
+	expect(#AbilityCardDefinitions.Draw("Berserker", "Rare", 3, 1234, maxed) == 0, "maxed cards must be excluded from the draw")
 
 	--=== 전투: 6×3 배치 격자 ===--
 	local BattleGrid = require(ReplicatedStorage.Shared.BattleGrid)
@@ -2888,14 +2704,13 @@ function PrototypeTests.RunSystems()
 	local hostile = {
 		Version = 3,
 		Account = { Honor = 9999, PresetSlots = -5, HighestFloor = 999 },
-		Slots = { { Name = "x", Level = -3, Gold = -100, GoodDeeds = -1 } },
+		Slots = { { Name = "x", Gold = -100, GoodDeeds = -1 } },
 		ActiveSlot = 42,
 	}
 	local cleaned = PlayerProfile.Sanitize(hostile)
 	expect(cleaned.Account.Honor == 300, "honor must be clamped to 300 on load")
 	expect(cleaned.Account.PresetSlots >= 3, "preset slots must never drop below the free 3")
-	expect(cleaned.Account.HighestFloor == 30, "highest floor must be clamped to the tower height")
-	expect(cleaned.Slots[1].Level >= 1, "level must never load below 1")
+	expect(cleaned.Account.HighestFloor == TowerRewardDefinitions.MAX_FLOOR, "highest floor must be clamped to the tower height")
 	expect(cleaned.Slots[1].Gold == 0, "negative gold must be clamped")
 	expect(cleaned.Slots[1].GoodDeeds == 0, "negative deed counters must be clamped")
 	expect(cleaned.ActiveSlot == 1, "active slot must stay within the slot list")
@@ -2913,11 +2728,20 @@ function PrototypeTests.RunSystems()
 		Version = 3,
 		Account = {},
 		Slots = {},
-		TowerRun = { Active = true, Floor = 7, Cost = 90, RerollCount = 2, PendingLevel = 9 },
+		TowerRun = { Active = true, Seed = 5, Floor = 7, Units = {} },
 	})
 	expect(ongoing.TowerRun ~= nil, "an active tower run must be restored")
 	expect(ongoing.TowerRun and ongoing.TowerRun.Floor == 7, "restored run must keep its floor")
-	expect(ongoing.TowerRun and ongoing.TowerRun.PendingLevel == 9, "pending level must survive a rejoin")
+
+	-- 옛 탑의 등반은 닫고, 맡겨 둔 장비는 돌려준다.
+	local oldRun = PlayerProfile.Sanitize({
+		Version = 3,
+		Account = {},
+		Slots = { { Name = "x", Items = {} } },
+		TowerRun = { Active = true, Floor = 7, StoredItems = { { Id = "Edge_Rare" } } },
+	})
+	expect(oldRun.TowerRun == nil, "a run from the old tower must be closed")
+	expect(#oldRun.Slots[1].Items == 1, "gear stored by the old tower must come back")
 
 	-- 무료 3개까지는 그냥, 4개째부터 100로벅스
 	local slotProfile = PlayerProfile.New()
@@ -2929,137 +2753,14 @@ function PrototypeTests.RunSystems()
 	expect(not blockedAdd, "the 4th preset must not be free")
 	expect(blockedPrice == 100, "the 4th preset must cost 100 robux")
 
-	--=== 탑 등반 생명주기 (추가&수정.md `#### 탑 시스템`) ===--
-	do
-
-		local towerProfile = PlayerProfile.New()
-		local towerSlot = PlayerProfile.ActiveSlot(towerProfile)
-		towerSlot.Level = 12
-		towerSlot.UnspentPoints = 7
-		towerSlot.Stats.Main.Strength = 5
-		towerSlot.Items = {
-			{
-				Id = "OwnedSword",
-				Name = "가져온 검",
-				Rarity = "Rare" :: any,
-				PrimaryStat = "Strength" :: any,
-				StatRequirement = 4,
-				BaseDamage = 40,
-			},
-			{
-				Id = "OwnedArmor",
-				Name = "가져온 갑옷",
-				Rarity = "Epic" :: any,
-				PrimaryStat = "Vitality" :: any,
-				StatRequirement = 6,
-				BaseDamage = 0,
-			},
-		}
-
-		local started, startReason = TowerRun.Start(towerProfile)
-		expect(started and startReason == nil, "starting a tower run must succeed on a fresh profile")
-		expect(towerProfile.TowerRun ~= nil, "starting a run must open the run state")
-
-		-- 사양: 방어구는 모두 벗고, 직업 기본 무기만 자동 장착된다.
-		expect(#towerSlot.Items == 1, "entering the tower must strip gear down to the class weapon")
-		expect(
-			towerSlot.Items[1].BaseDamage == CharacterDefinitions.Get(towerSlot.ClassId).BasicPower,
-			"the auto-equipped weapon must use the class basic power"
-		)
-		expect(
-			towerProfile.TowerRun ~= nil and #towerProfile.TowerRun.StoredItems == 2,
-			"stripped gear must be stored for return"
-		)
-
-		-- 사양: 스탯은 직업 베이스만 남기고 초기화된다.
-		expect(towerSlot.Level == 1, "entering the tower must reset the slot level")
-		expect(towerSlot.UnspentPoints == 0, "entering the tower must clear unspent points")
-		expect(towerSlot.Stats.Main.Strength == 0, "entering the tower must reset spent stats")
-
-		-- 두 번 시작할 수 없다.
-		local restarted = TowerRun.Start(towerProfile)
-		expect(not restarted, "a second run must not start while one is active")
-
-		-- 1층 클리어: 코스트 30, 리롤 가격 초기화, 카드 제시
-		local firstDraft = TowerRun.ClearFloor(towerProfile, 1234)
-		expect(firstDraft.Ok, "clearing a floor must produce a draft")
-		expect(firstDraft.Cost == TowerRewardDefinitions.COST_PER_FLOOR, "each cleared floor must grant 30 cost")
-		expect(
-			firstDraft.NextRerollCost == TowerRewardDefinitions.REROLL_BASE_COST,
-			"reroll price must reset when entering a floor"
-		)
-		expect(#firstDraft.Cards > 0, "a floor draft must offer cards")
-
-		-- 리롤 가격이 10 → 15로 오른다(사양: 50%씩 증가, 반올림).
-		local rerolled = TowerRun.Reroll(towerProfile, 1234)
-		expect(rerolled.Ok, "a reroll must succeed while cost remains")
-		expect(rerolled.Cost == TowerRewardDefinitions.COST_PER_FLOOR - 10, "the first reroll must cost 10")
-		expect(rerolled.NextRerollCost == 15, "the second reroll must cost 15")
-
-		-- 1층은 카드 1장만 고를 수 있다.
-		local towerState = towerProfile.TowerRun :: PlayerProfile.TowerRun
-		expect(
-			TowerRun.RemainingPicks(towerState) == AbilityCardDefinitions.AcquireSlotsForFloor(1),
-			"remaining picks must start at the floor's slot count"
-		)
-		local pickedOk = TowerRun.Acquire(towerProfile, rerolled.Cards[1])
-		expect(pickedOk, "picking an offered card must succeed")
-		local overPick = TowerRun.Acquire(towerProfile, rerolled.Cards[1])
-		expect(not overPick, "picking more cards than the floor allows must fail")
-
-		-- 같은 카드를 또 얻으면 강화된다(획득 = 강화).
-		local sameCard = rerolled.Cards[1]
-		local cardLevelBefore = CardDraft.CardLevel(towerState, sameCard.Id)
-		TowerRun.ClearFloor(towerProfile, 555)
-		local upgraded = TowerRun.Acquire(towerProfile, sameCard)
-		expect(upgraded, "re-picking a card on a later floor must succeed")
-		expect(
-			CardDraft.CardLevel(towerState, sameCard.Id) == cardLevelBefore + 1,
-			"re-acquiring the same card must raise its level"
-		)
-
-		-- 도중 이탈: 장비는 돌려받지만 레벨은 확정되지 않는다(사양).
-		local pendingBefore = towerState.PendingLevel
-		expect(pendingBefore > 0, "clearing floors must bank pending levels")
-		local exitSummary = TowerRun.Exit(towerProfile)
-		expect(exitSummary.ReturnedItems == 2, "leaving the tower must return every stored item")
-		expect(exitSummary.GainedLevels == 0, "leaving early must not confirm banked levels")
-		expect(towerSlot.Level == 1, "leaving early must leave the slot level untouched")
-		expect(towerProfile.TowerRun == nil, "leaving must close the run")
-		expect(towerProfile.Account.HighestFloor == 2, "the highest reached floor must persist on the account")
-
-		-- 완주: 30층까지 오르면 레벨이 확정된다.
-		local clearProfile = PlayerProfile.New()
-		local clearSlot = PlayerProfile.ActiveSlot(clearProfile)
-		expect(TowerRun.Start(clearProfile), "a second profile must be able to start a run")
-		for _ = 1, TowerRewardDefinitions.MAX_FLOOR do
-			TowerRun.ClearFloor(clearProfile, 42)
-		end
-		local clearState = clearProfile.TowerRun :: PlayerProfile.TowerRun
-		expect(clearState.Floor == TowerRewardDefinitions.MAX_FLOOR, "thirty clears must reach the final floor")
-		expect(TowerRun.IsCleared(clearState), "reaching floor 30 must count as cleared")
-		local bankedLevels = clearState.PendingLevel
-		local completedOk, completeSummary = TowerRun.Complete(clearProfile)
-		expect(completedOk and completeSummary ~= nil, "completing at the final floor must succeed")
-		expect(
-			completeSummary ~= nil and completeSummary.GainedLevels == bankedLevels,
-			"completing must confirm every banked level"
-		)
-		expect(clearSlot.Level == 1 + bankedLevels, "completing must apply banked levels to the slot")
-		expect(
-			clearSlot.UnspentPoints == bankedLevels * StatDefinitions.POINTS_PER_LEVEL,
-			"completing must grant 3 stat points per level"
-		)
-	end
-
 	--=== 격자 전투 (추가&수정.md `#### 전투 시스템`) ===--
 
 	local battle = GridBattle.New(1, "테스터", 100, 10)
 	expect(battle.Outcome == "Ongoing", "a new battle must start ongoing")
 	expect(GridBattle.Ally(battle).Health == 100, "the ally must enter at full health")
 	expect(
-		#GridBattle.AliveEnemies(battle) == #TowerDefinitions.Get(1).Enemies,
-		"floor 1 must spawn its defined enemies"
+		#GridBattle.AliveEnemies(battle) > 0,
+		"a battle must spawn enemies"
 	)
 
 	-- 아군은 자기 진영 안에서만 움직인다.
@@ -3443,56 +3144,6 @@ function PrototypeTests.RunSystems()
 		expect(skillSnapshot.AllySkills[1].Name == "앞뒤관통", "the snapshot must carry the duelist's own skill names")
 		expect(skillSnapshot.AllySkills[1].RangeLabel == "근거리", "the snapshot must carry the melee/ranged label")
 		expect(skillSnapshot.AllySkills[4].Kind == "Common", "guard and meditate must be tagged as common")
-	end
-
-	--=== 등반 직업 선택 ===--
-	do
-
-		--[[
-			고른 직업이 등반 내내 실제로 반영되는지 본다.
-
-			`TowerService.Enter`가 하는 일은 `slot.ClassId`를 쓰는 것뿐이고, 그 한 줄이
-			기본 무기와 카드 풀을 동시에 결정한다. 그 연결이 끊기면 결투사를 골라도
-			광전사 카드가 나오는데, 화면만 봐서는 알아채기 어렵다.
-		]]
-		local pickProfile = PlayerProfile.New()
-		local pickSlot = PlayerProfile.ActiveSlot(pickProfile)
-		pickSlot.ClassId = "Duelist"
-
-		local pickOk = TowerRun.Start(pickProfile)
-		expect(pickOk, "starting a run with a chosen class must succeed")
-		expect(#pickSlot.Items == 1, "a run must start with exactly the class basic weapon")
-		expect(
-			pickSlot.Items[1].Id == "TowerBasic_Duelist",
-			"the basic weapon must come from the chosen class, not the previous one"
-		)
-
-		local pickDraft = TowerRun.ClearFloor(pickProfile, 4242)
-		expect(#pickDraft.Cards > 0, "clearing a floor must offer cards")
-		for _, card in pickDraft.Cards do
-			expect(card.ClassId == "Duelist", "offered cards must belong to the chosen class")
-		end
-
-		-- 고른 직업의 능력치로 실제 전투가 서고, 스킬이 통해야 한다.
-		local pickHealth = ProgressionDefinitions.MaxHealthWithStats(pickSlot.Level, pickSlot.Stats)
-		local pickBattle = GridBattle.New(1, "결투사", pickHealth, pickSlot.Items[1].BaseDamage)
-		expect(GridBattle.Ally(pickBattle).MaxHealth == pickHealth, "the battle must use the chosen class's health")
-		expect(#GridBattle.AliveEnemies(pickBattle) > 0, "floor 1 must spawn enemies")
-
-		--[[
-			OP 개발 캐릭터가 실제로 한 방에 정리하는지. 이게 통하지 않으면 시험용으로
-			쓸 수 없다(1층에서 막혀 전투 흐름을 못 본다).
-		]]
-		local opBattle = GridBattle.New(1, "OP 결투사", 9999, 400)
-		GridBattle.MoveAlly(opBattle, 1, 2)
-		for _, opFoe in GridBattle.AliveEnemies(opBattle) do
-			local opFoeCell = GridBattle.CellOf(opBattle, opFoe.Id)
-			if opFoeCell then
-				GridBattle.MoveAlly(opBattle, 1, opFoeCell.Y)
-				GridBattle.ResolveSkill(opBattle, 1, "Success")
-			end
-		end
-		expect(opBattle.Outcome == "Victory", "the dev OP build must be able to clear floor 1")
 	end
 
 	--=== 도발 ===--

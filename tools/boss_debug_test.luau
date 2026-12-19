@@ -279,13 +279,13 @@ do
 	GridBattle.DebugSetHealth(s, "boss_Head", before) -- 그대로
 	check(Units.boss_Head.Health == before, "머리 체력 그대로")
 
-	-- 2026-10-04 리워크: 도트 경감 0, 출혈은 지금 체력의 5%
+	-- 2026-10-04 리워크: 도트 경감 0, 출혈은 지금 체력의 2%(2026-11-06 너프)
 	local s2 = newBoss()
 	local core = s2.Units.boss_Core
 	core.Status.Bleed = 50
 	local h0 = core.Health
 	GridBattle.EndTurn(s2)
-	check(h0 - core.Health == math.floor(h0 * 0.05), string.format("출혈 지금 체력 5%%: %d → %d", h0, core.Health))
+	check(h0 - core.Health == math.floor(h0 * 0.02), string.format("출혈 지금 체력 2%%: %d → %d", h0, core.Health))
 	check(core.Resist and core.Resist.Fire == 0.9, "디버그 화염 저항 90%")
 	-- 맹독성 물질: 연금술사가 건 화상(BurnIgnore 0.3)은 저항 90% → 60%, 받는 피해 10% → 40%
 	local function burnLoss(ignore)
@@ -297,7 +297,8 @@ do
 		return h - u.Health
 	end
 	local plain, toxic = burnLoss(nil), burnLoss(0.3)
-	check(plain > 0 and math.abs(toxic / plain - 4) < 0.2, string.format("맹독 화상 4배: %d vs %d", toxic, plain))
+	check(plain > 0 and math.abs(toxic / 4 - plain) < 1, -- 피해가 작아 소수점은 버려진다
+		 string.format("맹독 화상 4배: %d vs %d", toxic, plain))
 
 	-- 회피만(광선): 막음은 실패로 / 회피·가드 불가(코어 덤프): 성공해도 맞는다
 	local s3 = newBoss()
@@ -378,13 +379,13 @@ do
 	local refTaken = r0 - ref.Units.player.Health
 	check(refTaken > 0 and taken >= refTaken * 1.8, string.format("검수중 받는 피해(방어 뺄셈이 있어 딱 3배는 아니다) %d vs 보통 %d", taken, refTaken))
 
-	-- 검은 칸에서 마친다 → 최대 체력 9% 고정 피해(죽지 않음), 테스터(방어막 200), 2턴 뒤 스테미나 20
+	-- 검은 칸에서 마친다 → 최대 체력 4% 고정 피해(죽지 않음), 테스터(방어막 200), 2턴 뒤 스테미나 20
 	s.Units.player.Health = 5000
 	local st0 = s.Units.player.Stamina
 	-- 다음 무늬가 하필 이 칸을 또 예고하면 다시 묶인다(무작위 차례에 달림) — 묶임 한 턴만 보려고 이번 예고는 지운다
 	s.Boss.DeletePlan = nil
 	GridBattle.EndTurn(s)
-	check(math.abs((5000 - s.Units.player.Health) - 450) <= 1, "검수중 최대 체력 9%: " .. (5000 - s.Units.player.Health))
+	check(math.abs((5000 - s.Units.player.Health) - 200) <= 1, "검수중 최대 체력 4%: " .. (5000 - s.Units.player.Health))
 	check(s.Boss.Tester == 1 and s.Units.player.Status.Shield >= GridBattle.TESTER_SHIELD, "테스터 + 방어막")
 	check(s.Boss.Locked == 0, "묶임은 한 턴")
 	local stAfter1 = s.Units.player.Stamina
@@ -667,7 +668,7 @@ do
 	check(c2.Boss.Stamina <= stBefore - 30, "충전을 끊으면 보스 스테미나 −30")
 	check((c2.Boss.PartStun.Core or 0) == 1, "충전을 끊으면 코어 1턴 멈춤")
 
-	-- 궁극기(블루스크린): 3턴째부터, 지금 체력의 50%, 회피 성공이어도 맞고, 3턴 동안 회복 불가
+	-- 궁극기(블루스크린): 3턴째부터, 지금 체력의 20%, 회피 성공이어도 맞고, 3턴 동안 회복 불가
 	local g = newBoss()
 	g.Turn = 2
 	GridBattle.EnemyPlan(g, rng)
@@ -680,7 +681,7 @@ do
 	local hp = g.Units.player.Health
 	GridBattle.ResolveDodge(g, "boss_Core", "Success")
 	local lost = hp - g.Units.player.Health
-	check(math.abs(lost - math.floor(hp * 0.5)) <= 2, string.format("블루스크린 = 지금 체력 50%%: %d / %d", lost, hp))
+	check(math.abs(lost - math.floor(hp * 0.2)) <= 2, string.format("블루스크린 = 지금 체력 20%%: %d / %d", lost, hp))
 	check(g.Boss.NoHeal == 3, "회복 불가 3턴")
 	g.Boss.Mods = { [BattleGrid.CellKey("Ally", 1, 2)] = "Heal" }
 	g.Boss.DeletePlan = nil

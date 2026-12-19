@@ -38,6 +38,7 @@ local CombatMotions = require(Shared.CombatMotions)
 local SlimeMotions = require(Shared.Motions.Slime)
 local DebugMotions = require(Shared.Motions.Debug)
 
+local EnemyDefinitions = require(game:GetService("ReplicatedStorage").Shared.EnemyDefinitions)
 local CombatRig = require(script.Parent.CombatRig)
 local CombatAnimator = require(script.Parent.CombatAnimator)
 local CombatWeapons = require(script.Parent.CombatWeapons)
@@ -198,9 +199,10 @@ function CombatDirector:AddHumanoid(id: string, character: Model, classId: strin
 	return actor
 end
 
-function CombatDirector:AddSlime(id: string, parent: Instance, home: CFrame, color: Color3?)
+function CombatDirector:AddSlime(id: string, parent: Instance, home: CFrame, def: any?)
 	self:Remove(id)
-	local model = Slime.Build("Slime_" .. id, color)
+	local scale = def and def.Scale or 1
+	local model = Slime.Build("Slime_" .. id, def and def.Color, scale)
 	model:PivotTo(home)
 	model.Parent = parent
 	local rig = Slime.new(model)
@@ -219,7 +221,7 @@ function CombatDirector:AddSlime(id: string, parent: Instance, home: CFrame, col
 		WeaponType = nil,
 		Home = home,
 		Pos = home,
-		Chest = 1.4,
+		Chest = 1.4 * scale,
 		Ground = 0,
 		Dash = nil,
 		Held = false,
@@ -446,7 +448,7 @@ function CombatDirector:AddEnemy(id: string, part: string?, parent: Instance, ho
 	elseif defId == "Alcor" then
 		return self:AddAlcor(id, parent, home)
 	end
-	return self:AddSlime(id, parent, home)
+	return self:AddSlime(id, parent, home, EnemyDefinitions.Get(defId or "Slime"))
 end
 
 function CombatDirector:Has(id: string): boolean

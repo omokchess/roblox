@@ -3,7 +3,7 @@
 	BattleClient — 서버가 판정한 격자 전투를 **그리고, 입력만 보내는** 클라이언트. (2026-09-28, 옛 BattleClient)
 
 	탑 입장 UI(입장·포기·개발 버튼, 직업 고르기, 보상판, 보유 카드·스탯판)는 전투 입장 코드와 함께 걷어냈다.
-	입장은 디버그 패널(`DebugBattlePanel`)·필드 만남 몹, 레벨업·카드는 `LevelUpUi` 가 맡는다.
+	입장은 디버그 패널(`DebugBattlePanel`)·필드 만남 몹·탑(`TowerUi`)이 맡는다.
 	남은 것: 격자·유닛 그리기, 스킬 바, QTE, 드래그 이동, 전투 연출(CombatDirector).
 
 	권한 경계
@@ -29,9 +29,12 @@ local GridBattle = require(ReplicatedStorage.Shared.GridBattle)
 local DebugBoss = require(script.Parent.Combat.DebugBoss)
 local QteDefinitions = require(ReplicatedStorage.Shared.QteDefinitions)
 local ClassResources = require(ReplicatedStorage.Shared.ClassResources)
+local TowerDefinitions = require(ReplicatedStorage.Shared.TowerDefinitions)
 local Keywords = require(ReplicatedStorage.Shared.Keywords)
 -- 전투 연출(모션·무기·이펙트·슬라임). 판정은 하지 않고 서버 결과를 그린다.
+local ArenaScenery = require(script.Parent.ArenaScenery)
 local BattleStage = require(script.Parent.BattleStage)
+local RegionAtmosphere = require(script.Parent.RegionAtmosphere)
 -- 스킬 슬롯·공격 버튼·설명 말풍선·QTE 판(그리기만)
 local BattleHud = require(script.Parent.BattleHud)
 local UiSkin = require(script.Parent.UiSkin)
@@ -899,23 +902,21 @@ end
 	하늘 전장(arena.Kind == "Sky")이고 보이는 페이즈가 2 이상이면 이 사람 화면에서만(LocalTransparencyModifier) 전장 바닥 판(서버가 지은 SkyArenas/ArenaNN —
 	한 장이라 통째로)과 그 가장자리 난간 넷, 칼리스토가 선 칸을 투명하게 — 우주에 떠 있는 느낌. 지상 전장·1페이즈면 그대로. id = nil 이면 전부 되돌린다(전투가 끝날 때).
 	아군·다른 적 칸은 그대로(범위 표시가 거기 칠해진다).
+	2026-12-19 사용자: "각 테마에 맞춰서 배경도 바뀌게 해줘" — 하늘 전장은 처음부터 테마 배경(ArenaScenery)이 바닥을 대신하므로
+	서버가 지은 판·난간(옆 칸 것까지)은 싸우는 내내 안 보이게 하고, 2페이즈가 되면 배경도 걷는다.
 ]]
 function BattleClient:_callistoPlatform(id: string?)
 	local arena = self.arena
 	local hidden: { [BasePart]: boolean } = {}
-	if id and (self.callistoShown or 1) >= 2 and arena and arena.Kind == "Sky" then
-		local floors = workspace:FindFirstChild("SkyArenas")
-		local floor = floors and arena.Slot and floors:FindFirstChild(string.format("Arena%02d", arena.Slot))
-		if floor and floor:IsA("BasePart") then
-			hidden[floor] = true
+	local sky = self.active and arena and arena.Kind == "Sky"
+	local floors = workspace:FindFirstChild("SkyArenas")
+	for _, part in if sky and floors then floors:GetChildren() else {} do
+		if part:IsA("BasePart") then
+			hidden[part] = true
 		end
-		-- 2026-11-06 사용자: "발판 옆에 있는 사이드바들은 삭제가 안됐어." — 같은 전장의 난간 넷(Arena%02dRail1~4, 서버가 바닥 가장자리에 세운 반투명 Neon)도 같이
-		for railIndex = 1, 4 do
-			local rail = floors and arena.Slot and floors:FindFirstChild(string.format("Arena%02dRail%d", arena.Slot, railIndex))
-			if rail and rail:IsA("BasePart") then
-				hidden[rail] = true
-			end
-		end
+	end
+	if sky and id and (self.callistoShown or 1) >= 2 then
+		ArenaScenery.Hide()
 		local unit = self.snapshot and self.snapshot.Units and self.snapshot.Units[id]
 		local cells = if unit then (unit.Cells or (if unit.X then { { unit.X, unit.Y } } else {})) else {}
 		for _, c in cells do
@@ -1378,6 +1379,17 @@ function BattleClient:_setupBattle()
 	end
 	self.tiles = BattleStage.Build(self.folder, self.layout, arena and arena.BaseY, GRID_WIDTH, GRID_HEIGHT, self.rayParams) :: any
 
+	if arena and arena.Kind == "Sky" then
+		local id = arena.Theme or "Plains"
+		ArenaScenery.Show(id, self.layout.Origin, self.folder)
+		for _, theme in TowerDefinitions.THEMES do
+			if theme.Id == id then
+				RegionAtmosphere.SetOverride(theme.Mood)
+			end
+		end
+		self:_callistoPlatform(nil)
+	end
+
 	self.director = CombatDirector.new()
 	-- 피해 숫자가 뜨는 순간 그 적의 보이는 체력을 깎는다(체력바·이름표)
 	self.hpShown = {}
@@ -1486,6 +1498,8 @@ function BattleClient:_teardownBattle()
 	self.callistoShown = nil
 	self.callistoCutscene = nil
 	CallistoSpace.Hide()
+	ArenaScenery.Hide()
+	RegionAtmosphere.SetOverride(nil)
 	self:_callistoPlatform(nil)
 	self:_setBattlePose(false)
 	self:_showAvatar()
@@ -1549,7 +1563,7 @@ function BattleClient:_ensureEnemyModel(id: string, name: string, home: CFrame, 
 		Name = "Info",
 		Size = UDim2.fromOffset(if part then 200 else 160, 34),
 		-- 칼리스토는 주교관이 높다(머리 위 1.9)
-		StudsOffset = Vector3.new(0, if part then BOSS_LABEL[part] or 8 elseif defId == "Callisto" then 5.4 else 4.2, 0),
+		StudsOffset = Vector3.new(0, if part then BOSS_LABEL[part] or 8 elseif defId == "Callisto" then 5.4 else 4.2 * (EnemyDefinitions.Get(defId or "Slime").Scale or 1), 0),
 		AlwaysOnTop = true,
 	}, model.PrimaryPart)
 	model:SetAttribute("Label", name)
@@ -1699,8 +1713,7 @@ function BattleClient:_setBattlePose(enabled: boolean)
 	if not humanoid or not root then
 		return
 	end
-	-- 전투 밖 걷기 속도는 서버가 카드(민첩성)로 정해 둔 FieldSpeed
-	humanoid.WalkSpeed = if enabled then 0 else (self.player:GetAttribute("FieldSpeed") or 16)
+	humanoid.WalkSpeed = if enabled then 0 else 16
 	humanoid.JumpPower = if enabled then 0 else 50
 	for _, stateType in { Enum.HumanoidStateType.Jumping, Enum.HumanoidStateType.Freefall } do
 		humanoid:SetStateEnabled(stateType, not enabled)

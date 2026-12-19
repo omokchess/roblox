@@ -34,7 +34,7 @@ function EncounterView.Start()
 			return
 		end
 		local enemy = EnemyDefinitions.Get(marker:GetAttribute("EnemyId") or "Slime")
-		local model = Slime.Build("Encounter_" .. enemy.Id, enemy.Color)
+		local model = Slime.Build("Encounter_" .. enemy.Id, enemy.Color, enemy.Scale)
 		-- 자리 표시는 몸통 가운데(높이 3), 슬라임 기준점은 바닥 가운데
 		local home = marker.CFrame * CFrame.new(0, -marker.Size.Y / 2, 0)
 		model:PivotTo(home)

@@ -5,6 +5,7 @@ import glob
 import json
 import math
 import os
+import re
 import sys
 from functools import lru_cache
 
@@ -13,7 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 OUT = os.path.join(ROOT, "tools", "ui", "shots")
 VIEW = (1600, 900)
-CROP = (0, 560, 1600, 900)  # 아래 띠만
+CROP = (0, 560, 1600, 900)  # 전투(숫자로 시작하는 장면)는 아래 띠만
 
 
 @lru_cache(None)
@@ -26,8 +27,12 @@ def picture(path):
     return Image.open(os.path.join(ROOT, path[5:])).convert("RGBA")
 
 
+TINT = [(1, 1, 1)]  # CanvasGroup.GroupColor3 (자식 색에 곱한다)
+
+
 def rgb(c, default=(255, 255, 255)):
-    return tuple(int(round(v * 255)) for v in c) if c else default
+    base = [v * 255 for v in c] if c else default
+    return tuple(int(round(v * t)) for v, t in zip(base, TINT[-1]))
 
 
 def child(node, cls):
@@ -53,7 +58,12 @@ def draw(canvas, node, px, py, pw, ph, scale, rot, center):
     if node.get("Visible") is False:
         return
     cls = node["Class"]
-    if cls in ("UIStroke", "UIScale", "UICorner", "UIPadding", "UIGradient", "UIListLayout", "Camera"):
+    if cls == "CanvasGroup" and node.get("GroupColor3") and TINT[-1] == (1, 1, 1):
+        TINT.append(tuple(node["GroupColor3"]))
+        draw(canvas, node, px, py, pw, ph, scale, rot, center)
+        TINT.pop()
+        return
+    if cls in ("UIStroke", "UIScale", "UICorner", "UIPadding", "UIGradient", "UIListLayout", "UITextSizeConstraint", "UIAspectRatioConstraint", "Camera"):
         return
     if cls == "ScreenGui":
         box = (0, 0, VIEW[0], VIEW[1])
@@ -64,12 +74,15 @@ def draw(canvas, node, px, py, pw, ph, scale, rot, center):
         mine = scale * own
         sx, ox, sy, oy = node.get("Size") or (0, 0, 0, 0)
         w, h = (sx * pw + ox * scale) * own, (sy * ph + oy * scale) * own
+        square = child(node, "UIAspectRatioConstraint")
+        if square:
+            w = h * (square.get("AspectRatio") or 1)
         ax, ay = node.get("AnchorPoint") or (0, 0)
         qx, qo, ry, ro = node.get("Position") or (0, 0, 0, 0)
         x, y = px + qx * pw + qo * scale - ax * w, py + ry * ph + ro * scale - ay * h
         box = (x, y, w, h)
         r = node.get("Rotation") or 0
-        if r and not rot:
+        if r and not rot:  # ponytail: 한 겹만 돌린다(기운 카드 안의 기운 문양은 카드 각도로)
             rot, center = r, (x + w / 2, y + h / 2)
         paint(canvas, node, box, mine, rot, center)
     kids = sorted(node["Kids"], key=lambda k: k.get("ZIndex") or 1)
@@ -126,7 +139,14 @@ def paint(canvas, node, box, scale, rot, center):
             d.rounded_rectangle(r2, radius, outline=rgb(s.get("Color"), (0, 0, 0)) + (a,), width=t)
     text = node.get("Text") or ""
     if text:
+        if node.get("RichText"):
+            text = re.sub(r"<[^>]+>", "", text).replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
         size = (node.get("TextSize") or 14) * scale
+        if node.get("TextScaled"):
+            limit = child(node, "UITextSizeConstraint") or {}
+            size = (limit.get("MaxTextSize") or 40) * scale
+            while size > (limit.get("MinTextSize") or 4) * scale and len(wrap(text, font(size * 0.86), w, True)) * size * 1.05 > h:
+                size -= 0.5
         f = font(size * 0.86)
         a = int(255 * (1 - (node.get("TextTransparency") or 0)))
         lines = wrap(text, f, w, node.get("TextWrapped"))
@@ -167,5 +187,5 @@ if __name__ == "__main__":
             continue
         canvas = Image.new("RGBA", VIEW, (104, 112, 124, 255))
         draw(canvas, json.load(open(path, encoding="utf-8")), 0, 0, VIEW[0], VIEW[1], 1.0, 0, (0, 0))
-        canvas.crop(CROP).convert("RGB").save(path[:-5] + ".png")
+        canvas.crop(CROP if os.path.basename(path)[0].isdigit() else (0, 0) + VIEW).convert("RGB").save(path[:-5] + ".png")
         print(os.path.basename(path)[:-5])

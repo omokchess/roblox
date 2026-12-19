@@ -35,14 +35,13 @@ local BattleGrid = require(ReplicatedStorage.Shared.BattleGrid)
 local EnemyDefinitions = require(ReplicatedStorage.Shared.EnemyDefinitions)
 local ClassResources = require(ReplicatedStorage.Shared.ClassResources)
 local Keywords = require(ReplicatedStorage.Shared.Keywords)
+local Gear = require(ReplicatedStorage.Shared.Gear)
 local PartyBalance = require(ReplicatedStorage.Shared.PartyBalance)
 local PartyDefinitions = require(ReplicatedStorage.Shared.PartyDefinitions)
-local ProgressionDefinitions = require(ReplicatedStorage.Shared.ProgressionDefinitions)
 local StatDefinitions = require(ReplicatedStorage.Shared.StatDefinitions)
 
 local BattleStore = require(script.Parent.BattleStore)
 local CardView = require(script.Parent.CardView)
-local StatTooltip = require(script.Parent.StatTooltip)
 
 local make = CardView.Make
 
@@ -69,9 +68,10 @@ end
 local DebugBattlePanel = {}
 DebugBattlePanel.__index = DebugBattlePanel
 
-function DebugBattlePanel.new(remotes: Folder)
+function DebugBattlePanel.new(remotes: Folder, towerUi: any)
 	local self = setmetatable({}, DebugBattlePanel)
 	self.Remotes = remotes
+	self.towerUi = towerUi
 	self.state = nil :: any
 	self.snapshot = nil :: any
 	self.tab = "Setup"
@@ -502,9 +502,7 @@ function DebugBattlePanel:_refresh(resetScroll: boolean?)
 		b.BackgroundColor3 = if id == self.tab then C(70, 56, 110) else CARD
 	end
 	self.subtitle.Text = string.format(
-		'파티 전투 시험  ·  편성 레벨 <font color="rgb(255,205,90)">%d</font>  ·  %d승%s',
-		state.PartyLevel or 0,
-		state.Wins,
+		"파티 전투 시험%s",
 		if state.InBattle then '  ·  <font color="rgb(255,120,120)">전투 중</font>' else ""
 	)
 
@@ -634,7 +632,7 @@ function DebugBattlePanel:_setupTab(section: (string?, number?) -> Frame)
 		patch({ PowerScale = value })
 	end)
 	stepper(scale, 3, "무기 공격력", if config.WeaponPower > 0 then tostring(config.WeaponPower) else "기본", { { -10, "−10" }, { 10, "+10" }, { 100, "+100" }, { 0, "기본" } }, function(step)
-		patch({ WeaponPower = if step == 0 then 0 else math.max(0, (if config.WeaponPower > 0 then config.WeaponPower else state.Power) + step) })
+		patch({ WeaponPower = if step == 0 then 0 else math.max(0, config.WeaponPower + step) })
 	end)
 	stepper(scale, 4, "아군 피해 ×", fmt(config.AllyDamageScale), { { 1, "×1" }, { 2, "×2" }, { 10, "×10" }, { 100, "×100" } }, function(value)
 		patch({ AllyDamageScale = value })
@@ -942,13 +940,6 @@ local function ladderLabels(description: string): { { string } }
 end
 
 -- 카드: 실제 카드 모양 + 지금/다음 값 칠한 효과 + 레벨별 수치 + 키워드 풀이 + 배타·파티
--- 스탯: 효과(1점당 → 지금)와 영향 받는 직업(Shared.StatInfo — 그리는 건 StatTooltip)
-function DebugBattlePanel:_showStat(statId: string, points: number, classId: string?)
-	local body = self:_sideReset()
-	local box = tile(body, 1, GOLD)
-	StatTooltip.Fill(box, statId, points, classId or (self.state and self.state.Config.ClassId))
-end
-
 function DebugBattlePanel:_showCard(entry: any, level: number, maxLevel: number)
 	local body = self:_sideReset()
 	local holder = make("Frame", { Size = UDim2.fromOffset(250, 350), BackgroundTransparency = 1, LayoutOrder = 1 }, body)
@@ -1031,11 +1022,10 @@ end
 	  왼쪽   직업 목록(코스트·역할, 올리면 코스트 근거) → 고르고 칸을 눌러 놓는다
 	  가운데 6×3 아군 격자(왼쪽이 뒤열 x=6, 오른쪽이 앞열 x=1) · 칸마다 행동 순번 · 놓인 유닛을 누르면 오른쪽에서 편집
 	         (눌러서 든 상태에서 다른 칸을 누르면 옮기고, 유닛이 있는 칸이면 자리를 바꾼다)
-	  오른쪽 고른 유닛의 레벨 · 카드(레벨 올리고 내리기·빼기·무작위·지우기, 올리면 카드 미리보기)
+	  오른쪽 고른 유닛의 스탯 · 카드(레벨 올리고 내리기·빼기·무작위·지우기, 올리면 카드 미리보기)
 	  아래   프리셋 줄(예시 3개 + 저장분) · 이름 · 저장/불러오기/지우기 · 파티 전투 시작
 ]]
 
-local DEFAULT_UNIT_LEVEL = 15
 local RED_TEXT = "rgb(255,120,120)"
 
 local function copyUnit(unit: any): any
@@ -1043,21 +1033,7 @@ local function copyUnit(unit: any): any
 	for _, card in unit.Cards or {} do
 		table.insert(cards, { CardId = card.CardId, Level = card.Level })
 	end
-	local stats = {}
-	for id, points in unit.Stats or {} do
-		if points > 0 then
-			stats[id] = points
-		end
-	end
-	return { ClassId = unit.ClassId, X = unit.X, Y = unit.Y, Level = unit.Level or DEFAULT_UNIT_LEVEL, Cards = cards, Stats = stats }
-end
-
-local function spentStats(unit: any): number
-	local total = 0
-	for _, points in unit.Stats or {} do
-		total += points
-	end
-	return total
+	return { ClassId = unit.ClassId, X = unit.X, Y = unit.Y, Cards = cards }
 end
 
 local function copyUnits(units: { any }): { any }
@@ -1116,37 +1092,25 @@ function DebugBattlePanel:_buildParty()
 		TextSize = 16,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, win)
-	-- 편성 레벨(디버그): 실제 유닛 레벨 = 유닛 레벨 + 편성 레벨. 파티 승리마다 +1
-	pw.PartyLevel = make("TextLabel", {
-		Size = UDim2.fromOffset(118, 26),
+	-- 짠 파티 그대로 탑 시작 화면으로
+	local climb = make("TextButton", {
+		Size = UDim2.fromOffset(110, 26),
 		Position = UDim2.fromOffset(346, 10),
-		BackgroundTransparency = 1,
-		Text = "",
-		RichText = true,
-		TextColor3 = TEXT,
+		BackgroundColor3 = C(44, 48, 62),
+		BorderSizePixel = 0,
+		Text = "탑 오르기",
+		TextColor3 = GOLD,
 		Font = Enum.Font.GothamBold,
 		TextSize = 14,
-		TextXAlignment = Enum.TextXAlignment.Left,
 	}, win)
-	for index, step in { -1, 1 } do
-		local b = make("TextButton", {
-			Size = UDim2.fromOffset(26, 26),
-			Position = UDim2.fromOffset(466 + (index - 1) * 30, 10),
-			BackgroundColor3 = C(44, 48, 62),
-			BorderSizePixel = 0,
-			Text = if step < 0 then "−" else "+",
-			TextColor3 = TEXT,
-			Font = Enum.Font.GothamBold,
-			TextSize = 16,
-		}, win)
-		make("UICorner", { CornerRadius = UDim.new(0, 6) }, b)
-		b.Activated:Connect(function()
-			send({ Kind = "SetPartyLevel", Value = math.max(0, (self.state and self.state.PartyLevel or 0) + step) })
-		end)
-	end
+	make("UICorner", { CornerRadius = UDim.new(0, 6) }, climb)
+	climb.Activated:Connect(function()
+		self:SetOpen(false)
+		self.towerUi:SetOpen(true, self.party.Units)
+	end)
 	pw.Reason = make("TextLabel", {
-		Size = UDim2.new(1, -560, 0, 26),
-		Position = UDim2.fromOffset(520, 10),
+		Size = UDim2.new(1, -520, 0, 26),
+		Position = UDim2.fromOffset(470, 10),
 		BackgroundTransparency = 1,
 		Text = "",
 		RichText = true,
@@ -1413,7 +1377,7 @@ function DebugBattlePanel:_partyEnsureHero(units: { any })
 	for _, y in { 2, 1, 3 } do
 		for x = 3, 1, -1 do
 			if not taken[x .. "," .. y] then
-				table.insert(units, { ClassId = PartyDefinitions.PROTAGONIST_ID, X = x, Y = y, Level = DEFAULT_UNIT_LEVEL, Cards = {}, Stats = {} })
+				table.insert(units, { ClassId = PartyDefinitions.PROTAGONIST_ID, X = x, Y = y, Cards = {} })
 				return
 			end
 		end
@@ -1421,7 +1385,7 @@ function DebugBattlePanel:_partyEnsureHero(units: { any })
 	for y = 1, BattleGrid.DEFAULT_HEIGHT do
 		for x = 1, BattleGrid.DEFAULT_WIDTH do
 			if not taken[x .. "," .. y] then
-				table.insert(units, { ClassId = PartyDefinitions.PROTAGONIST_ID, X = x, Y = y, Level = DEFAULT_UNIT_LEVEL, Cards = {}, Stats = {} })
+				table.insert(units, { ClassId = PartyDefinitions.PROTAGONIST_ID, X = x, Y = y, Cards = {} })
 				return
 			end
 		end
@@ -1476,7 +1440,7 @@ function DebugBattlePanel:_partyCell(x: number, y: number)
 			self:_partyMsg(string.format("파티는 %d명까지입니다(주인공 포함) — 다른 유닛을 먼저 빼세요.", PartyDefinitions.PARTY_SIZE), true)
 			return
 		else
-			table.insert(p.Units, { ClassId = p.Brush, X = x, Y = y, Level = DEFAULT_UNIT_LEVEL, Cards = {} })
+			table.insert(p.Units, { ClassId = p.Brush, X = x, Y = y, Cards = {} })
 		end
 		p.Selected, p.Brush, p.Lifted = p.Brush, nil, false
 	elseif at then
@@ -1563,7 +1527,6 @@ function DebugBattlePanel:_partyRefresh()
 		return
 	end
 	local pw, p = self.pw, self.party
-	local state = self.state
 	self.partyHover = {}
 	self.hoverGui = nil
 	self.hoverPaint = nil
@@ -1571,14 +1534,6 @@ function DebugBattlePanel:_partyRefresh()
 	local total = partyCost(p.Units)
 	local ok, reason = PartyDefinitions.Validate(p.Units)
 	p.Valid = ok
-	pw.PartyLevel.Text = string.format('편성 레벨 <font color="rgb(255,205,90)">%d</font>', state.PartyLevel or 0)
-	-- 레벨이 줄어 포인트가 모자라진 유닛은 스탯을 되돌린다
-	for _, unit in p.Units do
-		if spentStats(unit) > ProgressionDefinitions.TotalStatPoints(math.min(state.MaxLevel or 60, unit.Level + (state.PartyLevel or 0))) then
-			unit.Stats = {}
-			p.Msg = "레벨이 줄어 포인트가 모자라 스탯을 되돌렸습니다."
-		end
-	end
 	pw.Cost.Text = string.format('코스트 <font color="%s">%d</font> / %d', if total > PartyDefinitions.COST_LIMIT then RED_TEXT else "rgb(255,205,90)", total, PartyDefinitions.COST_LIMIT)
 	pw.Reason.Text = if ok then "" elseif #p.Units == 0 then dim(reason or "") else string.format('<font color="%s">%s</font>', RED_TEXT, reason or "")
 	pw.Start.BackgroundColor3 = if ok then BAD else C(70, 60, 64)
@@ -1710,18 +1665,6 @@ function DebugBattlePanel:_partyGrid()
 		else "① 왼쪽에서 직업을 고르고 빈 칸을 눌러 놓는다  ② 놓인 유닛을 누르면 오른쪽에서 편집하고 든 상태가 된다  ③ 순번 = 행동 순서(행 위 → 아래, 같은 행은 왼쪽 → 오른쪽)"
 end
 
-local function stepRow(parent: Instance, order: number, caption: string, value: string, steps: { { any } }, onStep: (number) -> ()): Frame
-	local line = row(parent, order, 30)
-	label(line, caption, 70, 1, DIM)
-	label(line, value, 52, 2, GOLD, Enum.TextXAlignment.Center)
-	for index, step in steps do
-		button(line, step[2], 48, nil, function()
-			onStep(step[1])
-		end, 2 + index)
-	end
-	return line
-end
-
 function DebugBattlePanel:_partyEditor()
 	local pw, p = self.pw, self.party
 	local editor = pw.Editor
@@ -1736,7 +1679,7 @@ function DebugBattlePanel:_partyEditor()
 		make("TextLabel", {
 			Size = UDim2.new(1, 0, 0, 60),
 			BackgroundTransparency = 1,
-			Text = "놓인 유닛을 누르면 여기서 레벨과 카드를 고칩니다.",
+			Text = "놓인 유닛을 누르면 여기서 카드를 고칩니다.",
 			TextColor3 = DIM,
 			Font = Enum.Font.Gotham,
 			TextSize = 13,
@@ -1761,62 +1704,25 @@ function DebugBattlePanel:_partyEditor()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = nextOrder(),
 	}, editor)
-	local bonus = self.state.PartyLevel or 0
-	local levelCap = self.state.MaxLevel or 60
-	stepRow(editor, nextOrder(), "유닛 레벨", tostring(unit.Level), { { -5, "−5" }, { -1, "−1" }, { 1, "+1" }, { 5, "+5" } }, function(step)
-		unit.Level = math.clamp(unit.Level + step, 1, levelCap)
-		self:_partyRefresh()
-	end)
-	local actual = math.min(levelCap, unit.Level + bonus)
-	local total = ProgressionDefinitions.TotalStatPoints(actual)
-	local left = total - spentStats(unit)
+	-- 스탯은 직업마다 정해져 있다(늘리는 길은 장비뿐 — 탑 화면의 장비)
+	local sheet = Gear.Sheet(unit.ClassId)
+	local words = { "최대 체력 " .. sheet.Health, "무기 공격력 " .. sheet.Power }
+	for _, statId in StatDefinitions.Order do
+		if (sheet.Stats[statId] or 0) > 0 then
+			table.insert(words, (StatDefinitions.Get(statId) :: any).Name .. " " .. sheet.Stats[statId])
+		end
+	end
 	make("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 20),
+		Size = UDim2.new(1, 0, 0, 34),
 		BackgroundTransparency = 1,
-		Text = string.format('실제 레벨 <font color="rgb(255,205,90)"><b>%d</b></font> %s  ·  남은 스탯 포인트 <font color="%s"><b>%d</b></font> / %d', actual, dim(string.format("(유닛 %d + 편성 %d)", unit.Level, bonus)), if left < 0 then RED_TEXT else "rgb(255,205,90)", left, total),
-		RichText = true,
-		TextColor3 = TEXT,
+		Text = table.concat(words, " · "),
+		TextColor3 = DIM,
 		Font = Enum.Font.Gotham,
 		TextSize = 12,
+		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = nextOrder(),
 	}, editor)
-	unit.Stats = unit.Stats or {}
-	for _, statId in StatDefinitions.Order do
-		local definition = StatDefinitions.Get(statId)
-		local points = unit.Stats[statId] or 0
-		local line = row(editor, nextOrder(), 28)
-		line.BackgroundColor3 = C(70, 58, 112)
-		make("UICorner", { CornerRadius = UDim.new(0, 5) }, line)
-		local lit = make("UIStroke", { Color = GOLD, Thickness = 1.5, Enabled = false }, line)
-		label(line, if definition then definition.Name else statId, 90, 1, TEXT)
-		label(line, tostring(points), 40, 2, GOLD, Enum.TextXAlignment.Center)
-		for index, step in { -5, -1, 1, 5 } do
-			button(line, if step > 0 then "+" .. step else "−" .. -step, 42, nil, function()
-				local now = unit.Stats[statId] or 0
-				local room = ProgressionDefinitions.TotalStatPoints(math.min(levelCap, unit.Level + bonus)) - spentStats(unit)
-				local change = if step > 0 then math.min(step, math.max(room, 0)) else -math.min(-step, now)
-				unit.Stats[statId] = if now + change > 0 then now + change else nil
-				self:_partyRefresh()
-			end, 2 + index)
-		end
-		table.insert(self.partyHover, {
-			Gui = line,
-			Area = editor,
-			Key = string.format("stat:%s:%d", statId, points),
-			Show = function()
-				self:_showStat(statId, points, unit.ClassId)
-			end,
-			Paint = function(on: boolean)
-				line.BackgroundTransparency = if on then 0.2 else 1
-				lit.Enabled = on
-			end,
-		})
-	end
-	button(row(editor, nextOrder(), 28), "스탯 되돌리기", 120, nil, function()
-		unit.Stats = {}
-		self:_partyRefresh()
-	end, 1)
 	local actions = row(editor, nextOrder(), 30)
 	button(actions, "무작위 카드", 96, C(60, 110, 70), function()
 		unit.Cards = randomCards(unit.ClassId)

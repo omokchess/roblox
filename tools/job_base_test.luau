@@ -249,18 +249,17 @@ do
 	table.insert(classes, "Puppeteer")
 	for _, id in classes do
 		local classHealth = CharacterDefinitions.BattleHealth(id)
-		local now = ProgressionDefinitions.MaxHealthWithStats(1, block, classHealth)
-		local old = ProgressionDefinitions.MaxHealthWithStats(1, block)
-		check(now == classHealth and old == 60, id .. " 1레벨 체력은 직업 값, 옛 값은 60")
+		local now = ProgressionDefinitions.MaxHealthWithStats(block, classHealth)
+		local old = ProgressionDefinitions.MaxHealthWithStats(block)
+		check(now == classHealth and old == 60, id .. " 스탯 0 체력은 직업 값, 직업 값이 없으면 60")
 		table.insert(rows, string.format("%s %d(옛 %d)", id, now, old))
 	end
 	check(CharacterDefinitions.BattleHealth("Florist") == 110 and CharacterDefinitions.BattleHealth("Puppeteer") == 70, "새 직업 값(사양 4-6)")
 	check(CharacterDefinitions.BattleHealth("Protagonist") == 100, "주인공 100")
-	-- 레벨 6 = +10, 체력 스탯 1점 = +4
+	-- 체력 스탯 1점 = +4
 	local vit = StatDefinitions.NewBlock()
 	vit.Main.Vitality = 1
-	check(ProgressionDefinitions.MaxHealthWithStats(6, vit, 110) == 110 + 10 + 4, "레벨·스탯은 직업 값 위에 그대로 얹힌다")
-	check(ProgressionDefinitions.MaxHealthWithStats(6, block) == 70, "classHealth 를 안 주면 옛 60 기준(호환)")
+	check(ProgressionDefinitions.MaxHealthWithStats(vit, 110) == 110 + 4, "스탯은 직업 값 위에 그대로 얹힌다")
 	print("3 직업별 체력: " .. table.concat(rows, " · "))
 end
 

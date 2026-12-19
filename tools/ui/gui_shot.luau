@@ -3,116 +3,13 @@
 	엔진(GridBattle)으로 진짜 패를 만들고 PartyHud 를 띄운 뒤, 장면마다 화면 나무를 JSON 으로 떠서 gui_shot.py 가 PNG 로 옮긴다.
 	돌리기(프로젝트 루트에서, studio_sync.py 로 sync.json 을 새로 만든 뒤): lune run tools/ui/gui_shot.luau && python tools/ui/gui_shot.py
 ]]
-local fs = require("@lune/fs")
-local serde = require("@lune/serde")
 local roblox = require("@lune/roblox")
-local luau = require("@lune/luau")
-
+local Env = require("./gui_env")
 local Instance = roblox.Instance
-local OUT = "tools/ui/shots" -- 이 도구만 쓰는 폴더(tools/ui/out 은 UI 그림 원본이라 건드리지 않는다)
-if not fs.isDir(OUT) then
-	fs.writeDir(OUT)
-end
-
-local RenderStepped: any = { list = {} }
-function RenderStepped:Connect(fn)
-	table.insert(self.list, fn)
-	return { Disconnect = function() end }
-end
-roblox.implementProperty("RunService", "RenderStepped", function()
-	return RenderStepped
-end)
-roblox.implementMethod("RunService", "IsStudio", function()
-	return true
-end)
-local game = Instance.new("DataModel")
-for _, item in serde.decode("json", fs.readFile("tools/sync.json")) do
-	local node = game
-	for i, name in item.path do
-		local child = if i == 1 then game:GetService(name) else node:FindFirstChild(name)
-		if not child then
-			child = Instance.new(if i == #item.path then item.class elseif i > item.base then (item.chain[i - item.base] or "Folder") else "Folder")
-			child.Name = name
-			child.Parent = node
-		end
-		node = child
-	end
-	node:SetAttribute("LuneFile", item.file)
-end
-local workspace = game:GetService("Workspace")
-local camera = Instance.new("Camera")
-camera.ViewportSize = roblox.Vector2.new(1600, 900)
-workspace.CurrentCamera = camera
-
-local cache = {}
-local function load(target)
-	if typeof(target) ~= "Instance" then
-		return require(target)
-	end
-	if cache[target] == nil then
-		local env = setmetatable({
-			script = target, require = load, game = game, workspace = workspace, Instance = Instance,
-			CFrame = roblox.CFrame, Vector3 = roblox.Vector3, Vector2 = roblox.Vector2, Color3 = roblox.Color3, UDim2 = roblox.UDim2, UDim = roblox.UDim,
-			Rect = roblox.Rect, Enum = roblox.Enum, NumberSequence = roblox.NumberSequence, NumberSequenceKeypoint = roblox.NumberSequenceKeypoint,
-			ColorSequence = roblox.ColorSequence, ColorSequenceKeypoint = roblox.ColorSequenceKeypoint, NumberRange = roblox.NumberRange,
-			TweenInfo = { new = function() return {} end },
-		}, { __index = _G })
-		local file = target:GetAttribute("LuneFile")
-		cache[target] = luau.load(luau.compile(fs.readFile(file)), { debugName = file, environment = env })()
-	end
-	return cache[target]
-end
-
-local shared = game:GetService("ReplicatedStorage").Shared
-local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
-local GridBattle, PartyHud, UiSkin = load(shared.GridBattle), load(client.PartyHud), load(client.UiSkin)
+local load, shared, client = Env.Load, Env.Shared, Env.Client
+local RenderStepped = Env.RenderStepped
+local GridBattle, PartyHud = load(shared.GridBattle), load(client.PartyHud)
 local Characters = load(shared.CharacterDefinitions)
--- 아직 안 올린 카드 종이·그림은 파일에서(번호 자리에 file: 을 적으면 gui_shot.py 가 읽는다)
-for _, grade in { "Bronze", "Silver", "Gold", "Platinum" } do
-	local file = "tools/card_art/out/CardPaper_" .. grade .. ".png"
-	if fs.isFile(file) then
-		UiSkin.Images["SkillPaper_" .. grade] = "file:" .. file
-	end
-end
-if fs.isDir("tools/card_art/out/art") then
-	for _, name in fs.readDir("tools/card_art/out/art") do
-		UiSkin.SkillArt[(name:gsub("%.png$", ""))] = "file:tools/card_art/out/art/" .. name
-	end
-end
-
-local KEYS = { "Position", "Size", "AnchorPoint", "Rotation", "ZIndex", "Visible", "BackgroundColor3", "BackgroundTransparency", "Image", "ImageColor3", "ImageTransparency", "Text", "TextSize", "TextColor3", "TextTransparency", "TextXAlignment", "TextYAlignment", "TextWrapped", "ScaleType", "Scale", "Color", "Thickness", "Transparency", "CornerRadius" }
-local function value(v): any
-	local kind = typeof(v)
-	if kind == "UDim2" then
-		return { v.X.Scale, v.X.Offset, v.Y.Scale, v.Y.Offset }
-	elseif kind == "UDim" then
-		return { v.Scale, v.Offset }
-	elseif kind == "Vector2" then
-		return { v.X, v.Y }
-	elseif kind == "Color3" then
-		return { v.R, v.G, v.B }
-	elseif kind == "EnumItem" then
-		return v.Name
-	elseif kind == "number" or kind == "string" or kind == "boolean" then
-		return v
-	end
-	return nil
-end
-local function dump(node): any
-	local out: any = { Class = node.ClassName, Name = node.Name, Kids = {} }
-	for _, key in KEYS do
-		local ok, v = pcall(function()
-			return node[key]
-		end)
-		if ok and v ~= nil then
-			out[key] = value(v)
-		end
-	end
-	for _, child in node:GetChildren() do
-		table.insert(out.Kids, dump(child))
-	end
-	return out
-end
 
 local function member(classId, x, y)
 	return { ClassId = classId, X = x, Y = y, Cards = {}, Name = Characters.Get(classId).Name, Health = 600, Power = 14, Stamina = 200 }
@@ -145,13 +42,9 @@ local function run(seconds: number)
 end
 local function shot(name: string)
 	frame += 1
-	fs.writeFile(string.format("%s/%02d_%s.json", OUT, frame, name), serde.encode("json", dump(gui)))
+	Env.Shot(gui, string.format("%02d_%s", frame, name))
 end
-for _, name in fs.readDir(OUT) do
-	if name:match("^%d%d_[%w_]+%.json$") or name:match("^%d%d_[%w_]+%.png$") then
-		fs.removeFile(OUT .. "/" .. name) -- 지난번 이 도구가 만든 장면만
-	end
-end
+Env.Clear("%d%d_")
 
 local function handKey(test): number
 	for _, card in state.Hand do

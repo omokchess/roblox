@@ -2,7 +2,7 @@
 --[[
 	CardView — 능력 카드 **한 장을 그리는** 곳. (2026-09-28, TowerBattleController 보상판에서 떼어 냄)
 
-	레벨업 화면(LevelUpUi)·디버그 패널(DebugBattlePanel)이 같은 카드 모양을 쓴다.
+	탑 화면(InkUi.Card)·디버그 패널(DebugBattlePanel)이 같은 카드 모양을 쓴다.
 
 	  ┌────────────────┐
 	  │ 희귀 · Lv.2 ●●○│  위: 등급색 바탕 + 그림(CardArt) + 등급·레벨 눈금

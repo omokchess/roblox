@@ -43,7 +43,7 @@
 	"아군이 3명 이상", "인접한 아군" 같은 카드는 **파티 전투를 전제**로 한다. 지금 전투는 솔로라
 	아군 목록(`c.Allies()`)이 자기 하나뿐이다 — "아군 전체" 효과는 자신에게 걸리고, 인원·인접 조건은
 	성립하지 않는다. 그런 카드는 정의 표에 `Party = true` 를 달아 두면 레벨업 화면이 "파티" 표시를 하고,
-	솔로 뽑기에서 덜 나온다(AbilityCardDefinitions.DrawForFloor).
+	카드에 "파티" 표시가 붙는다.
 ]]
 
 local AbilityCardDefinitions = require(script.Parent.AbilityCardDefinitions)
@@ -104,6 +104,7 @@ local CLASS_MODULES = {
 	"AzureBlade",
 	"Florist",
 	"Puppeteer",
+	"Relic", -- 탑 유물(2026-12-18)
 }
 
 function CardEffects.Handler(cardId: string): Handler?

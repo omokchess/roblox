@@ -45,7 +45,6 @@ local GroggyGauge = require(script.Parent.GroggyGauge)
 local PartyDefinitions = require(script.Parent.PartyDefinitions)
 local ProgressionDefinitions = require(script.Parent.ProgressionDefinitions)
 local QteDefinitions = require(script.Parent.QteDefinitions)
-local TowerDefinitions = require(script.Parent.TowerDefinitions)
 
 export type Outcome = "Ongoing" | "Victory" | "Defeat"
 
@@ -405,7 +404,7 @@ export type DebugFlags = {
 }
 
 --[[
-	층 정의 대신 쓰는 적 편성(디버그 전투·필드 만남). 없으면 층 정의(TowerDefinitions)를 따른다.
+	층 정의 대신 쓰는 적 편성(디버그 전투·필드 만남). 없으면 슬라임 둘. 탑은 TowerRun.Encounter 가 골라 준다.
 	  Enemies     적 정의 Id 목록(EnemyDefinitions)
 	  HealthScale / PowerScale  체력·공격력 배율
 	  Cells       적마다 설 칸 {x, y}(적 진영 좌표). 비었거나 겹치면 기본 배치(라인 돌려 세우기)
@@ -681,6 +680,27 @@ local function pushEvent(state: State, event: any)
 	while #state.Events > 24 do
 		table.remove(state.Events, 1)
 	end
+end
+
+local function newEnemyUnit(id: string, enemy: EnemyDefinitions.EnemyDefinition, health: number, power: number): Unit
+	return {
+		Id = id,
+		Name = enemy.Name,
+		Side = "Enemy",
+		DefId = enemy.Id,
+		Health = health,
+		MaxHealth = health,
+		Power = power,
+		Groggy = GroggyGauge.New(),
+		Taunt = 0,
+		Status = BattleStatus.New(),
+		Faith = 0,
+		Stamina = 0,
+		MaxStamina = 0,
+		SkillIndex = 1,
+		Alive = true,
+		Cooldowns = {},
+	}
 end
 
 local function pushLog(state: State, message: string)
@@ -1796,7 +1816,7 @@ end
 --[[
 	층 하나에 대한 전투를 만든다.
 
-	적은 층 정의(TowerDefinitions)에서 가져오고, 체력·공격력에 층 배율을 곱한다.
+	적은 편성(encounter)에서 가져오고, 체력·공격력에 편성 배율을 곱한다.
 	배치는 사양의 6×3 격자다. 적이 여럿이면 라인을 갈라 세워, 라인 회피가 실제로
 	의미를 갖게 한다(같은 라인에 몰아 두면 한 번에 쓸린다).
 ]]
@@ -1807,6 +1827,8 @@ export type PartyMember = {
 	Cards: { CardEffects.Owned }?,
 	Name: string?,
 	Health: number?,
+	-- 전투를 시작하는 체력(탑은 다친 채로 다음 방에 간다). 없으면 Health 가득
+	StartHealth: number?,
 	Power: number?,
 	Stats: { [string]: number }?,
 	Faith: number?,
@@ -1826,14 +1848,14 @@ function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter:
 	end
 	assert(#members >= 1, "파티에 유닛이 없습니다")
 	local first = members[1]
-	local definition = TowerDefinitions.Get(floor)
+	-- 편성을 안 주면 슬라임 둘(시험·디버그). 탑은 늘 TowerRun.Encounter 가 고른 편성을 준다
 	local grid = BattleGrid.New()
-	local enemyIds = if encounter and #encounter.Enemies > 0 then encounter.Enemies else definition.Enemies
-	local healthScale = if encounter and encounter.HealthScale then encounter.HealthScale else definition.HealthScale
-	local powerScale = if encounter and encounter.PowerScale then encounter.PowerScale else definition.PowerScale
+	local enemyIds = if encounter and #encounter.Enemies > 0 then encounter.Enemies else { "Slime", "Slime" }
+	local healthScale = if encounter and encounter.HealthScale then encounter.HealthScale else 1
+	local powerScale = if encounter and encounter.PowerScale then encounter.PowerScale else 1
 
 	local state: State = {
-		Floor = definition.Floor,
+		Floor = floor,
 		Grid = grid,
 		Units = {},
 		AllyId = ALLY_ID,
@@ -1876,7 +1898,7 @@ function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter:
 			Id = id,
 			Name = member.Name or member.ClassId,
 			Side = "Ally",
-			Health = member.Health or 60,
+			Health = math.clamp(member.StartHealth or math.huge, 1, member.Health or 60),
 			MaxHealth = member.Health or 60,
 			Power = member.Power or 0,
 			Groggy = GroggyGauge.New(),
@@ -1948,25 +1970,12 @@ function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter:
 				AlcorCount = 0,
 			}
 		end
-		state.Units[id] = {
-			Id = id,
-			Name = enemy.Name,
-			Side = "Enemy",
-			DefId = enemy.Id,
-			Health = health,
-			MaxHealth = health,
-			-- 칼리스토는 공격력 0(스킬 피해 = 사양 숫자 × 배율 — callistoBase)
-			Power = if callistoDef then 0 else math.max(1, math.floor(enemy.Power * powerScale)),
-			Groggy = GroggyGauge.New(),
-			Taunt = 0,
-			Status = BattleStatus.New(),
-			Faith = 0,
-			Stamina = 0,
-			MaxStamina = 0,
-			SkillIndex = 1,
-			Alive = true,
-			Cooldowns = {},
-		}
+		-- 칼리스토는 공격력 0(스킬 피해 = 사양 숫자 × 배율 — callistoBase)
+		local unit = newEnemyUnit(id, enemy, health, if callistoDef then 0 else math.max(1, math.floor(enemy.Power * powerScale)))
+		state.Units[id] = unit
+		if enemy.Traits and enemy.Traits.Shield then
+			BattleStatus.AddShield(unit.Status, health * enemy.Traits.Shield)
+		end
 		-- 라인을 돌려가며 세운다. 1번 적은 가운데, 그다음은 위/아래.
 		-- (예전 식은 1번을 맨 위 줄에 세워 주석과 달랐다 — 적이 한 마리면 아군 줄과 어긋났다)
 		local slot = (index - 1) % grid.Height
@@ -1994,11 +2003,9 @@ function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter:
 	end
 
 	if bossDef then
-		pushLog(state, string.format("%s — 보스 %s", if encounter then encounter.Name or "시험 전투" else "보스 층", bossDef.Name))
-	elseif encounter then
-		pushLog(state, string.format("%s — 적 %d", encounter.Name or "시험 전투", #enemyIds))
+		pushLog(state, string.format("%s — 보스 %s", encounter and encounter.Name or "시험 전투", bossDef.Name))
 	else
-		pushLog(state, string.format("%d층 %s — %s", definition.Floor, definition.Name, definition.GimmickName))
+		pushLog(state, string.format("%s — 적 %d", encounter and encounter.Name or "시험 전투", #enemyIds))
 	end
 
 	--[[
@@ -2466,6 +2473,42 @@ local function creditKill(state: State, unit: Unit)
 	end
 end
 
+local function traitsOf(unit: Unit): any
+	return unit.DefId and EnemyDefinitions.Get(unit.DefId).Traits
+end
+
+-- 쓰러진 적이 둘로 나뉜다(왕 슬라임). 쓰러진 칸부터 가까운 빈 칸에 선다. 새 적은 다음 예고부터 움직인다
+local function splitEnemy(state: State, unit: Unit, at: { X: number, Y: number }?)
+	local traits = traitsOf(unit)
+	if not traits or not traits.Split or not at then
+		return
+	end
+	local from, small = EnemyDefinitions.Get(unit.DefId :: string), EnemyDefinitions.Get(traits.Split)
+	local cells = {}
+	for x = 1, state.Grid.Width do
+		for y = 1, state.Grid.Height do
+			table.insert(cells, { X = x, Y = y, D = math.abs(x - at.X) + math.abs(y - at.Y) })
+		end
+	end
+	table.sort(cells, function(a, b)
+		if a.D ~= b.D then
+			return a.D < b.D
+		end
+		return a.X * 10 + a.Y < b.X * 10 + b.Y
+	end)
+	for index = 1, 2 do
+		local id = unit.Id .. (if index == 1 then "a" else "b")
+		local health = math.max(1, math.floor(unit.MaxHealth * small.MaxHealth / from.MaxHealth))
+		for _, cell in cells do
+			if BattleGrid.Place(state.Grid, id, "Enemy", cell.X, cell.Y) then
+				state.Units[id] = newEnemyUnit(id, small, health, math.max(1, math.floor(unit.Power * small.Power / from.Power)))
+				break
+			end
+		end
+	end
+	pushLog(state, string.format("%s — %s 둘로 나뉨", unit.Name, small.Name))
+end
+
 local function damageUnit(
 	state: State,
 	unit: Unit,
@@ -2563,6 +2606,7 @@ local function damageUnit(
 	end
 
 	if unit.Health <= 0 and unit.Alive then
+		local fellAt = BattleGrid.CellOf(state.Grid, unit.Id)
 		unit.Alive = false
 		BattleGrid.Remove(state.Grid, unit.Id)
 		pushLog(state, string.format("%s 쓰러짐", unit.Name))
@@ -2583,6 +2627,7 @@ local function damageUnit(
 			removeAlcorTwin(state)
 		end
 		bossPartBroken(state, unit)
+		splitEnemy(state, unit, fellAt)
 	end
 	return dealt
 end
@@ -6836,6 +6881,15 @@ local function resolveDodgeBound(
 		incoming, raw, element = fixed, fixed, "True"
 	end
 	local taken = damageUnit(state, ally, incoming, element, true, nil, attr)
+	local traits = if taken > 0 then traitsOf(enemy) else nil
+	if traits then
+		BattleStatus.AddPoison(ally.Status, traits.Poison or 0)
+		BattleStatus.AddBurn(ally.Status, traits.Burn or 0)
+		if traits.Frost then
+			BattleStatus.RemoveBySource(ally.Status, "서리")
+			BattleStatus.AddModifier(ally.Status, "DamageDealt", -traits.Frost, 2, "서리")
+		end
+	end
 	if callisto then
 		callistoOnHit(state, callisto, enemy, ally, skill, grade, firstVictim)
 	end
@@ -7245,6 +7299,23 @@ function GridBattle.EndTurn(state: State)
 		end
 		pushLog(state, string.format("%s — 융해 %d 폭발 (%d 피해 · 화상 +%d)", unit.Name, melt, dealt, melt * 3))
 		fireAll(state, "MeltBurst", { Target = unit, Melt = melt, Damage = dealt })
+	end
+
+	-- 잡몹의 버릇: 성난 슬라임은 세지고, 치유 슬라임은 적 모두를 고친다
+	for _, unit in GridBattle.AliveEnemies(state) do
+		local traits = traitsOf(unit)
+		if traits and traits.Anger then
+			BattleStatus.AddModifier(unit.Status, "DamageDealt", traits.Anger, -1, "버릇")
+		end
+		if traits and traits.Mend then
+			local healed = 0
+			for _, foe in GridBattle.AliveEnemies(state) do
+				healed += healUnit(foe, foe.MaxHealth * traits.Mend)
+			end
+			if healed > 0 then
+				pushLog(state, string.format("%s — 적 모두 회복 (%d)", unit.Name, healed))
+			end
+		end
 	end
 
 	-- 칼리스토: 고찰 화상 · 남은 턴 숫자 · 재사용 대기 · 장판 · 작은 곰 자리

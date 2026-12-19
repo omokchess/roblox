@@ -35,7 +35,6 @@ local REGIONS: { { any } } = {
 	{ "늪지대", 2360, 1080, 1000 },
 	{ "사막", 2680, -800, 1000 },
 	{ "탑의성역", 400, -1480, 820 },
-	{ "오염지대", -2660, -1280, 900 },
 	{ "화산", -1260, -2880, 880 },
 	{ "광산", 1260, -3120, 800 },
 	-- 설원 땅은 아래 SNOW_BOX 상자로 판정(옛 원 둘은 섬을 옮기기 전 자리라 마을이 '바다'로 잡혔다)
@@ -138,16 +137,6 @@ local MOOD: { [string]: Mood } = {
 		Tint = RGB(255, 246, 222), Saturation = 0.1, Contrast = 0.16, Bloom = 1.6, Rays = 0.32, RaySpread = 0.7,
 		Particles = {
 			{ Where = "Air", Texture = SPARK, Color = RGB(255, 222, 140), Size = { 0.25, 0.1 }, Alpha = { 0.2, 1 }, Life = { 6, 10 }, Rate = 16, Speed = { 0.4, 1 }, Accel = Vector3.new(0, 0.4, 0), Spread = 180, Light = 1 },
-		},
-	},
-	-- 오염지대: 보랏빛 독 안개, 떠다니는 포자
-	["오염지대"] = {
-		Brightness = 1.9, Ambient = RGB(66, 44, 76), Outdoor = RGB(104, 80, 118),
-		Density = 0.44, Offset = 0.02, Fog = RGB(160, 126, 176), Decay = RGB(60, 38, 70), Haze = 2.6, Glare = 0.2,
-		Tint = RGB(240, 222, 255), Saturation = 0.15, Contrast = 0.26, Bloom = 1.35, Rays = 0.08, RaySpread = 0.8,
-		Particles = {
-			{ Where = "Ground", Texture = SMOKE, Color = RGB(150, 100, 170), Size = { 14, 28 }, Alpha = { 0.84, 0.74 }, Life = { 10, 15 }, Rate = 5, Speed = { 0.3, 1 }, Spread = 180, Rot = { -6, 6 } },
-			{ Where = "Air", Texture = SPARK, Color = RGB(206, 120, 255), Size = { 0.35, 0.15 }, Alpha = { 0.3, 0.9 }, Life = { 6, 10 }, Rate = 12, Speed = { 0.2, 0.7 }, Accel = Vector3.new(0, -0.05, 0), Spread = 180, Light = 0.7 },
 		},
 	},
 	-- 화산(지열): 붉은 재 안개, 내리는 재와 오르는 불똥

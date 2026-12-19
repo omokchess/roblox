@@ -19,7 +19,7 @@
 	  - 유도는 고른 적이 선 행을 겨눈다(행 거리 제한 없음 — 사양 §7). 어느 행의 유닛이든 위·아래 적 모두에게 닿는다.
 ]]
 
-export type PresetUnit = { ClassId: string, X: number, Y: number, Cards: { { CardId: string, Level: number } }, Level: number? }
+export type PresetUnit = { ClassId: string, X: number, Y: number, Cards: { { CardId: string, Level: number } } }
 export type Preset = { Name: string, Note: string?, Units: { PresetUnit } }
 
 local PartyBalance = {}
@@ -77,6 +77,27 @@ PartyBalance.REASONS = {
 	WallBreaker = "딜러 하급. 허물 벽 5스택이면 +25%(허물다 26 → ×1.6)이나 허물 벽은 제 살 깎기로 아군 체력을 깎아 얻는다. 시뮬 턴당 48.4·8턴 처치·받은 313. 파티에선 아군에게 피해를 입히는 비용이 있어 싸다.",
 } :: { [string]: string }
 
+--[[
+	직업 고정 스탯(2026-12-18 사용자: "유닛별로 스탯을 고정시켜두고, 아이템같은거로 스탯을 늘릴 수 있게"). 레벨·스탯 포인트는 없다.
+	직업마다 합 20. 주력 스탯(그 직업의 피해가 타는 스탯)은 8 이상 — 장비 스탯 제한이 전설까지 1~7 이다(ItemDefinitions).
+]]
+PartyBalance.STATS = {
+	Musician = { Intellect = 8, Luck = 6, Vitality = 4, Agility = 2 },
+	Duelist = { Agility = 8, Strength = 4, Vitality = 4, Luck = 4 },
+	Quasar = { Strength = 8, Vitality = 10, Luck = 2 },
+	Pulsar = { Intellect = 8, Vitality = 10, Agility = 2 },
+	WallPilgrim = { Strength = 8, Faith = 8, Vitality = 4 },
+	WallMason = { Strength = 8, Faith = 6, Vitality = 6 },
+	WallBreaker = { Strength = 12, Vitality = 4, Faith = 4 },
+	Alchemist = { Intellect = 10, Luck = 6, Vitality = 4 },
+	Berserker = { Strength = 14, Agility = 4, Luck = 2 },
+	Attuner = { Faith = 14, Luck = 4, Vitality = 2 },
+	AzureBlade = { Agility = 10, Strength = 6, Luck = 4 },
+	Florist = { Intellect = 10, Faith = 6, Vitality = 4 },
+	Puppeteer = { Agility = 8, Vitality = 8, Luck = 4 },
+	Protagonist = { Strength = 8, Agility = 4, Vitality = 4, Luck = 4 },
+} :: { [string]: { [string]: number } }
+
 -- 예시 프리셋 3개(지울 수 없음). Cards 는 AbilityCardDefinitions 의 실제 Id·최대 레벨 안(2026-11-08 lune 으로 검사).
 PartyBalance.EXAMPLES = {
 	{
@@ -87,14 +108,12 @@ PartyBalance.EXAMPLES = {
 				ClassId = "Protagonist",
 				X = 3,
 				Y = 2,
-				Level = 15,
 				Cards = {},
 			},
 			{
 				ClassId = "WallPilgrim",
 				X = 6,
 				Y = 2,
-				Level = 15,
 				Cards = {
 					{ CardId = "WallPilgrim_E_Stigmata", Level = 2 },
 					{ CardId = "WallPilgrim_R_Brand", Level = 3 },
@@ -107,7 +126,6 @@ PartyBalance.EXAMPLES = {
 				ClassId = "Alchemist",
 				X = 5,
 				Y = 2,
-				Level = 15,
 				Cards = {
 					{ CardId = "Alchemist_R_Napalm", Level = 3 },
 					{ CardId = "Alchemist_R_Accelerant", Level = 3 },
@@ -120,7 +138,6 @@ PartyBalance.EXAMPLES = {
 				ClassId = "AzureBlade",
 				X = 4,
 				Y = 2,
-				Level = 15,
 				Cards = {
 					{ CardId = "AzureBlade_E_Biased", Level = 1 },
 					{ CardId = "AzureBlade_R_SwordWind", Level = 3 },
@@ -140,14 +157,12 @@ PartyBalance.EXAMPLES = {
 				ClassId = "Protagonist",
 				X = 5,
 				Y = 2,
-				Level = 15,
 				Cards = {},
 			},
 			{
 				ClassId = "Musician",
 				X = 6,
 				Y = 1,
-				Level = 15,
 				Cards = {
 					{ CardId = "Musician_E_Accompanist", Level = 2 },
 					{ CardId = "Musician_R_Sustain", Level = 2 },
@@ -161,7 +176,6 @@ PartyBalance.EXAMPLES = {
 				ClassId = "Quasar",
 				X = 1,
 				Y = 1,
-				Level = 15,
 				Cards = {
 					{ CardId = "Quasar_E_EventHorizon", Level = 1 },
 					{ CardId = "Quasar_R_ShoulderIt", Level = 2 },
@@ -174,7 +188,6 @@ PartyBalance.EXAMPLES = {
 				ClassId = "Pulsar",
 				X = 1,
 				Y = 2,
-				Level = 15,
 				Cards = {
 					{ CardId = "Pulsar_R_Beacon", Level = 3 },
 					{ CardId = "Pulsar_R_Shroud", Level = 2 },
@@ -194,14 +207,12 @@ PartyBalance.EXAMPLES = {
 				ClassId = "Protagonist",
 				X = 4,
 				Y = 2,
-				Level = 15,
 				Cards = {},
 			},
 			{
 				ClassId = "Attuner",
 				X = 6,
 				Y = 2,
-				Level = 15,
 				Cards = {
 					{ CardId = "Attuner_E_GuardStar", Level = 2 },
 					{ CardId = "Attuner_R_Binary", Level = 3 },
@@ -215,7 +226,6 @@ PartyBalance.EXAMPLES = {
 				ClassId = "Berserker",
 				X = 3,
 				Y = 2,
-				Level = 15,
 				Cards = {
 					{ CardId = "Berserker_E_Undying", Level = 1 },
 					{ CardId = "Berserker_R_Wrath", Level = 2 },
@@ -229,7 +239,6 @@ PartyBalance.EXAMPLES = {
 				ClassId = "Pulsar",
 				X = 1,
 				Y = 2,
-				Level = 15,
 				Cards = {
 					{ CardId = "Pulsar_R_Beacon", Level = 3 },
 					{ CardId = "Pulsar_R_Shroud", Level = 2 },

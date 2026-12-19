@@ -5,21 +5,10 @@
 	사양 출처: 추가&수정.md `###### 능력 카드`
 
 	등급별 규칙
-	  필수(Essential) : 직업당 4종. **5·10·20·25층에서 3종 출현.** 최대 레벨 2.
-	                    일종의 전직이며, 조합에 따라 직업 매커니즘이 바뀐다.
-	  희귀(Rare)      : 직업당 10종. 층마다 2종 출현. 최대 레벨 6.
-	  일반(Common)    : 직업당 20종. 층마다 4종 출현. 최대 레벨 6.
-
-	--------------------------------------------------------------------------
-	필수 층은 **두 화면**이다 (요청: "필수 카드 먼저 나오고 일반 희귀 카드가 나오도록")
-
-	  첫 번째 화면  필수 3종
-	  두 번째 화면  희귀 2 + 일반 4 = 6종
-
-	한 줄에 섞어 놓으면 9장이 깔려 화면에 들어가지도 않고, 전직 카드와 소소한
-	강화 카드를 같은 줄에서 비교하게 된다. 5의 배수 층은 원래 **2장을 고르므로**
-	(`AcquireSlotsForFloor`) 화면을 둘로 나누는 데 필요한 자리가 이미 있다.
-	첫 장을 고르면 두 번째 화면이 새로 제시된다.
+	  필수(Essential) : 직업당 4종. 최대 레벨 2. 일종의 전직이며, 조합에 따라 직업 매커니즘이 바뀐다.
+	  희귀(Rare)      : 직업당 10종. 최대 레벨 6.
+	  일반(Common)    : 직업당 20종. 최대 레벨 6.
+	어느 방에서 어떤 등급이 나오는지는 TowerRun(로그라이크판, 2026-12-18)이 정한다. 카드는 탑 안에서만 듣는다.
 
 	설계 원칙 (사양)
 	  - 카드는 모션과 이펙트에 영향을 주면 안 된다.
@@ -115,7 +104,7 @@ export type AbilityCard = {
 		이 카드만 쓰는 레벨 상한. 없으면 등급표(`RULES[Grade].MaxLevel`)를 그대로
 		따른다 — 대부분의 카드가 이렇다. `MaxLevelFor`가 이 둘을 하나로 합친다.
 
-		뽑기 상한(`CardDraft`)·표시(`TowerService`)·`Describe`의 사다리 길이가
+		뽑기 상한(`TowerRun`)·표시(`TowerUi`)·`Describe`의 사다리 길이가
 		전부 이 값을 따라가므로, 여기서 늘리면 `Levels`의 각 사다리도 그만큼
 		칸이 있어야 한다 — 편집기의 "최대 레벨" 칸이 사다리 칸 수를 같이 맞춘다.
 	]]
@@ -138,49 +127,20 @@ export type AbilityCard = {
 		서로 적어 두지 않아도 된다 — 한쪽에만 적어도 양쪽이 막힌다(`Excluded`).
 	]]
 	Excludes: { string }?,
-	-- 파티(아군 여럿)를 전제로 한 카드. 솔로 뽑기에서 덜 나오고 카드에 "파티" 표시가 붙는다.
+	-- 파티(아군 여럿)를 전제로 한 카드. 카드에 "파티" 표시가 붙는다.
 	Party: boolean?,
 }
 
 export type GradeRule = {
 	Grade: CardGrade,
 	PoolSizePerClass: number, -- 직업당 보유 종류 수
-	DrawPerFloor: number, -- 층 클리어마다 나오는 종류 수
 	MaxLevel: number,
-	-- 확정 추가 출현 주기(층). 0이면 주기 출현 없음.
-	GuaranteedEveryFloors: number,
-	GuaranteedCount: number,
 }
 
 local RULES: { [CardGrade]: GradeRule } = {
-	Essential = {
-		Grade = "Essential",
-		PoolSizePerClass = 4,
-		DrawPerFloor = 0, -- 평상시엔 안 나온다
-		MaxLevel = 2,
-		--[[
-			나오는 층은 주기가 아니라 목록이다(`ESSENTIAL_FLOORS`: 5·10·20·25).
-			주기로는 표현되지 않아 이 값은 쓰지 않는다.
-		]]
-		GuaranteedEveryFloors = 0,
-		GuaranteedCount = 3, -- 3종 확정 추가
-	},
-	Rare = {
-		Grade = "Rare",
-		PoolSizePerClass = 10,
-		DrawPerFloor = 2,
-		MaxLevel = 6,
-		GuaranteedEveryFloors = 0,
-		GuaranteedCount = 0,
-	},
-	Common = {
-		Grade = "Common",
-		PoolSizePerClass = 20,
-		DrawPerFloor = 4,
-		MaxLevel = 6,
-		GuaranteedEveryFloors = 0,
-		GuaranteedCount = 0,
-	},
+	Essential = { Grade = "Essential", PoolSizePerClass = 4, MaxLevel = 2 },
+	Rare = { Grade = "Rare", PoolSizePerClass = 10, MaxLevel = 6 },
+	Common = { Grade = "Common", PoolSizePerClass = 20, MaxLevel = 6 },
 }
 
 -- ClassId → Grade → 카드 목록
@@ -354,7 +314,7 @@ function AbilityCardDefinitions.RegisterClassCards(classId: string, cards: { Abi
 		table.insert(byGrade[card.Grade], card)
 	end
 
-	for grade, rule in RULES do
+	for grade in RULES do
 		local count = #byGrade[grade]
 		if count ~= AbilityCardDefinitions.ExpectedCount(classId, grade) then
 			warn(
@@ -399,47 +359,6 @@ function AbilityCardDefinitions.Get(cardId: string): AbilityCard?
 	return nil
 end
 
--- 결정적 셔플. 같은 seed면 항상 같은 결과가 나온다.
---[[
-	필수 카드가 나오는 층 (요청: **5 · 10 · 20 · 25층에서 한 번씩**).
-
-	주기 계산이 아니라 **명시한 목록**이다. 15층과 30층은 빠져 있어서
-	`floor % 10 == 0` 같은 규칙으로는 표현되지 않는다.
-]]
-local ESSENTIAL_FLOORS: { [number]: boolean } = {
-	[5] = true,
-	[10] = true,
-	[20] = true,
-	[25] = true,
-}
-
-AbilityCardDefinitions.ESSENTIAL_FLOORS = ESSENTIAL_FLOORS
-
-function AbilityCardDefinitions.IsEssentialFloor(floor: number): boolean
-	return ESSENTIAL_FLOORS[math.floor(floor)] == true
-end
-
---[[
-	이번에 제시할 카드 한 화면을 만든다.
-
-	  필수 층 + 아직 아무것도 안 골랐다 → **필수 3종**
-	  그 밖의 모든 경우                 → 희귀 2종 + 일반 4종
-
-	`pickedThisFloor`가 화면을 가른다. 필수 층에서 첫 장을 고르면 이 값이 1이 되고,
-	그때 다시 부르면 희귀·일반 화면이 나온다 — 그래서 "필수 먼저, 그다음 희귀·일반"이
-	된다. 값을 넘기지 않으면 0으로 본다(= 첫 화면).
-
-	maxedCardIds에 든 카드(이미 최대 레벨)는 후보에서 빠진다.
-
-	owned(지금 가진 카드 {CardId, Level})를 넘기면 **빌드를 읽고** 뽑는다(2026-09-28):
-	  - 전직 배타(Excludes): 가진 필수와 부딪치는 필수는 나오지 않는다(철벽을 들었으면 광검·양날은 안 나온다).
-	  - 파티 전제(Party): 솔로 전투라 1/4 확률로만 나온다.
-	  - 시너지: 가진 카드와 축(Tags)이 겹칠수록 잘 나온다(겹친 장수당 +35%, 4장까지). 가진 카드의 강화도 +50%.
-	  - 갈림길: 일반 화면에 **아직 없는 축**의 카드가 한 장도 없으면 마지막 한 장을 그런 카드로 바꾼다 —
-	    한 축만 파다가 막히지 않게, 매 층 방향을 틀 선택지를 하나는 남긴다.
-	owned 가 없으면 예전처럼 고르게 섞는다(파티 카드만 덜 나온다).
-]]
-local PARTY_WEIGHT = 0.25
 local SYNERGY_PER_CARD = 0.35
 local SYNERGY_CAP = 4
 local UPGRADE_WEIGHT = 0.5
@@ -462,25 +381,23 @@ local function weightedOrder(source: { AbilityCard }, weights: { [string]: numbe
 	return order
 end
 
-function AbilityCardDefinitions.DrawForFloor(
-	classId: string,
-	floor: number,
-	seed: number,
-	maxedCardIds: { [string]: boolean }?,
-	pickedThisFloor: number?,
-	owned: { any }?
-): { AbilityCard }
-	local maxed = maxedCardIds or {}
-	local result: { AbilityCard } = {}
+--[[
+	한 직업·한 등급에서 count 장을 뽑는다. 같은 seed 면 늘 같은 결과.
 
-	-- 빌드 읽기: 가진 카드·축·배타
-	local ownedIds: { [string]: boolean } = {}
+	owned(지금 가진 카드 {CardId, Level})를 읽고 뽑는다(2026-09-28):
+	  - 최대 레벨에 닿은 카드는 빠진다.
+	  - 전직 배타(Excludes): 가진 필수와 부딪치는 필수는 나오지 않는다(철벽을 들었으면 광검·양날은 안 나온다).
+	  - 시너지: 가진 카드와 축(Tags)이 겹칠수록 잘 나온다(겹친 장수당 +35%, 4장까지). 가진 카드의 강화도 +50%.
+	파티 전제 카드를 덜 뽑던 규칙은 뺐다(2026-12-18) — 탑 싸움은 늘 파티다.
+]]
+function AbilityCardDefinitions.Draw(classId: string, grade: CardGrade, count: number, seed: number, owned: { any }?): { AbilityCard }
+	local levels: { [string]: number } = {}
 	local tagCount: { [string]: number } = {}
 	local blocked: { [string]: boolean } = {}
 	for _, entry in owned or {} do
 		local card = AbilityCardDefinitions.Get(entry.CardId)
 		if card then
-			ownedIds[card.Id] = true
+			levels[card.Id] = entry.Level
 			for _, tag in card.Tags or {} do
 				tagCount[tag] = (tagCount[tag] or 0) + 1
 			end
@@ -489,127 +406,25 @@ function AbilityCardDefinitions.DrawForFloor(
 			end
 		end
 	end
-	local hasBuild = next(ownedIds) ~= nil
 
-	local function weightOf(card: AbilityCard): number
-		local weight = 1
-		if card.Party then
-			weight *= PARTY_WEIGHT
+	local available: { AbilityCard } = {}
+	local weights: { [string]: number } = {}
+	for _, card in AbilityCardDefinitions.GetPool(classId, grade) do
+		local ok = not blocked[card.Id] and (levels[card.Id] or 0) < AbilityCardDefinitions.MaxLevelFor(card)
+		for _, other in card.Excludes or {} do
+			ok = ok and levels[other] == nil
 		end
-		if hasBuild then
+		if ok then
 			local shared = 0
 			for _, tag in card.Tags or {} do
 				shared += tagCount[tag] or 0
 			end
-			weight *= 1 + SYNERGY_PER_CARD * math.min(shared, SYNERGY_CAP)
-			if ownedIds[card.Id] then
-				weight *= 1 + UPGRADE_WEIGHT
-			end
-		end
-		return weight
-	end
-
-	local function isBlocked(card: AbilityCard): boolean
-		if blocked[card.Id] then
-			return true
-		end
-		for _, other in card.Excludes or {} do
-			if ownedIds[other] then
-				return true
-			end
-		end
-		return false
-	end
-
-	local function newAxis(card: AbilityCard): boolean
-		for _, tag in card.Tags or {} do
-			if not tagCount[tag] then
-				return true
-			end
-		end
-		return false
-	end
-
-	local function take(grade: CardGrade, count: number, saltedSeed: number)
-		if count <= 0 then
-			return
-		end
-		local available: { AbilityCard } = {}
-		local weights: { [string]: number } = {}
-		for _, card in AbilityCardDefinitions.GetPool(classId, grade) do
-			if not maxed[card.Id] and not isBlocked(card) then
-				table.insert(available, card)
-				weights[card.Id] = weightOf(card)
-			end
-		end
-
-		local picks = weightedOrder(available, weights, saltedSeed)
-		local chosen: { AbilityCard } = {}
-		for index = 1, math.min(count, #picks) do
-			table.insert(chosen, picks[index])
-		end
-		-- 갈림길: 일반 화면에 새 축 카드가 하나도 없으면 마지막 장을 바꾼다
-		if hasBuild and grade == "Common" and #chosen > 0 then
-			local anyNew = false
-			for _, card in chosen do
-				anyNew = anyNew or newAxis(card)
-			end
-			if not anyNew then
-				for index = count + 1, #picks do
-					if newAxis(picks[index]) then
-						chosen[#chosen] = picks[index]
-						break
-					end
-				end
-			end
-		end
-		for _, card in chosen do
-			table.insert(result, card)
+			table.insert(available, card)
+			weights[card.Id] = (1 + SYNERGY_PER_CARD * math.min(shared, SYNERGY_CAP)) * (if levels[card.Id] then 1 + UPGRADE_WEIGHT else 1)
 		end
 	end
-
-	--[[
-		필수 층의 **첫 화면**은 필수만 보여주고 여기서 끝난다.
-		희귀·일반은 한 장을 고른 뒤 다음 화면에서 나온다.
-	]]
-	if AbilityCardDefinitions.IsEssentialFloor(floor) and (pickedThisFloor or 0) <= 0 then
-		take("Essential", RULES.Essential.GuaranteedCount, seed + floor * 7919)
-		return result
-	end
-
-	-- 그 밖에는 늘 희귀와 일반이 같이 나온다.
-	take("Rare", RULES.Rare.DrawPerFloor, seed + floor * 104729)
-	take("Common", RULES.Common.DrawPerFloor, seed + floor * 1299709)
-
-	return result
-end
-
---[[
-	이번 층에서 **얻을 수 있는** 카드 장수.
-
-	요청: "5층 단위로 1개씩 늘어나는 게 아니라, **5층마다 2개씩** 선택할 수 있는 것."
-	  → 5의 배수 층에서 2장, 그 외에는 1장.
-
-	예전에는 `1 + floor/5`라 25층이면 6장이 됐다. 층이 오를수록 한 층에서 고르는
-	장수가 계속 늘어나 후반이 통째로 카드 고르기가 됐다.
-
-	주의: 이것은 '업그레이드 횟수'가 아니라 '획득 횟수'다.
-	      같은 카드를 다시 얻으면 그때 강화된다(레벨 +1).
-]]
-function AbilityCardDefinitions.AcquireSlotsForFloor(floor: number): number
-	local level = math.floor(math.max(floor, 0))
-	if level > 0 and level % 5 == 0 then
-		return 2
-	end
-	return 1
-end
-
---[[
-	이 카드를 더 얻을 수 있는지(= 강화 여지가 남았는지).
-	최대 레벨에 도달하면 사양대로 다음 층부터 등장하지 않는다.
-]]
-function AbilityCardDefinitions.CanAcquire(grade: CardGrade, currentLevel: number): boolean
-	return currentLevel < RULES[grade].MaxLevel
+	local picks = weightedOrder(available, weights, seed)
+	return table.move(picks, 1, math.min(count, #picks), 1, {})
 end
 
 return AbilityCardDefinitions

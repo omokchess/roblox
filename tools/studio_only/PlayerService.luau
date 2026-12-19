@@ -10,7 +10,7 @@ local COOL = 1
 local last = {}
 
 -- 지역 이름(목록 순서). 폴더 이름이 이 이름으로 시작하면 그 지역(R_평원북 → 평원, R_설원3_지하 → 설원)
-local KNOWN = { "평원", "숲", "하이우드", "늪지대", "탑의성역", "사막", "오염지대", "설원", "화산", "칼로도르", "광산" }
+local KNOWN = { "평원", "숲", "하이우드", "늪지대", "탑의성역", "사막", "설원", "화산", "칼로도르", "광산" }
 
 local function islandOf(folderName)
 	local rest = folderName:match("^R_(.+)$") or folderName:match("^%a+%d*_(.+)$")

@@ -10,8 +10,6 @@ local loadShared = require("./lune_env")
 loadShared("AbilityCards/init").Register()
 local AbilityCardDefinitions = loadShared("AbilityCardDefinitions")
 local PartyDefinitions = loadShared("PartyDefinitions")
-local ProgressionDefinitions = loadShared("ProgressionDefinitions")
-local StatDefinitions = loadShared("StatDefinitions")
 
 local Store = luau.load(fs.readFile("src/server/PartyPresetStore.luau"), { debugName = "PartyPresetStore" })()
 
@@ -33,9 +31,6 @@ local function deps(backend: any)
 		end,
 		Examples = PartyDefinitions.Examples,
 		Backend = backend,
-		MaxUnitLevel = 60,
-		StatIds = StatDefinitions.Order,
-		TotalPoints = ProgressionDefinitions.TotalStatPoints,
 	}
 end
 
@@ -103,7 +98,6 @@ do
 	rejected("소수 레벨", function(u) u[1].Cards[1].Level = 1.5 end)
 	rejected("남의 직업 카드", function(u) u[1].Cards[1].CardId = u[2].Cards[1].CardId end)
 	rejected("같은 카드 두 번", function(u) table.insert(u[1].Cards, deepCopy(u[1].Cards[1])) end)
-	rejected("유닛 레벨 61", function(u) u[1].Level = 61 end)
 	rejected("같은 직업 중복", function(u) u[2].ClassId = u[1].ClassId; u[2].Cards = {} end)
 	rejected("같은 칸", function(u) u[2].X = u[1].X; u[2].Y = u[1].Y end)
 	rejected("격자 밖", function(u) u[1].X = 7 end)
@@ -162,34 +156,13 @@ do
 	check(reply.Error == nil and reply.Persistent == false and #reply.Presets == 1, "읽기 실패 → 메모리 전용")
 end
 
--- 6) 스탯 분배: 레벨이 주는 포인트(레벨당 3) 이내 · 메인 스탯만 · 음수·소수 금지 · 편성 레벨이 한도를 늘린다
+-- 6) 옛 프리셋에 남은 레벨·스탯은 버린다 · BattleService.StartParty 도 같은 검사 함수를 쓴다
 do
-	local store = Store.new(deps(nil))
-	local function withStats(level: number?, stats: any): any
-		local units = exampleUnits(1)
-		units[1].Level = level
-		units[1].Stats = stats
-		return units
-	end
-	local ids = StatDefinitions.Order
-	local function save(units: any, bonus: number?): any
-		return store:Handle(1, { Op = "Save", Name = "스탯", Units = units }, bonus)
-	end
-	check(save(withStats(11, { [ids[1]] = 30 })).Error == nil, "레벨 11 = 포인트 30, 30 은 허용")
-	check(save(withStats(11, { [ids[1]] = 31 })).Error ~= nil, "레벨 11 에 31 은 거절")
-	check(save(withStats(11, { [ids[1]] = 20, [ids[2]] = 11 })).Error ~= nil, "스탯 합이 넘으면 거절")
-	check(save(withStats(11, { [ids[1]] = 31 }), 1).Error == nil, "편성 레벨 +1 이면 레벨 12 = 33점이라 31 허용")
-	check(save(withStats(11, { [ids[1]] = -1 })).Error ~= nil, "음수 거절")
-	check(save(withStats(11, { [ids[1]] = 1.5 })).Error ~= nil, "소수 거절")
-	check(save(withStats(11, { Dodge = 3 })).Error ~= nil, "없는 스탯 거절")
-	check(save(withStats(1, { [ids[1]] = 1 })).Error ~= nil, "레벨 1 은 포인트 0")
-	check(save(withStats(nil, "x")).Error ~= nil, "Stats 가 표 아님")
-	local ok = save(withStats(15, { [ids[1]] = 10, [ids[3]] = 0 }))
-	check(ok.Error == nil and ok.Presets[1].Units[1].Stats[ids[1]] == 10 and ok.Presets[1].Units[1].Stats[ids[3]] == nil, "0 점은 저장 안 하고 값은 그대로 저장")
-	-- BattleService.StartParty 도 쓰는 같은 검사 함수
-	local units, why = Store.CleanUnits(deps(nil), exampleUnits(2), { LevelBonus = 3, DefaultLevel = 5 })
-	check(units and #units == 4, "CleanUnits 가 예시를 통과시킨다: " .. tostring(why))
-	check(select(1, Store.CleanUnits(deps(nil), withStats(nil, { [ids[1]] = 7 }), { DefaultLevel = 3 })) == nil, "Level 없으면 DefaultLevel(3 → 6점) 기준으로 7점 거절")
+	local units = exampleUnits(1)
+	units[1].Level, units[1].Stats = 30, { Strength = 87 }
+	local clean, why = Store.CleanUnits(deps(nil), units)
+	check(clean and #clean == 4, "CleanUnits 가 예시를 통과시킨다: " .. tostring(why))
+	check(clean[1].Level == nil and clean[1].Stats == nil, "레벨·스탯은 남기지 않는다")
 end
 
 print("party_preset_test 통과")

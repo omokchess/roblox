@@ -1,86 +1,162 @@
 --!strict
+--[[
+	TowerDefinitions — 탑의 테마와 층마다 나오는 적 편성·배율(자료). 2026-12-19 50층판.
 
-export type FloorDefinition = {
-	Floor: number,
+	테마(사용자 2026-12-19): 7층마다 바뀐다 — 평원 · 숲 · 사막 · 늪지대 · 광산 · 설원 · 지열지대, 50층은 탑의 성역.
+	  Mood  그 층 싸움터의 하늘·안개(RegionAtmosphere 의 지역 이름)   배경 조각은 클라이언트 ArenaScenery 가 테마 Id 로 짓는다
+	테마마다 전투·정예 편성 목록이 있고 그중 하나가 나온다. 보스는 테마마다 정해져 있다.
+
+	배율은 tools/tower_sim.luau 로 잰 값이다 — 고치면 다시 잴 것. 2026-12-19: 봇(리롤·킵 안 씀) 완주율 24%(못 피함) ~ 52%(잘 피함),
+	보통 싸움 3~5턴, 보스 6~10턴, 한 등반 싸움 24번 안팎.
+	스킬 자체의 피해(박치기 12·침 9)는 배율을 안 탄다. PowerScale 은 적 공격력(슬라임 6)에만 곱한다.
+]]
+
+export type Encounter = {
 	Name: string,
-	Kind: "Normal" | "Elite" | "Boss",
 	Enemies: { string },
 	HealthScale: number,
 	PowerScale: number,
-	Gimmick: string,
-	GimmickName: string,
-	GimmickDescription: string,
+	Cells: { { number } }?,
 }
 
--- 적은 지금 슬라임 한 종뿐이다(EnemyDefinitions 주석). 마릿수는 예전 구성(2·3·3·3·3)을 그대로 따른다.
-local normalPools = {
-	{ "Slime", "Slime" },
-	{ "Slime", "Slime", "Slime" },
-	{ "Slime", "Slime", "Slime" },
-	{ "Slime", "Slime", "Slime" },
-	{ "Slime", "Slime", "Slime" },
+export type Theme = {
+	Id: string,
+	Name: string,
+	Mood: string,
+	Battles: { { string } },
+	Elites: { { string } },
+	Boss: { Name: string, Enemies: { string } },
 }
 
-local gimmicks = {
-	{ Id = "None", Name = "고요한 층", Description = "추가 규칙이 없다." },
+local THEMES: { Theme } = {
 	{
-		Id = "EnemyShield",
-		Name = "두꺼운 유약",
-		Description = "적이 층 수에 비례한 보호막을 얻는다.",
+		Id = "Plains",
+		Name = "평원",
+		Mood = "평원",
+		Battles = { { "Slime", "Slime" }, { "Slime", "Slime", "Slime" }, { "SlimeAngry", "Slime" } },
+		Elites = { { "SlimeAngry", "SlimeAngry" }, { "SlimeHard", "Slime", "Slime" } },
+		Boss = { Name = "왕 슬라임", Enemies = { "SlimeKing" } },
 	},
 	{
-		Id = "OpeningBurn",
-		Name = "과열 가마",
-		Description = "전투 시작 시 파티에 약한 화상이 걸린다.",
+		Id = "Forest",
+		Name = "숲",
+		Mood = "숲",
+		Battles = { { "SlimePoison", "Slime", "Slime" }, { "SlimePoison", "SlimePoison" }, { "SlimeHealer", "SlimeAngry" } },
+		Elites = { { "SlimePoison", "SlimePoison", "SlimeHealer" }, { "SlimeAngry", "SlimeAngry", "SlimePoison" } },
+		Boss = { Name = "이끼 왕", Enemies = { "KingMoss" } },
 	},
-	{ Id = "EnemyPower", Name = "불안정 소성", Description = "적 공격력이 추가로 15% 오른다." },
 	{
-		Id = "PlayerShield",
-		Name = "보호 코팅",
-		Description = "파티가 전투 시작 시 보호막을 얻는다.",
+		Id = "Desert",
+		Name = "사막",
+		Mood = "사막",
+		Battles = { { "SlimeHard", "SlimeHard" }, { "SlimeHard", "SlimeFire" }, { "SlimeAngry", "SlimeFire", "Slime" } },
+		Elites = { { "SlimeHard", "SlimeHard", "SlimeAngry" }, { "SlimeFire", "SlimeFire", "SlimeHard" } },
+		Boss = { Name = "모래 왕", Enemies = { "KingSand" } },
 	},
-	{ Id = "SkillHaste", Name = "빠른 회전판", Description = "파티 기술 재사용 대기가 1턴 줄어든다." },
+	{
+		Id = "Swamp",
+		Name = "늪지대",
+		Mood = "늪지대",
+		Battles = { { "SlimePoison", "SlimeHealer", "SlimePoison" }, { "SlimeHealer", "SlimeHard" }, { "SlimePoison", "SlimePoison", "Slime", "Slime" } },
+		Elites = { { "SlimeHealer", "SlimeHealer", "SlimeAngry" }, { "SlimePoison", "SlimePoison", "SlimeHard", "SlimeHealer" } },
+		Boss = { Name = "늪의 왕", Enemies = { "KingBog" } },
+	},
+	{
+		Id = "Mine",
+		Name = "광산",
+		Mood = "광산",
+		Battles = { { "SlimeHard", "SlimeHard", "SlimeHealer" }, { "SlimeHard", "SlimeAngry", "SlimeAngry" }, { "SlimeHard", "SlimeHard", "SlimeHard" } },
+		Elites = { { "SlimeHard", "SlimeHard", "SlimeHealer", "SlimeHealer" }, { "SlimeHard", "SlimeHard", "SlimeAngry", "SlimeAngry" } },
+		Boss = { Name = "광석 왕", Enemies = { "KingOre" } },
+	},
+	{
+		Id = "Snow",
+		Name = "설원",
+		Mood = "설원",
+		Battles = { { "SlimeFrost", "SlimeFrost", "Slime" }, { "SlimeFrost", "SlimeHard", "SlimeHealer" }, { "SlimeFrost", "SlimeFrost", "SlimeAngry" } },
+		Elites = { { "SlimeFrost", "SlimeFrost", "SlimeHealer", "SlimeAngry" }, { "SlimeFrost", "SlimeFrost", "SlimeHard", "SlimeHard" } },
+		Boss = { Name = "서리 왕", Enemies = { "KingFrost" } },
+	},
+	{
+		Id = "Volcano",
+		Name = "지열지대",
+		Mood = "화산",
+		Battles = { { "SlimeFire", "SlimeFire", "SlimeAngry" }, { "SlimeFire", "SlimeFire", "SlimeHard", "Slime" }, { "SlimeAngry", "SlimeAngry", "SlimeHealer" } },
+		Elites = { { "SlimeFire", "SlimeFire", "SlimeAngry", "SlimeAngry" }, { "SlimeFire", "SlimeFire", "SlimeHard", "SlimeHealer" } },
+		Boss = { Name = "용암 왕", Enemies = { "KingLava" } },
+	},
+	{
+		Id = "Sanctuary",
+		Name = "탑의 성역",
+		Mood = "탑의성역",
+		Battles = {},
+		Elites = {},
+		-- 탑 관리인이 정해질 때까지 디버그가 대신 선다
+		Boss = { Name = "디버그", Enemies = { "Debug" } },
+	},
 }
-
-local floors: { FloorDefinition } = {}
-for floor = 1, 30 do
-	local boss = floor % 10 == 0
-	local elite = not boss and floor % 5 == 0
-	local enemies
-	if boss then
-		enemies = { "Slime" }
-	elseif elite then
-		enemies = { "Slime", "Slime" }
-	else
-		enemies = table.clone(normalPools[math.min(#normalPools, math.floor((floor - 1) / 6) + 1)])
-	end
-	local gimmick = gimmicks[(floor - 1) % #gimmicks + 1]
-	table.insert(floors, {
-		Floor = floor,
-		Name = floor == 30 and "탑의 정상"
-			or (boss and "수호자의 방" or (elite and "정예 공방" or "소성 계단")),
-		Kind = boss and "Boss" or (elite and "Elite" or "Normal"),
-		Enemies = enemies,
-		HealthScale = 1 + (floor - 1) * 0.055 + (elite and 0.12 or 0),
-		PowerScale = 1 + (floor - 1) * 0.032 + (boss and 0.12 or 0),
-		Gimmick = gimmick.Id,
-		GimmickName = gimmick.Name,
-		GimmickDescription = gimmick.Description,
-	})
-end
 
 local TowerDefinitions = {}
 
-function TowerDefinitions.Get(floor: number): FloorDefinition
-	return floors[math.clamp(math.floor(floor), 1, #floors)]
+TowerDefinitions.THEMES = THEMES
+TowerDefinitions.THEME_FLOORS = 7
+TowerDefinitions.HEALTH_BASE = 2.1
+TowerDefinitions.HEALTH_GROWTH = 1.04 -- 층마다 ×
+TowerDefinitions.POWER_BASE = 3
+TowerDefinitions.POWER_PER_FLOOR = 0.2
+TowerDefinitions.ELITE_HEALTH = 1.35
+TowerDefinitions.ELITE_POWER = 1.15
+TowerDefinitions.BOSS_HEALTH = 1
+TowerDefinitions.BOSS_POWER = 0.55
+-- 디버그는 부위 체력 합이 10만이라 층 배율을 쓰지 않고 따로 정한다
+TowerDefinitions.FINAL_HEALTH = 0.2
+TowerDefinitions.FINAL_POWER = 0.6
+
+-- 몇 번째 테마인가(1~8)
+function TowerDefinitions.Act(floor: number): number
+	return math.clamp(math.ceil(floor / TowerDefinitions.THEME_FLOORS), 1, #THEMES)
 end
 
-function TowerDefinitions.All(): { FloorDefinition }
-	return table.clone(floors)
+function TowerDefinitions.Theme(floor: number): Theme
+	return THEMES[TowerDefinitions.Act(floor)]
 end
 
-function TowerDefinitions.Count(): number
-	return #floors
+-- 층·방 종류의 편성. roll = 0~1(목록에서 하나 고르기)
+function TowerDefinitions.Encounter(floor: number, kind: string, roll: number): Encounter
+	local D = TowerDefinitions
+	local theme = D.Theme(floor)
+	local health = D.HEALTH_BASE * D.HEALTH_GROWTH ^ (floor - 1)
+	local power = D.POWER_BASE + D.POWER_PER_FLOOR * (floor - 1)
+	if kind == "Boss" then
+		local final = theme.Id == "Sanctuary"
+		return {
+			Name = string.format("%d층 %s", floor, theme.Boss.Name),
+			Enemies = table.clone(theme.Boss.Enemies),
+			HealthScale = if final then D.FINAL_HEALTH else health * D.BOSS_HEALTH,
+			PowerScale = if final then D.FINAL_POWER else power * D.BOSS_POWER,
+		}
+	end
+	local elite = kind == "Elite"
+	local list = if elite then theme.Elites else theme.Battles
+	return {
+		Name = string.format("%d층 %s %s", floor, theme.Name, if elite then "정예" else "전투"),
+		Enemies = table.clone(list[math.clamp(math.floor(roll * #list) + 1, 1, #list)]),
+		HealthScale = health * (if elite then D.ELITE_HEALTH else 1),
+		PowerScale = power * (if elite then D.ELITE_POWER else 1),
+	}
+end
+
+-- 시험이 모든 편성의 적 Id 를 훑어볼 때
+function TowerDefinitions.AllEnemies(): { string }
+	local out = {}
+	for _, theme in THEMES do
+		for _, list in { theme.Battles, theme.Elites, { theme.Boss.Enemies } } do
+			for _, enemies in list do
+				table.move(enemies, 1, #enemies, #out + 1, out)
+			end
+		end
+	end
+	return out
 end
 
 return TowerDefinitions

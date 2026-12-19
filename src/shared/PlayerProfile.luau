@@ -12,80 +12,84 @@
 	           └ 사양 근거: "명예는 계정에 귀속되므로, 슬롯을 새로 만들거나
 	                        사망 후 부활 해도 유지됨"
 
-	  Slots    캐릭터(프리셋) 단위 — 스탯, 레벨, 아이템, 선행/악행 수치.
+	  Slots    캐릭터(프리셋) 단위 — 아이템, 선행/악행 수치.
 	           └ 사양 근거: "무료로 주어지는 프리셋은 최대 3개"
+	           레벨·스탯 포인트는 없앴다(2026-12-18 사용자). 옛 저장분의 Level/Stats/UnspentPoints 는 읽지 않는다.
 
-	  TowerRun 탑 등반 중에만 존재하는 일시 상태 — 능력 카드, 코스트, 리롤 횟수.
-	           └ 사양 근거: "스탯은 탑을 모두 오른 시점에 변한다"
-	                        → 등반 중 성장은 확정 전까지 여기 머문다.
+	  TowerRun 탑 등반 중에만 존재하는 일시 상태(규칙은 TowerRun 모듈). 방을 하나 지날 때마다 저장하고, 다시 들어오면 이어서 오른다.
 
 	이 모듈은 순수 데이터라 서버·클라이언트 양쪽에서 같은 타입을 본다.
 ]]
 
-local StatDefinitions = require(script.Parent.StatDefinitions)
-local ItemDefinitions = require(script.Parent.ItemDefinitions)
 local HonorDefinitions = require(script.Parent.HonorDefinitions)
 local TowerRewardDefinitions = require(script.Parent.TowerRewardDefinitions)
 
 local PROFILE_VERSION = 3
 
+-- 가진 물건 하나(장착 규칙은 Gear, 물건 자료는 ItemCatalog)
 export type OwnedItem = {
+	Uid: number,
 	Id: string,
-	Name: string,
-	Rarity: ItemDefinitions.Rarity,
-	PrimaryStat: StatDefinitions.StatId,
-	StatRequirement: number,
-	BaseDamage: number,
-	StatBonus: { [string]: number }?,
+	-- 낀 유닛의 직업 Id
+	Holder: string?,
 	-- 새겨진 수식어. 장비당 최대 1개(사양).
 	Affix: string?,
 }
 
--- 탑 등반 중에만 유지되는 카드 진행도.
-export type CardProgress = {
-	CardId: string,
-	Grade: string,
-	Level: number,
+export type CardProgress = { CardId: string, Level: number }
+
+export type TowerUnit = {
+	ClassId: string,
+	X: number,
+	Y: number,
+	-- 지금 체력 / 최대 체력(0~1)
+	Hp: number,
+	Cards: { CardProgress },
+}
+
+--[[
+	고를 거리 한 벌(보상·전리품). 여러 벌이면 앞에서부터 하나씩.
+	  Card  Picks = { { ClassId, CardId } }   Relic  Picks = { { Id } }   Loot  Picks = { { Id } }(ItemCatalog)
+]]
+export type TowerOffer = {
+	Kind: "Card" | "Relic" | "Loot",
+	-- 카드 등급("Mixed" = 장마다 따로 굴림) / 유물 티어
+	Grade: string?,
+	Tier: number?,
+	Picks: { { ClassId: string?, CardId: string?, Id: string? } },
 }
 
 export type TowerRun = {
 	Active: boolean,
+	-- 지도·편성·뽑기가 전부 이 씨앗에서 나온다
+	Seed: number,
+	-- 지금 있는 층과 줄(0층 = 아직 안 올랐다)
 	Floor: number,
-	Cost: number,
-	-- 층을 옮기면 0으로 초기화된다(사양).
+	Lane: number,
+	Phase: "Map" | "Battle" | "Reward" | "Room",
+	Coin: number,
+	-- 층을 옮기면 0으로
 	RerollCount: number,
-	Cards: { CardProgress },
-	-- 등반 중 오른 레벨. 완주/이탈 시 슬롯에 확정 반영한다.
-	PendingLevel: number,
-	-- 입장 시 벗어둔 장비. 나가거나 클리어하면 돌려준다(사양).
-	StoredItems: { OwnedItem },
-	--[[
-		이번 층에서 이미 고른 카드 수.
-
-		사양: "층을 클리어 할 때마다 능력 카드중 한개를 얻을 수 있다.
-		       5층 단위로 획득 가능한 능력 카드가 1개씩 증가한다."
-		→ 층마다 몇 장까지인지는 AcquireSlotsForFloor가 정하고, 여기서 몇 장 썼는지를 센다.
-		층을 옮길 때 0으로 되돌린다.
-	]]
-	AcquiredThisFloor: number,
-	--[[
-		등반 도중 이미 지급한 스탯 포인트 수.
-
-		사양은 "스탯은 탑을 모두 오른 시점에 변한다"지만, 요청대로 **층마다 스탯을
-		찍을 수 있어야** 등반 중의 선택이 된다. 그래서 포인트는 층 클리어 때 바로 주고,
-		완주 확정 시 이미 준 만큼을 빼서 같은 포인트를 두 번 주지 않는다.
-	]]
-	GrantedPoints: number,
+	-- 지금까지 굴린 횟수(같은 씨앗에서 매번 다른 값을 내는 데 쓴다)
+	Draws: number,
+	Elites: number,
+	Units: { TowerUnit },
+	Relics: { string },
+	-- 겪은 사건 Id
+	Seen: { string },
+	Offers: { TowerOffer },
+	-- 지금 방: 싸움의 종류(사건에서 정예를 만나면 지도와 다르다) · 사건 · 상점 물건
+	Fight: string?,
+	EventId: string?,
+	Stock: { { Kind: string, ClassId: string?, CardId: string?, Id: string?, Price: number, Sold: boolean } }?,
+	-- 방금 일어난 일(화면 한 줄)
+	Note: string?,
 }
 
 export type Slot = {
 	Name: string,
 	ClassId: string,
 	RaceId: string,
-	Level: number,
-	Stats: StatDefinitions.StatBlock,
-	-- 아직 쓰지 않은 스탯 포인트.
-	UnspentPoints: number,
 	Items: { OwnedItem },
 	Gold: number,
 	-- 사망 시 갈 차원을 정하는 값(세계관.md).
@@ -121,28 +125,11 @@ PlayerProfile.VERSION = PROFILE_VERSION
 
 --=== 기본값 ===--
 
-function PlayerProfile.NewTowerRun(): TowerRun
-	return {
-		Active = false,
-		Floor = 0,
-		Cost = 0,
-		RerollCount = 0,
-		Cards = {},
-		PendingLevel = 0,
-		StoredItems = {},
-		AcquiredThisFloor = 0,
-		GrantedPoints = 0,
-	}
-end
-
 function PlayerProfile.NewSlot(name: string, classId: string, raceId: string): Slot
 	return {
 		Name = name,
 		ClassId = classId,
 		RaceId = raceId,
-		Level = 1,
-		Stats = StatDefinitions.NewBlock(),
-		UnspentPoints = 0,
 		Items = {},
 		Gold = 0,
 		GoodDeeds = 0,
@@ -198,20 +185,32 @@ end
 
 --=== 검증 ===--
 
-local function sanitizeStatBlock(raw: any): StatDefinitions.StatBlock
-	local block = StatDefinitions.NewBlock()
+-- 물건 목록: 옛 탑의 기본 무기(TowerBasic_*)는 버리고, 번호(Uid)가 없거나 겹치면 새로 매긴다. 모르는 물건도 지우지는 않는다
+local function sanitizeItems(raw: any): { OwnedItem }
+	local items: { OwnedItem } = {}
+	local top = 0
+	local used: { [number]: boolean } = {}
 	if type(raw) ~= "table" then
-		return block
+		return items
 	end
-	for _, id in StatDefinitions.Order do
-		if type(raw.Main) == "table" and type(raw.Main[id]) == "number" then
-			block.Main[id] = math.max(math.floor(raw.Main[id]), 0)
-		end
-		if type(raw.Sub) == "table" and type(raw.Sub[id]) == "number" then
-			block.Sub[id] = math.max(math.floor(raw.Sub[id]), 0)
+	for _, item in raw do
+		if type(item) == "table" and type(item.Id) == "string" and string.sub(item.Id, 1, 11) ~= "TowerBasic_" then
+			if type(item.Uid) ~= "number" or used[item.Uid] then
+				item.Uid = nil
+			else
+				used[item.Uid] = true
+				top = math.max(top, item.Uid)
+			end
+			table.insert(items, item)
 		end
 	end
-	return block
+	for _, item in items do
+		if not item.Uid then
+			top += 1
+			item.Uid = top
+		end
+	end
+	return items
 end
 
 --[[
@@ -262,18 +261,12 @@ function PlayerProfile.Sanitize(raw: any): Profile
 					if type(rawSlot.ClassId) == "string" then rawSlot.ClassId else "Berserker",
 					if type(rawSlot.RaceId) == "string" then rawSlot.RaceId else "Human"
 				)
-				slot.Level = math.max(if type(rawSlot.Level) == "number" then math.floor(rawSlot.Level) else 1, 1)
-				slot.Stats = sanitizeStatBlock(rawSlot.Stats)
-				slot.UnspentPoints = math.max(
-					if type(rawSlot.UnspentPoints) == "number" then math.floor(rawSlot.UnspentPoints) else 0,
-					0
-				)
 				slot.Gold = math.max(if type(rawSlot.Gold) == "number" then math.floor(rawSlot.Gold) else 0, 0)
 				slot.GoodDeeds =
 					math.max(if type(rawSlot.GoodDeeds) == "number" then math.floor(rawSlot.GoodDeeds) else 0, 0)
 				slot.EvilDeeds =
 					math.max(if type(rawSlot.EvilDeeds) == "number" then math.floor(rawSlot.EvilDeeds) else 0, 0)
-				slot.Items = if type(rawSlot.Items) == "table" then rawSlot.Items else {}
+				slot.Items = sanitizeItems(rawSlot.Items)
 				table.insert(slots, slot)
 			end
 		end
@@ -286,33 +279,20 @@ function PlayerProfile.Sanitize(raw: any): Profile
 	profile.ActiveSlot =
 		math.clamp(if type(raw.ActiveSlot) == "number" then math.floor(raw.ActiveSlot) else 1, 1, #slots)
 
-	-- 탑 진행은 활성일 때만 이어받는다.
-	if type(raw.TowerRun) == "table" and raw.TowerRun.Active == true then
-		local run = PlayerProfile.NewTowerRun()
-		run.Active = true
-		run.Floor = math.clamp(
-			if type(raw.TowerRun.Floor) == "number" then math.floor(raw.TowerRun.Floor) else 0,
-			0,
-			TowerRewardDefinitions.MAX_FLOOR
-		)
-		run.Cost = math.max(if type(raw.TowerRun.Cost) == "number" then math.floor(raw.TowerRun.Cost) else 0, 0)
-		run.RerollCount =
-			math.max(if type(raw.TowerRun.RerollCount) == "number" then math.floor(raw.TowerRun.RerollCount) else 0, 0)
-		run.PendingLevel = math.max(
-			if type(raw.TowerRun.PendingLevel) == "number" then math.floor(raw.TowerRun.PendingLevel) else 0,
-			0
-		)
-		run.Cards = if type(raw.TowerRun.Cards) == "table" then raw.TowerRun.Cards else {}
-		run.StoredItems = if type(raw.TowerRun.StoredItems) == "table" then raw.TowerRun.StoredItems else {}
-		run.GrantedPoints = math.max(
-			if type(raw.TowerRun.GrantedPoints) == "number" then math.floor(raw.TowerRun.GrantedPoints) else 0,
-			0
-		)
-		run.AcquiredThisFloor = math.max(
-			if type(raw.TowerRun.AcquiredThisFloor) == "number" then math.floor(raw.TowerRun.AcquiredThisFloor) else 0,
-			0
-		)
-		profile.TowerRun = run
+	--[[
+		탑 진행은 활성일 때만 이어받는다. 안쪽(카드·유물·방)은 TowerRun.Repair 가 정의와 맞춰 본다.
+		옛 탑(씨앗 없음)의 등반은 이어 갈 수 없다 — 맡겨 둔 장비만 돌려주고 닫는다.
+	]]
+	local run = raw.TowerRun
+	if type(run) == "table" and run.Active == true then
+		if type(run.Seed) == "number" and type(run.Floor) == "number" and type(run.Units) == "table" then
+			profile.TowerRun = run
+		elseif type(run.StoredItems) == "table" then
+			local slot = profile.Slots[profile.ActiveSlot]
+			local all = table.clone(slot.Items) :: { any }
+			table.move(run.StoredItems, 1, #run.StoredItems, #all + 1, all)
+			slot.Items = sanitizeItems(all)
+		end
 	end
 
 	return profile

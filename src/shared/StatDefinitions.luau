@@ -5,8 +5,8 @@
 	사양 출처: 추가&수정.md `## 육성 시스템 > ### 스탯`
 
 	스탯은 두 종류로 나뉜다.
-	  메인 스탯 : 레벨업 포인트로 직접 올린 값. **아이템 착용 제한 판정에 쓰인다.**
-	  서브 스탯 : 아이템·버프로 얻은 값. 능력치에는 반영되지만 **착용 제한에는 쓰이지 않는다.**
+	  메인 스탯 : 직업마다 정해진 값(PartyBalance.STATS, 2026-12-18 레벨업 폐지). **아이템 착용 제한 판정에 쓰인다.**
+	  서브 스탯 : 아이템으로 얻은 값. 능력치에는 반영되지만 **착용 제한에는 쓰이지 않는다.**
 
 	표기 규칙(사양): [메인(+서브) = 최종]   예) [근력: 49(+23) = 72]
 	→ StatDefinitions.Format 참고.
@@ -107,9 +107,6 @@ local StatDefinitions = {}
 
 StatDefinitions.Order = ORDER
 StatDefinitions.PerPoint = PER_POINT
-
--- 레벨업으로 얻는 스탯 포인트: 1레벨당 3개 (사양)
-StatDefinitions.POINTS_PER_LEVEL = 3
 
 function StatDefinitions.All(): { StatDefinition }
 	return definitions
