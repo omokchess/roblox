@@ -10,7 +10,7 @@ def build():
     iron = mat("Iron", 0.34, 0.32, 0.7, hd=True)
     rimm = mat("Rim", 0.75, 0.3, 0.7, hd=True, sep=0.8)
     coal = mat("Coal", 0.14, 0.8, axis=(0.3, 0.4, 1), sep=0.85)
-    hot = mat("Hot", 0.30, 0.8, axis=(0.3, 0.4, 1), sep=0.8, red=True)
+    hot = mat("Hot", 0.45, 0.8, hd=True, sep=0.8, red=True, crease=False)
     fire = mat("Fire", 0.92, 0.9, hd=True, sep=1.0, crease=False, glow=0.25)
     core = mat("Core", 1.0, 0.9, hatch=False, line=0.6, crease=False, glow=1.0)
     star_m = mat("Star", 1.0, 0.5, hatch=False, line=0.9)
@@ -48,13 +48,12 @@ def build():
         mesh("St%d" % k, V, [tuple(range(len(V)))], star_m, smooth=False, solid=0.05)
     for k, (x, z) in enumerate(((1.28, 1.16), (1.36, 1.46))):
         ball("Riv%d" % k, (x, -0.16, z), 0.055, rimm, 12)
-    # 불씨: 숯덩이들, 앞의 몇은 벌겋다
+    # 불씨: 숯덩이들
     rng = np.random.default_rng(4)
     for k in range(17):
         an, rr = k * 2.4, 0.96 * np.sqrt((k + 0.4) / 17)
         p = A(rr * np.cos(an), rr * np.sin(an), 1.60 + 0.24 * (1 - rr) + rng.uniform(-0.03, 0.06))
-        front = p[1] < -0.30
-        rock("Coal%d" % k, p, 0.34 + rng.uniform(-0.03, 0.06), hot if front and abs(p[0]) < 0.75 else coal, 50 + k, sq=(1, 1, 0.85))
+        rock("Coal%d" % k, p, 0.34 + rng.uniform(-0.03, 0.06), coal, 50 + k, sq=(1, 1, 0.85))
     # 불길: 뒤는 크고 앞은 작다. 모두 한 바람에 왼쪽으로 쏠렸다 끝이 되감긴다
     W = [0.16, 0.30, 0.34, 0.25, 0.15, 0.07, 0.004]
     def lick(nm, x, y, h, k, sw, m, z0=1.58):
@@ -62,6 +61,6 @@ def build():
     for k, (x, y, h, wk, sw) in enumerate(((-0.15, 0.55, 2.60, 1.45, 1.3), (-0.72, 0.50, 1.75, 1.15, 1.0), (0.58, 0.52, 1.55, 1.15, -1.1), (0.22, 0.15, 1.60, 1.15, -1.0), (-0.42, 0.10, 1.30, 1.0, 1.0), (0.85, 0.2, 0.95, 0.75, 0.8), (-0.90, 0.2, 0.95, 0.75, -0.8))):
         lick("Fl%d" % k, x, y, h, wk, sw, fire)
     for k, (x, y, h, wk, sw) in enumerate(((-0.02, 0.45, 1.75, 0.62, 1.1), (-0.40, 0.02, 0.72, 0.5, 0.8), (0.22, 0.06, 0.95, 0.55, -0.8))):
-        lick("Co%d" % k, x, y, h, wk, sw, core)
+        lick("Co%d" % k, x, y, h, wk, sw, hot)
     for k, (x, z, r) in enumerate(((-0.95, 3.55, 0.06), (0.45, 4.00, 0.05), (-1.30, 2.95, 0.045), (0.85, 3.55, 0.04), (-0.75, 4.15, 0.045))):
         tongue("Sp%d" % k, [(x, 0, z - r * 2), (x + r * 0.3, 0, z), (x - r * 0.4, 0, z + r * 2.6)], [0.3, 1.0, 0.02], core, k=r, ns=20, nt=9)

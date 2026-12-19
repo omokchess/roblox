@@ -11,7 +11,8 @@ def build():
     OPT.update(el=15, az=0, lens=85, sep=11, fill=0.95, gamma=1.0, sky=0.85, amb=0.46, zj=0.02, crease=0.13, shadow=1.4)
     joint = mat("Joint", 0.22, 0.4, 0.2, axis=unit([0.2, 0.1, 1]), sep=0.75)
     pin = mat("Pin", 0.0, 1.0, hatch=False, line=0.4)
-    red = mat("Red", 0.34, 0.7, hd=True, red=True, sep=0.7, crease=False)
+    thread = mat("Thread", 0.95, 0.8, hd=True, hatch=False, line=0.8, crease=False)
+    shoe = mat("Shoe", 0.42, 0.5, red=True, axis=unit([0.2, 0.4, 1]), sep=0.8, crease=False)
     n = [0]
 
     def wood(ax):
@@ -85,16 +86,16 @@ def build():
         u = unit(toe - an)
         Rf = basis(u, (0, 0.2, 1.0) if nm == "R" else (-0.6, -0.5, 0.0))
         ff = lambda P: np.maximum(smin(ell(P, (-0.02, 0, 0.0), (0.13, 0.14, 0.20)), ell(P, (-0.05, 0, 0.32), (0.10, 0.19, 0.34)), 0.12), -0.115 - P[:, 0]) if nm == "R" else smin(ell(P, (-0.02, 0, 0.0), (0.13, 0.14, 0.20)), ell(P, (0.03, 0, 0.32), (0.10, 0.19, 0.34)), 0.12)
-        sdf("Ft" + nm, ff, A(-0.25, -0.3, -0.3), A(0.25, 0.3, 0.8), 0.0125, wood(u), R=Rf, at=an + A(0, 0, -0.03))
+        sdf("Ft" + nm, ff, A(-0.25, -0.3, -0.3), A(0.25, 0.3, 0.8), 0.0125, shoe, R=Rf, at=an + A(0, 0, -0.03))
     # 관절 못
     for k, p in enumerate((shr + A(0.05, -0.175, 0.03), shl + A(-0.02, -0.18, 0.03))):
         ball("Pn%d" % k, p, 0.035, pin, 10, sq=(1, 0.6, 1))
-    # 끊긴 붉은 실: 손목에 동여맨 매듭과 바닥에 늘어진 끝
+    # 끊긴 실: 손목에 동여맨 매듭과 바닥에 늘어진 끝
     wr, fa = A(1.48, -0.18, 0.42), unit(A(1.48, -0.18, 0.42) - A(1.08, 0.18, 1.12))
     R = frame(-fa)
     a = np.linspace(0, 2 * np.pi, 40, endpoint=False)
     for k in range(3):
         c = wr - fa * (0.17 + 0.05 * k)
-        tube("Tie%d" % k, c + 0.115 * (np.cos(a)[:, None] * R[:, 0] + np.sin(a)[:, None] * R[:, 1]), 0.030, red, closed=True, n=8)
+        tube("Tie%d" % k, c + 0.115 * (np.cos(a)[:, None] * R[:, 0] + np.sin(a)[:, None] * R[:, 1]), 0.030, thread, closed=True, n=8)
     k0 = wr - fa * 0.22 + A(0.06, -0.12, 0.02)
-    tube("St", spline([k0, k0 + A(0.16, -0.06, 0.10), k0 + A(0.42, -0.10, -0.12), (2.10, -0.42, 0.04), (2.30, -0.80, 0.03), (1.95, -1.05, 0.03), (2.05, -1.35, 0.03), (2.45, -1.30, 0.03)], 160), 0.028, red, n=8)
+    tube("St", spline([k0, k0 + A(0.16, -0.06, 0.10), k0 + A(0.42, -0.10, -0.12), (2.10, -0.42, 0.04), (2.30, -0.80, 0.03), (1.95, -1.05, 0.03), (2.05, -1.35, 0.03), (2.45, -1.30, 0.03)], 160), 0.028, thread, n=8)

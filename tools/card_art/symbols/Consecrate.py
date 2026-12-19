@@ -13,7 +13,8 @@ def build():
     silver = mat("Silver", 0.62, 0.28, 0.75, hd=True, sep=0.85)
     water = mat("Water", 0.50, 0.12, 0.2, hd=True, sep=0.9)
     dropm = mat("Drop", 0.80, 0.15, axis=(0, 0, 1), sep=0.75)
-    cloth = mat("Stole", 0.30, 0.8, hd=True, red=True, sep=0.85, crease=False)
+    cloth = mat("Stole", 0.86, 0.8, hd=True, sep=0.85, crease=False)
+    glass = mat("Glass", 0.34, 0.3, red=True, sep=0.7)
     rng = np.random.default_rng(3)
 
     # 벽돌 세 켜(엇갈려 쌓기): 앞면과 두 옆면
@@ -51,7 +52,7 @@ def build():
     lathe("Bowl", prof, silver, n=180, at=C, smooth_prof=150)
     for k in range(40):
         w = 2 * np.pi * k / 40
-        ball("Bead%d" % k, C + A(1.20 * np.cos(w), 1.20 * np.sin(w), 0.985), 0.052, silver, 12)
+        ball("Bead%d" % k, C + A(1.20 * np.cos(w), 1.20 * np.sin(w), 0.985), 0.070, glass, 14)
     # 물: 방울이 떨어진 자리에서 번지는 둥근 물결
     r = np.linspace(0.001, 1.10, 260)[:, None]
     th = np.linspace(0, 2 * np.pi, 220, endpoint=False)[None]
@@ -60,7 +61,7 @@ def build():
     q = np.linspace(0, 1, 60)
     tube("Drop", np.stack([0 * q, 0 * q, 2.60 - 0.78 * q], -1) + C, np.interp(q, [0, 0.3, 0.55, 0.75, 0.90, 0.97, 1], [0.008, 0.07, 0.165, 0.215, 0.18, 0.10, 0.02]), dropm, n=48)
 
-    # 붉은 영대: 윗돌을 넘어 앞으로 늘어진 좁은 천
+    # 흰 영대: 윗돌을 넘어 앞으로 늘어진 좁은 천
     c = spline([(0, 0.9, top + 0.012), (0, 0.0, top + 0.012), (0, -1.10, top + 0.014), (0, -1.262, top - 0.02), (0, -1.29, top - 0.35), (0, -1.28, top - 0.80), (0, -1.30, top - 1.12)], 160)
     t = np.linspace(-1, 1, 41)
     s = np.linspace(0, 1, 160)[:, None]

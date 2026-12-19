@@ -43,7 +43,7 @@ def build():
     for k, (t, u, r) in enumerate(((1.42, 0.16, 0.085), (1.66, -0.10, 0.055), (-1.40, -0.14, 0.075), (-1.62, 0.10, 0.045), (1.30, -0.22, 0.04), (-1.26, 0.20, 0.04))):
         ball("Bd%d" % k, line(t) + n * u * 1.2 + A(0, -0.4, 0), r, water, 16)
     f = shot()
-    # 칼금: 방울 틈으로만 보이는 붉은 한 줄 / 방울 위로 빗줄기
+    # 칼금: 방울 틈으로만 보이는 한 줄 / 방울 위로 빗줄기
     R_, B = np.zeros((RH, RW)), np.zeros((RH, RW))
     a, b = px(along * -3.35)[0], px(along * 3.4)[0]
     u = np.linspace(0, 1, 60)[:, None]
@@ -54,5 +54,4 @@ def build():
         if L:
             stroke(B, np.array([px(A(x, 0, z + L * q))[0] for q in (0, 0.5, 1)]), [5, 4, 1])
     f["black"] = np.maximum(R_, B * (f["ob"] == 0))
-    f["accent"] = R_
     return f
