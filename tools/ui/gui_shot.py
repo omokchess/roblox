@@ -86,8 +86,12 @@ def draw(canvas, node, px, py, pw, ph, scale, rot, center):
             rot, center = r, (x + w / 2, y + h / 2)
         paint(canvas, node, box, mine, rot, center)
     kids = sorted(node["Kids"], key=lambda k: k.get("ZIndex") or 1)
+    page = Image.new("RGBA", canvas.size, (0, 0, 0, 0)) if cls == "ScrollingFrame" else canvas   # 넘치는 줄은 잘린다
     for kid in kids:
-        draw(canvas, kid, box[0], box[1], box[2], box[3], mine, rot, center)
+        draw(page, kid, box[0], box[1], box[2], box[3], mine, rot, center)
+    if page is not canvas:
+        at = (max(0, int(box[0])), max(0, int(box[1])))
+        canvas.alpha_composite(page.crop(at + (int(box[0] + box[2]), int(box[1] + box[3]))), at)
 
 
 def paint(canvas, node, box, scale, rot, center):
