@@ -1490,7 +1490,8 @@ local upgradeSkills: { Skill } = {
 	{
 		Id = "Unbind",
 		Name = "풀기",
-		Description = "- 실에 묶인 [마리오네트]를 모두 해제함(스택은 유지)\n"
+		Description = "- 조건: [퍼펫티어]를 가진 동안\n"
+			.. "- 실에 묶인 [마리오네트]를 모두 해제함(스택은 유지)\n"
 			.. "- 최대 체력만 돌아오고 현재 체력은 늘지 않음",
 		Damage = 0,
 		Range = "Melee",

@@ -273,21 +273,47 @@ function TowerUi:_untip()
 	end
 end
 
--- 올리면 (x, y) 위쪽에 설명 판
-function TowerUi:_hoverTip(gui: GuiObject, x: number, y: number, title: string, about: string)
+-- 올리면 draw 가 그린 판을 띄우고, 벗어나면 지운다
+function TowerUi:_hover(gui: GuiObject, draw: () -> Frame)
 	gui.MouseEnter:Connect(function()
 		self:_untip()
-		local _, lines = InkUi.Wrap(about, 286, 13, Enum.Font.GothamMedium)
-		local h = 44 + 16 * lines
-		local tip = make("Frame", { Name = "Tip", Position = UDim2.fromOffset(math.min(x, 1240 - 310), y - h - 8), Size = UDim2.fromOffset(310, h), BackgroundColor3 = INK, ZIndex = 60 }, self.page)
-		make("UIStroke", { Color = BONE, Thickness = 1.5 }, tip)
-		text(tip, title, 12, 8, 286, 20, { TextColor3 = BONE, Font = BLACK, TextSize = 15 })
-		text(tip, about, 12, 32, 286, h - 38, { TextSize = 13, TextWrapped = true, TextYAlignment = TOP })
-		self.tip = tip
+		self.tip = draw()
 	end)
 	gui.MouseLeave:Connect(function()
 		self:_untip()
 	end)
+end
+
+-- 떠 있는 판 하나. bottom = 판 아래 끝
+function TowerUi:_tipBox(x: number, bottom: number, w: number, h: number): Frame
+	local tip = make("Frame", { Name = "Tip", Position = UDim2.fromOffset(math.min(x, X + W - w), bottom - h), Size = UDim2.fromOffset(w, h), BackgroundColor3 = INK, ZIndex = 60 }, self.page)
+	make("UIStroke", { Color = BONE, Thickness = 1.5 }, tip)
+	return tip
+end
+
+-- 유물들의 그림·이름·설명을 한 판에(여섯 개마다 한 단, 많아야 네 단)
+local TIP_W, TIP_ICON, TIP_PAD = 254, 34, 14
+function TowerUi:_relicTip(ids: { string }, x: number, bottom: number): Frame
+	local cols = math.clamp(math.ceil(#ids / 6), 1, 4)
+	local tw = TIP_W - TIP_ICON - 10
+	local tops, y = {}, TIP_PAD
+	for first = 1, #ids, cols do
+		local tall = TIP_ICON
+		for index = first, math.min(first + cols - 1, #ids) do
+			local _, lines = InkUi.Wrap(relicText(ids[index]), tw, 13, Enum.Font.GothamMedium)
+			tall = math.max(tall, 20 + 16 * lines)
+			tops[index] = y
+		end
+		y += tall + 12
+	end
+	local tip = self:_tipBox(x, bottom, TIP_PAD + cols * (TIP_W + TIP_PAD), y - 12 + TIP_PAD)
+	for index, id in ids do
+		local left, top = TIP_PAD + (index - 1) % cols * (TIP_W + TIP_PAD), tops[index]
+		relicIcon(tip, id, left, top, TIP_ICON)
+		text(tip, (RelicDefinitions.Get(id) :: any).Name, left + TIP_ICON + 10, top - 2, tw, 20, { TextColor3 = BONE, Font = BLACK, TextSize = 15 })
+		text(tip, relicText(id), left + TIP_ICON + 10, top + 19, tw, 68, { TextSize = 13, TextWrapped = true, TextYAlignment = TOP })
+	end
+	return tip
 end
 
 -- 들어오는 움직임: (dx, dy) 만큼 떨어진 곳에서 제자리로
@@ -507,13 +533,31 @@ end
 
 --=== 아래: 유물과 파티 ===--
 
+-- 유물 줄: 이름표 + 앞의 넷, 나머지는 "+n" 칸에 올리면 한꺼번에(사용자 2026-12-19). 위아래 선이 카드·유닛 칸과 나눈다
+local RELIC_Y, RELIC_SIZE, RELIC_SHOWN = 555, 32, 4
 function TowerUi:_relics(page: Instance, run: any)
-	local step = math.min(42, W / math.max(1, #run.Relics))
-	for index, id in run.Relics do
-		local x = X + (index - 1) * step
-		local icon = relicIcon(page, id, x, 552, 36)
+	local count = #run.Relics
+	if count == 0 then
+		return
+	end
+	text(page, "유물", X, RELIC_Y, 46, RELIC_SIZE, { Font = BLACK, TextSize = 15, TextColor3 = MUTED })
+	for index = 1, math.min(count, RELIC_SHOWN) do
+		local id, x = run.Relics[index], X + 50 + (index - 1) * 44
+		local icon = relicIcon(page, id, x, RELIC_Y, RELIC_SIZE)
 		icon.Active = true
-		self:_hoverTip(icon, x, 552, (RelicDefinitions.Get(id) :: any).Name, relicText(id))
+		self:_hover(icon, function()
+			return self:_relicTip({ id }, x, RELIC_Y - 8)
+		end)
+	end
+	if count > RELIC_SHOWN then
+		local x = X + 50 + RELIC_SHOWN * 44
+		local more = button(page, "+" .. (count - RELIC_SHOWN), x, RELIC_Y, 44, RELIC_SIZE, function() end, { Name = "MoreRelics", TextSize = 15, TextColor3 = BONE })
+		self:_hover(more, function()
+			return self:_relicTip(table.move(run.Relics, RELIC_SHOWN + 1, count, 1, {}), X, RELIC_Y - 8)
+		end)
+	end
+	for _, y in { 550, 593 } do
+		InkUi.Line(page, X, y, W, 1, BONE, 0.6)
 	end
 end
 
@@ -521,7 +565,7 @@ function TowerUi:_party(page: Instance, run: any)
 	local w = (W - 3 * 12) / 4
 	for index, unit in run.Units do
 		local picked = self.deck == unit.ClassId
-		local box = plate(page, X + (index - 1) * (w + 12), 600, w, 80, function()
+		local box = plate(page, X + (index - 1) * (w + 12), 602, w, 80, function()
 			self.deck, self.info = if picked then nil else unit.ClassId, nil
 			self:_render()
 		end, { Name = "Unit_" .. unit.ClassId, BackgroundColor3 = if picked then LIT else PLATE })

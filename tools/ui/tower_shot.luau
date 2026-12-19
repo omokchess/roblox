@@ -8,6 +8,7 @@ local load, shared = Env.Load, Env.Shared
 load(shared.AbilityCards).Register()
 local Gear, PlayerProfile, TowerRun = load(shared.Gear), load(shared.PlayerProfile), load(shared.TowerRun)
 local Characters = load(shared.CharacterDefinitions)
+local BattleSkills, Relics = load(shared.BattleSkills), load(shared.RelicDefinitions)
 
 local profile = PlayerProfile.New()
 local items = PlayerProfile.ActiveSlot(profile).Items
@@ -116,8 +117,30 @@ for _, class in Characters.All() do
 	press("Menu_정보 보기")
 	assert(find("InfoList"), "정보 화면")
 	spill(ui.Gui)
-	if class.Id == "Duelist" or class.Id == "Florist" then
+	if class.Id == "Duelist" then
 		shot("info_" .. class.Id)
+	end
+	-- 탭을 다 눌러 본다. 강화·특수 스킬은 하나도 빠짐없이 나와야 한다
+	local extra = {}
+	for _, skills in { BattleSkills.Upgrades(), BattleSkills.Focus(), BattleSkills.DuelistDefense() } do
+		for _, skill in skills do
+			if skill.ClassId == class.Id then
+				table.insert(extra, skill.Id)
+			end
+		end
+	end
+	assert(find("InfoTab2").Active == (#extra > 0), "특수·강화 탭 " .. class.Id)
+	for _, tab in { "InfoTab4", "InfoTab3", "InfoTab2" } do
+		if find(tab).Active then
+			press(tab)
+			spill(ui.Gui)
+		end
+	end
+	for _, id in extra do
+		assert(find("Skill_" .. id), "정보 화면에 없는 스킬 " .. id)
+	end
+	if class.Id == "Duelist" or class.Id == "AzureBlade" or class.Id == "Puppeteer" then
+		shot("special_" .. class.Id)
 	end
 	press("Info_돌아가기")
 end
@@ -170,6 +193,26 @@ while profile.TowerRun do
 			once("map" .. run.Floor)
 			press("Unit_" .. run.Units[2].ClassId)
 			once("deck" .. run.Floor)
+			-- 유물: 앞의 넷만 보이고 나머지는 "+n" 에 올리면
+			local more, extra = find("MoreRelics"), #run.Relics - 4
+			assert((more ~= nil) == (extra > 0), "+n 칸")
+			if more then
+				assert(more.Text == "+" .. extra, "+n 의 수")
+				Env.Fire(more, "MouseEnter")
+				assert(find("Tip"), "남은 유물 판")
+				once("relics" .. run.Floor)
+				Env.Fire(more, "MouseLeave")
+				assert(not find("Tip"), "판 지우기")
+			end
+			-- 유물을 다 모아도 판이 화면을 안 넘는다
+			local every = {}
+			for _, relic in Relics.All() do
+				table.insert(every, relic.Id)
+			end
+			local tip = ui:_relicTip(table.move(every, 5, #every, 1, {}), 420, 547)
+			assert(tip.Position.Y.Offset >= 10 and tip.Position.X.Offset + tip.Size.X.Offset <= 1260, "유물 판 크기")
+			spill(ui.Gui)
+			tip:Destroy()
 			press("DeckInfo")
 			assert(find("InfoList"), "등반 중 유닛 정보")
 			press("Info_돌아가기")

@@ -3,7 +3,8 @@
 	UnitInfo — 유닛 정보 화면(2026-12-19 사용자: "유닛 배치를 할 때 선택한 유닛의 정보를 볼 수 있게"). TowerUi 오른쪽 자리에 그린다.
 
 	왼쪽   고정 능력(직업마다 정해진 값 — 장비는 탑 안에서 안 듣는다)
-	오른쪽  스킬(그림 · 한 줄 정보 · 설명) → 패시브 → 전용 상태. 길면 굴린다
+	오른쪽  탭: 스킬 / 특수·강화 스킬 / 패시브 / 전용 상태. 길면 굴린다
+	        강화 = 조건이 차면 따로 열리는 스킬(BattleSkills.Upgrades), 특수 = 원래 스킬 자리를 갈아 끼우는 스킬(Focus·DuelistDefense)
 	글은 전부 공용 정의(BattleSkills·ClassPassives·Keywords)에서 읽는다. 여기 따로 적는 설명은 없다.
 ]]
 
@@ -96,62 +97,95 @@ function UnitInfo.Render(page: Instance, classId: string, x: number, y: number, 
 
 	local lx = x + STATS_W + 28
 	local lw = w - STATS_W - 28
-	local list = InkUi.Scroller(page, lx, top, lw, y + h - top)
-	list.Name = "InfoList"
 	local iw, py = lw - 18, 0
-	local function section(title: string)
+	local body = InkUi.Make("Frame", { Name = "InfoBody", BackgroundTransparency = 1, Position = UDim2.fromOffset(lx, top), Size = UDim2.fromOffset(lw, y + h - top) }, page)
+	local list: ScrollingFrame
+
+	local function section(title: string, note: string)
 		py += if py > 0 then 14 else 0
-		text(list, title, 0, py, iw, 22, { Font = BLACK, TextSize = 17, TextColor3 = GOLD })
+		text(list, title, 0, py, 110, 22, { Font = BLACK, TextSize = 17, TextColor3 = GOLD })
+		text(list, note, 110, py + 2, iw - 110, 20, { TextSize = 13, TextColor3 = MUTED, TextXAlignment = RIGHT })
 		InkUi.Line(list, 0, py + 26, iw, 1, BONE, 0.7)
 		py += 36
 	end
+	local function rows(skills: { any })
+		for _, skill in skills do
+			local art = UiSkin.SkillArt[skill.Id]
+			local left = 0
+			if art and art ~= "" then
+				local paper = InkUi.Make("Frame", { Position = UDim2.fromOffset(0, py), Size = UDim2.fromOffset(ART, ART), BackgroundColor3 = InkUi.PAPER }, list)
+				InkUi.Make("ImageLabel", { Image = art, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Crop }, paper)
+				left = ART + 16
+			end
+			text(list, skill.Name, left, py, iw - left, 22, { Name = "Skill_" .. skill.Id, Font = BLACK, TextSize = 17, TextColor3 = BONE })
+			text(list, skillLine(classId, skill), left, py + 24, iw - left, 20, { TextSize = 13, TextColor3 = MUTED })
+			local bottom = describe(list, skill.Description or "", left, py + 50, iw - left)
+			py = math.max(bottom, if left > 0 then py + ART else 0) + 16
+		end
+	end
+	local function words(entries: { any })
+		for _, entry in entries do
+			text(list, entry.Name, 0, py, iw, 22, { Font = BLACK, TextSize = 16, TextColor3 = if entry.Color then Color3.fromHex(entry.Color) else BONE })
+			py = describe(list, entry.Description, 0, py + 26, iw) + 12
+		end
+	end
 
-	local function row(skill: any)
-		local art = UiSkin.SkillArt[skill.Id]
-		local left = 0
-		if art and art ~= "" then
-			local paper = InkUi.Make("Frame", { Position = UDim2.fromOffset(0, py), Size = UDim2.fromOffset(ART, ART), BackgroundColor3 = InkUi.PAPER }, list)
-			InkUi.Make("ImageLabel", { Image = art, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Crop }, paper)
-			left = ART + 16
-		end
-		text(list, skill.Name, left, py, iw - left, 22, { Font = BLACK, TextSize = 17, TextColor3 = BONE })
-		text(list, skillLine(classId, skill), left, py + 24, iw - left, 20, { TextSize = 13, TextColor3 = MUTED })
-		local bottom = describe(list, skill.Description or "", left, py + 50, iw - left)
-		py = math.max(bottom, if left > 0 then py + ART else 0) + 16
-	end
-	section("스킬")
-	for _, skill in BattleSkills.ForClass(classId) do
-		row(skill)
-	end
-	local upgrades = {}
-	for _, skill in BattleSkills.Upgrades() do
-		if skill.ClassId == classId then
-			table.insert(upgrades, skill)
-		end
-	end
-	if #upgrades > 0 then
-		section("조건이 맞으면 열리는 스킬")
-		for _, skill in upgrades do
-			row(skill)
-		end
-	end
-	local kit = ClassPassives.Get(classId)
-	if kit then
-		section("패시브")
-		for _, passive in kit.Passives do
-			text(list, passive.Name, 0, py, iw, 22, { Font = BLACK, TextSize = 16, TextColor3 = BONE })
-			py = describe(list, passive.Description, 0, py + 26, iw) + 12
-		end
-		section("전용 상태")
-		for _, id in kit.StatusKeywords do
-			local word = Keywords.Get(id) :: any
-			if word then
-				text(list, word.Name, 0, py, iw, 22, { Font = BLACK, TextSize = 16, TextColor3 = if word.Color then Color3.fromHex(word.Color) else GOLD })
-				py = describe(list, word.Description, 0, py + 26, iw) + 12
+	local function mine(...: { any }): { any }
+		local out = {}
+		for _, skills in { ... } do
+			for _, skill in skills do
+				if skill.ClassId == classId then
+					table.insert(out, skill)
+				end
 			end
 		end
+		return out
 	end
-	list.CanvasSize = UDim2.fromOffset(0, py)
+	local upgrades, swaps = mine(BattleSkills.Upgrades()), mine(BattleSkills.Focus(), BattleSkills.DuelistDefense())
+	local kit = ClassPassives.Get(classId)
+	local states = {}
+	for _, id in if kit then kit.StatusKeywords else {} do
+		table.insert(states, Keywords.Get(id))
+	end
+
+	-- 탭: 굴려야만 보이던 것을 이름으로 드러낸다. 그 유닛에 없는 탭은 흐리다
+	local tabs: { { any } } = {
+		{ "스킬", true, function()
+			rows(BattleSkills.ForClass(classId))
+		end },
+		{ "특수·강화 스킬", #upgrades + #swaps > 0, function()
+			if #upgrades > 0 then
+				section("강화 스킬", "조건이 차면 패에 들어옵니다. 조건이 없으면 늘 쓸 수 있습니다.")
+				rows(upgrades)
+			end
+			if #swaps > 0 then
+				section("특수 스킬", "상태에 따라 원래 스킬 자리가 이 스킬로 바뀝니다.")
+				rows(swaps)
+			end
+		end },
+		{ "패시브", kit ~= nil, function()
+			words(kit.Passives)
+		end },
+		{ "전용 상태", #states > 0, function()
+			words(states)
+		end },
+	}
+	local function show(picked: number)
+		body:ClearAllChildren()
+		local tw = (lw - 8 * (#tabs - 1)) / #tabs
+		for index, tab in tabs do
+			local on = index == picked
+			InkUi.Button(body, tab[1], (index - 1) * (tw + 8), 0, tw, 34, if tab[2] and not on then function()
+				show(index)
+			end else nil, { Name = "InfoTab" .. index, TextSize = 14, BackgroundColor3 = if on then BONE else InkUi.PLATE, TextColor3 = if on then InkUi.INK elseif tab[2] then BONE else MUTED })
+		end
+		list = InkUi.Scroller(body, 0, 48, lw, y + h - top - 48)
+		list.Name = "InfoList"
+		py = 0
+		tabs[picked][3]()
+		list.CanvasSize = UDim2.fromOffset(0, py)
+	end
+	show(1)
 end
 
 return UnitInfo
