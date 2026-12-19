@@ -150,7 +150,7 @@ function TowerService:Handle(player: Player, request: any)
 	-- 전리품까지 다 고르면 등반이 사라진다 = 클리어
 	local ended = nil
 	if before and not run then
-		ended = { Cleared = op ~= "GiveUp", Floor = if op == "GiveUp" then before.Floor else TowerRewardDefinitions.MAX_FLOOR }
+		ended = { Cleared = op ~= "GiveUp", Floor = if op == "GiveUp" then before.Floor else TowerRewardDefinitions.MAX_FLOOR, Loot = before.Loot }
 	end
 	self:Publish(player, why, ended)
 end

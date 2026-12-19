@@ -5,6 +5,7 @@
 	왼쪽   지금 테마 일곱 층 지도(아래 → 위). 갈 수 있는 방은 붉은 테두리
 	오른쪽  지금 할 일: 갈 방 · 보상 · 쉼터 · 상점 · 사건 · 이어서 싸우기(등반이 없으면 파티 짜기)
 	아래   유물 · 파티(누르면 그 유닛이 얻은 카드)
+	파티 짜기에서 유닛을 누르면 할 일 목록(배치·옮기기·빼기·정보 보기·장비·닫기)이 뜬다
 
 	서버가 보낸 TowerState 를 통째로 다시 그린다. 규칙·값은 공용 모듈(TowerRun·TowerMap·TowerEvents)로 서버와 똑같이 계산하고,
 	누르면 TowerAction 만 보낸다. 싸우는 동안은 숨고, 결과가 오면 다시 열린다.
@@ -32,6 +33,7 @@ local TowerRun = require(Shared.TowerRun)
 local BattleStore = require(script.Parent.BattleStore)
 local GearUi = require(script.Parent.GearUi)
 local InkUi = require(script.Parent.InkUi)
+local UnitInfo = require(script.Parent.UnitInfo)
 
 local make, text, button, plate = InkUi.Make, InkUi.Text, InkUi.Button, InkUi.Plate
 local BONE, BODY, MUTED, GOLD, RED, INK, PLATE = InkUi.BONE, InkUi.BODY, InkUi.MUTED, InkUi.GOLD, InkUi.RED, InkUi.INK, InkUi.PLATE
@@ -70,7 +72,9 @@ function TowerUi.new(remotes: Folder)
 	self.giveUp = false
 	self.ended = nil :: any
 	self.units = nil :: any
-	self.selected = nil :: string?
+	self.menu = nil :: any -- 누른 유닛의 할 일 목록 { ClassId, X, Y, W }
+	self.placing = nil :: string? -- 놓을 칸을 고르는 중인 유닛
+	self.info = nil :: string? -- 정보를 보고 있는 유닛
 	self.gear = { Class = PartyDefinitions.PROTAGONIST_ID }
 	self.sig = ""
 
@@ -137,6 +141,7 @@ function TowerUi:_onState(packet: any)
 	local run = packet.Run
 	self.ended = if run then nil else packet.Ended or self.ended
 	if run then
+		self.menu, self.placing = nil, nil
 		self.units = nil -- 다음 파티 짜기는 마지막에 데려간 파티에서 시작한다
 		self.last = run.Units
 	end
@@ -164,6 +169,7 @@ function TowerUi:SetOpen(open: boolean, units: { any }?)
 	end
 	self.open = open
 	self.deck, self.giveUp, self.sig = nil, false, ""
+	self.menu, self.placing, self.info = nil, nil, nil
 	if units and not self.packet.Run then
 		self.ended = nil
 		self:_takeUnits(units)
@@ -260,18 +266,6 @@ local function relicIcon(parent: Instance, id: string, x: number, y: number, siz
 	return InkUi.Icon(parent, "유물_" .. id, x, y, size, relic.Name:sub(1, 3), base)
 end
 
-local function scroller(parent: Instance, x: number, y: number, w: number, h: number, content: number): ScrollingFrame
-	return make("ScrollingFrame", {
-		Position = UDim2.fromOffset(x, y),
-		Size = UDim2.fromOffset(w, h),
-		CanvasSize = UDim2.fromOffset(0, content),
-		BackgroundTransparency = 1,
-		ScrollBarThickness = 5,
-		ScrollBarImageColor3 = BONE,
-		ScrollBarImageTransparency = 0.4,
-	}, parent)
-end
-
 function TowerUi:_untip()
 	if self.tip then
 		self.tip:Destroy()
@@ -283,7 +277,8 @@ end
 function TowerUi:_hoverTip(gui: GuiObject, x: number, y: number, title: string, about: string)
 	gui.MouseEnter:Connect(function()
 		self:_untip()
-		local h = 42 + 19 * (select(2, about:gsub("\n", "")) + math.ceil((utf8.len(about) or 20) / 24))
+		local _, lines = InkUi.Wrap(about, 286, 13, Enum.Font.GothamMedium)
+		local h = 44 + 16 * lines
 		local tip = make("Frame", { Name = "Tip", Position = UDim2.fromOffset(math.min(x, 1240 - 310), y - h - 8), Size = UDim2.fromOffset(310, h), BackgroundColor3 = INK, ZIndex = 60 }, self.page)
 		make("UIStroke", { Color = BONE, Thickness = 1.5 }, tip)
 		text(tip, title, 12, 8, 286, 20, { TextColor3 = BONE, Font = BLACK, TextSize = 15 })
@@ -327,6 +322,7 @@ function TowerUi:_render()
 	local sig = table.concat({
 		self.tab,
 		self.deck or "",
+		self.info or "",
 		if run then run.Phase .. run.Floor .. "/" .. #run.Offers else "",
 		if offer then tostring(offer.Picks[1].CardId or offer.Picks[1].Id) else "",
 		tostring(self.ended ~= nil),
@@ -345,7 +341,9 @@ function TowerUi:_render()
 	end
 	if not run then
 		self:_tower(page)
-		if self.ended then
+		if self.info then
+			self:_info(page, 572)
+		elseif self.ended then
 			self:_result(page)
 		else
 			self:_start(page)
@@ -355,7 +353,9 @@ function TowerUi:_render()
 	self:_map(page, run)
 	self:_relics(page, run)
 	self:_party(page, run)
-	if self.deck then
+	if self.info then
+		self:_info(page, 430)
+	elseif self.deck then
 		self:_deck(page, run)
 	elseif run.Phase == "Map" then
 		self:_rooms(page, run)
@@ -522,7 +522,7 @@ function TowerUi:_party(page: Instance, run: any)
 	for index, unit in run.Units do
 		local picked = self.deck == unit.ClassId
 		local box = plate(page, X + (index - 1) * (w + 12), 600, w, 80, function()
-			self.deck = if picked then nil else unit.ClassId
+			self.deck, self.info = if picked then nil else unit.ClassId, nil
 			self:_render()
 		end, { Name = "Unit_" .. unit.ClassId, BackgroundColor3 = if picked then LIT else PLATE })
 		local low = unit.Hp < 0.35
@@ -632,14 +632,21 @@ function TowerUi:_leave(page: Instance, label: string)
 	end, { Name = "Leave" })
 end
 
--- 카드 한 줄: 이름 · 주인 · 레벨 · 설명
-local ROW_H = 64
-local function cardRow(row: Instance, card: any, w: number, level: string)
-	text(row, card.Name, 14, 8, 190, 22, { Font = BLACK, TextSize = 16, TextColor3 = BONE })
-	text(row, className(card.ClassId), 14, 34, 120, 20, { TextSize = 13, TextColor3 = MUTED })
-	text(row, level, 130, 34, 74, 20, { TextSize = 14, TextColor3 = GOLD, Font = BOLD, TextXAlignment = RIGHT })
-	local about = text(row, plain(card.Description), 222, 5, w - 236, ROW_H - 10, { TextWrapped = true, TextScaled = true })
-	make("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 8 }, about)
+-- 카드를 그림째로 늘어놓는다(한 줄에 cols 장, 넘치면 굴린다). levels = 고르면 오르는 레벨(0 = 보기만)
+local function cardGrid(page: Instance, x: number, y: number, w: number, h: number, cols: number, cards: { any }, levels: number, onClick: ((any) -> ())?)
+	local gap = 14
+	local cw = math.floor((w - 24 - (cols - 1) * gap) / cols)
+	local ch = math.floor(cw * 830 / 512)
+	local list = InkUi.Scroller(page, x, y, w, h, math.ceil(#cards / cols) * (ch + gap) + gap)
+	for index, card in cards do
+		InkUi.Card(list, card, 6 + (index - 1) % cols * (cw + gap), gap + (index - 1) // cols * (ch + gap), cw, {
+			Owner = className(card.ClassId),
+			Gain = levels,
+			OnClick = if onClick then function()
+				onClick(card)
+			end else nil,
+		})
+	end
 end
 
 function TowerUi:_rest(page: Instance, run: any)
@@ -665,13 +672,9 @@ function TowerUi:_rest(page: Instance, run: any)
 			end
 		end
 	end
-	local list = scroller(page, lx, y + 32, lw, 308, #rows * (ROW_H + 8) + 4)
-	for index, card in rows do
-		local row = plate(list, 2, 2 + (index - 1) * (ROW_H + 8), lw - 14, ROW_H, function()
-			self:Send({ Op = "Choose", Choice = { Kind = "Train", ClassId = card.ClassId, CardId = card.Id } })
-		end, { Name = "Train_" .. card.Id })
-		cardRow(row, card, lw - 14, string.format("%d → %d", card.Level, card.Level + 1))
-	end
+	cardGrid(page, lx, y + 28, lw, 314, 3, rows, 1, function(card: any)
+		self:Send({ Op = "Choose", Choice = { Kind = "Train", ClassId = card.ClassId, CardId = card.Id } })
+	end)
 	if #rows == 0 then
 		text(page, "올릴 카드가 없음", lx, y + 38, 400, 24, { TextColor3 = MUTED })
 	end
@@ -771,31 +774,35 @@ function TowerUi:_deck(page: Instance, run: any)
 		end
 	end
 	self:_title(page, className(self.deck))
-	button(page, "돌아가기", X + W - 130, TOP_Y, 130, 32, function()
+	button(page, "돌아가기", X + W - 104, TOP_Y, 104, 32, function()
 		self.deck = nil
 		self:_render()
 	end, { Name = "DeckBack", TextSize = 14 })
+	button(page, "유닛 정보", X + W - 218, TOP_Y, 104, 32, function()
+		self.info = self.deck
+		self:_render()
+	end, { Name = "DeckInfo", TextSize = 14 })
 	if #cards == 0 then
 		text(page, if self.deck == PartyDefinitions.PROTAGONIST_ID then "주인공은 카드를 얻지 않음" else "아직 얻은 카드가 없음", X, TOP_Y + 50, W, 30, { TextColor3 = MUTED, TextSize = 16 })
 	end
-	local list = scroller(page, X, TOP_Y + 46, W, 388, #cards * (ROW_H + 8) + 4)
-	for index, entry in cards do
-		local card = cardView(run, self.deck, entry.CardId, 0)
-		cardRow(plate(list, 2, 2 + (index - 1) * (ROW_H + 8), W - 14, ROW_H, nil), card, W - 14, string.format("%d / %d", card.Level, card.MaxLevel))
+	local views = {}
+	for _, entry in cards do
+		table.insert(views, cardView(run, self.deck, entry.CardId, 0))
 	end
+	cardGrid(page, X, TOP_Y + 42, W, 394, 4, views, 0)
 end
 
 --=== 등반이 없을 때 ===--
 
--- 왼쪽: 탑 전체(아래 → 위로 좁아진다)
+-- 왼쪽: 탑 전체(아래 → 위, 칸 너비는 모두 같다)
 function TowerUi:_tower(page: Instance)
 	local highest = self.packet.Highest or 0
 	for index, theme in TowerDefinitions.THEMES do
 		local first = (index - 1) * TowerMap.ACT + 1
 		local last = math.min(TowerMap.FLOORS, first + TowerMap.ACT - 1)
-		local y, w = 684 - index * 70, 300 - index * 14
+		local y, w = 684 - index * 70, 300
 		local seen = highest >= first
-		local box = make("Frame", { Position = UDim2.fromOffset(40 + (300 - w) / 2, y), Size = UDim2.fromOffset(w, 62), BackgroundColor3 = if seen then LIT else PLATE }, page)
+		local box = make("Frame", { Position = UDim2.fromOffset(40, y), Size = UDim2.fromOffset(w, 62), BackgroundColor3 = if seen then LIT else PLATE }, page)
 		make("UIStroke", { Color = BONE, Thickness = 1.5, Transparency = if seen then 0.3 else 0.8 }, box)
 		text(box, theme.Name, 16, 0, w - 100, 62, { Font = BLACK, TextSize = 18, TextColor3 = if seen then BONE else MUTED })
 		text(box, if first == last then first .. "층" else string.format("%d–%d층", first, last), w - 104, 0, 90, 62, { TextSize = 13, TextColor3 = MUTED, TextXAlignment = RIGHT })
@@ -809,20 +816,45 @@ end
 
 function TowerUi:_result(page: Instance)
 	local ended = self.ended
-	text(page, if ended.Cleared then "탑의 끝에 닿았다" else string.format("%d층에서 멈췄다", math.max(1, ended.Floor)), X, TOP_Y + 60, W, 60, { Font = BLACK, TextSize = 46, TextColor3 = if ended.Cleared then GOLD else BONE })
-	text(page, if ended.Cleared then "고른 전리품은 장비에 들어 있습니다." else "탑에서 얻은 카드와 유물은 탑에 남습니다.", X, TOP_Y + 128, W, 28, { TextSize = 18 })
-	local x = X
+	local x, y = X, TOP_Y + 190
 	if ended.Cleared then
-		button(page, "장비 보기", x, TOP_Y + 190, 200, 54, function()
+		text(page, "클리어", X, TOP_Y - 8, W, 76, { Font = BLACK, TextSize = 64, TextColor3 = GOLD })
+		text(page, "전리품", X, TOP_Y + 76, 300, 26, { Font = BLACK, TextSize = 19, TextColor3 = BONE })
+		local loot, gap = ended.Loot or {}, 20
+		local w = math.min(260, (W - gap * (#loot - 1)) / math.max(1, #loot))
+		for index, id in loot do
+			local item = ItemCatalog.Get(id)
+			if item then
+				local box = plate(page, X + (index - 1) * (w + gap), TOP_Y + 112, w, 300, nil, { Name = "Loot" .. index })
+				GearUi.Describe(box, item, 18, 18, w - 36)
+				self:_slideIn(box, index, 0, 30)
+			end
+		end
+		y = TOP_Y + 440
+		button(page, "장비 보기", x, y, 200, 54, function()
 			self.tab, self.ended = "Gear", nil
 			self:_render()
 		end, { TextSize = 18 })
 		x += 216
+	else
+		text(page, string.format("%d층에서 멈췄다", math.max(1, ended.Floor)), X, TOP_Y + 60, W, 60, { Font = BLACK, TextSize = 46, TextColor3 = BONE })
+		text(page, "탑에서 얻은 카드와 유물은 탑에 남습니다.", X, TOP_Y + 128, W, 28, { TextSize = 18 })
 	end
-	button(page, "파티 짜기", x, TOP_Y + 190, 200, 54, function()
+	button(page, "파티 짜기", x, y, 200, 54, function()
 		self.ended = nil
 		self:_render()
 	end, { TextSize = 18 })
+end
+
+-- 고른 유닛의 정보(파티 짜기와 등반 중에 같이 쓴다)
+function TowerUi:_info(page: Instance, h: number)
+	local classId = self.info :: string
+	UnitInfo.Render(page, classId, X, TOP_Y, W, h, {
+		{ "돌아가기", function()
+			self.info = nil
+			self:_render()
+		end },
+	})
 end
 
 function TowerUi:_takeUnits(units: { any })
@@ -841,44 +873,63 @@ function TowerUi:_unitAt(x: number, y: number): any
 	return nil
 end
 
--- 파티에 넣거나 뺀다. 새 유닛은 앞쪽 가운데부터 빈자리에
-function TowerUi:_toggleClass(classId: string)
-	for index, unit in self.units do
+-- 고른 유닛을 (x, y) 에 놓는다. 파티에 있으면 옮기고(있던 유닛과 자리를 바꾼다), 없으면 빈칸에 넣거나 거기 있던 유닛과 바꾼다
+function TowerUi:_put(classId: string, x: number, y: number)
+	local there, mine = self:_unitAt(x, y), nil
+	for _, unit in self.units do
 		if unit.ClassId == classId then
-			table.remove(self.units, index)
-			return
+			mine = unit
 		end
 	end
-	if #self.units >= PartyDefinitions.PARTY_SIZE then
-		return
-	end
-	for x = 1, BattleGrid.DEFAULT_WIDTH do
-		for _, y in { 2, 1, 3 } do
-			if not self:_unitAt(x, y) then
-				table.insert(self.units, { ClassId = classId, X = x, Y = y })
-				return
-			end
+	if mine then
+		if there then
+			there.X, there.Y = mine.X, mine.Y
 		end
+		mine.X, mine.Y = x, y
+	elseif there then
+		there.ClassId = classId
+	elseif #self.units < PartyDefinitions.PARTY_SIZE then
+		table.insert(self.units, { ClassId = classId, X = x, Y = y })
 	end
+	self.placing = nil
 end
 
--- 자리 누르기: 유닛을 든 채면 옮기거나 바꾸고, 아니면 든다
-function TowerUi:_cell(x: number, y: number)
-	local there, lifted = self:_unitAt(x, y), nil
-	for _, unit in self.units do
-		if unit.ClassId == self.selected then
-			lifted = unit
-		end
+-- 누른 유닛 옆에 뜨는 할 일 목록
+function TowerUi:_unitMenu(page: Instance, inParty: boolean, free: boolean)
+	local menu = self.menu
+	local function entry(label: string, act: () -> ()): { any }
+		return { label, function()
+			self.menu = nil
+			act()
+			self:_render()
+		end }
 	end
-	if not lifted then
-		self.selected = there and there.ClassId
-		return
+	local entries = {}
+	if free then
+		table.insert(entries, entry(if inParty then "옮기기" else "배치", function()
+			self.placing = menu.ClassId
+		end))
 	end
-	if there then
-		there.X, there.Y = lifted.X, lifted.Y
+	if inParty then
+		table.insert(entries, entry("빼기", function()
+			for index, unit in self.units do
+				if unit.ClassId == menu.ClassId then
+					table.remove(self.units, index)
+					break
+				end
+			end
+		end))
 	end
-	lifted.X, lifted.Y = x, y
-	self.selected = nil
+	table.insert(entries, entry("정보 보기", function()
+		self.info = menu.ClassId
+	end))
+	if free and menu.ClassId ~= PartyDefinitions.PROTAGONIST_ID then
+		table.insert(entries, entry("장비", function()
+			self.tab, self.gear.Class = "Gear", menu.ClassId
+		end))
+	end
+	table.insert(entries, entry("닫기", function() end))
+	InkUi.Menu(page, menu.X, menu.Y, menu.W, className(menu.ClassId), entries, entries[#entries][2])
 end
 
 function TowerUi:_start(page: Instance)
@@ -898,6 +949,12 @@ function TowerUi:_start(page: Instance)
 	-- 직업(두 줄 × 일곱)
 	local unlocked = self.packet.Classes or {}
 	local index, cw, ch = 0, (W - 6 * 8) / 7, 66
+	local function open(classId: string, x: number, y: number, w: number)
+		self.placing = nil
+		self.menu = { ClassId = classId, X = x, Y = y, W = w }
+		self:_render()
+	end
+	local canUse: { [string]: boolean } = {}
 	local classes = CharacterDefinitions.All()
 	table.insert(classes, 1, CharacterDefinitions.Get(PartyDefinitions.PROTAGONIST_ID)) -- 직업 목록 밖이라 따로. 뺐다가 다시 넣을 수 있게
 	for _, class in classes do
@@ -908,10 +965,10 @@ function TowerUi:_start(page: Instance)
 		local x, y = X + (index % 7) * (cw + 8), TOP_Y + 42 + (index // 7) * (ch + 8)
 		index += 1
 		local on, free = inParty[class.Id] == true, class.Id == PartyDefinitions.PROTAGONIST_ID or table.find(unlocked, class.Id) ~= nil
-		local box = plate(page, x, y, cw, ch, if free then function()
-			self:_toggleClass(class.Id)
-			self:_render()
-		end else nil, { Name = "Class_" .. class.Id, BackgroundColor3 = if on then BONE else PLATE })
+		canUse[class.Id] = free
+		local box = plate(page, x, y, cw, ch, function()
+			open(class.Id, x, y, cw)
+		end, { Name = "Class_" .. class.Id, BackgroundColor3 = if on then BONE else PLATE })
 		text(box, class.Name, 4, 10, cw - 8, 24, { Font = BLACK, TextSize = 15, TextColor3 = if on then INK elseif free then BONE else MUTED, TextXAlignment = CENTER })
 		text(box, if free then "코스트 " .. price else "얻지 못함", 4, 36, cw - 8, 18, { TextSize = 13, TextColor3 = if on then InkUi.PAPER_INK else MUTED, TextXAlignment = CENTER })
 	end
@@ -921,25 +978,46 @@ function TowerUi:_start(page: Instance)
 	local gw = BattleGrid.DEFAULT_WIDTH * (size + gap) - gap
 	text(page, "뒤", X, gy, 60, 20, { TextSize = 14, TextColor3 = MUTED })
 	text(page, "앞", X + gw - 60, gy, 60, 20, { TextSize = 14, TextColor3 = MUTED, TextXAlignment = RIGHT })
+	local placing = self.placing
+	local full = placing ~= nil and not inParty[placing] and #self.units >= PartyDefinitions.PARTY_SIZE -- 꽉 찼으면 있는 유닛과만 바꾼다
 	for x = 1, BattleGrid.DEFAULT_WIDTH do
 		for y = 1, BattleGrid.DEFAULT_HEIGHT do
 			local unit = self:_unitAt(x, y)
-			local picked = unit ~= nil and unit.ClassId == self.selected
-			button(page, if unit then className(unit.ClassId) else "", X + (BattleGrid.DEFAULT_WIDTH - x) * (size + gap), gy + 24 + (y - 1) * (size + gap), size, size, function()
-				self:_cell(x, y)
+			local px, py = X + (BattleGrid.DEFAULT_WIDTH - x) * (size + gap), gy + 24 + (y - 1) * (size + gap)
+			local can = placing ~= nil and (unit ~= nil or not full)
+			local cell = button(page, if unit then className(unit.ClassId) else "", px, py, size, size, if can then function()
+				self:_put(placing :: string, x, y)
 				self:_render()
-			end, { Name = string.format("Cell%d_%d", x, y), TextSize = 14, TextWrapped = true, BackgroundColor3 = if picked then RED elseif unit then LIT else PLATE })
+			end elseif unit and not placing then function()
+				open(unit.ClassId, px, py, size)
+			end else nil, { Name = string.format("Cell%d_%d", x, y), TextSize = 14, TextWrapped = true, TextColor3 = BONE, BackgroundColor3 = if unit then LIT else PLATE })
+			if can then
+				local stroke = cell:FindFirstChildOfClass("UIStroke") :: UIStroke
+				stroke.Color, stroke.Transparency = RED, 0
+			end
 		end
 	end
 
-	local ok, why = PartyDefinitions.Validate(self.units)
 	local sx = X + gw + 24
 	local sw = X + W - sx
-	button(page, "오르기", sx, gy + 24, sw, 88, if ok then function()
-		self:Send({ Op = "Start", Units = self.units })
-	end else nil, { Name = "Start", Font = BLACK, TextSize = 30, TextColor3 = if ok then RED else MUTED })
-	if not ok then
-		text(page, why or "", sx, gy + 124, sw, 90, { TextSize = 14, TextColor3 = RED, TextWrapped = true, TextYAlignment = TOP })
+	if placing then
+		text(page, className(placing), sx, gy + 24, sw, 34, { Font = BLACK, TextSize = 24, TextColor3 = BONE })
+		text(page, if full then "파티가 꽉 찼습니다. 바꿀 유닛을 고르세요." else "놓을 칸을 고르세요.", sx, gy + 62, sw, 48, { TextSize = 16, TextWrapped = true, TextYAlignment = TOP })
+		button(page, "그만두기", sx, gy + 118, sw, 44, function()
+			self.placing = nil
+			self:_render()
+		end, { Name = "StopPlacing" })
+	else
+		local ok, why = PartyDefinitions.Validate(self.units)
+		button(page, "오르기", sx, gy + 24, sw, 88, if ok then function()
+			self:Send({ Op = "Start", Units = self.units })
+		end else nil, { Name = "Start", Font = BLACK, TextSize = 30, TextColor3 = if ok then RED else MUTED })
+		if not ok then
+			text(page, why or "", sx, gy + 124, sw, 90, { TextSize = 14, TextColor3 = RED, TextWrapped = true, TextYAlignment = TOP })
+		end
+	end
+	if self.menu then
+		self:_unitMenu(page, inParty[self.menu.ClassId] == true, canUse[self.menu.ClassId] == true)
 	end
 end
 

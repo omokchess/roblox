@@ -78,6 +78,8 @@ export type TowerRun = {
 	-- 겪은 사건 Id
 	Seen: { string },
 	Offers: { TowerOffer },
+	-- 50층에서 고른 전리품 Id(클리어 화면이 보여 준다)
+	Loot: { string }?,
 	-- 지금 방: 싸움의 종류(사건에서 정예를 만나면 지도와 다르다) · 사건 · 상점 물건
 	Fight: string?,
 	EventId: string?,

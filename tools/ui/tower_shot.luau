@@ -34,7 +34,7 @@ local remotes = {
 			elseif request.Op ~= "Hello" and request.Op ~= "Fight" then
 				ok, why = TowerRun.Handle(profile, request)
 			end
-			publish(if ok then nil else why, if before and not profile.TowerRun then { Cleared = request.Op ~= "GiveUp", Floor = before.Floor } else nil)
+			publish(if ok then nil else why, if before and not profile.TowerRun then { Cleared = request.Op ~= "GiveUp", Floor = before.Floor, Loot = before.Loot } else nil)
 		end,
 	},
 	BattleState = { OnClientEvent = Env.Signal() },
@@ -51,9 +51,28 @@ end
 assert(cells == 39, "아이콘 수 " .. cells)
 assert(load(Env.Client.PartyHud).Readable("[Relic_ColdIron] 카드:Relic_BackWind") == "[식은 쇳조각] 등 뒤의 바람", "전투 기록에 유물 Id 가 그대로 보임")
 
+-- 글이 제 칸을 넘치는 곳(잘리거나 옆 글을 덮는다). 크기를 픽셀로 적은 글만 잰다
+local spilled: { [string]: boolean } = {}
+local function spill(root: any)
+	for _, d in root:GetDescendants() do
+		if (d.ClassName == "TextLabel" or d.ClassName == "TextButton") and d.Text ~= "" and d.Size.X.Scale == 0 and not d.TextScaled then
+			local lines = d.Text:gsub("<[^>]+>", ""):split("\n")
+			for _, line in lines do
+				if Env.TextWidth(line, d.TextSize) > d.Size.X.Offset + 1 then
+					spilled["옆으로: " .. line] = true
+				end
+			end
+			if #lines > 1 and #lines * d.TextSize > d.Size.Y.Offset + 2 then
+				spilled["아래로: " .. d.Text] = true
+			end
+		end
+	end
+end
+
 local frame = 0
 local function shot(name: string)
 	frame += 1
+	spill(ui.Gui)
 	Env.Shot(ui.Gui, string.format("tower_%02d_%s", frame, name))
 end
 local function find(name: string): any
@@ -75,21 +94,59 @@ end
 --=== 파티 짜기 ===--
 ui:SetOpen(true)
 shot("start")
+local function has(classId: string): any
+	for _, unit in ui.units do
+		if unit.ClassId == classId then
+			return unit
+		end
+	end
+	return nil
+end
+local function choose(classId: string, what: string)
+	press("Class_" .. classId)
+	press("Menu_" .. what)
+end
 press("Class_Musician")
-assert(#ui.units == 4, "네 명이면 더 들어가지 않아야 한다")
-press("Class_Alchemist")
-assert(#ui.units == 3 and not find("Start").Active, "셋이면 오를 수 없어야 한다")
+assert(find("Menu_배치") and find("Menu_정보 보기") and find("Menu_닫기") and not find("Menu_빼기"), "안 넣은 유닛의 할 일")
+shot("menu")
+press("Menu_닫기")
+assert(not find("Menu") and not has("Musician"), "닫기")
+for _, class in Characters.All() do
+	press("Class_" .. class.Id)
+	press("Menu_정보 보기")
+	assert(find("InfoList"), "정보 화면")
+	spill(ui.Gui)
+	if class.Id == "Duelist" or class.Id == "Florist" then
+		shot("info_" .. class.Id)
+	end
+	press("Info_돌아가기")
+end
+choose("Alchemist", "빼기")
+assert(#ui.units == 3 and not find("Start").Active, "주인공 말고 둘이면 오를 수 없어야 한다")
 shot("short_party")
-press("Class_Protagonist")
-assert(#ui.units == 2 and not find("Start").Active, "둘이면 오를 수 없어야 한다")
-press("Class_Alchemist")
-assert(#ui.units == 3 and find("Start").Active, "주인공 없이 셋이면 오를 수 있어야 한다")
+choose("Protagonist", "빼기")
+choose("Alchemist", "배치")
+shot("placing")
+press("Cell3_1")
+assert(#ui.units == 3 and has("Alchemist").X == 3 and find("Start").Active, "주인공 없이 셋이면 오를 수 있어야 한다")
 shot("no_hero")
-press("Class_Alchemist")
-press("Class_Protagonist")
-press("Class_Musician")
+choose("Protagonist", "배치")
 press("Cell1_2")
-press("Cell2_2")
+-- 꽉 찬 파티: 빈칸에는 못 놓고 있는 유닛과 바꾼다
+choose("Musician", "배치")
+assert(not find("Cell6_3").Active, "꽉 찼으면 빈칸은 못 누른다")
+press("Cell3_1")
+assert(#ui.units == 4 and has("Musician").X == 3 and not has("Alchemist"), "있던 유닛과 바꾸기")
+-- 칸을 눌러 옮기기
+press("Cell3_1")
+press("Menu_옮기기")
+press("Cell1_2")
+assert(has("Musician").X == 1 and has("Protagonist").X == 3, "자리 바꾸기")
+press("Cell1_2")
+press("Menu_장비")
+assert(ui.tab == "Gear" and ui.gear.Class == "Musician", "장비로 가기")
+press("Top_탑")
+shot("party")
 press("Start")
 local run = profile.TowerRun
 assert(run and run.Phase == "Map", "등반이 시작되지 않음")
@@ -113,6 +170,9 @@ while profile.TowerRun do
 			once("map" .. run.Floor)
 			press("Unit_" .. run.Units[2].ClassId)
 			once("deck" .. run.Floor)
+			press("DeckInfo")
+			assert(find("InfoList"), "등반 중 유닛 정보")
+			press("Info_돌아가기")
 			press("DeckBack")
 		end
 		local rooms = TowerRun.NextRooms(run)
@@ -174,10 +234,26 @@ while profile.TowerRun do
 		press("Leave")
 	else
 		once("Rest")
-		press("Heal")
+		if run.Floor > 10 then
+			once("Rest_many")
+		end
+		-- 검은 숯을 들면 못 쉰다 → 카드를 올린다
+		if find("Heal").Active then
+			press("Heal")
+		else
+			local card = find("InfoList") or ui.page:FindFirstChildWhichIsA("ScrollingFrame")
+			for _, d in card:GetDescendants() do
+				if d.Name:match("^Card_") then
+					Env.Fire(d, "Activated")
+					break
+				end
+			end
+			assert(last.Choice.Kind == "Train", "카드 올리기")
+		end
 	end
 end
 assert(#items == 3, "전리품 셋을 얻어야 한다")
+assert(find("Loot1") and find("Loot2") and find("Loot3"), "클리어 화면에 전리품 셋")
 shot("cleared")
 ui.tab = "Gear"
 ui.ended = nil
@@ -196,4 +272,13 @@ assert(profile.TowerRun, "한 번에 포기되면 안 된다")
 press("Top_정말 포기")
 assert(not profile.TowerRun, "포기")
 shot("gave_up")
+local list = {}
+for what in spilled do
+	table.insert(list, what)
+end
+table.sort(list)
+for _, what in list do
+	print("글 넘침", (what:gsub("\n", " / ")))
+end
+assert(#list == 0, "글 넘침 " .. #list)
 print("장면", frame, "눌러서 오른 걸음", steps)

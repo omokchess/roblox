@@ -63,6 +63,23 @@ roblox.implementMethod("TweenService", "Create", function(_, inst, _, goal)
 		end,
 	}
 end)
+-- 글자 폭(맑은 고딕 굵은 글씨, 글자 크기 100 기준). gui_shot.py 가 TextSize 의 0.86 배로 그린다
+local ASCII = { 35, 32, 48, 61, 58, 88, 86, 28, 36, 36, 46, 72, 26, 41, 26, 44, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 26, 26, 72, 72, 72, 45, 98, 70, 64, 64, 75, 54, 52, 72, 77, 31, 43, 65, 51, 96, 80, 78, 61, 78, 65, 57, 58, 73, 67, 101, 65, 61, 61, 36, 76, 36, 72, 43, 31, 54, 63, 49, 63, 55, 37, 63, 61, 27, 28, 56, 27, 92, 61, 62, 63, 63, 39, 46, 38, 61, 54, 80, 54, 54, 48, 36, 31, 36, 72 }
+function Env.TextWidth(content: string, size: number): number
+	local total = 0
+	for _, code in utf8.codes(content) do
+		total += ASCII[code - 31] or 100
+	end
+	return total / 100 * size * 0.86
+end
+roblox.implementMethod("TextService", "GetTextSize", function(_, content, size)
+	local lines = content:split("\n")
+	local widest = 0
+	for _, line in lines do
+		widest = math.max(widest, Env.TextWidth(line, size))
+	end
+	return roblox.Vector2.new(widest, #lines * size)
+end)
 roblox.implementMethod("CollectionService", "GetTagged", function()
 	return {}
 end)

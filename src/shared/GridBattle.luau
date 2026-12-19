@@ -3451,12 +3451,13 @@ end
 --[[
 	이 스킬 한 번의 스테미나. 직업 스킬 1·2·3번 10·15·20, 강화·연계 25, 가드·명상 0.
 	스킬 표에 `Stamina` 가 있으면 그것. 카드가 `StaminaCost` 질의로 고친다(반올림).
+	BaseStamina = 카드가 고치기 전 값(유닛 정보 화면도 쓴다).
 ]]
-function GridBattle.StaminaCost(state: State, skill: BattleSkills.Skill): number
+function GridBattle.BaseStamina(classId: any, skill: BattleSkills.Skill): number
 	local base = (skill :: any).Stamina
 	if base == nil then
 		base = 0
-		for index, candidate in BattleSkills.ForClass(state.AllyClassId) do
+		for index, candidate in BattleSkills.ForClass(classId) do
 			if candidate.Id == skill.Id then
 				base = ({ 10, 15, 20 })[index] or 20
 			end
@@ -3467,6 +3468,11 @@ function GridBattle.StaminaCost(state: State, skill: BattleSkills.Skill): number
 			end
 		end
 	end
+	return base
+end
+
+function GridBattle.StaminaCost(state: State, skill: BattleSkills.Skill): number
+	local base = GridBattle.BaseStamina(state.AllyClassId, skill)
 	-- 모든 스킬(StaminaCost) → 이 스킬만(<Id>StaminaCost, 궤도처럼 한 스킬을 보는 카드) 순서로 고친다
 	local cost = query(state, "StaminaCost", base)
 	cost = query(state, skill.Id .. "StaminaCost", cost)

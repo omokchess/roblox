@@ -6,6 +6,7 @@
 	붉은색은 지금 고를 수 있는 것·위험에만. 단추는 올리면 흰 바탕에 먹 글자로 뒤집힌다.
 ]]
 
+local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
 local CardView = require(script.Parent.CardView)
@@ -59,6 +60,62 @@ function InkUi.Canvas(gui: ScreenGui): Frame
 	return canvas
 end
 
+--[[
+	낱말 사이에서만 줄을 바꾸고, 끝 낱말만 덩그러니 떨어지면 줄 폭을 고르게 좁힌다(사용자 2026-12-19: "줄바꿈 적절하게 해서 글이 잘리지 않게"). 줄 바꾼 글과 줄 수를 돌려준다.
+	자동 줄바꿈(TextWrapped)에 맡기지 않고 직접 재서 끊는다 — 몇 줄인지 알아야 칸 높이도 맞춘다.
+]]
+function InkUi.Wrap(content: string, width: number, size: number, font: Enum.Font): (string, number)
+	local limit = width * 0.97 -- 화면 배율에 따라 글자 폭이 조금 달라진다
+	local function measure(s: string): number
+		return TextService:GetTextSize(s, size, font, Vector2.new(10000, 10000)).X
+	end
+	local function flow(raw: string, most: number): { string }
+		local out, line = {}, ""
+		for word in raw:gmatch("%s*%S+") do
+			if line ~= "" and measure(line .. word) > most then
+				table.insert(out, line)
+				line = (word:gsub("^%s+", ""))
+			else
+				line ..= word
+			end
+		end
+		table.insert(out, line)
+		return out
+	end
+	local lines = {}
+	for _, raw in content:split("\n") do
+		local rows = flow(raw, limit)
+		for cut = 9, 5, -1 do
+			local tight = if #rows > 1 and measure(rows[#rows]) < limit * 0.35 then flow(raw, limit * cut / 10) else {}
+			if #tight ~= #rows then
+				break
+			end
+			rows = tight
+		end
+		table.move(rows, 1, #rows, #lines + 1, lines)
+	end
+	return table.concat(lines, "\n"), #lines
+end
+
+-- 칸(w × h)에 다 들어갈 때까지 글자를 줄인다. 줄 바꾼 글과 글자 크기
+function InkUi.Fit(content: string, w: number, h: number, size: number, least: number, font: Enum.Font, lineHeight: number?): (string, number)
+	while true do
+		local wrapped, lines = InkUi.Wrap(content, w, size, font)
+		if lines * size * 1.12 * (lineHeight or 1) <= h or size <= least then
+			return wrapped, size
+		end
+		size -= 0.5
+	end
+end
+
+-- TextWrapped 로 적은 글을 낱말 줄바꿈으로 바꿔 놓는다
+local function settle(base: { [string]: any }, w: number, h: number)
+	if base.TextWrapped and not base.RichText then
+		base.Text, base.TextSize = InkUi.Fit(base.Text, w, h, base.TextSize, 9, base.Font, base.LineHeight)
+		base.TextWrapped = false
+	end
+end
+
 function InkUi.Text(parent: Instance, text: string, x: number, y: number, w: number, h: number, props: { [string]: any }?): TextLabel
 	local base: { [string]: any } = {
 		Position = UDim2.fromOffset(x, y),
@@ -74,6 +131,7 @@ function InkUi.Text(parent: Instance, text: string, x: number, y: number, w: num
 	for key, value in props or {} do
 		base[key] = value
 	end
+	settle(base, w, h)
 	return make("TextLabel", base, parent)
 end
 
@@ -115,6 +173,7 @@ function InkUi.Button(parent: Instance, text: string, x: number, y: number, w: n
 	for key, value in props or {} do
 		base[key] = value
 	end
+	settle(base, w - 8, h)
 	local button = make("TextButton", base, parent)
 	make("UIStroke", { Color = InkUi.BONE, Transparency = if onClick then 0.35 else 0.8, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, button)
 	if onClick then
@@ -159,6 +218,37 @@ function InkUi.Plate(parent: Instance, x: number, y: number, w: number, h: numbe
 	return plate
 end
 
+-- 굴리는 칸. content = 안 내용의 높이
+function InkUi.Scroller(parent: Instance, x: number, y: number, w: number, h: number, content: number?): ScrollingFrame
+	return make("ScrollingFrame", {
+		Position = UDim2.fromOffset(x, y),
+		Size = UDim2.fromOffset(w, h),
+		CanvasSize = UDim2.fromOffset(0, content or 0),
+		BackgroundTransparency = 1,
+		ScrollBarThickness = 5,
+		ScrollBarImageColor3 = InkUi.BONE,
+		ScrollBarImageTransparency = 0.4,
+	}, parent)
+end
+
+--[[
+	누른 자리 옆에 뜨는 할 일 목록. title = 누른 것의 이름, entries = { { 이름, 누르면(없으면 흐림) } }, 바깥을 누르면 close.
+	(x, y, w) = 누른 칸의 왼쪽 위와 너비. 오른쪽에 자리가 없으면 왼쪽에 붙는다.
+]]
+local MENU_W, MENU_H, MENU_PAD, MENU_TOP = 172, 36, 12, 40
+function InkUi.Menu(page: Instance, x: number, y: number, w: number, title: string, entries: { { any } }, close: () -> ())
+	local shade = make("TextButton", { Name = "MenuShade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = InkUi.INK, BackgroundTransparency = 0.45, Text = "", AutoButtonColor = false, ZIndex = 40 }, page)
+	shade.Activated:Connect(close)
+	local h = MENU_TOP + #entries * (MENU_H + 6) - 6 + MENU_PAD
+	local left = if x + w + 10 + MENU_W <= WIDTH - 20 then x + w + 10 else x - 10 - MENU_W
+	local menu = make("Frame", { Name = "Menu", Position = UDim2.fromOffset(left, math.min(y, HEIGHT - 20 - h)), Size = UDim2.fromOffset(MENU_W, h), BackgroundColor3 = InkUi.INK, ZIndex = 41 }, page)
+	make("UIStroke", { Color = InkUi.BONE, Thickness = 2 }, menu)
+	InkUi.Text(menu, title, MENU_PAD, 6, MENU_W - MENU_PAD * 2, 30, { Font = Enum.Font.GothamBlack, TextSize = 17, TextColor3 = InkUi.BONE })
+	for index, entry in entries do
+		InkUi.Button(menu, entry[1], MENU_PAD, MENU_TOP + (index - 1) * (MENU_H + 6), MENU_W - MENU_PAD * 2, MENU_H, entry[2], { Name = "Menu_" .. entry[1], TextSize = 15 })
+	end
+end
+
 function InkUi.Bar(parent: Instance, x: number, y: number, w: number, h: number, ratio: number, color: Color3): Frame
 	local back = make("Frame", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = InkUi.INK }, parent)
 	make("UIStroke", { Color = InkUi.BONE, Transparency = 0.55, Thickness = 1 }, back)
@@ -199,7 +289,7 @@ end
 
 --[[
 	능력 카드 한 장(양피지). 전투 패와 같은 종이에 문양은 먹 한 색으로 찍는다.
-	card = AbilityCardDefinitions 의 카드 + Level(지금), opts = { Owner = 직업 이름, Gain = 오르는 레벨, OnClick }
+	card = AbilityCardDefinitions 의 카드 + Level(지금), opts = { Owner = 직업 이름, Gain = 오르는 레벨(0 = 가진 카드 보기), OnClick }
 ]]
 local PAPER = { Common = "Bronze", Rare = "Silver", Essential = "Gold" }
 
@@ -221,7 +311,15 @@ function InkUi.Card(parent: Instance, card: any, x: number, y: number, w: number
 	local art = make("Frame", { Position = UDim2.fromScale(0.16, 0.04), Size = UDim2.fromScale(0.68, 0.36), ClipsDescendants = true }, paper)
 	local stamp = CardView.PaintArt(art, card)
 	art.BackgroundTransparency = 1
-	stamp.GroupColor3 = Color3.fromRGB(104, 66, 42)
+	-- 목판으로 찍은 듯 먹과 뼈 두 색으로: 어두운 도형은 먹, 밝을수록 뼈색. 액자 원판(3)과 보석 속(21)은 등급·태그 색이라 늘 먹(층 번호는 CardArt.For)
+	for _, shape in stamp:GetDescendants() do
+		local key = if shape:IsA("UIStroke") then "Color" elseif shape:IsA("Frame") then "BackgroundColor3" else nil
+		if key then
+			local color = (shape :: any)[key] :: Color3
+			local light = math.max(color.R, color.G, color.B)
+			;(shape :: any)[key] = if light < 0.3 or key == "BackgroundColor3" and (shape.ZIndex == 3 and shape.Size.X.Scale > 0.5 or shape.ZIndex == 21) then InkUi.PAPER_INK else InkUi.PAPER_INK:Lerp(InkUi.BONE, math.min(1, light * 1.15))
+		end
+	end
 	local function line(text: string, ly: number, lh: number, size: number, props: { [string]: any }?)
 		local base: { [string]: any } = { TextColor3 = InkUi.PAPER_INK, TextSize = size, TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true }
 		for key, value in props or {} do
@@ -234,15 +332,15 @@ function InkUi.Card(parent: Instance, card: any, x: number, y: number, w: number
 	local gain = opts.Gain or 1
 	local after = math.min(level + gain, card.MaxLevel)
 	line(
-		string.format("%s · %s · %s", opts.Owner or "", CardView.GRADE_STYLE[card.Grade].Name, if level > 0 then string.format("%d → %d레벨", level, after) else string.format("%d레벨", after)),
+		string.format("%s · %s · %s", opts.Owner or "", CardView.GRADE_STYLE[card.Grade].Name, if gain == 0 then string.format("%d / %d레벨", level, card.MaxLevel) elseif level > 0 then string.format("%d → %d레벨", level, after) else string.format("%d레벨", after)),
 		0.485,
-		0.04,
-		12 * k,
-		{ TextColor3 = if level > 0 then Color3.fromRGB(150, 28, 22) else Color3.fromRGB(98, 74, 54), Font = Enum.Font.GothamBold }
+		0.045,
+		math.max(11, 13 * k),
+		{ TextColor3 = if level > 0 and gain > 0 then Color3.fromRGB(150, 28, 22) else Color3.fromRGB(98, 74, 54), Font = Enum.Font.GothamBold }
 	)
-	-- 필수 카드는 글이 길어 칸에 맞춰 줄인다
-	local body = line(InkUi.Figures(CardView.BreakSentences(card.Description)), 0.54, 0.425, 14 * k, { RichText = true, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top })
-	make("UITextSizeConstraint", { MaxTextSize = math.max(12, math.floor(14.5 * k)), MinTextSize = 8 }, body)
+	-- 필수 카드는 글이 길어 칸에 맞춰 줄인다. 수치가 굵어지는 만큼 폭을 조금 덜 쓰고, 필수는 봉랍 리본도 비킨다
+	local about, size = InkUi.Fit((CardView.BreakSentences(card.Description):gsub("`", "")), (if card.Grade == "Essential" then 0.73 else 0.8) * w, 0.425 * h, math.max(13, math.floor(18 * k)), 8, Enum.Font.GothamMedium)
+	line(InkUi.Figures(about), 0.54, 0.425, size, { RichText = true, TextWrapped = false, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top })
 	if opts.OnClick then
 		paper.MouseEnter:Connect(function()
 			holder.ZIndex = 5

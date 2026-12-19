@@ -46,13 +46,23 @@ local function rarity(item: any): any
 	return ItemDefinitions.GetRarity(item.Rarity) :: any
 end
 
--- 물건 하나를 풀어 적는다(전리품 고르기 판)
+-- 물건 그림 칸. 그림(UiSkin "Icon_물건_<Id>")이 생기기 전에는 부위 첫 글자
+local PICTURE = 84
+local function picture(parent: Instance, item: any, x: number, y: number)
+	local box = InkUi.Make("Frame", { Name = "Picture", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(PICTURE, PICTURE), BackgroundColor3 = InkUi.INK }, parent)
+	InkUi.Make("UIStroke", { Color = rarity(item).Color, Transparency = 0.3, Thickness = 1.5 }, box)
+	InkUi.Icon(box, "물건_" .. item.Id, 4, 4, PICTURE - 8, ItemCatalog.SLOT_NAMES[item.Slot]:sub(1, 3), { ImageColor3 = MUTED })
+end
+
+-- 물건 하나를 풀어 적는다(전리품 고르기 판 · 클리어 화면)
 function GearUi.Describe(parent: Instance, item: any, x: number, y: number, w: number)
 	local grade = rarity(item)
-	text(parent, grade.Name .. " " .. ItemCatalog.SLOT_NAMES[item.Slot], x, y, w, 20, { TextSize = 14, TextColor3 = grade.Color, Font = BOLD })
-	text(parent, item.Name, x, y + 24, w, 56, { TextSize = 22, TextColor3 = BONE, Font = BLACK, TextWrapped = true, TextYAlignment = TOP })
-	InkUi.Line(parent, x, y + 88, w, 1)
-	local at = y + 102
+	picture(parent, item, x, y)
+	local side = PICTURE + 14
+	text(parent, grade.Name .. " " .. ItemCatalog.SLOT_NAMES[item.Slot], x + side, y, w - side, 20, { TextSize = 14, TextColor3 = grade.Color, Font = BOLD })
+	text(parent, item.Name, x + side, y + 24, w - side, 60, { TextSize = 19, TextColor3 = BONE, Font = BLACK, TextWrapped = true, TextYAlignment = TOP })
+	InkUi.Line(parent, x, y + PICTURE + 14, w, 1)
+	local at = y + PICTURE + 26
 	if item.BaseDamage > 0 then
 		text(parent, "무기 공격력", x, at, w, 24, { TextSize = 16 })
 		text(parent, "+" .. item.BaseDamage, x, at, w, 24, { TextSize = 18, TextColor3 = GOLD, Font = BLACK, TextXAlignment = RIGHT })

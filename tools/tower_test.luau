@@ -53,10 +53,20 @@ for seed = 1, 400 do
 			for _, after in nexts do
 				check(after.Kind ~= room.Kind or not table.find({ "Elite", "Shop", "Rest" }, room.Kind), "정예·상점·쉼터는 잇달아 안 나온다")
 			end
+			-- 길이 엇갈리지 않는다: 왼쪽 방이 오른쪽 방보다 더 오른쪽으로 갈 수 없다
+			for _, other in rooms do
+				if floor < 50 and other.Lane > room.Lane then
+					for _, a in nexts do
+						for _, b in TowerMap.Next(map, floor, other.Lane) do
+							check(a.Lane <= b.Lane, string.format("길이 엇갈림 (씨앗 %d, %d층)", seed, floor))
+						end
+					end
+				end
+			end
 			if floor > 1 then
 				local reached = false
 				for _, before in map[floor - 1] do
-					reached = reached or math.abs(before.Lane - room.Lane) <= 1
+					reached = reached or table.find(TowerMap.Next(map, floor - 1, before.Lane), room) ~= nil
 				end
 				check(reached, "닿을 수 없는 방")
 			end

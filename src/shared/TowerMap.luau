@@ -4,11 +4,12 @@
 
 	7층이 한 테마(TowerDefinitions.THEMES)이고 50층은 탑의 성역 보스 하나뿐이다(사용자 2026-12-19).
 	지도 = 층마다 방 목록 { Lane = 1~3, Kind }. 테마마다 첫 층 전투 · 4번째 보물 · 6번째 쉼터 · 7번째 보스는 정해져 있고 나머지는 섞는다.
-	다음 층으로는 옆으로 한 줄까지만 옮겨 간다. 같은 씨앗이면 늘 같은 지도라 저장은 씨앗만 한다.
+	다음 층으로는 옆으로 한 줄까지만 옮겨 간다. 두 길이 엇갈리는 곳은 한쪽을 막는다(Shut, 사용자 2026-12-19). 같은 씨앗이면 늘 같은 지도라 저장은 씨앗만 한다.
 ]]
 
 export type RoomKind = "Battle" | "Elite" | "Boss" | "Rest" | "Shop" | "Event" | "Treasure"
-export type Room = { Lane: number, Kind: RoomKind }
+-- Shut = 이 방에서 못 가는 다음 층 줄
+export type Room = { Lane: number, Kind: RoomKind, Shut: { number }? }
 export type Map = { { Room } }
 
 local TowerMap = {}
@@ -87,6 +88,23 @@ local function count(act: Map, kind: RoomKind): number
 	return n
 end
 
+-- 나란한 두 줄이 두 층 모두 차 있으면 빗금 둘이 X 로 엇갈린다 → 하나만 남긴다. 곧게 오르는 길은 늘 남으니 막다른 방은 안 생긴다
+local function uncross(map: Map, random: Random)
+	for floor = 1, #map - 1 do
+		for lane = 1, TowerMap.LANES - 1 do
+			local left, right = TowerMap.Room(map, floor, lane), TowerMap.Room(map, floor, lane + 1)
+			if left and right and TowerMap.Room(map, floor + 1, lane) and TowerMap.Room(map, floor + 1, lane + 1) then
+				local from, to = left, lane + 1
+				if random:NextNumber() < 0.5 then
+					from, to = right, lane
+				end
+				from.Shut = from.Shut or {}
+				table.insert(from.Shut :: { number }, to)
+			end
+		end
+	end
+end
+
 function TowerMap.Generate(seed: number): Map
 	local random = Random.new(seed)
 	local map: Map = {}
@@ -99,6 +117,7 @@ function TowerMap.Generate(seed: number): Map
 		table.move(act, 1, #act, #map + 1, map)
 	end
 	map[TowerMap.FLOORS] = { { Lane = 2, Kind = "Boss" } }
+	uncross(map, random)
 	return map
 end
 
@@ -114,8 +133,10 @@ end
 -- floor 층 lane 줄에서 다음 층의 어느 방으로 갈 수 있나(0층이면 1층 전부)
 function TowerMap.Next(map: Map, floor: number, lane: number?): { Room }
 	local out = {}
+	local here = if lane then TowerMap.Room(map, floor, lane) else nil
 	for _, room in map[floor + 1] or {} do
-		if floor == 0 or lane == nil or math.abs(room.Lane - lane) <= 1 then
+		local shut = here ~= nil and here.Shut ~= nil and table.find(here.Shut, room.Lane) ~= nil
+		if floor == 0 or lane == nil or math.abs(room.Lane - lane) <= 1 and not shut then
 			table.insert(out, room)
 		end
 	end

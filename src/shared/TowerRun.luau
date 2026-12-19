@@ -465,6 +465,8 @@ function TowerRun.Pick(profile: Profile, index: number): (boolean, string?)
 		table.insert(run.Relics, pick.Id :: string)
 	else
 		Gear.Add(PlayerProfile.ActiveSlot(profile).Items, pick.Id :: string)
+		run.Loot = run.Loot or {}
+		table.insert(run.Loot :: { string }, pick.Id :: string)
 	end
 	run.Note = nil
 	table.remove(run.Offers, 1)

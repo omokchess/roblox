@@ -45,8 +45,9 @@ def wrap(text, f, width, wrapped):
         cur = ""
         for ch in raw:
             if wrapped and cur and f.getlength(cur + ch) > width:
-                lines.append(cur)
-                cur = ch
+                head, gap, tail = cur.rpartition(" ")   # 낱말 사이에서 끊는다(로블록스와 같게)
+                lines.append(head if gap and ch != " " else cur)
+                cur = (tail if gap and ch != " " else "") + ch
             else:
                 cur += ch
         lines.append(cur)
@@ -58,7 +59,7 @@ def draw(canvas, node, px, py, pw, ph, scale, rot, center):
     if node.get("Visible") is False:
         return
     cls = node["Class"]
-    if cls == "CanvasGroup" and node.get("GroupColor3") and TINT[-1] == (1, 1, 1):
+    if cls == "CanvasGroup" and tuple(node.get("GroupColor3") or (1, 1, 1)) != (1, 1, 1) and TINT[-1] == (1, 1, 1):
         TINT.append(tuple(node["GroupColor3"]))
         draw(canvas, node, px, py, pw, ph, scale, rot, center)
         TINT.pop()
@@ -141,7 +142,7 @@ def paint(canvas, node, box, scale, rot, center):
             t = max(1, int(round((s.get("Thickness") or 1) * scale)))
             r2 = (rect[0] - t / 2, rect[1] - t / 2, rect[2] + t / 2, rect[3] + t / 2)
             d.rounded_rectangle(r2, radius, outline=rgb(s.get("Color"), (0, 0, 0)) + (a,), width=t)
-    text = node.get("Text") or ""
+    text = (node.get("Text") or "").replace("\u2212", "-")   # 맑은 고딕에 없는 빼기 기호
     if text:
         if node.get("RichText"):
             text = re.sub(r"<[^>]+>", "", text).replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
@@ -155,7 +156,7 @@ def paint(canvas, node, box, scale, rot, center):
         a = int(255 * (1 - (node.get("TextTransparency") or 0)))
         lines = wrap(text, f, w, node.get("TextWrapped"))
         lh = size * 1.05
-        keep = max(1, int(h // lh)) if node.get("TextWrapped") else 1
+        keep = max(1, int(h // lh)) if node.get("TextWrapped") else len(lines)   # 줄바꿈 글자는 TextWrapped 가 아니어도 줄을 바꾼다
         lines = lines[:max(keep, 1)]
         ya = node.get("TextYAlignment")
         ty = pad + (h - lh * len(lines)) * (0 if ya == "Top" else 1 if ya == "Bottom" else 0.5)
