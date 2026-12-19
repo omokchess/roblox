@@ -1,36 +1,12 @@
 [
-  [
-    "ServerScriptService",
-    "Server",
-    "TowerService"
-  ],
-  [
-    "StarterPlayer",
-    "StarterPlayerScripts",
-    "Client",
-    "TowerBattleController"
-  ],
-  [
-    "StarterPlayer",
-    "StarterPlayerScripts",
-    "Client",
-    "BattleTestController"
-  ],
-  [
-    "StarterPlayer",
-    "StarterPlayerScripts",
-    "Client",
-    "Battle3DController"
-  ],
-  [
-    "ReplicatedStorage",
-    "Shared",
-    "TowerArena"
-  ],
-  [
-    "StarterPlayer",
-    "StarterPlayerScripts",
-    "Client",
-    "MotionEditorController"
-  ]
+  ["StarterPlayer", "StarterPlayerScripts", "Client", "TowerBattleController"],
+  ["StarterPlayer", "StarterPlayerScripts", "Client", "BattleTestController"],
+  ["StarterPlayer", "StarterPlayerScripts", "Client", "Battle3DController"],
+  ["ReplicatedStorage", "Shared", "TowerArena"],
+  ["StarterPlayer", "StarterPlayerScripts", "Client", "MotionEditorController"],
+  ["ReplicatedStorage", "Shared", "CardDraft"],
+  ["ReplicatedStorage", "Shared", "UpgradeDefinitions"],
+  ["ReplicatedStorage", "Shared", "StatInfo"],
+  ["StarterPlayer", "StarterPlayerScripts", "Client", "LevelUpUi"],
+  ["StarterPlayer", "StarterPlayerScripts", "Client", "StatTooltip"]
 ]

@@ -42,6 +42,14 @@ local remotes = {
 }
 local ui = load(Env.Client.TowerUi).new(remotes)
 Env.Clear("tower_")
+-- 한 장짜리 아이콘 그림의 자리가 코드와 같은가
+local cells = 0
+for name, index in require("@lune/serde").decode("json", require("@lune/fs").readFile("tools/ui/out/TowerIcons.json")) do
+	cells += 1
+	assert(load(Env.Client.UiSkin).TowerIcon[name] == index, "아이콘 자리가 다름 " .. name)
+end
+assert(cells == 39, "아이콘 수 " .. cells)
+assert(load(Env.Client.PartyHud).Readable("[Relic_ColdIron] 카드:Relic_BackWind") == "[식은 쇳조각] 등 뒤의 바람", "전투 기록에 유물 Id 가 그대로 보임")
 
 local frame = 0
 local function shot(name: string)

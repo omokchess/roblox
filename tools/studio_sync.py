@@ -54,6 +54,10 @@ def main():
                 if only and not any(o in file_rel for o in only):
                     continue
                 items.append({"file": file_rel, "path": path, "class": cls, "chain": chain, "base": len(base)})
+    # 새로 만든 파일이 옛 삭제 목록에 남아 있으면 StudioSync 가 만들자마자 지운다(2026-12-19 TowerService)
+    removed = json.load(open(os.path.join(ROOT, "tools", "sync_remove.json"), encoding="utf-8"))
+    clash = [i["file"] for i in items if i["path"] in removed]
+    assert not clash, "sync_remove.json 에서 빼야 함: %s" % clash
     out = os.path.join(ROOT, "tools", "sync.json")
     open(out, "w", encoding="utf-8", newline="\n").write(json.dumps(items, ensure_ascii=False))
     print("%d 개 → %s" % (len(items), out))

@@ -24,6 +24,7 @@ local BattleGrid = require(ReplicatedStorage.Shared.BattleGrid)
 local BattleSkills = require(ReplicatedStorage.Shared.BattleSkills)
 local AbilityCardDefinitions = require(ReplicatedStorage.Shared.AbilityCardDefinitions)
 local ClassPassives = require(ReplicatedStorage.Shared.ClassPassives)
+local RelicDefinitions = require(ReplicatedStorage.Shared.RelicDefinitions)
 local Keywords = require(ReplicatedStorage.Shared.Keywords)
 local BattleHud = require(script.Parent.BattleHud)
 local PartyDefinitions = require(ReplicatedStorage.Shared.PartyDefinitions)
@@ -114,7 +115,7 @@ local CLASS_COLORS: { [string]: Color3 } = {
 	WallBreaker = Color3.fromRGB(200, 120, 70),
 }
 
--- 카드·클래스 패시브(별)·기술 Id → 한국어 이름(없으면 nil)
+-- 카드·클래스 패시브(별)·유물·기술 Id → 한국어 이름(없으면 nil)
 local function nameOfId(id: string): string?
 	local card = AbilityCardDefinitions.Get(id)
 	if card then
@@ -123,6 +124,10 @@ local function nameOfId(id: string): string?
 	local passive = ClassPassives.Passive(id)
 	if passive then
 		return passive.Name
+	end
+	local relic = RelicDefinitions.Get((id:gsub("^Relic_", ""))) -- 탑 유물은 카드처럼 실려 온다("Relic_<Id>")
+	if relic then
+		return relic.Name
 	end
 	local skill = BattleSkills.ById(id)
 	return if skill then skill.Name else nil

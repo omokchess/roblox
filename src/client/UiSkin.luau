@@ -10,6 +10,7 @@
 ]]
 
 local BossIcons = require(script.Parent.BossIcons)
+local RelicDefinitions = require(game:GetService("ReplicatedStorage").Shared.RelicDefinitions)
 
 local UiSkin = {}
 
@@ -33,6 +34,7 @@ UiSkin.Images = {
 	SkillPaper_Silver = "",
 	SkillPaper_Gold = "",
 	SkillPaper_Platinum = "", -- 특수 스킬 카드(강화·연계)
+	TowerIcons = "", -- 탑 방·주화·유물 아이콘 한 장(tools/ui/out/TowerIcons.png, 128px 8칸 줄)
 } :: { [string]: string }
 
 -- 스킬 카드 그림 512×360(tools/card_art/out/art/<스킬 Id>.png): 스킬 Id = "rbxassetid://번호". 없으면 그림 칸을 비워 둔다
@@ -88,9 +90,24 @@ function UiSkin.Set(image: ImageLabel | ImageButton, name: string): boolean
 	return true
 end
 
+-- TowerIcons 안 자리(0부터): 방 일곱 · 주화 · 유물(RelicDefinitions 순서). 그림 만들기 tools/ui/draw_tower_icons.py, 순서 점검 tools/ui/tower_shot.luau
+UiSkin.TowerIcon = {} :: { [string]: number }
+for i, key in { "방_Battle", "방_Elite", "방_Boss", "방_Rest", "방_Shop", "방_Event", "방_Treasure", "주화" } do
+	UiSkin.TowerIcon[key] = i - 1
+end
+for i, relic in RelicDefinitions.All() do
+	UiSkin.TowerIcon["유물_" .. relic.Id] = 7 + i
+end
+
 -- 보스 기술·패시브·기믹 아이콘. Images 에 ["Icon_<이름>"] 이 있으면 그 그림, 없으면 BossIcons 한 장에서 잘라 쓴다
 function UiSkin.Icon(image: ImageLabel, key: string): boolean
 	if UiSkin.Set(image, "Icon_" .. key) then
+		return true
+	end
+	local tower = UiSkin.TowerIcon[key]
+	if tower and UiSkin.Set(image, "TowerIcons") then
+		image.ImageRectSize = Vector2.new(128, 128)
+		image.ImageRectOffset = Vector2.new(tower % 8, tower // 8) * 128
 		return true
 	end
 	local n = BossIcons.Index[key]
