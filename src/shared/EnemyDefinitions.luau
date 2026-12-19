@@ -54,9 +54,12 @@ export type EnemyDefinition = {
 	--[[
 		잡몹의 버릇(탑 슬라임 변종, 2026-12-18). 규칙은 GridBattle 이 읽는다.
 		  Shield 시작 보호막(최대 체력 비율) · Anger 턴이 끝날 때마다 가하는 피해량 + · Poison / Burn 맞힐 때 거는 수치 · Frost 맞힌 아군의 가하는 피해량 -(2턴) ·
-		  Mend 턴이 끝날 때 적 모두 회복(각자 최대 체력 비율) · Split 쓰러지면 나뉘는 적 Id(둘)
+		  Mend 턴이 끝날 때 적 모두 회복(각자 최대 체력 비율) · Split 쓰러지면 나뉘는 적 Id(둘) ·
+		  Residue 쓰러지면 살아 있는 다른 적 하나(체력 비율 가장 높은 적, 같으면 앞 칸)에 [가하는 피해량] + 를 겹쳐 검
 	]]
-	Traits: { Shield: number?, Anger: number?, Poison: number?, Burn: number?, Frost: number?, Mend: number?, Split: string? }?,
+	Traits: { Shield: number?, Anger: number?, Poison: number?, Burn: number?, Frost: number?, Mend: number?, Split: string?, Residue: number? }?,
+	-- 심연에 잠식된 몸(2026-12-19): 슬라임 젤리가 덜 비치고 보라 네온 알맹이·금·눈이 붙는다(Slime.Build)
+	Eroded: boolean?,
 }
 
 local CORE_CELLS = {}
@@ -158,6 +161,52 @@ local definitions: { [string]: EnemyDefinition } = {
 		Behavior = "Strike",
 		Traits = { Frost = 0.15 },
 		Passives = { { Name = "얼어붙는 몸", Description = "공격이 닿으면 2턴 동안 [가하는 피해량] −15%를 검." } },
+	},
+	-- 지열지대에 갇힌 감정의 찌꺼기. 심연에 약간 잠식되어 쓰러지면 남은 적에게 옮겨붙는다
+	SlimeAshen = {
+		Id = "SlimeAshen",
+		Name = "잠식된 불 슬라임",
+		MaxHealth = 36,
+		Power = 4,
+		Color = Color3.fromRGB(74, 44, 46),
+		MotionId = "Slime",
+		Behavior = "Strike",
+		Eroded = true,
+		Traits = { Burn = 2, Residue = 0.2 },
+		Passives = {
+			{ Name = "끓는 몸", Description = "공격이 닿으면 [화상] 2를 검." },
+			{ Name = "옮겨붙는 찌꺼기", Description = "쓰러지면 다른 적에게 옮겨붙어 [가하는 피해량] +20%를 줌." },
+		},
+	},
+	SlimeClinker = {
+		Id = "SlimeClinker",
+		Name = "잠식된 단단한 슬라임",
+		MaxHealth = 38,
+		Power = 5,
+		Color = Color3.fromRGB(58, 56, 66),
+		MotionId = "Slime",
+		Behavior = "Guard",
+		Eroded = true,
+		Traits = { Shield = 0.35, Residue = 0.2 },
+		Passives = {
+			{ Name = "굳은 껍질", Description = "최대 체력 35%의 보호막을 두르고 나타남." },
+			{ Name = "옮겨붙는 찌꺼기", Description = "쓰러지면 다른 적에게 옮겨붙어 [가하는 피해량] +20%를 줌." },
+		},
+	},
+	SlimeMourner = {
+		Id = "SlimeMourner",
+		Name = "잠식된 서리 슬라임",
+		MaxHealth = 36,
+		Power = 4,
+		Color = Color3.fromRGB(60, 66, 92),
+		MotionId = "Slime",
+		Behavior = "Strike",
+		Eroded = true,
+		Traits = { Frost = 0.15, Residue = 0.2 },
+		Passives = {
+			{ Name = "얼어붙는 몸", Description = "공격이 닿으면 2턴 동안 [가하는 피해량] −15%를 검." },
+			{ Name = "옮겨붙는 찌꺼기", Description = "쓰러지면 다른 적에게 옮겨붙어 [가하는 피해량] +20%를 줌." },
+		},
 	},
 	-- 테마 보스(탑 7·14·…·49층). 진짜 보스가 정해질 때까지 쓰는 왕 슬라임 변종
 	KingMoss = {

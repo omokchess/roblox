@@ -23,6 +23,9 @@ local Constants = {
 		BattleSpectate = "BattleSpectate",
 		-- 설원 굴 광차 타기: 서버 → "Ride"(레일 점들) / 클라이언트 → "Done" (MineCartService · MineCartClient)
 		MineCart = "MineCart",
+		-- 사람마다 열리는 문(DoorService → DoorView) · 용암에 닿았을 때 붉은 번쩍임(LavaService → LavaFlash)
+		OwnDoor = "OwnDoor",
+		LavaHit = "LavaHit",
 	},
 	MAX_MOTION_FRAMES = 300,
 	MAX_MOTION_DURATION = 30,

@@ -42,6 +42,7 @@ local ClassResources = require(ReplicatedStorage.Shared.ClassResources)
 local CombatMotions = require(ReplicatedStorage.Shared.Combat.CombatMotions)
 local EnemyDefinitions = require(ReplicatedStorage.Shared.EnemyDefinitions)
 local Gear = require(ReplicatedStorage.Shared.Gear)
+local GeoRules = require(ReplicatedStorage.Shared.GeoRules)
 local GridBattle = require(ReplicatedStorage.Shared.GridBattle)
 local GroggyGauge = require(ReplicatedStorage.Shared.GroggyGauge)
 local PartyDefinitions = require(ReplicatedStorage.Shared.PartyDefinitions)
@@ -56,6 +57,16 @@ local MAX_ENEMIES = BattleGrid.DEFAULT_WIDTH * BattleGrid.DEFAULT_HEIGHT
 -- 필드 만남 몹: 한 사람당 최대 수, 닿았다고 보는 거리
 local MAX_ENCOUNTERS = 6
 local TOUCH_RANGE = 5
+-- 들판 몹 자리(태그 MobSpot) 속성 기본값
+local SPOT_RESPAWN = 180
+local SPOT_LEASH = 220
+-- 시작에 실패했을 때 다시 시도하기까지(초)
+local SPOT_RETRY = 5
+
+-- 닿았나(필드 만남 몹과 몹 자리가 같이 쓴다). offset = 내 위치 − 몹 위치
+local function touches(offset: Vector3): boolean
+	return GeoRules.Touches(offset.X, offset.Y, offset.Z, TOUCH_RANGE)
+end
 -- 격자 가운데에서 아군·적 전열 칸까지(BattleArena: 중앙선 8 / 2 + 칸 반 3)
 local FRONT_OFFSET = 7
 -- 하늘 전장이 끝나면 쓰러짐 연출을 보여 준 뒤 돌려보낸다
@@ -162,11 +173,16 @@ function BattleService.new(remotes: Folder, returnHome: ((Player) -> ())?, items
 	encounters.Name = "BattleEncounters"
 	encounters.Parent = workspace
 	self.Encounters = encounters
+	-- 몹 자리: 사람마다 따로 보이고(마커), 싸운 뒤 쉰다(서버가 정함)
+	self.SpotMarkers = setmetatable({}, { __mode = "k" }) :: { [Player]: { [Instance]: BasePart } }
+	self.SpotRest = setmetatable({}, { __mode = "k" }) :: { [Player]: { [Instance]: number } }
+	self.SpotOf = setmetatable({}, { __mode = "k" }) :: { [Instance]: Instance }
 
 	-- 만남 몹에 닿았는지 · 들판 보스 자리에 들어왔는지 0.2초마다 본다(Touched 는 고정 파트끼리 안 뜨고, 스치기만 해도 여러 번 뜬다)
 	self.BossInside = setmetatable({}, { __mode = "k" }) :: { [Player]: { [Instance]: boolean } }
 	task.spawn(function()
 		while self.Encounters.Parent do
+			self:_syncSpots()
 			self:_checkEncounters()
 			self:_checkBossTriggers()
 			task.wait(0.2)
@@ -1383,9 +1399,69 @@ function BattleService:_spawnEncounter(player: Player): string?
 	return "만남 몹을 세웠습니다 — 닿으면 전투"
 end
 
+--[[
+	들판 몹 자리(태그 MobSpot, 보이지 않는 파트). 속성 Enemies("SlimeAshen,SlimeFire" 처럼 쉼표) · Respawn(초, 180) · Leash(이 거리 안에서만 보임, 220).
+	그 사람이 Leash 안에 있고 쉬는 중이 아니면 그 사람 몫의 마커(Owner·Spot 속성)를 BattleEncounters 에 세운다 — EncounterView 가 주인에게만 그린다.
+	닿으면 `_checkEncounters` 가 싸움을 열고 그 사람 몫만 Respawn 초 쉰다.
+]]
+function BattleService:_syncSpots()
+	local now = os.clock()
+	for _, spot in CollectionService:GetTagged("MobSpot") do
+		if not spot:IsA("BasePart") then
+			continue
+		end
+		local enemies = GeoRules.ParseEnemies(spot:GetAttribute("Enemies"), EnemyDefinitions.IsValid)
+		local leashValue = spot:GetAttribute("Leash")
+		local leash = if type(leashValue) == "number" then leashValue else SPOT_LEASH
+		for _, player in Players:GetPlayers() do
+			local markers = self.SpotMarkers[player] or {}
+			self.SpotMarkers[player] = markers
+			local rest = self.SpotRest[player]
+			local root = rootOf(player)
+			local shown = #enemies > 0
+				and root ~= nil
+				and GeoRules.SpotShown((root.Position - spot.Position).Magnitude, leash, now, if rest then rest[spot] else nil)
+			local marker = markers[spot]
+			if marker and not marker.Parent then
+				marker = nil
+				markers[spot] = nil
+			end
+			if shown and not marker then
+				-- 보이지 않는 자리 파트가 바닥 광선을 막지 않게
+				spot.CanQuery = false
+				local y = self:_groundY(spot.Position)
+				marker = Instance.new("Part")
+				marker.Name = "Encounter"
+				marker.Anchored = true
+				marker.CanCollide = false
+				marker.CanQuery = false
+				marker.CanTouch = false
+				marker.Transparency = 1
+				marker.Size = Vector3.new(4, 3, 4)
+				marker.CFrame = CFrame.new(spot.Position.X, y + 1.5, spot.Position.Z) * spot.CFrame.Rotation
+				marker:SetAttribute("Owner", player.UserId)
+				marker:SetAttribute("Spot", true)
+				marker:SetAttribute("EnemyId", enemies[1])
+				marker:SetAttribute("Count", #enemies)
+				marker.Parent = self.Encounters
+				markers[spot] = marker
+				self.SpotOf[marker] = spot
+			elseif not shown and marker then
+				marker:Destroy()
+				markers[spot] = nil
+			end
+		end
+	end
+end
+
 function BattleService:_checkEncounters()
 	for _, marker in self.Encounters:GetChildren() do
 		if not marker:IsA("BasePart") then
+			continue
+		end
+		local spot = if marker:GetAttribute("Spot") then self.SpotOf[marker] else nil
+		if marker:GetAttribute("Spot") and not (spot and spot.Parent) then
+			marker:Destroy()
 			continue
 		end
 		local owner = Players:GetPlayerByUserId(marker:GetAttribute("Owner") or 0)
@@ -1399,15 +1475,22 @@ function BattleService:_checkEncounters()
 			continue
 		end
 		local offset = root.Position - marker.Position
-		if Vector3.new(offset.X, 0, offset.Z).Magnitude <= TOUCH_RANGE and math.abs(offset.Y) < 8 then
+		if touches(offset) then
 			-- 몹이 나를 보는 방향 = 적 진영에서 아군 쪽. 전장은 내가 몹을 보게(내 → 몹) 편다.
 			local toMob = Vector3.new(-offset.X, 0, -offset.Z)
 			toMob = if toMob.Magnitude > 0.01 then toMob.Unit else -marker.CFrame.LookVector
 			local at = CFrame.lookAt(marker.Position, marker.Position + toMob)
 			marker:Destroy()
-			local ok, reason = self:StartFieldBattle(owner, at)
+			local enemies = if spot then GeoRules.ParseEnemies(spot:GetAttribute("Enemies"), EnemyDefinitions.IsValid) else nil
+			local ok, reason = self:StartFieldBattle(owner, at, enemies)
 			if not ok then
 				self:_publish(owner, reason)
+			end
+			if spot then
+				local respawn = spot:GetAttribute("Respawn")
+				local rest = self.SpotRest[owner] or {}
+				self.SpotRest[owner] = rest
+				rest[spot] = os.clock() + (if not ok then SPOT_RETRY elseif type(respawn) == "number" then respawn else SPOT_RESPAWN)
 			end
 		end
 	end
@@ -1469,6 +1552,8 @@ function BattleService:Remove(player: Player)
 		self:_publishSpectate(player, nil)
 	end
 	self.Sessions[player] = nil
+	self.SpotMarkers[player] = nil
+	self.SpotRest[player] = nil
 	self:_freeSlot(player)
 	for _, part in self.Encounters:GetChildren() do
 		if part:GetAttribute("Owner") == player.UserId then

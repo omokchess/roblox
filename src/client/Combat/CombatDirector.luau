@@ -202,7 +202,7 @@ end
 function CombatDirector:AddSlime(id: string, parent: Instance, home: CFrame, def: any?)
 	self:Remove(id)
 	local scale = def and def.Scale or 1
-	local model = Slime.Build("Slime_" .. id, def and def.Color, scale)
+	local model = Slime.Build("Slime_" .. id, def and def.Color, scale, def and def.Eroded)
 	model:PivotTo(home)
 	model.Parent = parent
 	local rig = Slime.new(model)

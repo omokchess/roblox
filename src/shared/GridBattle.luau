@@ -2509,6 +2509,27 @@ local function splitEnemy(state: State, unit: Unit, at: { X: number, Y: number }
 	pushLog(state, string.format("%s — %s 둘로 나뉨", unit.Name, small.Name))
 end
 
+-- 쓰러진 잠식 슬라임의 찌꺼기가 살아 있는 다른 적 하나(체력 비율이 가장 높은 적, 같으면 앞 칸)에게 옮겨붙는다
+local function residueEnemy(state: State, unit: Unit)
+	local traits = traitsOf(unit)
+	if not traits or not traits.Residue then
+		return
+	end
+	local best: Unit?, bestRatio, bestX, bestY = nil, -1, 0, 0
+	for _, foe in GridBattle.AliveEnemies(state) do
+		local cell = BattleGrid.CellOf(state.Grid, foe.Id)
+		local ratio = foe.Health / math.max(foe.MaxHealth, 1)
+		local x, y = if cell then cell.X else 99, if cell then cell.Y else 99
+		if ratio > bestRatio + 1e-9 or (math.abs(ratio - bestRatio) <= 1e-9 and (x < bestX or (x == bestX and y < bestY))) then
+			best, bestRatio, bestX, bestY = foe, ratio, x, y
+		end
+	end
+	if best then
+		BattleStatus.AddModifier(best.Status, "DamageDealt", traits.Residue, -1, "찌꺼기")
+		pushLog(state, string.format("%s — 찌꺼기가 %s에게 옮겨붙음 ([가하는 피해량] +%d%%)", unit.Name, best.Name, math.floor(traits.Residue * 100 + 0.5)))
+	end
+end
+
 local function damageUnit(
 	state: State,
 	unit: Unit,
@@ -2628,6 +2649,7 @@ local function damageUnit(
 		end
 		bossPartBroken(state, unit)
 		splitEnemy(state, unit, fellAt)
+		residueEnemy(state, unit)
 	end
 	return dealt
 end

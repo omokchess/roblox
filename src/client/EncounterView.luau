@@ -7,6 +7,7 @@
 	닿았는지는 서버가 거리로 판정한다 — 여기서는 보여 주기만 한다.
 ]]
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -33,8 +34,12 @@ function EncounterView.Start()
 		if not marker:IsA("BasePart") or entries[marker] then
 			return
 		end
+		-- 몹 자리(Spot)는 사람마다 따로 — 주인에게만 그린다
+		if marker:GetAttribute("Spot") and marker:GetAttribute("Owner") ~= Players.LocalPlayer.UserId then
+			return
+		end
 		local enemy = EnemyDefinitions.Get(marker:GetAttribute("EnemyId") or "Slime")
-		local model = Slime.Build("Encounter_" .. enemy.Id, enemy.Color, enemy.Scale)
+		local model = Slime.Build("Encounter_" .. enemy.Id, enemy.Color, enemy.Scale, enemy.Eroded)
 		-- 자리 표시는 몸통 가운데(높이 3), 슬라임 기준점은 바닥 가운데
 		local home = marker.CFrame * CFrame.new(0, -marker.Size.Y / 2, 0)
 		model:PivotTo(home)

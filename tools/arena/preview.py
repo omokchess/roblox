@@ -330,12 +330,13 @@ def main():
     return check.returncode
 
 
-code = 1
-try:
-    code = main()
-except Exception:
-    import traceback
+if __name__ == "__main__":
+    code = 1
+    try:
+        code = main()
+    except Exception:
+        import traceback
 
-    traceback.print_exc()
-sys.stdout.flush()
-os._exit(code)
+        traceback.print_exc()
+    sys.stdout.flush()
+    os._exit(code)

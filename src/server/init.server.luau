@@ -218,6 +218,20 @@ local towers = TowerService.new(remoteFolder, battles, function(player: Player)
 	return sessionProfiles[player.UserId]
 end, saveSoon)
 
+-- 지열지대: 용암(태그 Lava) · 사람마다 열리는 문(태그 OwnDoor / DoorLever)
+local DoorService = require(script.DoorService)
+task.spawn(function()
+	local ok, err = pcall(function()
+		require(script.LavaService).Start(battles, remoteFolder:FindFirstChild(Constants.REMOTES.LavaHit) :: RemoteEvent)
+		DoorService.Start(remoteFolder:FindFirstChild(Constants.REMOTES.OwnDoor) :: RemoteEvent, function(player: Player)
+			return sessionProfiles[player.UserId]
+		end, saveSoon)
+	end)
+	if not ok then
+		warn("지열지대 서비스 시작 실패: " .. tostring(err))
+	end
+end)
+
 remoteFolder.BattleAction.OnServerEvent:Connect(function(player, request)
 	battles:HandleAction(player, request)
 end)
@@ -259,6 +273,7 @@ local function onPlayerAdded(player: Player)
 			remoteFolder.PlazaState:FireClient(player, "Ready")
 		end
 		battles:Hello(player)
+		pcall(DoorService.Publish, player)
 		towers:Publish(player, if loadError then "저장소를 읽지 못해 이번 기록은 저장되지 않습니다." else nil)
 	end)
 end

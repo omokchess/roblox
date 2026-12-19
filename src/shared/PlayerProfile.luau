@@ -97,6 +97,8 @@ export type Slot = {
 	-- 사망 시 갈 차원을 정하는 값(세계관.md).
 	GoodDeeds: number,
 	EvilDeeds: number,
+	-- 한 번 연 사람에게만 열리는 문(태그 OwnDoor 의 DoorId). 없는 옛 저장은 빈 표(2026-12-19)
+	Doors: { [string]: boolean },
 }
 
 export type Account = {
@@ -136,6 +138,7 @@ function PlayerProfile.NewSlot(name: string, classId: string, raceId: string): S
 		Gold = 0,
 		GoodDeeds = 0,
 		EvilDeeds = 0,
+		Doors = {},
 	}
 end
 
@@ -269,6 +272,13 @@ function PlayerProfile.Sanitize(raw: any): Profile
 				slot.EvilDeeds =
 					math.max(if type(rawSlot.EvilDeeds) == "number" then math.floor(rawSlot.EvilDeeds) else 0, 0)
 				slot.Items = sanitizeItems(rawSlot.Items)
+				if type(rawSlot.Doors) == "table" then
+					for id, opened in rawSlot.Doors do
+						if type(id) == "string" and opened == true and #id <= 64 then
+							slot.Doors[id] = true
+						end
+					end
+				end
 				table.insert(slots, slot)
 			end
 		end

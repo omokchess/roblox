@@ -19,13 +19,17 @@ local JELLY = Color3.fromRGB(96, 214, 88)
 local CORE = Color3.fromRGB(40, 120, 44)
 
 -- 바닥 가운데 기준 자리(At = 부품 가운데)
-local function specs(color: Color3, crown: boolean): { PartSpec }
+local ERODED = Color3.fromRGB(126, 74, 214)
+
+local function specs(color: Color3, crown: boolean, eroded: boolean): { PartSpec }
 	local dk = color:Lerp(Color3.new(0, 0, 0), 0.28)
+	-- 심연에 잠식된 몸은 젤리가 덜 비친다
+	local jelly = if eroded then 0.12 else 0.3
 	local list: { PartSpec } = {
-		{ Name = "Base", Size = Vector3.new(3.6, 1.3, 3.6), At = Vector3.new(0, 0.65, 0), Color = color, Material = Enum.Material.Glass, Alpha = 0.3 },
-		{ Name = "Mid", Size = Vector3.new(3.2, 0.9, 3.2), At = Vector3.new(0, 1.75, 0), Color = color, Material = Enum.Material.Glass, Alpha = 0.3 },
-		{ Name = "Top", Size = Vector3.new(2.4, 0.55, 2.4), At = Vector3.new(0, 2.47, 0), Color = color, Material = Enum.Material.Glass, Alpha = 0.3 },
-		{ Name = "Core", Size = Vector3.new(1.1, 1.1, 1.1), At = Vector3.new(0.2, 1.2, 0.4), Color = if color == JELLY then CORE else color:Lerp(Color3.new(0, 0, 0), 0.5), Material = Enum.Material.SmoothPlastic, Alpha = 0.05, Spin = 38 },
+		{ Name = "Base", Size = Vector3.new(3.6, 1.3, 3.6), At = Vector3.new(0, 0.65, 0), Color = color, Material = Enum.Material.Glass, Alpha = jelly },
+		{ Name = "Mid", Size = Vector3.new(3.2, 0.9, 3.2), At = Vector3.new(0, 1.75, 0), Color = color, Material = Enum.Material.Glass, Alpha = jelly },
+		{ Name = "Top", Size = Vector3.new(2.4, 0.55, 2.4), At = Vector3.new(0, 2.47, 0), Color = color, Material = Enum.Material.Glass, Alpha = jelly },
+		{ Name = "Core", Size = Vector3.new(1.1, 1.1, 1.1), At = Vector3.new(0.2, 1.2, 0.4), Color = if eroded then ERODED elseif color == JELLY then CORE else color:Lerp(Color3.new(0, 0, 0), 0.5), Material = if eroded then Enum.Material.Neon else Enum.Material.SmoothPlastic, Alpha = 0.05, Spin = 38 },
 		{ Name = "Glint", Size = Vector3.new(0.5, 0.18, 0.5), At = Vector3.new(-0.8, 2.78, -0.5), Color = Color3.new(1, 1, 1), Material = Enum.Material.Neon, Alpha = 0.35 },
 		{ Name = "EyeL", Size = Vector3.new(0.42, 0.66, 0.1), At = Vector3.new(-0.62, 1.7, -1.62), Color = Color3.fromRGB(24, 30, 26), Material = Enum.Material.SmoothPlastic, Alpha = 0, Face = true },
 		{ Name = "EyeR", Size = Vector3.new(0.42, 0.66, 0.1), At = Vector3.new(0.62, 1.7, -1.62), Color = Color3.fromRGB(24, 30, 26), Material = Enum.Material.SmoothPlastic, Alpha = 0, Face = true },
@@ -38,6 +42,19 @@ local function specs(color: Color3, crown: boolean): { PartSpec }
 		{ Name = "DripB", Size = Vector3.new(0.5, 0.26, 0.5), At = Vector3.new(-1.8, 0.13, -0.9), Color = dk, Material = Enum.Material.Glass, Alpha = 0.25 },
 		{ Name = "DripC", Size = Vector3.new(0.45, 0.22, 0.45), At = Vector3.new(-1.3, 0.11, 1.8), Color = dk, Material = Enum.Material.Glass, Alpha = 0.25 },
 	}
+	if eroded then
+		-- 몸 겉에 가는 보라 금(네온 띠) 다섯 + 이마의 작은 보라 눈
+		for _, c in {
+			{ "CrackA", 0.06, 0.9, 0.12, 1.83, 0.7, 0.3 },
+			{ "CrackB", 0.06, 0.6, 0.1, -1.63, 1.8, -0.4 },
+			{ "CrackC", 0.14, 0.8, 0.06, 0.5, 0.7, 1.83 },
+			{ "CrackD", 0.9, 0.05, 0.1, 0.3, 2.76, 0.4 },
+			{ "CrackE", 0.06, 0.5, 0.12, 1.63, 1.9, 0.6 },
+		} do
+			table.insert(list, { Name = c[1] :: string, Size = Vector3.new(c[2] :: number, c[3] :: number, c[4] :: number), At = Vector3.new(c[5] :: number, c[6] :: number, c[7] :: number), Color = ERODED, Material = Enum.Material.Neon, Alpha = 0 })
+		end
+		table.insert(list, { Name = "EyeThird", Size = Vector3.new(0.3, 0.3, 0.1), At = Vector3.new(0, 2.45, -1.22), Color = ERODED, Material = Enum.Material.Neon, Alpha = 0, Face = true })
+	end
 	if crown then
 		-- 왕 슬라임: 정수리에 조금 비뚤게 얹힌 쇠 왕관(띠 + 높이가 다른 뿔 넷 + 앞 보석)
 		local iron = Color3.fromRGB(196, 160, 70)
@@ -55,8 +72,8 @@ local function specs(color: Color3, crown: boolean): { PartSpec }
 	return list
 end
 
--- scale 이 1보다 크면 왕 슬라임(왕관을 쓴다)
-function Slime.Build(name: string, color: Color3?, scale: number?): Model
+-- scale 이 1보다 크면 왕 슬라임(왕관을 쓴다). eroded = 심연에 잠식된 모양(EnemyDefinition.Eroded)
+function Slime.Build(name: string, color: Color3?, scale: number?, eroded: boolean?): Model
 	local k = scale or 1
 	local model = Instance.new("Model")
 	model.Name = name
@@ -68,7 +85,7 @@ function Slime.Build(name: string, color: Color3?, scale: number?): Model
 	pivot.CanCollide, pivot.CanQuery, pivot.CanTouch = false, false, false
 	pivot.Parent = model
 	model.PrimaryPart = pivot
-	for _, s in specs(color or JELLY, k > 1) do
+	for _, s in specs(color or JELLY, k > 1, eroded == true) do
 		local p = Instance.new("Part")
 		p.Name = s.Name
 		p.Size = s.Size * k

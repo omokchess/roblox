@@ -81,8 +81,10 @@ local THEMES: { Theme } = {
 		Id = "Volcano",
 		Name = "지열지대",
 		Mood = "화산",
-		Battles = { { "SlimeFire", "SlimeFire", "SlimeAngry" }, { "SlimeFire", "SlimeFire", "SlimeHard", "Slime" }, { "SlimeAngry", "SlimeAngry", "SlimeHealer" } },
-		Elites = { { "SlimeFire", "SlimeFire", "SlimeAngry", "SlimeAngry" }, { "SlimeFire", "SlimeFire", "SlimeHard", "SlimeHealer" } },
+		Battles = { { "SlimeFire", "SlimeFire", "SlimeAngry" }, { "SlimeFire", "SlimeFire", "SlimeHard", "Slime" }, { "SlimeAngry", "SlimeAngry", "SlimeHealer" },
+			{ "SlimeAshen", "SlimeFire", "SlimeAshen" }, { "SlimeClinker", "SlimeMourner", "SlimeFire" } },
+		Elites = { { "SlimeFire", "SlimeFire", "SlimeAngry", "SlimeAngry" }, { "SlimeFire", "SlimeFire", "SlimeHard", "SlimeHealer" },
+			{ "SlimeClinker", "SlimeAshen", "SlimeAshen", "SlimeMourner" } },
 		Boss = { Name = "용암 왕", Enemies = { "KingLava" } },
 	},
 	{

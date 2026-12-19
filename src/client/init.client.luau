@@ -67,6 +67,17 @@ task.spawn(BattleSpectator.Start, remotes)
 task.spawn(require(script.RegionAtmosphere).Start)
 -- 설원 굴 광차 타기(서버가 길을 보내면 제 캐릭터를 레일 따라)
 task.spawn(require(script.MineCartClient).Start, remotes)
+-- 지열지대: 사람마다 열리는 문 · 용암 붉은 번쩍임
+for _, name in { "DoorView", "LavaFlash" } do
+	task.spawn(function()
+		local ok, err = pcall(function()
+			require(script[name]).Start(remotes)
+		end)
+		if not ok then
+			warn(name .. " 시작 실패: " .. tostring(err))
+		end
+	end)
+end
 -- 구독자를 다 붙인 뒤에 상태를 받기 시작한다(늦게 붙은 쪽도 마지막 상태를 받는다)
 BattleStore.Init(remotes)
 
