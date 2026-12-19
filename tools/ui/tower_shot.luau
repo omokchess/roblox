@@ -222,6 +222,14 @@ while profile.TowerRun do
 			press("Info_돌아가기")
 			press("DeckBack")
 		end
+		-- 체력은 "남은 / 최대", 전투에 들어갈 값과 같다
+		for index, member in TowerRun.Members(run) do
+			local want, seen = string.format("체력 %d / %d", member.StartHealth, member.Health), false
+			for _, d in find("Unit_" .. run.Units[index].ClassId):GetDescendants() do
+				seen = seen or d.ClassName == "TextLabel" and d.Text == want
+			end
+			assert(seen, want .. " 이 안 보임")
+		end
 		local rooms = TowerRun.NextRooms(run)
 		-- 안 가 본 방부터 들러 모든 화면을 본다
 		local go = rooms[1]

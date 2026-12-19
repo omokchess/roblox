@@ -20,6 +20,7 @@ local AbilityCardDefinitions = require(Shared.AbilityCardDefinitions)
 local BattleGrid = require(Shared.BattleGrid)
 local CharacterDefinitions = require(Shared.CharacterDefinitions)
 local EnemyDefinitions = require(Shared.EnemyDefinitions)
+local Gear = require(Shared.Gear)
 local ItemCatalog = require(Shared.ItemCatalog)
 local PartyBalance = require(Shared.PartyBalance)
 local PartyDefinitions = require(Shared.PartyDefinitions)
@@ -629,7 +630,9 @@ function TowerUi:_party(page: Instance, run: any)
 		text(box, className(unit.ClassId), 12, 8, w - 80, 22, { Font = BLACK, TextSize = 17, TextColor3 = BONE })
 		text(box, string.format("카드 %d", #unit.Cards), w - 82, 8, 70, 22, { TextSize = 13, TextColor3 = MUTED, TextXAlignment = RIGHT })
 		InkUi.Bar(box, 12, 40, w - 24, 10, unit.Hp, if low then RED else BODY)
-		text(box, string.format("체력 %d%%", math.max(1, math.floor(unit.Hp * 100 + 0.5))), 12, 55, w - 24, 18, { TextSize = 13, TextColor3 = if low then RED else MUTED })
+		-- 전투에 들고 들어가는 값 그대로(TowerRun.Members: 탑 안에서는 장비가 안 듣는다)
+		local full = Gear.Sheet(unit.ClassId).Health
+		text(box, string.format("체력 %d / %d", math.max(1, math.floor(full * unit.Hp + 0.5)), full), 12, 55, w - 24, 18, { TextSize = 13, TextColor3 = if low then RED else MUTED })
 	end
 end
 
