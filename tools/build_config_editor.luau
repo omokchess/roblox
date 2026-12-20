@@ -681,7 +681,7 @@ for _, class in CLASSES do
 		classPanels,
 		string.format(
 			'<section class="klass panel" data-class="%s"><h2>%s</h2>'
-				.. '<div class="fields">%s%s%s%s</div>'
+				.. '<div class="fields">%s%s%s</div>'
 				.. '<h3>전용 상태이상</h3><div class="kws">%s</div>'
 				.. '<h3>패시브</h3><div class="skills">%s</div>'
 				.. '<h3>전투 스킬</h3><div class="skills">%s</div>'
@@ -690,7 +690,6 @@ for _, class in CLASSES do
 			escape(definition.Name),
 			field("classes", class.Id, "Name", "이름", definition.Name, "line"),
 			field("classes", class.Id, "Role", "역할", definition.Role, "line"),
-			field("classes", class.Id, "MaxHealth", "최대 체력", num(definition.MaxHealth), "number"),
 			field("classes", class.Id, "Description", "설명", definition.Description, "text"),
 			statusRows,
 			passiveRows,

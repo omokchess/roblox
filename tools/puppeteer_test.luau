@@ -133,7 +133,6 @@ end
 
 --=== 1. 정의 ===--
 check(PartyBalance.COSTS.Puppeteer == 3, "코스트 3")
-check(CharacterDefinitions.BattleHealth("Puppeteer") == 70, "전투 체력 70")
 check(CharacterDefinitions.Get("Puppeteer").Role == "소환사", "역할")
 check(CharacterDefinitions.Get("Puppeteer").BasicPower == 12, "무기 공격력 12")
 do

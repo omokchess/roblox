@@ -5,7 +5,7 @@
 	2026-12-18 사용자: "레벨업 시스템은 없앨거야." → 레벨·스탯 포인트를 뺐다. 유닛 능력 = 직업 고정 스탯(PartyBalance.STATS) + 장비(Gear).
 
 	체력
-	  직업 기본 체력(CharacterDefinitions.BattleHealth, 없으면 60) + 스탯(힘 1점당 1, 체력 1점당 4). 매 턴 최대 체력의 5% 회복.
+	  모든 직업이 기본 60(2026-12-20 사용자: "플레이어들 체력 기본량을 60으로 두고, 스탯에 따라서 HP가 증가하게 하자.") + 스탯(힘 1점당 1, 체력 1점당 4). 매 턴 최대 체력의 5% 회복.
 	스테미나
 	  기본 60. 매 턴 8 회복. 버프로 회복 효율을 높일 수 있다.
 	  마법사 계열은 스테미나 대신 '신앙심'을 자원으로 쓴다(이름만 다르고 수치 규칙은 같다).
@@ -29,9 +29,9 @@ ProgressionDefinitions.HEALTH_REGEN_RATIO = HEALTH_REGEN_RATIO
 ProgressionDefinitions.BASE_STAMINA = BASE_STAMINA
 ProgressionDefinitions.STAMINA_REGEN_FLAT = STAMINA_REGEN_FLAT
 
--- 스탯을 반영한 최대 체력. classHealth: 직업 기본 체력(없으면 60)
-function ProgressionDefinitions.MaxHealthWithStats(block: StatDefinitions.StatBlock, classHealth: number?): number
-	return (classHealth or BASE_HEALTH) + (StatDefinitions.Derive(block).MaxHealth or 0)
+-- 스탯을 반영한 최대 체력
+function ProgressionDefinitions.MaxHealthWithStats(block: StatDefinitions.StatBlock): number
+	return BASE_HEALTH + (StatDefinitions.Derive(block).MaxHealth or 0)
 end
 
 -- 매 턴 회복하는 체력량 (최대 체력의 5%).

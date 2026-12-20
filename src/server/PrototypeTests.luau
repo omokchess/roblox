@@ -58,7 +58,7 @@ function PrototypeTests.Run()
 	for _, character in characters do
 		expect(not characterIds[character.Id], "character ids must be unique")
 		characterIds[character.Id] = true
-		expect(character.MaxHealth > 0 and character.MoveSpeed > 0, "character base stats must be positive")
+		expect(character.MoveSpeed > 0, "character base stats must be positive")
 		expect(character.BasicPower > 0 and character.Skill.Power >= 0, "character combat stats must be fixed")
 		expect(
 			character.Skill.Name ~= "" and character.Skill.MotionId ~= "",
@@ -2107,8 +2107,7 @@ function PrototypeTests.RunSystems()
 	expect(derived.MaxHealth == 72, "strength must give 1 max health per point")
 
 	--=== 체력 · 스테미나(레벨은 없다) ===--
-	expect(ProgressionDefinitions.MaxHealthWithStats(block) == 60 + 72, "max health must be class health plus stat health")
-	expect(ProgressionDefinitions.MaxHealthWithStats(block, 110) == 110 + 72, "class health must replace the base health")
+	expect(ProgressionDefinitions.MaxHealthWithStats(block) == 60 + 72, "max health must be 60 plus stat health")
 	expect(ProgressionDefinitions.HealthRegen(60) == 3, "health regen must be 5% of max per turn")
 	expect(ProgressionDefinitions.MaxStamina() == 60, "base stamina must be 60")
 	expect(ProgressionDefinitions.StaminaRegen(nil) == 8, "stamina regen must be flat 8 per turn")

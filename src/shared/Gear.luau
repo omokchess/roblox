@@ -50,7 +50,7 @@ function Gear.Sheet(classId: string, items: { Owned }?): Sheet
 	return {
 		Block = block,
 		Stats = stats,
-		Health = ProgressionDefinitions.MaxHealthWithStats(block, CharacterDefinitions.BattleHealth(classId)),
+		Health = ProgressionDefinitions.MaxHealthWithStats(block),
 		Power = power,
 		Faith = stats.Faith,
 		Worn = worn,

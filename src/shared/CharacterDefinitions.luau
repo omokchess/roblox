@@ -25,7 +25,6 @@ export type CharacterDefinition = {
 	Name: string,
 	Role: string,
 	Description: string,
-	MaxHealth: number,
 	MoveSpeed: number,
 	BasicPower: number,
 	BasicMotionId: string,
@@ -46,7 +45,6 @@ local definitions: { [string]: CharacterDefinition } = {
 		Name = "음악가",
 		Role = "딜러 / 버퍼",
 		Description = "스킬로 음표를 모아 아군에게 치명타·피해량 버프를 쌓는다.",
-		MaxHealth = 92,
 		MoveSpeed = 1.1,
 		BasicPower = 13,
 		BasicMotionId = "BasicSlash",
@@ -67,7 +65,6 @@ local definitions: { [string]: CharacterDefinition } = {
 		Name = "결투사",
 		Role = "서브딜러 / 세미탱커",
 		Description = "공격 태세와 방어 태세를 오가며 패링으로 싸운다.",
-		MaxHealth = 110,
 		MoveSpeed = 1.12,
 		BasicPower = 11, -- 2026-10-30 사용자: 강화 스킬 최대 70 기준 결투사 전체 ×0.65(옛 17)
 		BasicMotionId = "BasicSlash",
@@ -88,7 +85,6 @@ local definitions: { [string]: CharacterDefinition } = {
 		Name = "퀘이사",
 		Role = "딜탱",
 		Description = "아군의 공격을 대신 받아 질량으로 바꾸고 한 번에 되돌려준다.",
-		MaxHealth = 140,
 		MoveSpeed = 0.86,
 		BasicPower = 15,
 		BasicMotionId = "HeavySlash",
@@ -109,7 +105,6 @@ local definitions: { [string]: CharacterDefinition } = {
 		Name = "펄서",
 		Role = "서브딜러",
 		Description = "자기장을 두르고 적의 공격을 반사하며 안정적으로 딜을 넣는다.",
-		MaxHealth = 84,
 		MoveSpeed = 1.05,
 		BasicPower = 16,
 		BasicMotionId = "RangedShot",
@@ -130,7 +125,6 @@ local definitions: { [string]: CharacterDefinition } = {
 		Name = "월 필그림",
 		Role = "디버퍼",
 		Description = "광신을 겹겹이 쌓아 적의 방어와 화력을 깎아낸다.",
-		MaxHealth = 96,
 		MoveSpeed = 0.98,
 		BasicPower = 14,
 		BasicMotionId = "BasicSlash",
@@ -151,7 +145,6 @@ local definitions: { [string]: CharacterDefinition } = {
 		Name = "월 메이슨",
 		Role = "서브딜러",
 		Description = "아군 전체에 벽을 두르고, 그 벽을 화력으로 환산한다.",
-		MaxHealth = 102,
 		MoveSpeed = 0.92,
 		BasicPower = 15,
 		BasicMotionId = "BasicSlash",
@@ -172,7 +165,6 @@ local definitions: { [string]: CharacterDefinition } = {
 		Name = "월 브레이커",
 		Role = "딜러",
 		Description = "아군을 갈아 넣어 허물 벽을 쌓고 단일 화력으로 터뜨린다.",
-		MaxHealth = 88,
 		MoveSpeed = 1.06,
 		BasicPower = 19,
 		BasicMotionId = "HeavySlash",
@@ -193,7 +185,6 @@ local definitions: { [string]: CharacterDefinition } = {
 		Name = "연금술사",
 		Role = "딜러",
 		Description = "혼자 도핑하고 혼자 딜을 넣는 유리대포다. 병을 만들어 던진다.",
-		MaxHealth = 85,
 		MoveSpeed = 1.02,
 		BasicPower = 12,
 		BasicMotionId = "RangedShot",
@@ -214,7 +205,6 @@ local definitions: { [string]: CharacterDefinition } = {
 		Name = "광전사",
 		Role = "유리대포",
 		Description = "체력을 대가로 강한 피해를 짧은 주기로 가한다.",
-		MaxHealth = 100,
 		MoveSpeed = 1.05,
 		BasicPower = 18,
 		BasicMotionId = "HeavySlash",
@@ -230,16 +220,12 @@ local definitions: { [string]: CharacterDefinition } = {
 		},
 		Color = Color3.fromRGB(190, 70, 65),
 	},
-	--[[
-		조건부 획득 직업. 기본 체력은 원안에 없다 — 전투 체력은 레벨·스탯(ProgressionDefinitions)으로 정해지고
-		이 값은 화면 표시용이라 비슷한 역할의 직업 옆에 맞춰 둔다(조율자 = 음악가 결, 청의 검사 = 결투사 결).
-	]]
+	-- 조건부 획득 직업
 	Attuner = {
 		Id = "Attuner",
 		Name = "조율자",
 		Role = "딜러 / 서포터",
 		Description = "북두칠성의 일곱 별을 하나씩 모아 셉텐트리오네스로 터뜨린다. 화상·융해로 태우거나 아군을 지킨다.",
-		MaxHealth = 90,
 		MoveSpeed = 1.0,
 		BasicPower = 13,
 		BasicMotionId = "RangedShot",
@@ -262,7 +248,6 @@ local definitions: { [string]: CharacterDefinition } = {
 		Name = "청의 검사",
 		Role = "메인 딜러",
 		Description = "자기 키만 한 대태도를 검집에 넣고 다니는 방랑 검사. 빠른 재사용과 발도술로 벤다.",
-		MaxHealth = 100,
 		MoveSpeed = 1.1,
 		BasicPower = 26, -- 2026-10-30 사용자: 기본 피해 +50%(옛 17)
 		BasicMotionId = "BasicSlash",
@@ -289,7 +274,6 @@ local definitions: { [string]: CharacterDefinition } = {
 		Name = "플로리스트",
 		Role = "디버핑 딜러",
 		Description = "꽃가루·출혈·화상으로 적을 시들게 하고, 피로 물든 화원으로 파티를 먹인다. flos 14종을 모으면 Floresco 로 한 번에 터뜨린다.",
-		MaxHealth = 110,
 		MoveSpeed = 1.0,
 		BasicPower = 13,
 		BasicMotionId = "RangedShot",
@@ -315,7 +299,6 @@ local definitions: { [string]: CharacterDefinition } = {
 		Name = "퍼펫티어",
 		Role = "소환사",
 		Description = "아군을 꼭두각시로 삼아 실로 묶고, 사람형 유닛을 본떠 퍼펫을 세운다. 본체는 물몸이다.",
-		MaxHealth = 70,
 		MoveSpeed = 1.0,
 		BasicPower = 12,
 		BasicMotionId = "BasicSlash",
@@ -341,7 +324,6 @@ local definitions: { [string]: CharacterDefinition } = {
 		Name = "주인공",
 		Role = "플레이어",
 		Description = "플레이어의 캐릭터. 직업과 스킬은 아직 정해지지 않았다.",
-		MaxHealth = 100,
 		MoveSpeed = 1.0,
 		BasicPower = 14,
 		BasicMotionId = "BasicSlash",
@@ -389,23 +371,6 @@ function CharacterDefinitions.All(): { CharacterDefinition }
 		table.insert(result, definitions[id])
 	end
 	return result
-end
-
---[[
-	아직 정의가 없는 새 직업의 전투 체력(사양 4-6). 직업 정의를 만들 때 MaxHealth 에 이 값을 옮기고 이 표에서 지운다.
-]]
-local plannedHealth: { [string]: number } = {}
-
---[[
-	전투가 쓰는 직업 기본 체력(2026-11-29): 정의의 MaxHealth(없으면 위 계획표, 그것도 없으면 Get 의 기본 직업).
-	BattleService 가 ProgressionDefinitions.MaxHealthWithStats(level, stats, 이 값)에 넣는다.
-]]
-function CharacterDefinitions.BattleHealth(id: string): number
-	local definition = definitions[id]
-	if definition then
-		return definition.MaxHealth
-	end
-	return plannedHealth[id] or CharacterDefinitions.Get(id).MaxHealth
 end
 
 function CharacterDefinitions.IsValid(id: string): boolean

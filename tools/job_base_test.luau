@@ -12,8 +12,8 @@ local BattleGrid = loadShared("BattleGrid")
 local CardEffects = loadShared("CardEffects/init")
 local CharacterDefinitions = loadShared("CharacterDefinitions")
 local GridBattle = loadShared("GridBattle")
-local ProgressionDefinitions = loadShared("ProgressionDefinitions")
-local StatDefinitions = loadShared("StatDefinitions")
+local Gear = loadShared("Gear")
+local PartyBalance = loadShared("PartyBalance")
 loadShared("AbilityCards/init").Register()
 
 local function check(ok: any, msg: string)
@@ -236,30 +236,15 @@ do
 	print("2 지속 피해 무속성 OK")
 end
 
---=== 3. 직업별 최대 체력 ===--
+--=== 3. 최대 체력 = 60 + 스탯(모든 직업) ===--
 do
-	local block = StatDefinitions.NewBlock()
 	local rows = {}
-	local classes = {}
-	for _, class in CharacterDefinitions.All() do
-		table.insert(classes, class.Id)
+	for id, stats in PartyBalance.STATS do
+		local health = Gear.Sheet(id).Health
+		check(health == 60 + stats.Vitality * 4 + stats.Strength, id .. " 체력 = 60 + 체력×4 + 힘")
+		table.insert(rows, string.format("%s %d", id, health))
 	end
-	table.insert(classes, "Protagonist")
-	table.insert(classes, "Florist")
-	table.insert(classes, "Puppeteer")
-	for _, id in classes do
-		local classHealth = CharacterDefinitions.BattleHealth(id)
-		local now = ProgressionDefinitions.MaxHealthWithStats(block, classHealth)
-		local old = ProgressionDefinitions.MaxHealthWithStats(block)
-		check(now == classHealth and old == 60, id .. " 스탯 0 체력은 직업 값, 직업 값이 없으면 60")
-		table.insert(rows, string.format("%s %d(옛 %d)", id, now, old))
-	end
-	check(CharacterDefinitions.BattleHealth("Florist") == 110 and CharacterDefinitions.BattleHealth("Puppeteer") == 70, "새 직업 값(사양 4-6)")
-	check(CharacterDefinitions.BattleHealth("Protagonist") == 100, "주인공 100")
-	-- 체력 스탯 1점 = +4
-	local vit = StatDefinitions.NewBlock()
-	vit.Main.Vitality = 1
-	check(ProgressionDefinitions.MaxHealthWithStats(vit, 110) == 110 + 4, "스탯은 직업 값 위에 그대로 얹힌다")
+	table.sort(rows)
 	print("3 직업별 체력: " .. table.concat(rows, " · "))
 end
 

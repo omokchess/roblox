@@ -75,7 +75,6 @@ end
 
 --=== 1. 정의 ===--
 check(PartyBalance.COSTS.Florist == 5, "코스트 5")
-check(CharacterDefinitions.BattleHealth("Florist") == 110, "전투 체력 110")
 check(CharacterDefinitions.Get("Florist").Role == "디버핑 딜러", "역할")
 do
 	local state = party({ member("Florist", 3, 1) })
