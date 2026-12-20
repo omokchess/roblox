@@ -154,6 +154,50 @@ do
 	check(hits >= 5 and hits <= 25, "고정 조준 40% 가 가끔 연계를 터뜨린다, 30번 중 " .. hits)
 end
 
+-- 3-1) 펄서 구조(2026-12-20): 자기권 = 자기장 3턴 + 공명 2, 섬광 = 공명 1 + 자기장 1턴 연장(없으면 안 생김), 공명은 쉬어도 안 준다
+do
+	local state = party({ member("Pulsar", 3, 1) }, { "Slime" }, { { 1, 1 } })
+	local me = GridBattle.Ally(state)
+	local function field(): number
+		for _, modifier in me.Status.Modifiers do
+			if modifier.Source == "자기장" then
+				return modifier.Turns
+			end
+		end
+		return 0
+	end
+	local function cast(skillId: string)
+		me.Cooldowns = {}
+		check(GridBattle.SetUnitSkill(state, "player", skillId), skillId .. " 을 고른다")
+		GridBattle.BeginTurn(state)
+		GridBattle.ResolveUnitSkill(state, "player", noCrit)
+	end
+	cast("Flare")
+	check(BattleStatus.Stack(me.Status, R.RESONATE) == 1 and field() == 0, "섬광은 자기장을 새로 만들지 않는다")
+	GridBattle.EndTurn(state)
+	cast("Magnetosphere")
+	check(BattleStatus.Stack(me.Status, R.RESONATE) == 3 and field() == 3, "자기권: 공명 2 · 자기장 3턴")
+	GridBattle.EndTurn(state)
+	local left = field()
+	cast("Flare")
+	check(field() == left + 1, "섬광은 자기장을 1턴 늘린다")
+	for _ = 1, 3 do
+		GridBattle.EndTurn(state)
+	end
+	check(BattleStatus.Stack(me.Status, R.RESONATE) == 3, "공명은 안 쓴 턴이 지나도 줄지 않는다")
+end
+
+-- 3-2) '아군 전체' 스킬은 파티 모두에게(2026-12-20: 11-08 부터 쓴 유닛 하나에게만 걸리던 버그) · 버팀목은 벽 5 인 아군 누구나 치명타를 막는다
+do
+	local state = party({ member("WallMason", 3, 1), member("Pulsar", 3, 2), member("Musician", 3, 3) }, { "Slime" }, { { 1, 1 } })
+	check(GridBattle.SetUnitSkill(state, "player", "Consecrate"), "축성을 고른다")
+	GridBattle.BeginTurn(state)
+	GridBattle.ResolveUnitSkill(state, "player", noCrit)
+	for _, unit in GridBattle.Allies(state) do
+		check(BattleStatus.Stack(unit.Status, R.WALL) > 0, unit.ClassId .. " 도 축성의 벽을 받는다")
+	end
+end
+
 -- 4) 청의 검사 거짓 틈: 도발한 턴에 맞으면 확률로 진 발도술 재사용 대기 끝(턴당 1회)
 do
 	local state = party({ member("AzureBlade", 3, 1, { { CardId = "AzureBlade_R_FalseGap", Level = 6 } }) })

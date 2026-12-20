@@ -3,8 +3,8 @@
 	펄서 — 직업 키트·패시브·카드 34장의 전투 효과. (CardEffects 2판, 2026-09-28)
 
 	키트(Pulsar_Kit)
-	  [공명] 자기권·섬광이 1씩 쌓고(상한 3, 임계 자속 +) 수렴이 전부 써서 배율로 바꾼다. 모으지도 쓰지도
-	         않은 턴이 끝나면 1 빠진다(플라이휠이 바닥을 받친다).
+	  [공명] 자기권 2 · 섬광 1(상한 3, 임계 자속 +)이 쌓고 수렴이 전부 써서 그 수만큼 연타한다(플라이휠은 남긴다).
+	         턴이 지나도 줄지 않는다 — 옛 '안 쓴 턴 끝에 1 감소'는 설명 어디에도 없던 규칙이라 뺐다(2026-12-20).
 	  [감극] 지속(보정값 "감극")이 끝나면 스택도 비운다(고정 극이 붙잡는다).
 	  [자기장]이 끝나면 `FieldEnd` 훅을 쏜다(재충전·방출 조율·여광).
 	  아군 명중률(불완전한 빛)이 깎였으면 그만큼 스킬이 빗나간다.
@@ -45,13 +45,8 @@ local function applyDepolar(c: Card, unit: any, amount: number)
 	BattleSkillEffects.ApplyDepolar(unit.Status, amount, math.floor(Q(c.Rt, "DepolarTurns", 2)), Q(c.Rt, "DepolarPer", 0.15))
 end
 
--- 자기장 지속을 늘리거나 줄인다(임계 자속 +1, 차폐 −1)
 local function shiftField(c: Card, delta: number)
-	for _, modifier in H.Status(c).Modifiers do
-		if modifier.Source == "자기장" and modifier.Turns > 0 then
-			modifier.Turns = math.max(0, modifier.Turns + delta)
-		end
-	end
+	BattleSkillEffects.ShiftField(H.Status(c), delta)
 end
 
 local function near(c: Card, from: any, radius: number): { any }
@@ -109,30 +104,11 @@ M.Pulsar_Kit = {
 			H.Log(c, "빗나갔다")
 		end
 	end,
-	AfterSkill = function(c: Card, info: any)
-		if isSkill(info, "Converge") then
-			c.Mem.converged = true
-		end
+	AfterSkill = function(c: Card, _info: any)
 		if hasField(c) then
 			c.Mem.field = true
 			c.Mem.reflect = BattleStatus.Total(H.Status(c), "Reflect")
 		end
-	end,
-	Gain = function(c: Card, id: string)
-		if id == R.RESONATE then
-			c.Mem.built = true
-		end
-	end,
-	-- 공명을 모으지도 쓰지도 않은 턴이 끝나면 1 이 빠진다(플라이휠이 바닥을 받친다)
-	TurnEnd = function(c: Card)
-		if not c.Mem.converged and not c.Mem.built then
-			local floor = math.floor(Q(c.Rt, "ResonateFloor", 0))
-			if resonate(c) > floor then
-				H.Spend(c, R.RESONATE, 1)
-			end
-		end
-		c.Mem.converged = false
-		c.Mem.built = false
 	end,
 }
 
@@ -312,7 +288,7 @@ M.Pulsar_R_Arc = {
 	end,
 }
 
--- 플라이휠: 공명이 턴이 지나도 {1} 아래로 떨어지지 않는다
+-- 플라이휠: 수렴을 써도 공명이 {1} 남는다
 M.Pulsar_R_Flywheel = {
 	Rules = {
 		ResonateFloor = function(c: Card, value: number): number

@@ -7,7 +7,7 @@ local ClassResources = loadShared("ClassResources")
 loadShared("AbilityCards/init").Register()
 
 local function hits(stacks: number): (number, number)
-	local s = GridBattle.New(1, "시험", 5000, 20, "Pulsar", 20, 999, {}, { Name = "연타 시험", Enemies = { "Slime" }, HealthScale = 400, PowerScale = 0.01 })
+	local s = GridBattle.New(1, "시험", 5000, 5000, "Pulsar", 20, 999, {}, { Name = "연타 시험", Enemies = { "Slime" }, HealthScale = 1000000, PowerScale = 0.01 })
 	s.Debug = { NoCooldown = true }
 	GridBattle.Ally(s).Status.Stacks[ClassResources.RESONATE] = stacks
 	local index
@@ -30,7 +30,13 @@ local function hits(stacks: number): (number, number)
 end
 
 local d0, n0 = hits(0)
-local d3, n3 = hits(3)
-assert(n0 == 1 and n3 == 3, string.format("연타 수 %d / %d", n0, n3))
-assert(math.abs(d3 / d0 - 1.2) < 0.05, string.format("3연타 합이 한 방의 1.2배가 아니다: %d vs %d", d3, d0))
-print(string.format("수렴 연타 점검 통과: 공명 0 → 1회 %d, 공명 3 → 3회 %d", d0, d3))
+local last = d0
+for stacks, want in { 1.3, 3.2, 5.7 } do
+	-- 공명 n 개 = n 번 × (1 + 0.3n). 모을수록 반드시 세다(2026-12-20: 공명 1 이 0 과 같고 3 이 2 보다 약하던 버그)
+	local d, n = hits(stacks)
+	assert(n == stacks, string.format("공명 %d → %d연타", stacks, n))
+	assert(d > last and math.abs(d / d0 - want) < 0.1, string.format("공명 %d: 한 방의 %.2f배(기대 %.1f)", stacks, d / d0, want))
+	last = d
+end
+assert(n0 == 1, "공명이 없으면 한 번")
+print(string.format("수렴 연타 점검 통과: 공명 0 → %d, 공명 3 → %d", d0, last))

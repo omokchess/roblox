@@ -1,6 +1,8 @@
 --[[
 	party_bot.luau — 파티 전투를 끝까지 대신 두는 봇. tower_sim(탑)·boss_party_sim(탑 밖 보스)이 같이 쓴다. 2026-12-19.
-	예고된 칸에 선 유닛을 dodge 확률로 안전한 칸에 옮기고, 패에서 (피해 × 등급 × 맞는 적 수)가 큰 카드부터 낸다. 리롤·킵은 안 쓴다.
+	예고된 칸에 선 유닛을 dodge 확률로 안전한 칸에 옮기고, 패에서 값어치가 큰 카드부터 낸다. 리롤·킵은 안 쓴다.
+	값어치 = 그 기술이 여태 적 하나에게 실제로 깎은 체력의 평균(등급 1배로 환산) × 등급 × 지금 맞는 적 수. 적힌 피해만 보면 여러 번 때리거나 쌓아서 세지는 기술(청의 검사·결투사)을
+	안 쓰고 센 척하는 기술만 써서 직업 힘이 거꾸로 나온다(2026-12-20). 쿨타임 있는 지원기는 평균짜리 공격의 SUPPORT 배로 쳐 준다.
 ]]
 local loadShared = require("./lune_env")
 
@@ -9,17 +11,16 @@ local GridBattle = loadShared("GridBattle")
 
 local Bot = {}
 
--- 카드 값어치: 피해 × 등급 × 맞는 적 수. 지원기는 자리를 조금만
-local function worth(state: any, card: any, skills: { [string]: any }, view: any): number
-	local skill = skills[view.SkillId]
-	if not skill then
-		return 0
-	end
-	local grade = GridBattle.GRADE_MULT[card.Grade] or 1
-	if skill.Damage <= 0 or (skill.Shape and skill.Shape.TargetSide == "Ally") then
-		return 14 * grade
-	end
-	local ok, preview = pcall(GridBattle.PreviewCells, state, card.Unit, skill.Id)
+-- 기술마다 실제로 깎은 체력(등급 1배 환산) 합·횟수·맞힌 적 수 합. 한 번 돌리는 동안 계속 쌓인다
+local learned: { [string]: { Sum: number, Count: number, Hits: number } } = {}
+local all = { Sum = 0, Count = 0 }
+
+-- 카드 값어치(머리 주석). 다섯 번 써 보기 전에는 적힌 피해 × 맞는 적 수
+local SUPPORT = 1.5 -- 지원기 값어치 = 평균짜리 공격의 이만큼. 0.2~4 중 715조합 평균 승이 가장 높은 값
+
+-- 지금 쓰면 맞는 적 수(3 까지만 센다)
+local function hitCount(state: any, unitId: string, skillId: string): number
+	local ok, preview = pcall(GridBattle.PreviewCells, state, unitId, skillId)
 	local hits = 0
 	if ok and preview then
 		for _, motion in preview.Motions do
@@ -31,7 +32,29 @@ local function worth(state: any, card: any, skills: { [string]: any }, view: any
 			end
 		end
 	end
-	return skill.Damage * grade * math.min(hits, 3)
+	return math.min(hits, 3)
+end
+
+local function worth(state: any, card: any, skills: { [string]: any }, view: any): number
+	local skill = skills[view.SkillId]
+	if not skill then
+		return 0
+	end
+	local grade = GridBattle.GRADE_MULT[card.Grade] or 1
+	if skill.Damage <= 0 or (skill.Shape and skill.Shape.TargetSide == "Ally") then
+		return (if skill.Cooldown and all.Count > 0 then SUPPORT * all.Sum / all.Count else 14) * grade
+	end
+	local hits = hitCount(state, card.Unit, skill.Id)
+	local known = learned[skill.Id]
+	return (if known and known.Count >= 5 then known.Sum / known.Hits else skill.Damage) * grade * hits
+end
+
+local function foeHealth(state: any): number
+	local sum = 0
+	for _, unit in state.Units do
+		sum += if unit.Side == "Enemy" then math.max(0, unit.Health) else 0
+	end
+	return sum
 end
 
 local function allyHealth(state: any): number
@@ -115,7 +138,18 @@ function Bot.Fight(state: any, rng: () -> number, dodge: number, maxTurns: numbe
 			if not actor or state.Outcome ~= "Ongoing" then
 				break
 			end
+			local foe = foeHealth(state)
+			local entry = state.Round.Cards and state.Round.Cards[state.Round.Next]
+			local hits = if entry and entry.SkillId then math.max(1, hitCount(state, actor, entry.SkillId)) else 1
 			GridBattle.ResolveUnitSkill(state, actor, rng)
+			local done = math.max(0, foe - foeHealth(state)) / (GridBattle.GRADE_MULT[entry and entry.Grade] or 1)
+			local id = state.Units[actor].LastSkillId
+			if id and done > 0 then
+				local known = learned[id] or { Sum = 0, Count = 0, Hits = 0 }
+				learned[id] = known
+				known.Sum, known.Count, known.Hits = known.Sum + done, known.Count + 1, known.Hits + hits
+				all.Sum, all.Count = all.Sum + done, all.Count + 1
+			end
 		end
 		local act = allyHealth(state)
 		if state.Outcome == "Ongoing" then

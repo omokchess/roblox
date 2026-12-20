@@ -3242,9 +3242,6 @@ function GridBattle.ResolveSkill(
 	local context: BattleSkillEffects.Context = {
 		Main = main,
 		Dealt = dealtBy,
-		PartyAllies = function()
-			return allyUnits(state)
-		end,
 		Mark = function(unit, id)
 			return applyMark(state, unit, id)
 		end,
@@ -3252,7 +3249,7 @@ function GridBattle.ResolveSkill(
 		Ally = ally,
 		Status = ally.Status,
 		Targets = hitUnits,
-		Allies = { ally },
+		Allies = allyUnits(state),
 		Grade = grade,
 		Rng = rng or function()
 			return 0.5
@@ -3444,7 +3441,7 @@ function GridBattle.ResolveSkill(
 			같은 대상이 두 모션에 다 걸리면 두 번 맞는다(앞 모션에 쓰러졌으면 건너뛴다).
 		]]
 		-- 연타(2026-10-04): Before 가 context.Repeat 를 정하면 대상마다 그만큼 따로 때린다(펄서 수렴 — [공명] 수만큼).
-		-- 타격마다 치명타를 따로 굴리고 Hit 훅도 타격마다. 연출에는 대상마다 합친 피해 하나로 보낸다
+		-- 타격마다 치명타를 따로 굴리고 Hit 훅도 타격마다. 연출에는 대상마다 합친 피해로 보내고, 가변 연타는 타마다의 피해(Parts)도 보낸다
 		-- 다단히트(2026-11-06 사용자): 타 하나하나가 독립 타격 — 타마다 공식 전체와 치명타를 따로 받는다. 타 하나의 skill_base 는
 		-- 낮아져 있다(BattleSkills.HitShares: 보정 0 에서 총합 = 한 방 × 1.2). 모션 여러 개가 같은 대상을 때려도 나누지 않는다(모션마다 따로).
 		local shares = BattleSkills.HitShares(skill, math.floor(context.Repeat or 1))
@@ -3457,6 +3454,7 @@ function GridBattle.ResolveSkill(
 					continue
 				end
 				local sum, anyCrit = 0, false
+				local parts: { number } = {}
 				for hitIndex = 1, repeats do
 					if not target.Alive then
 						break
@@ -3494,6 +3492,7 @@ function GridBattle.ResolveSkill(
 					local dealt = damageUnit(state, target, amount, (skill.Element or "Physical") :: any, true, nil, attr)
 					total += dealt
 					sum += dealt
+					table.insert(parts, dealt)
 					hitCount += 1
 					-- 맞으면 그로기가 찬다. 패리만큼은 아니지만 누적되면 스턴이 난다.
 					GroggyGauge.AddFrom(target.Groggy, "Hit")
@@ -3503,7 +3502,7 @@ function GridBattle.ResolveSkill(
 						effect.EachHit(context, target, hitIndex)
 					end
 				end
-				table.insert(eventHits[index], { Id = target.Id, Damage = sum, Crit = anyCrit, Evaded = evaded[target.Id] or nil })
+				table.insert(eventHits[index], { Id = target.Id, Damage = sum, Crit = anyCrit, Evaded = evaded[target.Id] or nil, Parts = if context.Repeat and #parts > 1 then parts else nil })
 			end
 		end
 		pushLog(state, string.format("%s ×%.1f — %d명에게 %d 피해", skill.Name, multiplier, hitCount, total))
@@ -6987,7 +6986,8 @@ local function resolveDodgeBound(
 		-- 카드가 true 로 켜면 아래 "막을 수 없는" 판정(가드만·막기 불가)을 건너뛴다 — 궁극기·패링 불가에도 먹는 자동 패링
 		ForceParry = false,
 		-- 적 치명타: 기본 5% · 200%(= 2 + 적의 치명타 피해량). 카드가 끈다(Crit = 0)거나 배율을 깎는다.
-		Crit = ENEMY_CRIT + BattleStatus.Total(enemy.Status, "CritChance"),
+		-- 월 메이슨 버팀목: [벽] 5 이상인 아군은 누구든 치명타를 안 받는다(벽은 월 메이슨만 준다. 옛 카드 훅은 월 메이슨 자신만 막았다)
+		Crit = if BattleStatus.Stack(ally.Status, ClassResources.WALL) >= 5 then 0 else ENEMY_CRIT + BattleStatus.Total(enemy.Status, "CritChance"),
 		CritMult = BattleStatus.CritMultiplier(BattleStatus.Total(enemy.Status, "CritDamage")),
 	}
 	if state.Boss and (state.Boss.Tester or 0) > 0 then

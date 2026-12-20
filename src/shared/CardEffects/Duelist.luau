@@ -155,9 +155,11 @@ M.Duelist_Kit = {
 		if attack then
 			local status = H.Status(c)
 			-- 결투 신청으로 얻은 보호막은 공격 태세가 되면 사라진다. 마지막 버팀도 방어 태세 한정
-			local granted = BattleStatus.SpendAll(status, R.DUEL_SHIELD)
-			if granted > 0 then
-				BattleStatus.AddShield(status, -math.min(status.Shield, granted))
+			for _, ally in H.Allies(c) do
+				local granted = BattleStatus.SpendAll(ally.Status, R.DUEL_SHIELD)
+				if granted > 0 then
+					BattleStatus.AddShield(ally.Status, -math.min(ally.Status.Shield, granted))
+				end
 			end
 			BattleStatus.SpendAll(status, R.LAST_STAND)
 		end

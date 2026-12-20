@@ -1023,7 +1023,7 @@ local classSkills: { [string]: { Skill } } = {
 			Id = "Magnetosphere", Cooldown = 5,
 			Name = "자기권",
 			Description = "- 사용 시 [자기장] 획득\n"
-				.. "- 사용 시 [공명] 1 획득",
+				.. "- 사용 시 [공명] 2 획득",
 			Damage = 0,
 			Range = "Supporting",
 			Shape = { Kind = "Line", Radius = 1 , TargetSide = "Ally" },
@@ -1031,10 +1031,11 @@ local classSkills: { [string]: { Skill } } = {
 		{
 			Id = "Converge", Cooldown = 2,
 			Name = "수렴",
-			Description = "- [공명] 수만큼 연타함(타마다 독립 타격, 합은 한 방의 1.2배).\n"
-				.. "- [공명]이 없으면 한 번만 가함.\n"
+			Description = "- [공명]을 모두 소모해 그 수만큼 연타함. 없으면 한 번만 때림.\n"
+				.. "- 소모한 [공명] 1당 피해량 +30%.\n"
+				.. "- 적중 시 [감극] 1 부여\n"
 				.. "- 대상에게 이미 [감극]이 있으면 [가하는 피해량] +20%, [감극] 1 추가 부여",
-			Damage = 18,
+			Damage = 12,
 			Range = "Ranged",
 			Shape = { Kind = "Line", Radius = 4 , Cells = { { X = 3, Y = 0 }, { X = 2, Y = 0 }, { X = 1, Y = 0 }, { X = 0, Y = 0 } } },
 		},
@@ -1043,7 +1044,7 @@ local classSkills: { [string]: { Skill } } = {
 			Name = "섬광",
 			Description = "- 적중 시 대상 [명중률] −30%\n"
 				.. "- 적중 시 [공명] 1 획득\n"
-				.. "- 적중 시 [자기장] 획득",
+				.. "- 적중 시 아군의 [자기장]을 1턴 연장",
 			Damage = 0,
 			Range = "Ranged",
 			Shape = { Kind = "Line", Radius = 3 , Cells = { { X = 3, Y = 0 }, { X = 2, Y = 0 }, { X = 1, Y = 0 }, { X = 0, Y = 0 } } },
@@ -1812,7 +1813,7 @@ end
 	한 대상을 여러 번 때리는 스킬은 타 하나하나가 **독립 타격**이다 — 타마다 피해 공식 전체(버프·스킬·받는 피해·치명)를 따로 받는다.
 	대신 타 하나의 skill_base 를 낮춘다: 보정 0 에서 총합이 옛 규칙(한 방 × 1.2)과 같도록 `Damage × MULTI_HIT_TOTAL × (그 타의 몫)`.
 	  HitWeights   타 수 = 항목 수, 몫 = 비율 / 합 (진 발도술 4:6 · 메라크 10:2:2:2:2:4 …)
-	  repeats ≥ 2  가변 연타(펄서 수렴 — [공명] 수): 몫 = 1 / repeats
+	  repeats ≥ 2  가변 연타(펄서 수렴 — [공명] 수): 타마다 몫 1. 1.2배 총합 규칙은 여기 안 쓴다 — 총합을 묶으면 [공명]을 모을 까닭이 없어진다(2026-12-20)
 	  그 밖         한 타, 몫 1 (모션 여러 개인 스킬은 모션마다 `Damage` 가 그 모션 한 타의 몫)
 ]]
 BattleSkills.MULTI_HIT_TOTAL = 1.2
@@ -1831,7 +1832,7 @@ function BattleSkills.HitShares(skill: Skill, repeats: number?): { number }
 		end
 	elseif (repeats or 1) >= 2 then
 		for _ = 1, repeats :: number do
-			table.insert(shares, BattleSkills.MULTI_HIT_TOTAL / (repeats :: number))
+			table.insert(shares, 1)
 		end
 	else
 		shares[1] = 1

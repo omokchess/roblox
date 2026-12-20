@@ -923,7 +923,14 @@ function CombatDirector:_showNumbers(play: any)
 				elseif h.Grade == "Partial" then
 					color = Color3.fromRGB(255, 190, 90)
 				end
-				CombatVfx.Number(p + Vector3.new(0, 1.6, 0), label, { Color = color, Big = dmg >= 30 })
+				if h.Parts then
+					-- 가변 연타(펄서 수렴): 모션의 타격은 한 번이라 숫자를 타마다 잇달아 띄운다
+					for n, part in h.Parts do
+						task.delay((n - 1) * 0.12, CombatVfx.Number, p + Vector3.new((n - 1) * 0.5, 1.6 + (n - 1) * 0.5, 0), tostring(part), { Color = color, Big = dmg >= 30 })
+					end
+				else
+					CombatVfx.Number(p + Vector3.new(0, 1.6, 0), label, { Color = color, Big = dmg >= 30 })
+				end
 				-- 맞는 순간 체력 표시를 깎게 알린다(BattleClient 의 보이는 체력)
 				if self.OnDamage and dmg > 0 then
 					self.OnDamage(h.Id, dmg)

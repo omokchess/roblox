@@ -27,11 +27,8 @@
 	`Before`가 소모까지 맡는다.
 
 	--------------------------------------------------------------------------
-	솔로 전투라는 전제
-
-	사양이 "탑은 오직 솔로 플레이로만 등반 가능"이므로 아군은 플레이어 하나다.
-	그래서 md의 "아군 전체" 효과(브릴란테·축성)는 **자기 자신에게만** 걸린다.
-	파티가 생기면 `ctx.Allies`를 여럿으로 넘기면 그대로 동작한다.
+	"아군 전체" = `ctx.Allies`(살아 있는 아군 모두, 솔로면 하나). 2026-12-20 까지 파티에서도 자신 하나만 넘어와
+	브릴란테·축성·벨로체 보호막·결투 신청·연계·자기장이 자신에게만 걸렸다.
 ]]
 
 local BattleStatus = require(script.Parent.BattleStatus)
@@ -56,7 +53,7 @@ export type Context = {
 	Status: BattleStatus.State,
 	-- 이번에 실제로 맞은 유닛들
 	Targets: { any },
-	-- 아군 전체. 솔로에서는 Ally 하나뿐이다.
+	-- 살아 있는 아군 전체. 솔로에서는 Ally 하나뿐이다.
 	Allies: { any },
 	-- 등급 ("Success" | "Partial" | "Fail"). 파티 전투엔 QTE 가 없어 아군 공격은 늘 Success(배율 ×1.0) — 효과가 조건으로 쓰지 않는다
 	Grade: string,
@@ -92,8 +89,6 @@ export type Context = {
 	Main: any?,
 	-- 피해 계산 뒤(After)에만: 적 Id → 이번 스킬이 그 적에게 넣은 피해 합
 	Dealt: { [string]: number }?,
-	-- 파티 아군 전체(Allies 는 솔로 전제라 시전자 하나뿐이다 — 플로리스트의 "아군 전체")
-	PartyAllies: () -> { any },
 	-- 속성 연계 표식을 건다(BattleStatus.MARKS). 이미 걸려 있었는지. 훅 `MarkApplied` 를 쏜다
 	Mark: (unit: any, id: string) -> boolean,
 	-- 퍼펫티어 전용 도구 묶음(GridBattle.PuppeteerTools). 퍼펫티어가 아니면 nil
@@ -543,6 +538,15 @@ function BattleSkillEffects.ApplyField(status: BattleStatus.State, turns: number
 	BattleStatus.AddModifier(status, "Reflect", reflect, turns, "자기장")
 end
 
+-- [자기장] 지속을 늘리거나 줄인다(섬광 +1 · 임계 자속 + · 차폐 −). 안 두르고 있으면 아무 일도 없다
+function BattleSkillEffects.ShiftField(status: BattleStatus.State, delta: number)
+	for _, modifier in status.Modifiers do
+		if modifier.Source == "자기장" and modifier.Turns > 0 then
+			modifier.Turns = math.max(0, modifier.Turns + delta)
+		end
+	end
+end
+
 function BattleSkillEffects.HasField(status: BattleStatus.State): boolean
 	for _, modifier in status.Modifiers do
 		if modifier.Source == "자기장" then
@@ -600,19 +604,20 @@ local function giveField(ctx: Context)
 end
 
 local pulsarEffects: { [string]: Effect } = {
-	-- 자기권: [자기장]을 두르고 [공명] 1.
+	-- 2026-12-20 구조 수정(사용자 "펄서 구조가 잘못되어 있으니까"): 자기권 = 깔기(자기장·공명 2) → 섬광 = 유지(자기장 +1턴·공명 1) →
+	-- 수렴 = 터뜨리기. 옛 섬광은 자기권이 하는 일을 다 하고 재사용 대기까지 짧아서 자기권을 쓸 까닭이 없었다.
 	Magnetosphere = {
 		After = function(ctx)
 			giveField(ctx)
-			ctx.Gain(R.RESONATE, 1)
+			ctx.Gain(R.RESONATE, 2)
 		end,
 	},
 
 	--[[
-		수렴: [공명] 수만큼 연타. 대상에게 이미 [감극]이 있으면(앞 순번 아군·지난 스킬이 걸어 둔 것) 피해 +20%(정밀 조율 +)·[감극] 1 더.
+		수렴: [공명] 수만큼 연타(타마다 온전한 한 타), 쓴 [공명] 1당 피해 +30%. 대상에게 이미 [감극]이 있으면(앞 순번 아군·지난 스킬이 걸어 둔 것) 피해 +20%(정밀 조율 +)·[감극] 1 더.
 		2026-11-08 QTE 삭제 — 옛 QTE 성공 보너스를 '앞서 걸린 [감극]'(행동 순서·배치) 조건으로 바꿨다. 수렴 강화(옛 고정 조준)는 [감극]이 없어도 확률로 있는 셈 친다.
-		md 는 "공명 수만큼 연타"지만 이 전투는 스킬 한 번이 한 타라 배율로 옮겼다.
-		쌓인 [공명]을 **전부 쓴다**(플라이휠이 바닥만큼 남긴다) — 자기권·섬광으로 모으고 수렴으로 터뜨리는 박자.
+		2026-12-20 버그: 총합을 한 방의 1.2배로 묶어 두어 공명 0·1 은 같고 3 은 (버림 때문에) 2 보다 약했다 → 사용자 원안대로 되돌림.
+		쌓인 [공명]을 **전부 쓴다**(플라이휠만큼 남긴다) — 자기권·섬광으로 모으고 수렴으로 터뜨리는 박자.
 	]]
 	Converge = {
 		Before = function(ctx)
@@ -630,10 +635,9 @@ local pulsarEffects: { [string]: Effect } = {
 				synergy[target.Id] = BattleStatus.Stack(ctx.StatusOf(target), R.DEPOLAR) > 0 or (chance > 0 and ctx.Rng() < chance)
 			end
 			;(ctx :: any).Synergy = synergy
-			-- 2026-10-04: 설명대로 [공명] 수만큼 연타(없으면 한 번). 예전엔 한 번만 때리고 공명 1당 +30% 를 곱했다
 			ctx.Repeat = math.max(1, stacks)
 			ctx.Log(string.format("수렴 %d연타", ctx.Repeat))
-			return 1
+			return 1 + stacks * 0.3
 		end,
 		TargetBonus = function(ctx, target)
 			local synergy: { [string]: boolean }? = (ctx :: any).Synergy
@@ -644,16 +648,17 @@ local pulsarEffects: { [string]: Effect } = {
 			local bonus = math.floor(ctx.Query("ConvergeDepolarBonus", 0))
 			for _, target in ctx.Targets do
 				if target.Alive then
-					depolar(ctx, target, 1 + (if synergy[target.Id] then 1 else 0) + bonus)
+					local amount = 1 + (if synergy[target.Id] then 1 else 0) + bonus
+					depolar(ctx, target, amount)
+					ctx.Log(string.format("감극 +%d", amount))
 				end
 			end
-			ctx.Log(string.format("감극 +%d", 1 + bonus))
 		end,
 	},
 
 	--[[
 		섬광: 피해 없음(잔광이 붙인다). 2턴 간 대상 명중률 −30% — 이 전투에는 적 명중 판정이 없어
-		**그 적이 주는 피해 −30%** 로 옮겼다. 맞히면 [공명] 1·[자기장]. 열화된 초신성이면 적 전체.
+		**그 적이 주는 피해 −30%** 로 옮겼다. 맞히면 [공명] 1·아군이 두른 [자기장] 1턴 연장. 열화된 초신성이면 적 전체.
 	]]
 	Flare = {
 		After = function(ctx)
@@ -671,7 +676,9 @@ local pulsarEffects: { [string]: Effect } = {
 			ctx.Log(string.format("섬광 — 적 %d기 명중률 −%d%% (2턴)", #targets, math.floor(cut * 100 + 0.5)))
 			if #targets > 0 then
 				ctx.Gain(R.RESONATE, 1)
-				giveField(ctx)
+				for _, ally in ctx.Allies do
+					BattleSkillEffects.ShiftField(ctx.StatusOf(ally), 1)
+				end
 			end
 		end,
 	},
@@ -1954,7 +1961,7 @@ local floristEffects: { [string]: Effect } = {
 			local cap = math.floor(ctx.Query("FlorescoCap", 40))
 			local healAmount = math.min(cap, math.floor(onMain * 0.05))
 			local shieldAmount = math.min(cap, math.floor(onMain * 0.03))
-			for _, member in ctx.PartyAllies() do
+			for _, member in ctx.Allies do
 				if member.Alive then
 					ctx.Heal(member, healAmount)
 					BattleStatus.AddShield(member.Status, math.floor(shieldAmount * BattleStatus.BuffScale(member.Status)))

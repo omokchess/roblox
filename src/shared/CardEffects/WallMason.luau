@@ -101,14 +101,7 @@ M.WallMason_Stacking = {
 	end,
 }
 
--- 버팀목: [벽] 5 이상이면 치명타를 받지 않는다
-M.WallMason_Brace = {
-	BeforeTaken = function(c: Card, info: any)
-		if wallOf(H.Ally(c)) >= 5 then
-			info.Crit = 0
-		end
-	end,
-}
+-- 버팀목은 아군 전체 규칙이라 GridBattle 의 피격 계산(BeforeTaken 앞)에 있다
 
 --=== 필수 ===--
 
