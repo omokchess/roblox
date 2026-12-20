@@ -1131,7 +1131,7 @@ do
 	local hp = b.Health
 	BattleStatus.AddStack(b.Status, ClassResources.MELT, 2)
 	GridBattle.EndTurn(p)
-	check(hp - b.Health == 6 and b.Status.Burn == 0, string.format("융해 2 → 화상 6 × 2 ÷ 2 = 6 피해, 화상은 안 남는다 — %d, 화상 %d", hp - b.Health, b.Status.Burn))
+	check(hp - b.Health == 3 and b.Status.Burn == 0, string.format("융해 2 → 화상 3 × 2 ÷ 2 = 3 피해, 화상은 안 남는다 — %d, 화상 %d", hp - b.Health, b.Status.Burn))
 	-- 하지만 아군에겐 그대로 걸린다
 	BattleStatus.AddBurn(GridBattle.Ally(p).Status, 4)
 	check(GridBattle.Ally(p).Status.Burn == 4, "아군은 지속 피해를 받는다")

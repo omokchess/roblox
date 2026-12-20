@@ -7297,7 +7297,7 @@ function GridBattle.EndTurn(state: State)
 	end
 
 	--[[
-		[융해](조율자, 특수 화상): (수치 × 3) 화상을 얻고 (화상 수치 × 융해 수치 ÷ 2, 최대 융해 × 100) 고정 피해를 받은 뒤 사라진다(2026-11-06).
+		[융해](조율자, 특수 화상): (수치 × 1.5, 버림) 화상을 얻고 (화상 수치 × 융해 수치 ÷ 2, 최대 융해 × 60) 고정 피해를 받은 뒤 사라진다(2026-11-06).
 		2026-10-25 사용자: ×1000 그대로, 이 효과로는 죽지 않음 → 2026-10-28 사용자: ×100 으로 너프. 보스 부위는 다른 지속 피해와 같은 BOSS_DOT_CUT(지금 0)을 받는다.
 		먼저 전부 걷고 나서 터뜨린다 — 옮겨 붙는 카드(적색거성)가 남의 융해를 같은 턴에 또 터뜨리지 않게, 순서도 Id 순.
 	]]
@@ -7313,8 +7313,8 @@ function GridBattle.EndTurn(state: State)
 		-- 칼리스토 2페이즈~는 지속 피해 면역이지만 융해만은 통한다 — 면역을 잠깐 풀어 화상을 얹고, 터뜨린 뒤 화상은 비운다
 		local immune = unit.Status.DotImmune
 		unit.Status.DotImmune = nil
-		BattleStatus.AddBurn(unit.Status, melt * 3)
-		-- 2026-11-06 사용자: (대상의 화상 수치 × 융해 수치) ÷ 2, 융해 1당 최대 100. 화상은 이번에 얹은 melt × 3 까지 센다
+		BattleStatus.AddBurn(unit.Status, BattleStatus.MeltBurn(melt))
+		-- 2026-11-06 사용자: (대상의 화상 수치 × 융해 수치) ÷ 2, 융해 1당 최대 60. 화상은 이번에 얹은 MeltBurn 까지 센다
 		local burst = BattleStatus.MeltDamage(unit.Status.Burn, melt) * (if unit.Part then 1 - BOSS_DOT_CUT else 1)
 		-- 2026-11-06 조율자 도트 너프: 융해 폭발도 도트다 — DotCap 적은 이번 턴 틱이 쓰고 남은 몫까지만
 		local meltCap = if unit.DefId then EnemyDefinitions.Get(unit.DefId).DotCap else nil
@@ -7325,7 +7325,7 @@ function GridBattle.EndTurn(state: State)
 		if immune then
 			unit.Status.DotImmune, unit.Status.Burn, unit.Status.BurnIgnore = immune, 0, nil
 		end
-		pushLog(state, string.format("%s — 융해 %d 폭발 (%d 피해 · 화상 +%d)", unit.Name, melt, dealt, melt * 3))
+		pushLog(state, string.format("%s — 융해 %d 폭발 (%d 피해 · 화상 +%d)", unit.Name, melt, dealt, BattleStatus.MeltBurn(melt)))
 		fireAll(state, "MeltBurst", { Target = unit, Melt = melt, Damage = dealt })
 	end
 

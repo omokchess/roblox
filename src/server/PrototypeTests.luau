@@ -661,7 +661,7 @@ local function runStatusAndSkillEffects()
 	expect(#BattleSkills.HitShares({} :: any, 3) == 3 and #BattleSkills.HitShares({} :: any, 1) == 1, "repeats decide the hit count")
 	-- 화상·융해 (2026-11-06)
 	expect(math.abs(BattleStatus.BurnRatio(1) - 0.021) < 1e-9 and BattleStatus.BurnRatio(0) == 0, "burn: 2.1% at one stack")
-	expect(BattleStatus.MeltDamage(10, 4) == 20 and BattleStatus.MeltDamage(1000, 4) == 400, "melt: burn x melt / 2, capped at 100 per stack")
+	expect(BattleStatus.MeltDamage(10, 4) == 20 and BattleStatus.MeltDamage(1000, 4) == 240 and BattleStatus.MeltBurn(5) == 7, "melt: burn x melt / 2, capped at 60 per stack, burn floor(melt x 1.5)")
 
 	-- 기한이 다 되면 사라진다. -1은 전투 내내 남는다.
 	BattleStatus.AddModifier(wardStatus, "DamageDealt", 0.2, -1, "영구")
