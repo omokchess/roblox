@@ -827,7 +827,7 @@ end
 
 --[[
 	BattleAction StartParty {Party = {Units = {{ClassId, X, Y, Cards = {{CardId, Level}}}}}, Config? = SetConfig 조각}
-	구성(코스트 8 · 같은 직업 · 칸)을 PartyDefinitions.Validate 로 검사해 거절하면 BattleState.Message 로 까닭을 보낸다.
+	구성(같은 직업 · 칸)을 PartyDefinitions.Validate 로 검사해 거절하면 BattleState.Message 로 까닭을 보낸다.
 	이미 전투 중이면 닫고 다시 연다(Restart 와 같다).
 ]]
 function BattleService:StartParty(player: Player, request: any): (boolean, string?)

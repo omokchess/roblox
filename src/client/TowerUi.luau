@@ -1056,15 +1056,12 @@ function TowerUi:_start(page: Instance)
 	if not self.units then
 		self:_takeUnits(self.last or PartyBalance.EXAMPLES[1].Units)
 	end
-	local cost = 0
 	local inParty: { [string]: boolean } = {}
 	for _, unit in self.units do
-		cost += PartyDefinitions.Cost(unit.ClassId) or 0
 		inParty[unit.ClassId] = true
 	end
 	self:_title(page, "파티")
 	text(page, string.format("%d / %d명", #self.units, PartyDefinitions.PARTY_SIZE), X + 76, TOP_Y + 3, 90, 26, { TextSize = 16, TextColor3 = MUTED })
-	text(page, string.format("코스트 %d / %d", cost, PartyDefinitions.COST_LIMIT), X + 160, TOP_Y + 3, 200, 26, { TextSize = 16, TextColor3 = if cost > PartyDefinitions.COST_LIMIT then RED else GOLD, Font = BOLD })
 
 	-- 직업(두 줄 × 일곱)
 	local unlocked = self.packet.Classes or {}
@@ -1078,8 +1075,8 @@ function TowerUi:_start(page: Instance)
 	local classes = CharacterDefinitions.All()
 	table.insert(classes, 1, CharacterDefinitions.Get(PartyDefinitions.PROTAGONIST_ID)) -- 직업 목록 밖이라 따로. 뺐다가 다시 넣을 수 있게
 	for _, class in classes do
-		local price = PartyDefinitions.Cost(class.Id)
-		if not price then
+		local role = PartyBalance.ROLES[class.Id]
+		if not role then
 			continue
 		end
 		local x, y = X + (index % 7) * (cw + 8), TOP_Y + 42 + (index // 7) * (ch + 8)
@@ -1090,7 +1087,7 @@ function TowerUi:_start(page: Instance)
 			open(class.Id, x, y, cw)
 		end, { Name = "Class_" .. class.Id, BackgroundColor3 = if on then BONE else PLATE })
 		text(box, class.Name, 4, 10, cw - 8, 24, { Font = BLACK, TextSize = 15, TextColor3 = if on then INK elseif free then BONE else MUTED, TextXAlignment = CENTER })
-		text(box, if free then "코스트 " .. price else "얻지 못함", 4, 36, cw - 8, 18, { TextSize = 13, TextColor3 = if on then InkUi.PAPER_INK else MUTED, TextXAlignment = CENTER })
+		text(box, if free then role else "얻지 못함", 4, 36, cw - 8, 18, { TextSize = 13, TextColor3 = if on then InkUi.PAPER_INK else MUTED, TextXAlignment = CENTER })
 	end
 
 	-- 자리: 왼쪽이 뒤, 오른쪽이 적 쪽(전투 화면과 같은 방향)

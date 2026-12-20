@@ -1,8 +1,8 @@
 --[[
 	puppeteer_test.luau — 퍼펫티어(2026-11-29 프로그래밍 3단계) 점검.
 	  lune run tools/puppeteer_test.luau
-	  1 정의·스킬·코스트 · 2 배우 선택(끌어오기 방향·묶임·퍼펫티어 상태) · 3 마리오네트 스택 두 경로 · 4 되돌아오기(전투당 3회 한도·20% 피해·기존 위치) ·
-	  5 실(대상 수·파티 공방·성사) · 6 스킬(실 보너스·옥죄임 끌기·환락의 춤) · 7 모조(소환·페널티·퍼펫 행동 연동) · 8 걸작(코스트 조건·퍼펫 상한) ·
+	  1 정의·스킬 · 2 배우 선택(끌어오기 방향·묶임·퍼펫티어 상태) · 3 마리오네트 스택 두 경로 · 4 되돌아오기(전투당 3회 한도·20% 피해·기존 위치) ·
+	  5 실(대상 수·파티 공방·성사) · 6 스킬(실 보너스·옥죄임 끌기·환락의 춤) · 7 모조(소환·페널티·퍼펫 행동 연동) · 8 걸작(조율자·플로리스트 제외·퍼펫 상한) ·
 	  9 간극 · 10 풀기 · 11 카드 표본·배선
 	실패하면 오류로 끝난다.
 ]]
@@ -13,7 +13,6 @@ local BattleStatus = loadShared("BattleStatus")
 local CardEffects = loadShared("CardEffects/init")
 local CharacterDefinitions = loadShared("CharacterDefinitions")
 local ClassPassives = loadShared("ClassPassives")
-local PartyBalance = loadShared("PartyBalance")
 local GridBattle = loadShared("GridBattle")
 local R = loadShared("ClassResources")
 local AbilityCardDefinitions = loadShared("AbilityCardDefinitions")
@@ -132,7 +131,6 @@ local function modifierSum(unit: any, kind: string, source: string): number
 end
 
 --=== 1. 정의 ===--
-check(PartyBalance.COSTS.Puppeteer == 3, "코스트 3")
 check(CharacterDefinitions.Get("Puppeteer").Role == "소환사", "역할")
 check(CharacterDefinitions.Get("Puppeteer").BasicPower == 12, "무기 공격력 12")
 do
@@ -401,7 +399,7 @@ do
 end
 print("7 모조 OK")
 
---=== 8. 불량품 대량생산 · 단 하나의 걸작(코스트 조건) ===--
+--=== 8. 불량품 대량생산 · 단 하나의 걸작(조율자·플로리스트 제외) ===--
 do
 	-- 대량생산: 마리오네트 2 이상이어도 모조 · 쿨 2 · 두 마리씩 · 피해 감소 80%
 	local state = standard({ "Puppeteer_E_Mass" })
@@ -420,25 +418,25 @@ do
 	check(#GridBattle.Summons(state, "player") == 4, "퍼펫 상한 4")
 end
 do
-	-- 걸작: 코스트 3 이하(음악가 2)면 공격력 +50%·페널티 없음·상한 1·출혈 2·쿨 10
+	-- 걸작: 음악가를 본뜨면 공격력 +50%·페널티 없음·상한 1·출혈 2·쿨 10
 	local state = standard({ "Puppeteer_E_Masterpiece" })
 	BattleStatus.AddStack(state.Units.ally2.Status, R.MARIONETTE, 3, 3)
 	cast(state, "Mimic")
 	local puppet = GridBattle.Summons(state, "player")[1]
 	check(puppet and puppet.MaxHealth == 3750, "최대 체력 +50%: " .. tostring(puppet and puppet.MaxHealth))
-	check(modifierSum(puppet, "DamageDealt", "퍼펫") == 0.5 and modifierSum(puppet, "HealDealt", "퍼펫") == 0 and modifierSum(puppet, "BuffTaken", "퍼펫") == 0, "코스트 2 → 공격력 +50%, 페널티 없음")
+	check(modifierSum(puppet, "DamageDealt", "퍼펫") == 0.5 and modifierSum(puppet, "HealDealt", "퍼펫") == 0 and modifierSum(puppet, "BuffTaken", "퍼펫") == 0, "음악가 → 공격력 +50%, 페널티 없음")
 	check(puppet.Penalty == false, "쿨 +1 페널티도 없음")
 	check(GridBattle.Ally(state).Cooldowns.Mimic == 10, "모조 쿨 10")
 	GridBattle.Ally(state).Cooldowns = {}
 	cast(state, "Mimic")
 	check(#GridBattle.Summons(state, "player") == 1, "퍼펫은 한 마리만")
-	-- 조율자(코스트 4)를 본뜨면 +50% 가 없다
+	-- 조율자를 본뜨면 +50% 가 없다
 	local state2 = standard({ "Puppeteer_E_Masterpiece" })
 	BattleStatus.AddStack(state2.Units.ally3.Status, R.MARIONETTE, 3, 3)
 	cast(state2, "Mimic")
 	local second = GridBattle.Summons(state2, "player")[1]
 	check(second.ClassId == "Attuner", "조율자를 본떴다")
-	check(modifierSum(second, "DamageDealt", "퍼펫") == 0, "코스트 4 → 공격력 +50% 없음(사양 4-8 ①)")
+	check(modifierSum(second, "DamageDealt", "퍼펫") == 0, "조율자 → 공격력 +50% 없음(사양 4-8 ①)")
 	check(second.MaxHealth == 3750, "체력 +50% 는 그대로")
 	-- 퍼펫은 강화 스킬(4번)을 쓰지 않는다: 조율자 칠성이 가득 차도 1~3번만
 	BattleStatus.AddStack(second.Status, R.STAR, 7, 7)

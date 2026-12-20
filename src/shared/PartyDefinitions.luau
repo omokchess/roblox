@@ -2,12 +2,10 @@
 --[[
 	PartyDefinitions — 파티 전투 규칙(순수 로직). 2026-11-08, 사양: 파티전투_사양.md.
 
-	수치(직업별 코스트·예시 프리셋)는 PartyBalance.luau(밸런싱 부서)가 가진다. 여기는 규칙만:
-	  COST_LIMIT      파티 코스트 합 한계(8)
+	자료(역할군·스탯·예시 프리셋)는 PartyBalance.luau 가 가진다. 여기는 규칙만(2026-12-20 사용자: 코스트 한계 폐지):
 	  HOMING_PER_TURN 매 턴 받는 유도 수(3, 이월 없음)
-	  Cost(classId)   직업 코스트(표에 없으면 nil)
 	  ActionOrder     행동 순서 — 행(y) 1순위(위 → 아래), 열(x) 2순위(화면 왼쪽 = 뒤열 x=6 → 앞열 x=1)
-	  Validate        파티 구성 검사(주인공 말고 3명 이상 · 모두 4명까지 · 코스트 합 · 같은 직업 중복 · 칸 범위 · 칸 겹침)
+	  Validate        파티 구성 검사(주인공 말고 3명 이상 · 모두 4명까지 · 있는 직업 · 같은 직업 중복 · 칸 범위 · 칸 겹침)
 	  Examples        예시 프리셋(PartyBalance.EXAMPLES)
 
 	사용자(2026-11-08): "제일 위쪽 행에, 제일 왼쪽 열부터 차례대로 세자. 세는 순서는 행이 1순위, 열이 2순위."
@@ -19,19 +17,14 @@ local PartyBalance = require(script.Parent.PartyBalance)
 
 local PartyDefinitions = {}
 
-PartyDefinitions.COST_LIMIT = 8
 PartyDefinitions.HOMING_PER_TURN = 3
--- 2026-11-28 사용자: 파티는 4인, 0코스트 주인공 유닛(플레이어가 직접 싸우는 캐릭터). 2026-12-19 사용자: 주인공 카드가 생길 때까지 주인공 없이도 편성.
--- 주인공이 있으면 첫 유닛("player" Id)이고, 없으면 목록 맨 앞 유닛이 그 자리다. 주인공 자리를 비워 두면 3명(코스트 8 을 셋이 다 쓰는 편성이 있어서).
+-- 2026-11-28 사용자: 파티는 4인, 주인공 유닛(플레이어가 직접 싸우는 캐릭터). 2026-12-19 사용자: 주인공 카드가 생길 때까지 주인공 없이도 편성.
+-- 주인공이 있으면 첫 유닛("player" Id)이고, 없으면 목록 맨 앞 유닛이 그 자리다. 주인공 자리를 비워 두면 3명.
 PartyDefinitions.PARTY_SIZE = 4
 PartyDefinitions.MIN_UNITS = 3
 PartyDefinitions.PROTAGONIST_ID = "Protagonist"
 
 export type Member = { ClassId: string, X: number, Y: number }
-
-function PartyDefinitions.Cost(classId: string): number?
-	return PartyBalance.COSTS[classId]
-end
 
 function PartyDefinitions.Examples(): { PartyBalance.Preset }
 	return PartyBalance.EXAMPLES
@@ -101,15 +94,12 @@ function PartyDefinitions.Validate(units: { Member }, engineOnly: boolean?): (bo
 			return false, string.format("파티는 %d명까지입니다 (지금 %d명).", PartyDefinitions.PARTY_SIZE, #units)
 		end
 	end
-	local total = 0
 	local seenClass: { [string]: boolean } = {}
 	local seenCell: { [string]: boolean } = {}
 	for _, unit in units do
-		local cost = PartyDefinitions.Cost(unit.ClassId)
-		if cost == nil then
-			return false, string.format("코스트가 정해지지 않은 직업입니다 (%s).", tostring(unit.ClassId))
+		if not PartyBalance.ROLES[unit.ClassId] then
+			return false, string.format("없는 직업입니다 (%s).", tostring(unit.ClassId))
 		end
-		total += cost
 		if seenClass[unit.ClassId] then
 			return false, string.format("같은 직업을 두 명 놓을 수 없습니다 (%s).", unit.ClassId)
 		end
@@ -122,9 +112,6 @@ function PartyDefinitions.Validate(units: { Member }, engineOnly: boolean?): (bo
 			return false, string.format("두 유닛이 같은 칸에 있습니다 (%s).", key)
 		end
 		seenCell[key] = true
-	end
-	if total > PartyDefinitions.COST_LIMIT then
-		return false, string.format("코스트 합이 한계를 넘었습니다 (%d/%d).", total, PartyDefinitions.COST_LIMIT)
 	end
 	return true, nil
 end

@@ -1869,7 +1869,7 @@ export type PartyMember = {
 
 --[[
 	파티 전투(2026-11-08): 아군 유닛 여럿으로 전투를 세운다. members[1] 은 Id "player", 그 뒤는 "ally2", "ally3" …
-	opts.SkipValidate: 코스트·구성 검사를 건너뛴다(솔로 New 가 쓴다). 실패하면 error.
+	opts.SkipValidate: 구성 검사를 건너뛴다(솔로 New 가 쓴다). 실패하면 error.
 ]]
 function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter: Encounter?, opts: { SkipValidate: boolean?, Qte: boolean?, Draw: boolean? }?): State
 	if not (opts and opts.SkipValidate) then
@@ -4756,9 +4756,9 @@ local function spawnPuppet(state: State, owner: Unit, source: Unit): (Unit?, str
 		BattleStatus.AddModifier(puppet.Status, "HealDealt", -cut, -1, "퍼펫")
 		BattleStatus.AddModifier(puppet.Status, "BuffTaken", -ownerQuery(state, owner, "PuppetBuffCut", 0.5), -1, "퍼펫")
 	end
-	-- 걸작의 공격력 +50% 는 본뜬 대상 코스트 3 이하일 때만(사양 4-8 ①: 조율자·청의 검사 복제를 막는다)
+	-- 걸작의 공격력 +50% 는 조율자·플로리스트를 본뜨면 없다(사양 4-8 ①. 2026-12-20 코스트 폐지 전엔 "코스트 3 이하")
 	local attackBonus = ownerQuery(state, owner, "PuppetAttackBonus", 0)
-	if attackBonus > 0 and (PartyDefinitions.Cost(source.ClassId or "") or 99) <= 3 then
+	if attackBonus > 0 and source.ClassId ~= "Attuner" and source.ClassId ~= "Florist" then
 		BattleStatus.AddModifier(puppet.Status, "DamageDealt", attackBonus, -1, "퍼펫")
 	end
 	puppet.Runtime = CardEffects.NewRuntime(state, {}, makeEnv(state), source.ClassId)
@@ -7512,7 +7512,7 @@ function GridBattle.EndTurn(state: State)
 	end
 
 	--[[
-		[융해](조율자, 특수 화상): (수치 × 1.5, 버림) 화상을 얻고 (화상 수치 × 융해 수치 ÷ 2, 최대 융해 × 60) 고정 피해를 받은 뒤 사라진다(2026-11-06).
+		[융해](조율자, 특수 화상): (수치 × 1.5, 버림) 화상을 얻고 (화상 수치 × 융해 수치 × 75%, 최대 융해 × 75) 화염 피해를 받은 뒤 사라진다(2026-12-20 — 화염 저항·기름·꽃가루·받는 피해량이 먹는다).
 		2026-10-25 사용자: ×1000 그대로, 이 효과로는 죽지 않음 → 2026-10-28 사용자: ×100 으로 너프. 보스 부위는 다른 지속 피해와 같은 BOSS_DOT_CUT(지금 0)을 받는다.
 		먼저 전부 걷고 나서 터뜨린다 — 옮겨 붙는 카드(적색거성)가 남의 융해를 같은 턴에 또 터뜨리지 않게, 순서도 Id 순.
 	]]
@@ -7529,14 +7529,14 @@ function GridBattle.EndTurn(state: State)
 		local immune = unit.Status.DotImmune
 		unit.Status.DotImmune = nil
 		BattleStatus.AddBurn(unit.Status, BattleStatus.MeltBurn(melt))
-		-- 2026-11-06 사용자: (대상의 화상 수치 × 융해 수치) ÷ 2, 융해 1당 최대 60. 화상은 이번에 얹은 MeltBurn 까지 센다
+		-- 화상은 이번에 얹은 MeltBurn 까지 센다
 		local burst = BattleStatus.MeltDamage(unit.Status.Burn, melt) * (if unit.Part then 1 - BOSS_DOT_CUT else 1)
 		-- 2026-11-06 조율자 도트 너프: 융해 폭발도 도트다 — DotCap 적은 이번 턴 틱이 쓰고 남은 몫까지만
 		local meltCap = if unit.DefId then EnemyDefinitions.Get(unit.DefId).DotCap else nil
 		if meltCap then
 			burst = math.min(burst, math.max(0, unit.MaxHealth * meltCap - (dotSpent[unit.Id] or 0)))
 		end
-		local dealt = damageUnit(state, unit, burst, "True", false)
+		local dealt = damageUnit(state, unit, burst, "Fire", false, nil, "Fire")
 		if immune then
 			unit.Status.DotImmune, unit.Status.Burn, unit.Status.BurnIgnore = immune, 0, nil
 		end
@@ -7967,7 +7967,6 @@ function GridBattle.Snapshot(state: State): any
 					return {
 						Id = a.Id,
 						ClassId = a.ClassId,
-						Cost = PartyDefinitions.Cost(a.ClassId :: string),
 						Skills = skillViews(state),
 						Status = BattleStatus.Snapshot(a.Status),
 						Stamina = a.Stamina,

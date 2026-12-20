@@ -17,7 +17,6 @@ local ClassPassives = require(Shared.ClassPassives)
 local Gear = require(Shared.Gear)
 local GridBattle = require(Shared.GridBattle)
 local Keywords = require(Shared.Keywords)
-local PartyDefinitions = require(Shared.PartyDefinitions)
 local StatDefinitions = require(Shared.StatDefinitions)
 
 local BattleHud = require(script.Parent.BattleHud)
@@ -77,8 +76,7 @@ function UnitInfo.Render(page: Instance, classId: string, x: number, y: number, 
 		right -= 114
 	end
 	text(page, class.Name, x, y - 6, right - x, 42, { Font = BLACK, TextSize = 32, TextColor3 = BONE })
-	text(page, string.format("코스트 %d", PartyDefinitions.Cost(classId) or 0), x, y + 38, 90, 22, { TextSize = 15, Font = BOLD, TextColor3 = GOLD })
-	text(page, class.Role, x + 84, y + 38, 300, 22, { TextSize = 15, TextColor3 = MUTED })
+	text(page, class.Role, x, y + 38, 384, 22, { TextSize = 15, TextColor3 = MUTED })
 	text(page, class.Description, x, y + 62, w, 40, { TextSize = 16, TextWrapped = true, TextYAlignment = TOP })
 
 	local top = y + 112

@@ -8,7 +8,7 @@
 
 	수치 앵커
 	  칠성 = 최대 7, 1당 [가하는 피해량] +3%, 별마다 셉텐트리오네스 전까지 한 번
-	  융해 = 최대 20, 턴 끝 (×3) 화상 · (×100) 고정 피해(안 죽음, 2026-10-28 ×1000 → ×100)
+	  융해 = 최대 20, 턴 끝 (×1.5) 화상 · (화상 × 융해 × 75%) 화염 피해(안 죽음, 2026-12-20)
 	  메그레즈 10 · 메라크 22 · 알리오스 30 · 셉텐트리오네스 50
 	  알카이드: 신앙심 말고는 [가하는 피해량]을 올릴 수 없다 → **이 직업 카드는 피해% 를 주지 않는다**
 	  (치명·화상·융해·보호막·스테미나·신앙심으로 값을 낸다)
@@ -152,8 +152,8 @@ local cards: { Card } = {
 		Id = "Attuner_R_Mirage",
 		Art = "Attuner_R_Mirage",
 		Name = "신기루",
-		Description = "`페크다`의 자동 회피 확률이 20%에서 {26}%가 됨(자동 패링·회피 확률은 전부 합쳐 최대 50%).",
-		Levels = { { 26, 28, 30, 32, 34, 38 } },
+		Description = "`페크다`의 자동 회피 확률이 10%에서 {13}%가 됨(자동 패링·회피 확률은 전부 합쳐 최대 50%).",
+		Levels = { { 13, 14, 15, 16, 17, 19 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
 		Tags = { "Aegis" },
@@ -224,8 +224,8 @@ local cards: { Card } = {
 		Id = "Attuner_C_Roof",
 		Art = "Attuner_C_Roof",
 		Name = "두베의 지붕",
-		Description = "`두베`의 [보호막]이 7에서 {9}가 됨.",
-		Levels = { { 9, 10, 11, 12, 13, 15 } },
+		Description = "`두베`의 [보호막]이 3에서 {4}가 됨.",
+		Levels = { { 4, 5, 6, 7, 8, 9 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
 		Tags = { "Aegis" },
@@ -314,8 +314,8 @@ local cards: { Card } = {
 		Id = "Attuner_C_Cluster",
 		Art = "Attuner_C_Cluster",
 		Name = "별무리",
-		Description = "`미자르`의 [보호막]이 49에서 {55}가 됨.",
-		Levels = { { 55, 60, 65, 70, 75, 82 } },
+		Description = "`미자르`의 [보호막]이 10에서 {12}가 됨.",
+		Levels = { { 12, 13, 14, 15, 16, 18 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
 		Tags = { "Aegis" },

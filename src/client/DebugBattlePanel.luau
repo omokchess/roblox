@@ -33,6 +33,7 @@ local AbilityCardDefinitions = require(ReplicatedStorage.Shared.AbilityCardDefin
 local AbilityCards = require(ReplicatedStorage.Shared.AbilityCards)
 local BattleGrid = require(ReplicatedStorage.Shared.BattleGrid)
 local EnemyDefinitions = require(ReplicatedStorage.Shared.EnemyDefinitions)
+local CharacterDefinitions = require(ReplicatedStorage.Shared.CharacterDefinitions)
 local ClassResources = require(ReplicatedStorage.Shared.ClassResources)
 local Keywords = require(ReplicatedStorage.Shared.Keywords)
 local Gear = require(ReplicatedStorage.Shared.Gear)
@@ -821,7 +822,7 @@ local function inside(gui: GuiObject, point: Vector2): boolean
 	return point.X >= at.X and point.X < at.X + size.X and point.Y >= at.Y and point.Y < at.Y + size.Y
 end
 
--- 매 프레임: 파티 편성 창의 마우스 아래 직업(코스트 근거)·카드(미리보기)를 보인다
+-- 매 프레임: 파티 편성 창의 마우스 아래 직업(설명)·카드(미리보기)를 보인다
 function DebugBattlePanel:_pollHover()
 	if self.open and self.partyOpen then
 		self:_pollPartyHover()
@@ -1018,7 +1019,7 @@ end
 	왼쪽 패널에만 안 떠도 되고, 화면 가운데에 떠도 되니까." · "한계 코스트를 8로 설정 후, 각 코스트에 맞춰 직업들을 배치."
 	사양: 파티전투_사양.md 4·5절. 열기: 편성 탭의 [파티 편성]. 시작하면 서버에 StartParty { Party = { Units } } 를 보낸다.
 
-	  왼쪽   직업 목록(코스트·역할, 올리면 코스트 근거) → 고르고 칸을 눌러 놓는다
+	  왼쪽   직업 목록(역할, 올리면 설명) → 고르고 칸을 눌러 놓는다
 	  가운데 6×3 아군 격자(왼쪽이 뒤열 x=6, 오른쪽이 앞열 x=1) · 칸마다 행동 순번 · 놓인 유닛을 누르면 오른쪽에서 편집
 	         (눌러서 든 상태에서 다른 칸을 누르면 옮기고, 유닛이 있는 칸이면 자리를 바꾼다)
 	  오른쪽 고른 유닛의 스탯 · 카드(레벨 올리고 내리기·빼기·무작위·지우기, 올리면 카드 미리보기)
@@ -1041,14 +1042,6 @@ local function copyUnits(units: { any }): { any }
 		table.insert(out, copyUnit(unit))
 	end
 	return out
-end
-
-local function partyCost(units: { any }): number
-	local total = 0
-	for _, unit in units do
-		total += PartyDefinitions.Cost(unit.ClassId) or 0
-	end
-	return total
 end
 
 function DebugBattlePanel:_buildParty()
@@ -1078,17 +1071,6 @@ function DebugBattlePanel:_buildParty()
 		TextColor3 = GOLD,
 		Font = Enum.Font.GothamBlack,
 		TextSize = 18,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	}, win)
-	pw.Cost = make("TextLabel", {
-		Size = UDim2.fromOffset(190, 26),
-		Position = UDim2.fromOffset(150, 10),
-		BackgroundTransparency = 1,
-		Text = "",
-		RichText = true,
-		TextColor3 = TEXT,
-		Font = Enum.Font.GothamBold,
-		TextSize = 16,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, win)
 	-- 짠 파티 그대로 탑 시작 화면으로
@@ -1135,7 +1117,7 @@ function DebugBattlePanel:_buildParty()
 		self:SetOpen(false)
 	end)
 
-	-- 왼쪽: 직업 목록 + 코스트 근거
+	-- 왼쪽: 직업 목록 + 설명
 	local left = make("Frame", { Position = UDim2.fromOffset(10, 48), Size = UDim2.new(0, 236, 1, -258), BackgroundTransparency = 1 }, win)
 	pw.ClassList = make("ScrollingFrame", {
 		Size = UDim2.new(1, 0, 1, -168),
@@ -1497,10 +1479,8 @@ function DebugBattlePanel:_partyRefresh()
 	self.hoverGui = nil
 	self.hoverPaint = nil
 
-	local total = partyCost(p.Units)
 	local ok, reason = PartyDefinitions.Validate(p.Units)
 	p.Valid = ok
-	pw.Cost.Text = string.format('코스트 <font color="%s">%d</font> / %d', if total > PartyDefinitions.COST_LIMIT then RED_TEXT else "rgb(255,205,90)", total, PartyDefinitions.COST_LIMIT)
 	pw.Reason.Text = if ok then "" elseif #p.Units == 0 then dim(reason or "") else string.format('<font color="%s">%s</font>', RED_TEXT, reason or "")
 	pw.Start.BackgroundColor3 = if ok then BAD else C(70, 60, 64)
 	pw.Msg.Text = p.Msg
@@ -1523,16 +1503,15 @@ end
 function DebugBattlePanel:_partyTip(classId: string?)
 	local tip = self.pw.Tip
 	if not classId then
-		tip.Text = dim("직업에 마우스를 올리면 역할과 코스트를 이렇게 정한 까닭이 보입니다.")
+		tip.Text = dim("직업에 마우스를 올리면 역할과 설명이 보입니다.")
 		return
 	end
 	local entry = self:_partyClass(classId)
 	tip.Text = string.format(
-		"<b>%s</b>  %s  ·  코스트 <b>%s</b>\n%s",
+		"<b>%s</b>  %s\n%s",
 		if entry then entry.Name else classId,
 		dim(PartyBalance.ROLES[classId] or ""),
-		tostring(PartyDefinitions.Cost(classId) or "?"),
-		PartyBalance.REASONS[classId] or ""
+		CharacterDefinitions.Get(classId).Description
 	)
 end
 
@@ -1545,8 +1524,7 @@ function DebugBattlePanel:_partyClasses()
 	end
 	local order = 0
 	for _, entry in self.state.Classes or {} do
-		local cost = PartyDefinitions.Cost(entry.Id)
-		if not cost then
+		if not PartyBalance.ROLES[entry.Id] then
 			continue
 		end
 		order += 1
@@ -1556,7 +1534,7 @@ function DebugBattlePanel:_partyClasses()
 			Size = UDim2.new(1, 0, 0, 42),
 			BackgroundColor3 = if brush then BLUE elseif placed then CARD:Lerp(entry.Color, 0.28) else C(44, 48, 62),
 			BorderSizePixel = 0,
-			Text = string.format('<b>%s</b>   코스트 <font color="rgb(255,205,90)"><b>%d</b></font>\n<font size="11" color="rgb(170,174,190)">%s%s</font>', entry.Name, cost, PartyBalance.ROLES[entry.Id] or "", if placed then " · 배치됨" else ""),
+			Text = string.format('<b>%s</b>\n<font size="11" color="rgb(170,174,190)">%s%s</font>', entry.Name, PartyBalance.ROLES[entry.Id] or "", if placed then " · 배치됨" else ""),
 			RichText = true,
 			TextColor3 = TEXT,
 			Font = Enum.Font.Gotham,
@@ -1608,7 +1586,7 @@ function DebugBattlePanel:_partyGrid()
 				local entry = self:_partyClass(unit.ClassId)
 				button_.BackgroundColor3 = if entry then CARD:Lerp(entry.Color, 0.4) else C(60, 64, 80)
 				button_.TextColor3 = TEXT
-				button_.Text = string.format('<font color="rgb(255,205,90)" size="14">%d</font>  %s\n<font size="11" color="rgb(200,204,216)">코스트 %d · 카드 %d</font>', orders[unit] or 0, if entry then entry.Name else unit.ClassId, PartyDefinitions.Cost(unit.ClassId) or 0, #unit.Cards)
+				button_.Text = string.format('<font color="rgb(255,205,90)" size="14">%d</font>  %s\n<font size="11" color="rgb(200,204,216)">카드 %d</font>', orders[unit] or 0, if entry then entry.Name else unit.ClassId, #unit.Cards)
 				cell.Stroke.Enabled = p.Selected == unit.ClassId
 				cell.Stroke.Color = if p.Lifted then BLUE else GOLD
 			else
@@ -1662,7 +1640,7 @@ function DebugBattlePanel:_partyEditor()
 	make("TextLabel", {
 		Size = UDim2.new(1, 0, 0, 40),
 		BackgroundTransparency = 1,
-		Text = string.format('<font size="18" color="%s"><b>%s</b></font>  %s\n%s', hexOf(if entry then entry.Color else TEXT), if entry then entry.Name else unit.ClassId, dim((PartyBalance.ROLES[unit.ClassId] or "") .. " · 코스트 " .. tostring(PartyDefinitions.Cost(unit.ClassId) or "?")), dim(string.format("칸 (%d, %d)", unit.X, unit.Y))),
+		Text = string.format('<font size="18" color="%s"><b>%s</b></font>  %s\n%s', hexOf(if entry then entry.Color else TEXT), if entry then entry.Name else unit.ClassId, dim(PartyBalance.ROLES[unit.ClassId] or ""), dim(string.format("칸 (%d, %d)", unit.X, unit.Y))),
 		RichText = true,
 		TextColor3 = TEXT,
 		Font = Enum.Font.Gotham,
@@ -1795,7 +1773,7 @@ function DebugBattlePanel:_partyPresets()
 			Size = UDim2.new(1, 0, 0, 26),
 			BackgroundColor3 = if picked then BLUE else C(44, 48, 62),
 			BorderSizePixel = 0,
-			Text = string.format('%s%s   <font color="rgb(150,154,170)">코스트 %d · 유닛 %d</font>', if entry.Example then '<font color="rgb(255,205,90)">[예시]</font> ' else "", entry.Name, partyCost(entry.Units), #entry.Units),
+			Text = string.format('%s%s   <font color="rgb(150,154,170)">유닛 %d</font>', if entry.Example then '<font color="rgb(255,205,90)">[예시]</font> ' else "", entry.Name, #entry.Units),
 			RichText = true,
 			TextColor3 = TEXT,
 			Font = Enum.Font.Gotham,
@@ -1979,7 +1957,7 @@ function DebugBattlePanel:_partyStart()
 	send({ Kind = "StartParty", Party = { Units = copyUnits(p.Units) } })
 end
 
--- 매 프레임: 마우스 아래 직업(코스트 근거)·카드(미리보기)를 보인다
+-- 매 프레임: 마우스 아래 직업(설명)·카드(미리보기)를 보인다
 function DebugBattlePanel:_pollPartyHover()
 	local mouse = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
 	local found = nil

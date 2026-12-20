@@ -1,7 +1,7 @@
 --[[
 	florist_test.luau — 플로리스트(2026-11-29 프로그래밍 2단계) 점검.
 	  lune run tools/florist_test.luau
-	  1 정의·스킬·코스트 · 2 꽃가루(갱신·속성 보정·불 소모 한 번) · 3 flos 획득·버프·장판 · 4 Floresco(장착·스테미나 부족 체력·초기화·버프 꺼짐) ·
+	  1 정의·스킬 · 2 꽃가루(갱신·속성 보정·불 소모 한 번) · 3 flos 획득·버프·장판 · 4 Floresco(장착·스테미나 부족 체력·초기화·버프 꺼짐) ·
 	  5 만개(매 턴·조건) · 6 봉오리 · 7 화원(체력 하한 1·나눔) · 8 낙화·가시 화원·독초 · 9 카드 표본·배선
 	실패하면 오류로 끝난다.
 ]]
@@ -13,7 +13,6 @@ local BattleStatus = loadShared("BattleStatus")
 local CardEffects = loadShared("CardEffects/init")
 local CharacterDefinitions = loadShared("CharacterDefinitions")
 local ClassPassives = loadShared("ClassPassives")
-local PartyBalance = loadShared("PartyBalance")
 local GridBattle = loadShared("GridBattle")
 local R = loadShared("ClassResources")
 local AbilityCardDefinitions = loadShared("AbilityCardDefinitions")
@@ -74,7 +73,6 @@ local function giveAllFlos(state: any)
 end
 
 --=== 1. 정의 ===--
-check(PartyBalance.COSTS.Florist == 5, "코스트 5")
 check(CharacterDefinitions.Get("Florist").Role == "디버핑 딜러", "역할")
 do
 	local state = party({ member("Florist", 3, 1) })

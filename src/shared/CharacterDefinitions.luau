@@ -232,7 +232,7 @@ local definitions: { [string]: CharacterDefinition } = {
 		Skill = {
 			Id = "Septentriones",
 			Name = "셉텐트리오네스",
-			Description = "칠성 7에서 열린다. 상대 진형 전체에 50 피해, 화상 10·융해 5, 핵융합 반응.",
+			Description = "칠성 7에서 열린다. 상대 진형 전체에 20 피해, 화상 10·융해 5, 핵융합 반응.",
 			Power = 50,
 			CooldownTurns = 0,
 			Target = "Enemy",
@@ -266,7 +266,7 @@ local definitions: { [string]: CharacterDefinition } = {
 		Hall = "슈네라이히 대장간",
 	},
 	--[[
-		플로리스트(2026-11-29 `직업사양_플로리스트_퍼펫티어.md`): 꽃 모티브 디버핑 딜러. 코스트 5(PartyBalance). 체력 110(사양 4-6).
+		플로리스트(2026-11-29 `직업사양_플로리스트_퍼펫티어.md`): 꽃 모티브 디버핑 딜러. 체력 110(사양 4-6).
 		획득 조건은 미정이라 조건부(Conditional)로 두고 전직관은 비운다 — 정해지면 Hall 과 MeetsUnlock 을 채운다.
 	]]
 	Florist = {
@@ -291,7 +291,7 @@ local definitions: { [string]: CharacterDefinition } = {
 		Conditional = true,
 	},
 	--[[
-		퍼펫티어(2026-11-29 `직업사양_플로리스트_퍼펫티어.md` 2절): 인형술사 소환사. 코스트 3, 체력 70(물몸 — 사양 4-6). 무기는 실(임시).
+		퍼펫티어(2026-11-29 `직업사양_플로리스트_퍼펫티어.md` 2절): 인형술사 소환사. 체력 70(물몸 — 사양 4-6). 무기는 실(임시).
 		획득 조건은 미정이라 조건부(Conditional)로 두고 전직관은 비운다.
 	]]
 	Puppeteer = {
@@ -316,7 +316,7 @@ local definitions: { [string]: CharacterDefinition } = {
 		Conditional = true,
 	},
 	--[[
-		주인공(2026-11-28): 플레이어가 직접 싸우는 0코스트 유닛 — 파티 편성에 늘 들어간다. 직업·스킬은 미정이라 평타 하나뿐.
+		주인공(2026-11-28): 플레이어가 직접 싸우는 유닛 — 파티 편성에 늘 들어간다. 직업·스킬은 미정이라 평타 하나뿐.
 		`order`(고를 수 있는 직업 목록)에는 넣지 않는다 — 편성 화면이 자동으로 넣고 빼지 못하게 한다.
 	]]
 	Protagonist = {

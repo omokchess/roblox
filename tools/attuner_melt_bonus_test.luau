@@ -30,10 +30,11 @@ check(math.abs(BattleSkillEffects.MeltBonus(3, "Megrez") - 3 * PER) < 1e-9, "융
 check(math.abs(BattleSkillEffects.MeltBonus(20, "Megrez") - CAP) < 1e-9 and math.abs(BattleSkillEffects.MeltBonus(99, "Megrez") - CAP) < 1e-9, "상한 " .. CAP)
 check(math.abs(BattleSkillEffects.MeltBonus(20, "Septentriones") - 4) < 1e-9, "셉텐트리오네스 상한 400%")
 
+-- 공격력을 크게: 여러 번 때리는 기술은 한 대씩 정수로 반올림돼, 숫자가 작으면 비율이 흐려진다
 local function fresh(cells: { { number } }): any
 	return GridBattle.NewParty(1, {
-		{ ClassId = "Attuner", X = 3, Y = 2, Cards = {}, Name = "Attuner", Health = 5000, Power = 10, Stamina = 999 },
-	}, { Name = "시험", Enemies = table.create(#cells, "Slime"), Cells = cells, HealthScale = 1000, PowerScale = 1 })
+		{ ClassId = "Attuner", X = 3, Y = 2, Cards = {}, Name = "Attuner", Health = 5000, Power = 5000, Stamina = 999 },
+	}, { Name = "시험", Enemies = table.create(#cells, "Slime"), Cells = cells, HealthScale = 1000000, PowerScale = 1 })
 end
 
 -- 메그레즈 한 방이 대상에게 준 피해. 대상에 미리 melt 를 얹어 둔다(스킬이 1 더 얹는다)

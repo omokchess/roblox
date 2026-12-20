@@ -144,7 +144,7 @@ local cleared, coinSum, relicSum, cardSum, levelSum = 0, 0, 0, 0, 0
 local rarity: { [string]: number } = {}
 for climb = 1, 300 do
 	local profile = unlocked()
-	-- 주인공 + 코스트에 맞는 아무 셋
+	-- 주인공 + 겹치지 않는 아무 셋
 	local units
 	repeat
 		units = { { ClassId = "Protagonist", X = 1, Y = 2 } }

@@ -46,14 +46,14 @@ function PrototypeTests.Run()
 	)
 	testRig:Destroy()
 	local characters = CharacterDefinitions.All()
-	-- 직업은 늘 쓰는 9개 + 조건부 획득 2개(조율자·청의 검사, 2026-10-25) — 카드 파일과 같은 로스터
+	-- 직업은 늘 쓰는 9개 + 조건부 획득 4개(조율자·청의 검사·플로리스트·퍼펫티어) — 카드 파일과 같은 로스터
 	local fixedCount = 0
 	for _, character in characters do
 		if not character.Conditional then
 			fixedCount += 1
 		end
 	end
-	expect(fixedCount == 9 and #characters == 11, "roster must contain 9 fixed classes and 2 conditional classes")
+	expect(fixedCount == 9 and #characters == 13, "roster must contain 9 fixed classes and 4 conditional classes")
 	local characterIds: { [string]: boolean } = {}
 	for _, character in characters do
 		expect(not characterIds[character.Id], "character ids must be unique")
@@ -661,7 +661,7 @@ local function runStatusAndSkillEffects()
 	expect(#BattleSkills.HitShares({} :: any, 3) == 3 and #BattleSkills.HitShares({} :: any, 1) == 1, "repeats decide the hit count")
 	-- 화상·융해 (2026-11-06)
 	expect(math.abs(BattleStatus.BurnRatio(1) - 0.021) < 1e-9 and BattleStatus.BurnRatio(0) == 0, "burn: 2.1% at one stack")
-	expect(BattleStatus.MeltDamage(10, 4) == 20 and BattleStatus.MeltDamage(1000, 4) == 240 and BattleStatus.MeltBurn(5) == 7, "melt: burn x melt / 2, capped at 60 per stack, burn floor(melt x 1.5)")
+	expect(BattleStatus.MeltDamage(10, 4) == 30 and BattleStatus.MeltDamage(1000, 4) == 300 and BattleStatus.MeltBurn(5) == 7, "melt: burn x melt x 0.75, capped at 75 per stack, burn floor(melt x 1.5)")
 
 	-- 기한이 다 되면 사라진다. -1은 전투 내내 남는다.
 	BattleStatus.AddModifier(wardStatus, "DamageDealt", 0.2, -1, "영구")
@@ -1167,25 +1167,12 @@ local function runParty()
 		return actors
 	end
 
-	--=== 구성 검사(코스트 · 중복 · 겹침 · 범위) ===--
-	local classes = { "Attuner", "Berserker", "AzureBlade", "WallPilgrim", "Musician", "Duelist", "Quasar", "Alchemist", "Pulsar", "WallMason", "WallBreaker" }
-	for _, classId in classes do
-		expect(PartyDefinitions.Cost(classId) ~= nil, "every class needs a party cost: " .. classId)
-	end
-	local over, total = {}, 0
-	for index, classId in classes do
-		table.insert(over, { ClassId = classId, X = (index - 1) % 6 + 1, Y = (index - 1) // 6 + 1 })
-		total += PartyDefinitions.Cost(classId) :: number
-		if total > PartyDefinitions.COST_LIMIT then
-			break
-		end
-	end
-	expect(total > PartyDefinitions.COST_LIMIT, "test classes must be able to exceed the cost limit")
-	local okOver, whyOver = PartyDefinitions.Validate(over, true)
-	expect(not okOver and whyOver ~= nil and string.find(whyOver, "코스트", 1, true) ~= nil, "a party over the cost limit must be rejected")
-	expect(not pcall(GridBattle.NewParty, 1, over, { Enemies = { "Slime" } }), "NewParty must refuse an over-cost party")
-	table.remove(over)
-	expect(PartyDefinitions.Validate(over, true), "the same party without the last class must fit the limit")
+	--=== 구성 검사(있는 직업 · 중복 · 겹침 · 범위) ===--
+	local okOver, whyOver = PartyDefinitions.Validate({ { ClassId = "Nobody", X = 1, Y = 1 } }, true)
+	expect(not okOver and whyOver ~= nil, "an unknown class must be rejected")
+	expect(not pcall(GridBattle.NewParty, 1, { { ClassId = "Nobody", X = 1, Y = 1 } } :: any, { Enemies = { "Slime" } }), "NewParty must refuse an unknown class")
+	-- 2026-12-20 코스트 한계 폐지: 옛 합계 15 조합도 된다
+	expect(PartyDefinitions.Validate({ { ClassId = "Attuner", X = 1, Y = 1 }, { ClassId = "Florist", X = 2, Y = 1 }, { ClassId = "AzureBlade", X = 3, Y = 1 }, { ClassId = "WallPilgrim", X = 4, Y = 1 } }), "any four different classes must be a valid party")
 	-- 2026-12-19: 주인공 말고 3명 이상, 모두 4명까지. 주인공은 안 넣어도 된다(엔진 NewParty 는 인원을 안 따진다)
 	local four = {
 		{ ClassId = "Protagonist", X = 3, Y = 2 },
@@ -1194,7 +1181,6 @@ local function runParty()
 		{ ClassId = "WallBreaker", X = 3, Y = 1 },
 	}
 	expect(PartyDefinitions.Validate(four), "protagonist + three classes must be a valid party")
-	expect(PartyDefinitions.Cost("Protagonist") == 0, "protagonist costs 0")
 	expect(not PartyDefinitions.Validate({ four[1], four[2], four[3] }), "the protagonist plus two must be rejected")
 	expect(PartyDefinitions.Validate({ four[2], four[3], four[4], { ClassId = "Alchemist", X = 4, Y = 1 } }), "four units without the protagonist must be valid")
 	expect(PartyDefinitions.Validate({ four[2], four[3], four[4] }), "three units without the protagonist must be valid")

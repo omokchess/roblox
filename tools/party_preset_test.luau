@@ -98,10 +98,10 @@ do
 	rejected("소수 레벨", function(u) u[1].Cards[1].Level = 1.5 end)
 	rejected("남의 직업 카드", function(u) u[1].Cards[1].CardId = u[2].Cards[1].CardId end)
 	rejected("같은 카드 두 번", function(u) table.insert(u[1].Cards, deepCopy(u[1].Cards[1])) end)
+	rejected("없는 직업", function(u) u[1].ClassId = "Nobody"; u[1].Cards = {} end)
 	rejected("같은 직업 중복", function(u) u[2].ClassId = u[1].ClassId; u[2].Cards = {} end)
 	rejected("같은 칸", function(u) u[2].X = u[1].X; u[2].Y = u[1].Y end)
 	rejected("격자 밖", function(u) u[1].X = 7 end)
-	rejected("코스트 초과", function(u) u[1].ClassId = "Attuner"; u[2].ClassId = "Berserker"; u[3].ClassId = "WallPilgrim"; for _, unit in u do unit.Cards = {} end end)
 	rejected("5명", function(u) table.insert(u, { ClassId = "Attuner", X = 1, Y = 3, Cards = {} }) end)
 	rejected("3명", function(u) table.remove(u, 1) end)
 	do

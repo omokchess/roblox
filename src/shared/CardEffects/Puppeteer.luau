@@ -205,7 +205,7 @@ M.Puppeteer_E_Masterpiece = {
 		PuppetHealthMul = function(_c: Card, value: number): number
 			return value + 0.5
 		end,
-		-- 공격력 +50% 는 본뜬 대상 코스트 3 이하일 때만(엔진 spawnPuppet 이 코스트를 본다 — 사양 4-8 ①)
+		-- 공격력 +50% 는 조율자·플로리스트를 본뜨면 없다(엔진 spawnPuppet 이 본다 — 사양 4-8 ①)
 		PuppetAttackBonus = function(_c: Card, value: number): number
 			return value + 0.5
 		end,

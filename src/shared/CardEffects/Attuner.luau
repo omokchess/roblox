@@ -8,10 +8,10 @@
 	  [묶임]        미자르가 건 것 — 그 턴이 끝나면 푼다.
 
 	패시브(별 넷 — 스킬 별 셋은 BattleSkillEffects 가 켠다)
-	  알카이드  같은 행·열 아군 [가하는 피해량] +50%, 없으면 칠성. **신앙심 말고는 피해% 가 안 먹는다**(FaithOnlyDamage)
-	  미자르    턴 시작 시 한 아군(솔로면 자신) 지정 → 묶임 1 · 보호막 49 · 가하는 +50%. 자신이면 칠성
-	  페크다    아군 자동 회피 20%. 공격을 피하면(자동 회피 · 자동 패링) 칠성
-	  두베      턴 시작 시 아군 보호막 7. 적의 공격 한 번에 받은 피해가 최대 체력의 14% 이상이면 칠성 — 보호막이 먹은 피해도 그대로 센다.
+	  알카이드  같은 행·열 아군 [가하는 피해량] +20%, 없으면 칠성. **신앙심 말고는 피해% 가 안 먹는다**(FaithOnlyDamage)
+	  미자르    턴 시작 시 한 아군(솔로면 자신) 지정 → 묶임 1 · 보호막 10 · 가하는 +20%. 자신이면 칠성
+	  페크다    아군 자동 회피 10%. 공격을 피하면(자동 회피 · 자동 패링) 칠성
+	  두베      턴 시작 시 아군 보호막 3. 적의 공격 한 번에 받은 피해가 최대 체력의 14% 이상이면 칠성 — 보호막이 먹은 피해도 그대로 센다.
 	            디버그 무적·자동 회피가 켜져 있으면 늘 켜진다.
 	  2026-10-31 사용자: "특정 이유때문에 일정량의 칠성을 얻지 못하는 경우가 있어" — 페크다는 자동 회피만, 두베는 실제로 깎인 양만 세어
 	  (그때는 회피 QTE 를 잘 피하면 두 별이 안 켜져 칠성이 5 에서 멈췄다 → 위처럼 넓혔다. 2026-11-08 파티 전투엔 QTE 가 없어 회피는 자동 회피·자동 패링뿐이다.)
@@ -144,7 +144,7 @@ M.Attuner_Alkaid = {
 		for _, ally in partners do
 			BattleStatus.RemoveBySource(ally.Status, "알카이드")
 			if not mode(c, "AlkaidBurn") then
-				BattleStatus.AddModifier(ally.Status, "DamageDealt", 0.5, 1, "알카이드")
+				BattleStatus.AddModifier(ally.Status, "DamageDealt", 0.2, 1, "알카이드")
 			end
 		end
 		if #partners == 0 then
@@ -177,10 +177,10 @@ M.Attuner_Mizar = {
 			if Q(c.Rt, "MizarNoBind", 0) < 1 and #allies > 1 then
 				BattleSkillEffects.TryBind(pick.Status)
 			end
-			local shield = math.floor(Q(c.Rt, "MizarShield", 49) * shieldScale(c))
+			local shield = math.floor(Q(c.Rt, "MizarShield", 10) * shieldScale(c))
 			BattleStatus.AddShield(pick.Status, shield)
 			BattleStatus.RemoveBySource(pick.Status, "미자르")
-			BattleStatus.AddModifier(pick.Status, "DamageDealt", 0.5, 1, "미자르")
+			BattleStatus.AddModifier(pick.Status, "DamageDealt", 0.2, 1, "미자르")
 			me.MizarShield = if pick == me then shield else 0
 		end
 		if pick == me then
@@ -209,7 +209,7 @@ M.Attuner_Phecda = {
 			return false
 		end
 		-- 2026-11-08: 따로 굴리지 않고 엔진의 자동 패링·회피 확률에 더한다 — 다른 자동 회피와 합쳐 최대 50%(GridBattle.AUTO_PARRY_CAP)
-		info.AutoParry += Q(c.Rt, "PhecdaEvade", 0.2)
+		info.AutoParry += Q(c.Rt, "PhecdaEvade", 0.1)
 		return false
 	end,
 	Defend = function(c: Card, info: any)
@@ -250,7 +250,7 @@ M.Attuner_Dubhe = {
 		if mode(c, "DubheMegrez") then
 			return
 		end
-		local shield = math.floor(Q(c.Rt, "DubheShield", 7) * shieldScale(c))
+		local shield = math.floor(Q(c.Rt, "DubheShield", 3) * shieldScale(c))
 		for _, ally in H.Allies(c) do
 			BattleStatus.AddShield(ally.Status, shield)
 		end
@@ -486,7 +486,7 @@ M.Attuner_R_Vigil = {
 	end,
 }
 
--- 신기루: 페크다 자동 회피 20% → 26%
+-- 신기루: 페크다 자동 회피 10% → 13%
 M.Attuner_R_Mirage = {
 	Rules = {
 		PhecdaEvade = function(c: Card, value: number): number
@@ -596,7 +596,7 @@ M.Attuner_C_Flare = {
 	end,
 }
 
--- 두베의 지붕: 두베 보호막 7 → 9
+-- 두베의 지붕: 두베 보호막 3 → 4
 M.Attuner_C_Roof = {
 	Rules = {
 		DubheShield = function(c: Card, value: number): number
@@ -708,7 +708,7 @@ M.Attuner_C_MeltPoint = {
 	end,
 }
 
--- 별무리: 미자르 보호막 49 → 55
+-- 별무리: 미자르 보호막 10 → 12
 M.Attuner_C_Cluster = {
 	Rules = {
 		MizarShield = function(c: Card, value: number): number

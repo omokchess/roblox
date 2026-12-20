@@ -485,8 +485,9 @@ BattleStatus.BURN_BASE_RATIO = 0.02
 BattleStatus.BURN_PER_STACK_RATIO = 0.001
 -- 화상 최대 스택(`Keywords` 의 "최대 스택 40" 인데 코드가 막지 않아 조율자 화상이 438 까지 쌓였다 — 2026-11-06 조율자 도트 너프). AddBurn 이 막는다
 BattleStatus.BURN_MAX_STACK = 40
--- 융해: (대상의 화상 수치 × 융해 수치) ÷ 2 피해, 융해 1당 최대 60(2026-12-20 사용자)
-BattleStatus.MELT_DAMAGE_CAP_PER_STACK = 60 -- 2026-12-20 사용자: 100 → 60
+-- 융해: 대상의 화상 수치 × 융해 수치 × 75% 화염 피해, 융해 1당 최대 75(2026-12-20 사용자: "융해피해 배율은 75로 버프", 옛 50%·60)
+BattleStatus.MELT_DAMAGE_RATIO = 0.75
+BattleStatus.MELT_DAMAGE_CAP_PER_STACK = 75
 -- 융해가 턴 끝에 얹는 화상(2026-12-20 사용자: ×3 → ×1.5, 소수점 버림)
 function BattleStatus.MeltBurn(melt: number): number
 	return math.floor(melt * 1.5)
@@ -502,9 +503,9 @@ function BattleStatus.BurnRatio(burn: number): number
 	return BattleStatus.BURN_BASE_RATIO + BattleStatus.BURN_PER_STACK_RATIO * burn
 end
 
--- 융해 폭발 피해(화상 수치 × 융해 수치 ÷ 2, 융해 1당 60 상한)
+-- 융해 폭발 피해(화상 수치 × 융해 수치 × 75%, 융해 1당 75 상한)
 function BattleStatus.MeltDamage(burn: number, melt: number): number
-	return math.min(burn * melt / 2, BattleStatus.MELT_DAMAGE_CAP_PER_STACK * melt)
+	return math.min(burn * melt * BattleStatus.MELT_DAMAGE_RATIO, BattleStatus.MELT_DAMAGE_CAP_PER_STACK * melt)
 end
 
 export type DamageParts = {
