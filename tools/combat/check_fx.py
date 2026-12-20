@@ -12,6 +12,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 MOTIONS = os.path.join(ROOT, "src", "shared", "Combat", "Motions")
 FX = os.path.join(ROOT, "src", "client", "Combat", "Fx")
 SKIP = {"Common", "Test"}
+MOBS = {"Freshroom", "Oldroom", "VineWolf", "FacelessFrog"}
 
 missing = []
 for name in sorted(os.listdir(MOTIONS)):
@@ -19,7 +20,8 @@ for name in sorted(os.listdir(MOTIONS)):
     if not name.endswith(".luau") or cls in SKIP:
         continue
     used = set(re.findall(r'\b(?:n|fx) = "([A-Za-z]+)"', open(os.path.join(MOTIONS, name), encoding="utf-8").read()))
-    fx_path = os.path.join(FX, cls + ".luau")
+    # 관절 몹은 이펙트를 Fx/Mob.luau 한 파일에 같이 둔다
+    fx_path = os.path.join(FX, ("Mob" if cls in MOBS else cls) + ".luau")
     have = set()
     if os.path.exists(fx_path):
         have = set(re.findall(r"^function Fx\.([A-Za-z]+)\(", open(fx_path, encoding="utf-8").read(), re.M))

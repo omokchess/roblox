@@ -945,6 +945,17 @@ function CombatDirector:PlaySkill(id: string, skillId: string, targetsByHit: { {
 	return self:_play(a, self:_skillMotion(a, skillId), targetsByHit, { OnDone = self:_moodFor(a, skillId, onDone), Stage = stage })
 end
 
+-- 스킬이 아닌 모션 하나를 이름으로 튼다(몹의 Grow·Born). 그 이름의 모션이 없으면 false
+function CombatDirector:PlayOnce(id: string, name: string, onDone: (() -> ())?): boolean
+	local a = self.Actors[id]
+	local motion = a and self:_motion(a, name)
+	if not motion then
+		return false
+	end
+	self:_play(a, motion, nil, { OnDone = onDone })
+	return true
+end
+
 --[[
 	기본 자세를 루프 모션으로 바꿔 끼운다(칼리스토 케노스 상공 대기 · 추락 스턴, 2026-11-06). skillId nil 이면 평소 자세로.
 	그 모션의 Fx 사건(KenosOrbit)은 루프 첫 진입에서 한 번만 쏜다 — Fx 가 스스로 반복한다(기본 자세는 사건을 안 쏘므로 여기서 직접).

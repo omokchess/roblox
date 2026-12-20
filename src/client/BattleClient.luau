@@ -1562,15 +1562,29 @@ function BattleClient:_ensureEnemyModel(id: string, name: string, home: CFrame, 
 	if not director then
 		return nil
 	end
-	if director:Has(id) then
+	local grown = director:Has(id)
+	if grown then
 		local existing = director:Model(id)
-		-- 자란 몹(프레쉬룸 → 올드룸): DefId 가 바뀌면 몸을 새로 세운다
+		-- 자란 몹(프레쉬룸 → 올드룸): DefId 가 바뀌면 옛 몸이 자라는 모션을 마친 뒤 몸을 새로 세운다
 		if not existing or existing:GetAttribute("DefId") == defId then
+			return existing
+		end
+		if existing:GetAttribute("Growing") then
+			return existing
+		elseif not existing:GetAttribute("Grown") and director:PlayOnce(id, "Grow", function()
+			existing:SetAttribute("Growing", nil)
+			existing:SetAttribute("Grown", true)
+			task.defer(self._renderUnits, self) -- 이 순간엔 옛 몸이 아직 프레임을 도는 중이다
+		end) then
+			existing:SetAttribute("Growing", true)
 			return existing
 		end
 		director:Remove(id)
 	end
 	local actor = director:AddEnemy(id, part, self.folder, home, defId)
+	if grown then
+		director:PlayOnce(id, "Born")
+	end
 	local model = actor.Model
 	model:SetAttribute("DefId", defId)
 	local billboard = make("BillboardGui", {

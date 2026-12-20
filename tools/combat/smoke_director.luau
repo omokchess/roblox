@@ -566,6 +566,61 @@ do
 	print(string.format("%-12s %s", "보스 디버그", if #failures == before then "통과" else "오류 " .. (#failures - before)))
 end
 
+--=== 1c단계: 관절 몹 넷 — 스킬·맞음·옮기기·쓰러짐, 프레쉬룸이 자라 올드룸으로 ===--
+do
+	local before = #failures
+	local EnemyDefinitions = fakeRequire(game:GetService("ReplicatedStorage").Shared.EnemyDefinitions)
+	local BattleClient = fakeRequire(client.BattleClient)
+	for _, id in { "Freshroom", "Oldroom", "VineWolf", "FacelessFrog" } do
+		try(id .. " 붙이기", function()
+			director:AddEnemy("mob", nil, folder, slimeHome, id)
+			assert(director.Actors.mob.ClassId == "Mob", "관절 몸이 아니다")
+		end)
+		for _, skillId in EnemyDefinitions.Get(id).Skills do
+			assert(director.Actors.mob.Motions.Skills[skillId], id .. " 에 모션 없음: " .. skillId)
+			for _, grade in { "Fail", "Success" } do
+				try(id .. " " .. skillId .. " " .. grade, function()
+					director:Windup("mob", true)
+					step(0.3)
+					local play = director:PlayEnemyAttack("mob", skillId, "player", grade)
+					step(0.1)
+					play:SetResult({ Hits = { { { Id = "player", Damage = if grade == "Success" then 0 else 9, Grade = grade } } } })
+				end)
+				settle(director, id .. " " .. skillId .. " " .. grade, 6)
+				played += 1
+			end
+		end
+		try(id .. " 맞고 옮기기", function()
+			director:_react(director.Actors.mob, "Hit")
+			step(0.3)
+			director:SetHome("mob", slimeHome * CFrame.new(0, 0, -6))
+		end)
+		settle(director, id .. " 옮기기", 4)
+		director:Kill("mob")
+		settle(director, id .. " 쓰러짐", 5)
+		assert(not director:Has("mob"), id .. " 가 치워지지 않음")
+	end
+	-- 자라기: DefId 가 바뀐 스냅샷이 몇 번 와도 Grow 가 끝나야 한 번 바뀌고, 바뀌면 Born
+	try("자라기", function()
+		local battle: any = { director = director, folder = folder }
+		local defId = "Freshroom"
+		function battle:_renderUnits()
+			BattleClient._ensureEnemyModel(battle, "grow", defId, slimeHome, nil, defId)
+		end
+		battle:_renderUnits()
+		local old = director:Model("grow")
+		defId = "Oldroom"
+		battle:_renderUnits()
+		step(0.5)
+		battle:_renderUnits()
+		assert(director:Model("grow") == old and director:IsBusy(), "자라는 모션이 안 나온다")
+		settle(director, "자라기", 5)
+		assert(director:Model("grow") ~= old and director.Actors.grow.Motions.Born, "올드룸 몸으로 안 바뀜")
+		director:Remove("grow")
+	end)
+	print(string.format("%-12s %s", "관절 몹", if #failures == before then "통과" else "오류 " .. (#failures - before)))
+end
+
 --=== 2단계: 서버 규칙 + 전투 화면 연결 ===--
 --[[
 	진짜 GridBattle 로 층 전투를 만들고, 전투 화면(BattleClient)의 새 연결 함수들을
