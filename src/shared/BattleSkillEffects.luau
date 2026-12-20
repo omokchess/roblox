@@ -21,7 +21,7 @@
 	     (예: 크레셴도는 음표 1개당 +3%)
 	  2. GridBattle이 피해를 넣는다.
 	  3. `After(ctx)` — 피해 계산 **후**. 자원을 얻고 상태이상을 건다.
-	     (예: 벨로체는 4분음표 2개를 얻고 보호막 2를 준다)
+	     (예: 벨로체는 4분음표 2개를 얻고 보호막 4를 준다)
 
 	자원을 쓰고 나서 그 양으로 배율을 정하는 스킬이 많아(특이점·알 포르테·허물다)
 	`Before`가 소모까지 맡는다.
@@ -132,7 +132,7 @@ end
 --=== 음악가 ===--
 
 local musicianEffects: { [string]: Effect } = {
-	-- 벨로체: 음표 1개당 피해 +2.5%. 사용 후 4분음표 2개, 자신에게 보호막 2.
+	-- 벨로체: 음표 1개당 피해 +2.5%. 사용 후 4분음표 2개, 자신과 무작위 아군에게 보호막 4.
 	Veloce = {
 		Before = function(ctx)
 			return 1 + totalNotes(ctx.Status) * 0.025
@@ -140,7 +140,7 @@ local musicianEffects: { [string]: Effect } = {
 		After = function(ctx)
 			local gained = ctx.Gain(R.QUARTER, 2 + ctx.Query("NoteGainBonus", 0))
 			-- "자신과 무작위 아군" — 솔로면 자기 하나. 보호막 양은 카드(송진)가 바꾼다.
-			local shield = math.floor(ctx.Query("VeloceShield", 2))
+			local shield = math.floor(ctx.Query("VeloceShield", 4))
 			BattleStatus.AddShield(ctx.Status, shield)
 			local others = {}
 			for _, ally in ctx.Allies do
@@ -918,7 +918,7 @@ local wallPilgrimEffects: { [string]: Effect } = {
 --=== 월 메이슨 ===--
 
 --[[
-	[벽] (`Keywords` Wall): 3턴, 최대 5, 중첩당 받는 피해 −4%·자동 회피/패링 +2%, 신앙심 10당 +10%(최대 +50%).
+	[벽] (`Keywords` Wall): 3턴, 최대 5, 중첩당 받는 피해 −5%(2026-12-20, 옛 −4%)·자동 회피/패링 +2%, 신앙심 10당 +10%(최대 +50%).
 	한 곳(ApplyWall·RefreshWall)에서 건다. 카드가 질의로 바꾸는 것:
 	  WallCap(대성당 +5) · WallScale(대성당 70%, 근성 +) · WallTurns(굳히기 +) · WallAdditive(성별 — 갱신 대신 더하기)
 	  WallOffense(석공의 손 — 공격 버프로: WallOffenseDealt/Crit/CritDamage) · WallNoAuto(맞물린 돌) · WallAutoBonus(빗겨내기)
@@ -953,7 +953,7 @@ function BattleSkillEffects.RefreshWall(status: BattleStatus.State, faith: numbe
 		BattleStatus.AddModifier(status, "DamageTaken", 0, left, "벽")
 		return
 	end
-	BattleStatus.AddModifier(status, "DamageTaken", -0.04 * stacks * k, left, "벽")
+	BattleStatus.AddModifier(status, "DamageTaken", -0.05 * stacks * k, left, "벽")
 	if query("WallNoAuto", 0) < 1 then
 		BattleStatus.AddModifier(status, "AutoParry", 0.02 * stacks * k + query("WallAutoBonus", 0), left, "벽")
 	end
@@ -1023,10 +1023,10 @@ local wallMasonEffects: { [string]: Effect } = {
 			return 1 + BattleStatus.Stack(ctx.Status, R.WALL) * ctx.Query("BackWallPerStack", 0.03)
 		end,
 	},
-	-- 축성: 아군 전체에게 벽 3중첩(솔로라 자신뿐). 초석이면 한 아군에게 더 많이(카드가 더한다).
+	-- 축성: 아군 전체에게 벽 4중첩(2026-12-20, 옛 3). 초석이면 한 아군에게 더 많이(카드가 더한다).
 	Consecrate = {
 		After = function(ctx)
-			local stacks = 3 + math.floor(ctx.Query("ConsecrateWall", 0))
+			local stacks = 4 + math.floor(ctx.Query("ConsecrateWall", 0))
 			local targets = if ctx.Query("ConsecrateSingle", 0) >= 1 then { lowestAlly(ctx) } else ctx.Allies
 			for _, ally in targets do
 				applyWall(ctx, ally, stacks)
@@ -1089,14 +1089,14 @@ local wallBreakerEffects: { [string]: Effect } = {
 		end,
 	},
 
-	-- 허물다: 허물 벽 전부 소모. 소모 중첩 1당 피해 +12%(평탄화 7%). 만가면 덜 쓰지만 배율은 전부로.
+	-- 허물다: 허물 벽 전부 소모. 소모 중첩 1당 피해 +20%(2026-12-20, 옛 12% · 평탄화 12%). 만가면 덜 쓰지만 배율은 전부로.
 	TearDown = {
 		Before = function(ctx)
 			local stacks = BattleStatus.Stack(ctx.Status, R.RUIN)
 			local keep = math.min(stacks, math.floor(ctx.Query("TearDownKeep", 0)))
 			BattleStatus.SpendStack(ctx.Status, R.RUIN, stacks - keep)
 			BattleSkillEffects.RefreshRuin(ctx.Status, ctx.Query)
-			local per = ctx.Query("TearDownPerStack", 0.12)
+			local per = ctx.Query("TearDownPerStack", 0.2)
 			ctx.Log(string.format("허물다 — 허물 벽 %d 소모 (피해 +%d%%)", stacks - keep, math.floor(stacks * per * 100 + 0.5)))
 			return 1 + stacks * per
 		end,

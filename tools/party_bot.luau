@@ -7,6 +7,8 @@
 local loadShared = require("./lune_env")
 
 local BattleGrid = loadShared("BattleGrid")
+local BattleStatus = loadShared("BattleStatus")
+local ClassResources = loadShared("ClassResources")
 local GridBattle = loadShared("GridBattle")
 
 local Bot = {}
@@ -17,6 +19,18 @@ local all = { Sum = 0, Count = 0 }
 
 -- 카드 값어치(머리 주석). 다섯 번 써 보기 전에는 적힌 피해 × 맞는 적 수
 local SUPPORT = 1.5 -- 지원기 값어치 = 평균짜리 공격의 이만큼. 0.2~4 중 715조합 평균 승이 가장 높은 값
+
+-- 자원으로 도는 기술은 지금 쓸 값어치(0~1)를 곱한다 — 사람이라면 허물 벽이 찼는데 제 살을 깎거나 빈손으로 약재를 갈지 않는다(2026-12-20)
+local R = ClassResources
+local READY: { [string]: (has: (string) -> number) -> number } = {
+	SelfCarve = function(has) return if has(R.RUIN) <= 2 then 1 else 0.05 end,
+	TearDown = function(has) return 0.25 + 0.15 * has(R.RUIN) end,
+	Grind = function(has) return if has(R.HERB) >= 3 then 1 else 0.05 + 0.2 * has(R.HERB) end,
+	Mix = function(has) return math.clamp(math.min(has(R.EXTRACT), has(R.EMPTY_BOTTLE)) / 3, 0.05, 1) end,
+	Throw = function(has) return if has(R.POISON_BOTTLE) + has(R.FIRE_BOTTLE) + has(R.OIL_BOTTLE) > 0 then 1 else 0.3 end,
+	Magnetosphere = function(has) return if has(R.RESONATE) <= 1 then 1 else 0.4 end,
+	Converge = function(has) return if has(R.RESONATE) >= 2 then 1 else 0.3 end,
+}
 
 -- 지금 쓰면 맞는 적 수(3 까지만 센다)
 local function hitCount(state: any, unitId: string, skillId: string): number
@@ -41,6 +55,12 @@ local function worth(state: any, card: any, skills: { [string]: any }, view: any
 		return 0
 	end
 	local grade = GridBattle.GRADE_MULT[card.Grade] or 1
+	local ready = READY[skill.Id]
+	if ready then
+		grade *= ready(function(id)
+			return BattleStatus.Stack(state.Units[card.Unit].Status, id)
+		end)
+	end
 	if skill.Damage <= 0 or (skill.Shape and skill.Shape.TargetSide == "Ally") then
 		return (if skill.Cooldown and all.Count > 0 then SUPPORT * all.Sum / all.Count else 14) * grade
 	end

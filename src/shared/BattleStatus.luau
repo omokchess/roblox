@@ -480,6 +480,9 @@ BattleStatus.CRIT_MULTIPLIER = 2
 BattleStatus.WEAPON_PERCENT_PER_POWER = 1
 -- 파상풍 한 칸당 주는 피해 곱(2026-10-04 월 필그림 리워크)
 BattleStatus.TETANUS_DAMAGE = 0.85 -- 2026-11-06 0.8 → 0.85 (파상풍·쇼크 약화)
+-- 월 필그림 디버프 합산 한도(2026-12-20): 셋이 겹쳐 한 적에게 받는 피해 +105%·주는 피해 −80% 까지 가던 것을 묶는다
+BattleStatus.PILGRIM_TAKEN_CAP = 0.3 -- [광신] + [쇼크] 가 늘리는 받는 피해량
+BattleStatus.PILGRIM_DEALT_CAP = 0.4 -- [광신] × [파상풍] 이 줄이는 가하는 피해량
 -- 화상: 최대 체력 × (2% + 0.1% × 화상 수치)(2026-11-06 사용자). 수치 1 이상이면 최소 2.1%
 BattleStatus.BURN_BASE_RATIO = 0.02
 BattleStatus.BURN_PER_STACK_RATIO = 0.001
@@ -578,9 +581,22 @@ function BattleStatus.DealtTerms(attacker: State, allow: { [string]: boolean }?,
 	return terms
 end
 
+local function sourceTotal(status: State, kind: string, sources: { [string]: boolean }): number
+	local sum = 0
+	for _, modifier in status.Modifiers do
+		if modifier.Kind == kind and sources[modifier.Source] then
+			sum += modifier.Value
+		end
+	end
+	return sum
+end
+local ZEAL, ZEAL_SHOCK = { ["광신"] = true }, { ["광신"] = true, ["쇼크"] = true }
+
 -- [파상풍] 수치 1당 주는 피해 ×0.85 — 가하는 피해량 칸의 한 항(2026-10-04 월 필그림 리워크, 2026-11-06 사용자: 칸 안 항목으로)
 function BattleStatus.TetanusTerm(attacker: State): number
-	return BattleStatus.TETANUS_DAMAGE ^ (attacker.Stacks.Tetanus or 0) - 1
+	-- [광신] 은 DealtTerms 가 이미 곱한다. 둘을 곱해 1 − 한도 밑으로 내려가지 않게 파상풍 쪽을 줄인다
+	local floor = (1 - BattleStatus.PILGRIM_DEALT_CAP) / math.max(0.01, 1 + sourceTotal(attacker, "DamageDealt", ZEAL))
+	return math.min(0, math.max(BattleStatus.TETANUS_DAMAGE ^ (attacker.Stacks.Tetanus or 0), floor) - 1)
 end
 
 --[[
@@ -607,6 +623,7 @@ function BattleStatus.TakenRatio(defender: State, element: Element, resist: numb
 		return def
 	end
 	def += BattleStatus.Total(defender, "DamageTaken", attr)
+	def -= math.max(0, sourceTotal(defender, "DamageTaken", ZEAL_SHOCK) - BattleStatus.PILGRIM_TAKEN_CAP)
 	if element == "Fire" and defender.Oil > 0 then
 		def += BattleStatus.OIL_FIRE_BONUS
 	end

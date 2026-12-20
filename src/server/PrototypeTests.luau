@@ -649,6 +649,16 @@ local function runStatusAndSkillEffects()
 	expect(math.abs(BattleStatus.TakenRatio(defStatus, "Fire", 0.9) - (-0.2)) < 1e-9, "def: taken + oil - resist are summed")
 	expect(math.abs(BattleStatus.Damage({ Skill = 100, Def = BattleStatus.TakenRatio(defStatus, "Fire", 0.9) }) - 80) < 1e-9, "def: fire vs 90% resist with oil and +20%")
 	expect(BattleStatus.TakenRatio(defStatus, "True", 0.9) == 0, "def: true damage ignores everything")
+	-- 월 필그림 합산 한도(2026-12-20): 광신 30% + 쇼크 60% → 받는 피해 +30% 까지, 광신 −20% × 파상풍 5 → 가하는 피해 −40% 까지
+	local pilgrim = BattleStatus.New()
+	BattleStatus.AddModifier(pilgrim, "DamageTaken", 0.3, 3, "광신")
+	BattleStatus.AddModifier(pilgrim, "DamageTaken", 0.6, 3, "쇼크")
+	BattleStatus.AddModifier(pilgrim, "DamageDealt", -0.2, 3, "광신")
+	pilgrim.Stacks.Tetanus = 5
+	expect(math.abs(BattleStatus.TakenRatio(pilgrim, "Physical") - 0.3) < 1e-9, "pilgrim: zeal + shock taken damage is capped")
+	expect(math.abs(BattleStatus.OutgoingDamage(pilgrim, 100) - 60) < 1e-9, "pilgrim: zeal x tetanus dealt damage is capped")
+	BattleStatus.AddModifier(pilgrim, "DamageTaken", 0.5, 3, "감극")
+	expect(math.abs(BattleStatus.TakenRatio(pilgrim, "Physical") - 0.8) < 1e-9, "pilgrim: the cap leaves other debuffs alone")
 	-- 맹독성 물질: 저항을 ignore 만큼 깎는다
 	expect(math.abs(BattleStatus.TakenRatio(BattleStatus.New(), "Fire", 0.9, 0.3) - (-0.6)) < 1e-9, "def: ignore lowers resist")
 	-- 다단히트: 보정 0 에서 총합은 옛 한 방 × 1.2
@@ -747,7 +757,7 @@ local function runStatusAndSkillEffects()
 	local masonAlly = GridBattle.Ally(masonBattle)
 	GridBattle.MoveAlly(masonBattle, 1, 2)
 	GridBattle.ResolveSkill(masonBattle, 3, "Success") -- 축성
-	expect(BattleStatus.Stack(masonAlly.Status, ClassResources.WALL) == 3, "consecrate must grant 3 wall stacks")
+	expect(BattleStatus.Stack(masonAlly.Status, ClassResources.WALL) == 4, "consecrate must grant 4 wall stacks")
 	expect(BattleStatus.Total(masonAlly.Status, "DamageTaken") < 0, "wall must reduce damage taken")
 
 	-- 연금술사 다지기/섞기: 약재 → 원액 → 병.

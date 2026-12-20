@@ -895,8 +895,8 @@ local classSkills: { [string]: { Skill } } = {
 			Name = "벨로체",
 			Description = "- [음표] 1개당 [가하는 피해량] +2.5%\n"
 				.. "- 사용 후 4분음표 2개 획득\n"
-				.. "- 사용 후 자신과 무작위 아군에게 [보호막] 2 부여",
-			Damage = 18,
+				.. "- 사용 후 자신과 무작위 아군에게 [보호막] 4 부여",
+			Damage = 28, -- 2026-12-20 상향(옛 18): 715조합 시험에서 맨 아래였다
 			Range = "Ranged",
 			Shape = { Kind = "Line", Radius = 3 , Cells = { { X = -1, Y = -1 }, { X = -2, Y = -1 }, { X = -3, Y = -1 }, { X = 3, Y = 0 }, { X = 2, Y = 0 }, { X = 1, Y = 0 }, { X = 0, Y = 0 } } },
 		},
@@ -918,7 +918,7 @@ local classSkills: { [string]: { Skill } } = {
 				.. "  - [음표]를 전부 비움.\n"
 				.. "  - [음표] 1개당 [가하는 피해량] +4%\n"
 				.. "  - 사용 후 [박자표] +1",
-			Damage = 26,
+			Damage = 40, -- 2026-12-20 상향(옛 26): 715조합 시험에서 맨 아래였다
 			Range = "Ranged",
 			Shape = { Kind = "Cross", Radius = 1 , Cells = { { X = 0, Y = -1 }, { X = 0, Y = 0 }, { X = 0, Y = 1 }, { X = 1, Y = 0 } } },
 		},
@@ -1084,7 +1084,7 @@ local classSkills: { [string]: { Skill } } = {
 			Id = "ChiselWork",
 			Name = "정 다듬기",
 			Description = "- 적중 시 [벽] 1 획득",
-			Damage = 26,
+			Damage = 40, -- 2026-12-20 상향(옛 26): 715조합 시험에서 맨 아래였다
 			Range = "Melee",
 			Shape = { Kind = "Line", Radius = 1 , Cells = { { X = 0, Y = 0 } } },
 		},
@@ -1092,14 +1092,14 @@ local classSkills: { [string]: { Skill } } = {
 			Id = "BreakBackWall", Cooldown = 1,
 			Name = "뒷벽 허물기",
 			Description = "- 가진 [벽] 1당 [가하는 피해량] +3%",
-			Damage = 16,
+			Damage = 28, -- 2026-12-20 상향(옛 16): 715조합 시험에서 맨 아래였다
 			Range = "Ranged",
 			Shape = { Kind = "Line", Radius = 3 , Cells = { { X = 5, Y = 0 }, { X = 4, Y = 0 }, { X = 3, Y = 0 }, { X = 2, Y = 0 }, { X = 1, Y = 0 }, { X = 0, Y = 0 } } },
 		},
 		{
 			Id = "Consecrate", Cooldown = 4,
 			Name = "축성",
-			Description = "- 사용 시 아군 전체에게 [벽] 3 부여",
+			Description = "- 사용 시 아군 전체에게 [벽] 4 부여",
 			Damage = 0,
 			Range = "Melee",
 			Shape = { Kind = "Line", Radius = 1 , Cells = { { X = 0, Y = 1 }, { X = 1, Y = 1 }, { X = 2, Y = 1 }, { X = 3, Y = 1 }, { X = 4, Y = 1 }, { X = 5, Y = 1 }, { X = 5, Y = 0 }, { X = 4, Y = 0 }, { X = 3, Y = 0 }, { X = 2, Y = 0 }, { X = 1, Y = 0 }, { X = 0, Y = 0 }, { X = 0, Y = -1 }, { X = 1, Y = -1 }, { X = 2, Y = -1 }, { X = 3, Y = -1 }, { X = 4, Y = -1 }, { X = 5, Y = -1 } } , TargetSide = "Ally" },
@@ -1110,7 +1110,7 @@ local classSkills: { [string]: { Skill } } = {
 			Id = "Cleave",
 			Name = "쪼개기",
 			Description = "- 가진 [허물 벽] 1당 [가하는 피해량] +5%",
-			Damage = 22,
+			Damage = 40, -- 2026-12-20 상향(옛 22): 715조합 시험에서 맨 아래였다
 			Range = "Melee",
 			Shape = { Kind = "Line", Radius = 1 , Cells = { { X = 1, Y = 0 }, { X = 0, Y = 0 } } },
 		},
@@ -1118,7 +1118,7 @@ local classSkills: { [string]: { Skill } } = {
 			Id = "BringDown", Cooldown = 2,
 			Name = "무너뜨리기",
 			Description = "- 가진 [허물 벽] 1당 [가하는 피해량] +5%",
-			Damage = 18,
+			Damage = 32, -- 2026-12-20 상향(옛 18): 715조합 시험에서 맨 아래였다
 			Range = "Melee",
 			Shape = { Kind = "Row" , Cells = { { X = 5, Y = 0 }, { X = 4, Y = 0 }, { X = 3, Y = 0 }, { X = 2, Y = 0 }, { X = 1, Y = 0 }, { X = 0, Y = 0 }, { X = -1, Y = 0 }, { X = -2, Y = 0 }, { X = -3, Y = 0 }, { X = -4, Y = 0 }, { X = -5, Y = 0 } } },
 		},
@@ -1126,8 +1126,8 @@ local classSkills: { [string]: { Skill } } = {
 			Id = "TearDown", Cooldown = 4,
 			Name = "허물다",
 			Description = "- 가진 [허물 벽]을 전부 소모\n"
-				.. "  - 소모한 [허물 벽] 1당 [가하는 피해량] +12%",
-			Damage = 26,
+				.. "  - 소모한 [허물 벽] 1당 [가하는 피해량] +20%",
+			Damage = 40, -- 2026-12-20 상향(옛 26): 715조합 시험에서 맨 아래였다
 			Range = "Melee",
 			Shape = { Kind = "Line", Radius = 1 , Cells = { { X = 1, Y = 0 }, { X = 0, Y = 0 } } },
 		},
