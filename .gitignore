@@ -17,3 +17,4 @@ animation/*.lock
 models/weapons/WeaponsHQ*.glb
 tools/arena/out/
 tools/geo_shots/
+tools/geo_out/

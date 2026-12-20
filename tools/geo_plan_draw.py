@@ -159,9 +159,10 @@ X0, X1, Z0, Z1 = -2080, -440, -3720, -2030
 
 
 # ---------------------------------------------------------------- 재기
-def raster(build=True):
-    """(높이, 종류) 10 간격. 종류: 0 바다 1 걷는 땅 2 바위 3 용암 4 건물"""
-    xs, zs = np.arange(X0 + 5, X1, CELL), np.arange(Z0 + 5, Z1, CELL)
+def raster(build=True, xs=None, zs=None):
+    """(높이, 종류) 10 간격(또는 준 자리). 종류: 0 바다 1 걷는 땅 2 바위 3 용암 4 건물"""
+    if xs is None:
+        xs, zs = np.arange(X0 + 5, X1, CELL), np.arange(Z0 + 5, Z1, CELL)
     gx, gz = np.meshgrid(xs, zs)
     h, k = np.full(gx.shape, SEA), np.zeros(gx.shape, int)
 
