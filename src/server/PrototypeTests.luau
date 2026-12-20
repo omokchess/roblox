@@ -75,7 +75,7 @@ function PrototypeTests.Run()
 		expect(EnemyDefinitions.IsValid(enemyId), "tower references an unknown enemy: " .. enemyId)
 	end
 	for floor = 1, TowerRewardDefinitions.MAX_FLOOR do
-		local encounter = TowerDefinitions.Encounter(floor, "Battle", 0.5)
+		local encounter = TowerDefinitions.Encounter(floor, if floor == TowerRewardDefinitions.MAX_FLOOR then "Boss" else "Battle", 0.5) -- 꼭대기는 보스뿐
 		expect(#encounter.Enemies > 0, "every tower floor must have enemies")
 		expect(encounter.HealthScale > 0 and encounter.PowerScale > 0, "tower scaling must be positive")
 	end
