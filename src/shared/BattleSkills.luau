@@ -33,6 +33,7 @@
 
 local BattleGrid = require(script.Parent.BattleGrid)
 local ClassResources = require(script.Parent.ClassResources)
+local EnemyDefinitions = require(script.Parent.EnemyDefinitions)
 
 --[[
 	사거리 태그.
@@ -154,6 +155,15 @@ export type Skill = {
 	SameGrade: boolean?,
 	-- 칼리스토 추적 공격의 기믹(2026-11-06 사용자 답 Q3): 조건을 채우고 맞으면 피해 Reduce 만큼 감소(GridBattle callistoGimmickMet — Id 는 조건 이름)
 	Gimmick: { Id: string, Name: string, Reduce: number, Text: string }?,
+	--[[
+		몹 스킬(2026-12-20 몹_사양.md):
+		  OnHit  맞히면 거는 것 — Spore [포자] 수 · Bleed [출혈] 수 · Mud [진흙] · CritCut 2턴 동안 [치명타 확률] −(피해 0 스킬은 닿기만 하면 건다)
+		  Evade  쓴 뒤 자신이 다음에 맞는 공격 한 번을 이 확률로 피함(GridBattle EndTurn 이 켜고 ResolveSkill 이 한 번에 굴림)
+		  Pool   빈 아군 칸 Cells 개를 Turns 턴 막는다(예고 때 걸림 — GridBattle mudPools)
+	]]
+	OnHit: { Spore: number?, Bleed: number?, Mud: boolean?, CritCut: number? }?,
+	Evade: number?,
+	Pool: { Cells: number, Turns: number }?,
 }
 
 -- 적 전용. 적은 직업이 없으므로 이 중에서 무작위로 고른다. 지금은 슬라임 공격 둘뿐이다.
@@ -173,6 +183,110 @@ local enemySkills: { Skill } = {
 		Damage = 9,
 		Range = "Ranged",
 		Shape = { Kind = "Line", Radius = 3 },
+	},
+}
+
+--[[
+	새 몹의 스킬(2026-12-20 몹_사양.md 2절). 적 정의의 `Skills` 가 Id 로 골라 쓴다 — 목록 번호(SkillIndex)는 그 목록의 번호다.
+	피해 = 공격력 + Damage. Damage 0 인 것(하울링·진흙 웅덩이)은 공격력도 안 얹는다.
+]]
+local mobSkills: { Skill } = {
+	{
+		Id = "HitAndRun",
+		Name = "히트 앤 런",
+		Description = "- 앞 한 칸의 아군을 공격함.\n- 닿으면 [포자] 3 부여\n- 쓴 뒤 다음에 맞는 공격 한 번을 25% 확률로 피함.",
+		Damage = 9,
+		Range = "Melee",
+		Shape = { Kind = "Line", Radius = 1 },
+		OnHit = { Spore = 3 },
+		Evade = 0.25,
+	},
+	{
+		Id = "VineWhip",
+		Name = "덩굴 채찍",
+		Description = "앞 세 칸의 아군을 공격함.",
+		Damage = 13,
+		Range = "Ranged",
+		Shape = { Kind = "Line", Radius = 3 },
+	},
+	{
+		Id = "VineBite",
+		Name = "물어뜯기",
+		Description = "- 앞 두 칸의 아군을 공격함.\n- 닿으면 [출혈] 3 부여",
+		Damage = 14,
+		Range = "Melee",
+		Shape = { Kind = "Line", Radius = 2 },
+		OnHit = { Bleed = 3 },
+	},
+	{
+		Id = "VineHowl",
+		Name = "하울링",
+		Description = "- 아군 전체에게 피할 수 없는 포효를 퍼뜨림.\n- 2턴 동안 [치명타 확률] −15%p\n- 재사용 4턴",
+		Damage = 0,
+		Range = "Ranged",
+		Shape = { Kind = "All" },
+		Unavoidable = true,
+		Inflicts = true,
+		Cooldown = 4,
+		OnHit = { CritCut = 0.15 },
+	},
+	{
+		Id = "FrogPounce",
+		Name = "덮치기",
+		Description = "앞 두 칸의 아군을 공격함.",
+		Damage = 18,
+		Range = "Melee",
+		Shape = { Kind = "Line", Radius = 2 },
+	},
+	{
+		Id = "MudSpit",
+		Name = "진흙 뱉기",
+		Description = "- 앞 세 칸의 아군을 공격함.\n- 닿으면 [진흙] 부여",
+		Damage = 10,
+		Range = "Ranged",
+		Shape = { Kind = "Line", Radius = 3 },
+		OnHit = { Mud = true },
+	},
+	{
+		Id = "MudPool",
+		Name = "진흙 웅덩이",
+		Description = "- 비어 있는 아군 칸 2개를 2턴 동안 막음.\n- 재사용 3턴",
+		Damage = 0,
+		Range = "Ranged",
+		Shape = { Kind = "Single" },
+		Cooldown = 3,
+		Pool = { Cells = 2, Turns = 2 },
+	},
+	-- 올드룸(자란 프레쉬룸, 몹_사양.md 2-1절)
+	{
+		Id = "SporeSlam",
+		Name = "내려찍기",
+		Description = "- 앞 두 칸의 아군을 공격함.\n- 닿으면 [포자] 5 부여",
+		Damage = 18,
+		Range = "Melee",
+		Shape = { Kind = "Line", Radius = 2 },
+		OnHit = { Spore = 5 },
+	},
+	{
+		Id = "SporeSweep",
+		Name = "휩쓸기",
+		Description = "- 맨 앞 열 세 칸의 아군을 공격함.\n- 닿으면 [포자] 3 부여",
+		Damage = 13,
+		Range = "Melee",
+		Shape = { Kind = "Column" },
+		OnHit = { Spore = 3 },
+	},
+	{
+		Id = "SporeCloud",
+		Name = "포자 구름",
+		Description = "- 아군 전체에게 피할 수 없는 포자를 뿌림.\n- [포자] 5 부여\n- 재사용 3턴",
+		Damage = 0,
+		Range = "Ranged",
+		Shape = { Kind = "All" },
+		Unavoidable = true,
+		Inflicts = true,
+		Cooldown = 3,
+		OnHit = { Spore = 5 },
 	},
 }
 
@@ -1645,6 +1759,10 @@ local ATTR_BY_ID: { [string]: string } = {
 	SpaceCut = "Arcane",
 	-- 적: 슬라임
 	SlimeTackle = "Physical", SlimeSpit = "Nature",
+	-- 적: 숲·늪 몹
+	HitAndRun = "Nature", VineWhip = "Nature", VineBite = "Physical", VineHowl = "Curse",
+	FrogPounce = "Physical", MudSpit = "Water", MudPool = "Water",
+	SporeSlam = "Nature", SporeSweep = "Nature", SporeCloud = "Nature",
 	-- 적: 디버그
 	BreakpointBeam = "Arcane", CoreDump = "Arcane", StackTrace = "Arcane", Watchpoint = "Arcane", BreakStorm = "Arcane",
 	Sudo = "Arcane", InfiniteRecursion = "Arcane",
@@ -1669,7 +1787,7 @@ end
 for _, list in classSkills do
 	tagAttrs(list)
 end
-for _, list in { upgradeSkills, focusSkills, duelDefenseSkills, commonSkills, enemySkills, bossSkills } do
+for _, list in { upgradeSkills, focusSkills, duelDefenseSkills, commonSkills, enemySkills, mobSkills, bossSkills } do
 	tagAttrs(list)
 end
 
@@ -1724,6 +1842,38 @@ end
 -- 적이 고르는 스킬 목록.
 function BattleSkills.Enemy(): { Skill }
 	return enemySkills
+end
+
+-- 새 몹 스킬 열. 속성 꼬리표 검사가 쓴다.
+function BattleSkills.Mobs(): { Skill }
+	return mobSkills
+end
+
+--[[
+	이 적이 고르는 스킬 목록. 정의에 `Skills`(Id 목록)가 있으면 그것, 없으면 슬라임 공격 둘.
+	SkillIndex 는 이 목록의 번호다 — 서버·클라이언트가 같은 함수로 본다.
+]]
+local enemyLists: { [string]: { Skill } } = {}
+function BattleSkills.EnemyList(defId: string?): { Skill }
+	local ids = if defId then EnemyDefinitions.Get(defId).Skills else nil
+	if not ids then
+		return enemySkills
+	end
+	local key = table.concat(ids, ",")
+	local list = enemyLists[key]
+	if not list then
+		list = {}
+		for _, id in ids do
+			table.insert(list, BattleSkills.ById(id) or enemySkills[1])
+		end
+		enemyLists[key] = list
+	end
+	return list
+end
+
+-- 그 적이 SkillIndex 번째로 쓰는 스킬(모르는 번호는 첫 스킬로 접는다)
+function BattleSkills.OfEnemy(defId: string?, index: any): Skill
+	return BattleSkills.ByIndex(BattleSkills.EnemyList(defId), index)
 end
 
 -- 보스(디버그·칼리스토) 기술 목록. 속성 꼬리표 검사가 쓴다.
@@ -1786,7 +1936,7 @@ function BattleSkills.ById(id: string): Skill?
 			end
 		end
 	end
-	for _, list in { upgradeSkills, focusSkills, duelDefenseSkills, commonSkills, enemySkills, bossSkills } do
+	for _, list in { upgradeSkills, focusSkills, duelDefenseSkills, commonSkills, enemySkills, mobSkills, bossSkills } do
 		for _, skill in list do
 			if skill.Id == id then
 				return skill

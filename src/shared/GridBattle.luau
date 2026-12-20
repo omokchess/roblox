@@ -143,6 +143,12 @@ export type Unit = {
 	MasteryNames: { string }?,
 	Spawn: number?,
 	Penalty: boolean?,
+	-- 자라는 몹(프레쉬룸): 남은 턴이 0 이 되는 턴 끝에 Into 로 자란다
+	Grow: { Into: string, Left: number }?,
+	-- 히트 앤 런(몹): 다음에 맞는 공격 한 번을 이 확률로 피한다(없으면 nil). 한 번 굴리면 사라진다
+	Evade: number?,
+	-- [진흙]: 이번 턴을 시작한 칸(EnemyPlan 이 적는다). 이 칸에서 상하좌우 한 칸까지만 옮길 수 있다
+	MudFrom: { X: number, Y: number }?,
 }
 
 --[[
@@ -376,6 +382,8 @@ export type State = {
 	PlayGrade: string?,
 	-- 판 위 장판(GridBattle.PlaceZone)·소환 유닛 번호(GridBattle.Summon). 전투마다 새로 시작한다
 	Zones: { Zone },
+	-- 진흙 웅덩이(몹 스킬): 막혀 있는 아군 칸과 남은 턴. 턴이 끝날 때 줄고 0 이 되면 칸이 열린다
+	MudPools: { { X: number, Y: number, Turns: number } }?,
 	SummonSeq: number?,
 	-- 퍼펫티어: 마리오네트 되돌아오기를 쓴 수(전투당 3회) · 가장 최근 피격 판정 등급(간극)
 	PuppetReturns: number?,
@@ -700,6 +708,7 @@ local function newEnemyUnit(id: string, enemy: EnemyDefinitions.EnemyDefinition,
 		SkillIndex = 1,
 		Alive = true,
 		Cooldowns = {},
+		Grow = if enemy.Traits and enemy.Traits.Grow then { Into = enemy.Traits.Grow.Into, Left = enemy.Traits.Grow.Turns } else nil,
 	}
 end
 
@@ -709,6 +718,29 @@ local function pushLog(state: State, message: string)
 	while #state.Log > 12 do
 		table.remove(state.Log, 1)
 	end
+end
+
+--[[
+	여러 칸 몹(EnemyDefinition.Block)을 (x, y)가 왼쪽 위인 w×h 칸에 세운다. 이미 서 있으면 옮긴다 — 안 들어가면 원래 자리에 둔다.
+	첫 칸(왼쪽 위)이 대표 칸이다.
+]]
+local function placeBlockAt(state: State, unit: Unit, w: number, h: number, x: number, y: number): boolean
+	local cells: { { number } } = {}
+	for dy = 0, h - 1 do
+		for dx = 0, w - 1 do
+			table.insert(cells, { x + dx, y + dy })
+		end
+	end
+	local old = unit.Block
+	BattleGrid.Remove(state.Grid, unit.Id)
+	if BattleGrid.PlaceBlock(state.Grid, unit.Id, "Enemy", cells) then
+		unit.Block = cells
+		return true
+	end
+	if old then
+		BattleGrid.PlaceBlock(state.Grid, unit.Id, "Enemy", old)
+	end
+	return false
 end
 
 --=== 보스: 디버그 ===--
@@ -1810,7 +1842,7 @@ function GridBattle.EnemySkill(enemy: Unit, index: number?): BattleSkills.Skill
 			return skill
 		end
 	end
-	return BattleSkills.ByIndex(BattleSkills.Enemy(), enemy.SkillIndex)
+	return BattleSkills.OfEnemy(enemy.DefId, enemy.SkillIndex)
 end
 
 --[[
@@ -1984,8 +2016,17 @@ function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter:
 		local column = math.floor((index - 1) / grid.Height) + 1
 		-- 편성이 칸을 정해 줬으면 그 칸(비어 있을 때만). 아니면 위의 기본 배치
 		local wanted = encounter and encounter.Cells and encounter.Cells[index]
-		local placed = wanted ~= nil
-			and BattleGrid.Place(grid, id, "Enemy", math.floor(wanted[1]), math.floor(wanted[2]))
+		local placed = false
+		if enemy.Block then
+			-- 여러 칸 몹(왕 슬라임 2×2): 앞에서부터 들어가는 자리
+			for x = 1, grid.Width do
+				for y = 1, grid.Height do
+					placed = placed or placeBlockAt(state, unit, enemy.Block[1], enemy.Block[2], x, y)
+				end
+			end
+		else
+			placed = wanted ~= nil and BattleGrid.Place(grid, id, "Enemy", math.floor(wanted[1]), math.floor(wanted[2]))
+		end
 		if not placed then
 			placed = BattleGrid.Place(grid, id, "Enemy", math.min(column, grid.Width), lane)
 		end
@@ -2280,11 +2321,20 @@ local function afterMove(state: State, fromX: number, fromY: number, x: number, 
 	watchEnd(state, watch)
 end
 
+-- [진흙]: 이번 턴을 시작한 칸에서 상하좌우 한 칸까지만 옮길 수 있다(여러 번 끌어도 시작 칸 기준)
+local function mudStep(unit: Unit, x: number, y: number): string?
+	local from = unit.MudFrom
+	if from and BattleStatus.Total(unit.Status, "Mud") > 0 and math.abs(from.X - x) + math.abs(from.Y - y) > 1 then
+		return "[진흙] — 한 턴에 상하좌우 한 칸까지만 옮길 수 있습니다."
+	end
+	return nil
+end
+
 function GridBattle.MoveAlly(state: State, x: number, y: number): (boolean, string?)
 	if state.Outcome ~= "Ongoing" then
 		return false, "전투가 끝났습니다."
 	end
-	local blocked = moveBlocked(state)
+	local blocked = moveBlocked(state) or mudStep(GridBattle.Ally(state), x, y)
 	if blocked then
 		return false, blocked
 	end
@@ -2496,6 +2546,13 @@ local function splitEnemy(state: State, unit: Unit, at: { X: number, Y: number }
 		end
 		return a.X * 10 + a.Y < b.X * 10 + b.Y
 	end)
+	-- 여러 칸 왕은 있던 칸 안에서 갈라진다
+	if unit.Block and not unit.Part then
+		cells = {}
+		for _, c in unit.Block do
+			table.insert(cells, { X = c[1], Y = c[2], D = 0 })
+		end
+	end
 	for index = 1, 2 do
 		local id = unit.Id .. (if index == 1 then "a" else "b")
 		local health = math.max(1, math.floor(unit.MaxHealth * small.MaxHealth / from.MaxHealth))
@@ -2530,6 +2587,25 @@ local function residueEnemy(state: State, unit: Unit)
 	end
 end
 
+--[[
+	프레쉬룸 → 올드룸(몹_사양.md 2-1절). 자리·체력 비율·걸린 상태이상은 그대로, 체력·공격력은 층 배율을 먹여 새로 정한다.
+	유닛 Id 는 그대로 DefId·이름만 바뀐다 — 클라이언트는 DefId 가 바뀐 것을 보고 몸을 새로 세운다. 사건 Grow(Actor = 유닛 Id)를 남긴다.
+]]
+local function growEnemy(state: State, unit: Unit)
+	local grow = unit.Grow :: { Into: string, Left: number }
+	local from, into = EnemyDefinitions.Get(unit.DefId :: string), EnemyDefinitions.Get(grow.Into)
+	local ratio = unit.Health / math.max(unit.MaxHealth, 1)
+	local healthScale = unit.MaxHealth / from.MaxHealth
+	local powerScale = unit.Power / from.Power
+	unit.MaxHealth = math.max(1, math.floor(into.MaxHealth * healthScale))
+	unit.Health = math.max(1, math.floor(unit.MaxHealth * ratio + 0.5))
+	unit.Power = math.max(1, math.floor(into.Power * powerScale))
+	unit.DefId, unit.Name = into.Id, into.Name
+	unit.Grow, unit.SkillIndex, unit.Cooldowns, unit.Evade = nil, 1, {}, nil
+	pushLog(state, string.format("%s — %s 로 자람", from.Name, into.Name))
+	pushEvent(state, { Kind = "Grow", Actor = unit.Id, From = from.Id, To = into.Id })
+end
+
 local function damageUnit(
 	state: State,
 	unit: Unit,
@@ -2560,6 +2636,10 @@ local function damageUnit(
 	})
 	if kind == "Fire" then
 		scaled = math.min(scaled, FIRE_DAMAGE_CAP)
+	end
+	-- [포자]: 한 대(스킬 타격)마다 쌓인 수 5당 +1. 배율을 다 곱한 뒤에 더하고, 다 피해서 0 이면 더하지 않는다
+	if attr ~= nil and scaled > 0 then
+		scaled += BattleStatus.SporeBonus(unit.Status)
 	end
 	-- 충전 끊기: 충전한 부위가 받은 피해를 쌓는다(코어가 잠겨 체력이 안 깎여도 센다)
 	if bossNow and bossNow.Charge and not bossNow.Charge.Broken and bossNow.Charge.Part == unit.Part and scaled > 0 then
@@ -3369,6 +3449,8 @@ function GridBattle.ResolveSkill(
 		-- 낮아져 있다(BattleSkills.HitShares: 보정 0 에서 총합 = 한 방 × 1.2). 모션 여러 개가 같은 대상을 때려도 나누지 않는다(모션마다 따로).
 		local shares = BattleSkills.HitShares(skill, math.floor(context.Repeat or 1))
 		local repeats = #shares
+		-- 히트 앤 런: 이 스킬이 처음 닿는 순간 한 번 굴려 피하면 이 스킬의 모든 타격이 빗나간다(맞든 피하든 한 번으로 사라짐)
+		local evaded: { [string]: boolean } = {}
 		for index, aliveHits in motionHitUnits do
 			for _, target in aliveHits do
 				if not target.Alive then
@@ -3378,6 +3460,15 @@ function GridBattle.ResolveSkill(
 				for hitIndex = 1, repeats do
 					if not target.Alive then
 						break
+					end
+					if target.Evade then
+						local chance = target.Evade
+						target.Evade = nil
+						evaded[target.Id] = (if rng then rng() else nextRandom(state)) < chance
+						pushLog(state, string.format("%s — 히트 앤 런: %s", target.Name, if evaded[target.Id] then "피했다" else "피하지 못했다"))
+					end
+					if evaded[target.Id] then
+						continue
 					end
 					local hitInfo = { Target = target, Skill = skill, Bonus = 0, Attr = attr, IsSkill = true, Main = main }
 					fire(state, "BeforeHit", hitInfo)
@@ -3412,7 +3503,7 @@ function GridBattle.ResolveSkill(
 						effect.EachHit(context, target, hitIndex)
 					end
 				end
-				table.insert(eventHits[index], { Id = target.Id, Damage = sum, Crit = anyCrit })
+				table.insert(eventHits[index], { Id = target.Id, Damage = sum, Crit = anyCrit, Evaded = evaded[target.Id] or nil })
 			end
 		end
 		pushLog(state, string.format("%s ×%.1f — %d명에게 %d 피해", skill.Name, multiplier, hitCount, total))
@@ -4139,6 +4230,11 @@ function GridBattle.PlaceUnit(state: State, id: string, x: number, y: number): (
 		return false, "격자 밖입니다."
 	end
 	if not BattleGrid.IsEnabled(grid, "Ally", x, y) then
+		for _, pool in state.MudPools or {} do
+			if pool.X == x and pool.Y == y then
+				return false, string.format("진흙 웅덩이로 막힌 칸입니다. %d턴 뒤에 열립니다.", pool.Turns)
+			end
+		end
 		return false, "이 전투에서 막혀 있는 칸입니다."
 	end
 	local from = BattleGrid.CellOf(grid, id)
@@ -4150,7 +4246,9 @@ function GridBattle.PlaceUnit(state: State, id: string, x: number, y: number): (
 	end
 	local occupantId = BattleGrid.Occupant(grid, "Ally", x, y)
 	if occupantId == nil then
-		return withUnit(state, id, GridBattle.MoveAlly, state, x, y) :: any
+		-- 거절 이유(막힌 칸·[진흙] …)까지 돌려준다 — `:: any` 로 감싸면 첫 값만 남는다
+		local moved, reason = withUnit(state, id, GridBattle.MoveAlly, state, x, y)
+		return moved :: boolean, reason :: string?
 	end
 	local other = partyAlly(state, occupantId)
 	if not other then
@@ -4158,6 +4256,10 @@ function GridBattle.PlaceUnit(state: State, id: string, x: number, y: number): (
 	end
 	for _, who in { id, occupantId } do
 		local blocked = withUnit(state, who, moveBlocked, state) :: string?
+		if not blocked then
+			local goal = if who == id then { x, y } else { from.X, from.Y }
+			blocked = mudStep(state.Units[who], goal[1], goal[2])
+		end
 		if blocked then
 			return false, string.format("%s: %s", state.Units[who].Name, blocked)
 		end
@@ -6472,6 +6574,37 @@ end
 --=== 적 턴 ===--
 
 --[[
+	진흙 웅덩이(몹 스킬 Pool): 빈 아군 칸을 pool.Cells 개, pool.Turns 턴 막는다. 칸은 난수로 고르되
+	막은 뒤 안전 칸이 (산 아군 + 1)보다 적어지면 그 칸은 도로 열고 다른 칸을 본다 — 그만큼 덜 막는다.
+]]
+local function mudPools(state: State, rng: () -> number, enemy: Unit, pool: { Cells: number, Turns: number })
+	local grid = state.Grid
+	local empty: { { number } } = {}
+	for x = 1, grid.Width do
+		for y = 1, grid.Height do
+			local deleted = state.Boss ~= nil and state.Boss.Deleted[BattleGrid.CellKey("Ally", x, y)] ~= nil
+			if BattleGrid.IsEnabled(grid, "Ally", x, y) and BattleGrid.Occupant(grid, "Ally", x, y) == nil and not deleted then
+				table.insert(empty, { x, y })
+			end
+		end
+	end
+	local pools = state.MudPools or {}
+	state.MudPools = pools
+	local made = 0
+	while made < pool.Cells and #empty > 0 do
+		local c = table.remove(empty, math.floor(rng() * #empty) + 1) :: { number }
+		BattleGrid.SetEnabled(grid, "Ally", c[1], c[2], false)
+		if GridBattle.SafeCellsEnough(state) then
+			table.insert(pools, { X = c[1], Y = c[2], Turns = pool.Turns })
+			made += 1
+		else
+			BattleGrid.SetEnabled(grid, "Ally", c[1], c[2], true)
+		end
+	end
+	pushLog(state, string.format("%s — 진흙 웅덩이 %d칸 (%d턴)", enemy.Name, made, pool.Turns))
+end
+
+--[[
 	적이 움직이고 **다음에 쓸 스킬을 예고한다.** 아직 때리지는 않는다.
 
 	사양: "매 턴마다 해당 격자 내에서 움직이며". 매 턴 자리와 스킬이 바뀌어야
@@ -6512,14 +6645,36 @@ function GridBattle.EnemyPlan(state: State, rng: () -> number): { Unit }
 			end
 			-- 8번(B1): [묶임] 적은 칸을 옮기지 않는다(rng 도 안 쓴다 — 묶이지 않은 적의 난수 순서 유지는 포기, 묶인 판만 달라짐)
 			local pinned = BattleStatus.Stack(enemy.Status, ClassResources.BIND) > 0
+			local size = if enemy.DefId then EnemyDefinitions.Get(enemy.DefId).Block else nil
 			for _ = 1, if pinned then 0 else 8 do
+				if size then
+					-- 여러 칸 몹: 2×2 가 들어가는 왼쪽 위 칸을 고른다
+					local x = math.floor(rng() * (state.Grid.Width - size[1] + 1)) + 1
+					local y = math.floor(rng() * (state.Grid.Height - size[2] + 1)) + 1
+					if placeBlockAt(state, enemy, size[1], size[2], x, y) then
+						break
+					end
+					continue
+				end
 				local x = math.floor(rng() * width) + 1
 				local y = math.floor(rng() * state.Grid.Height) + 1
 				if BattleGrid.Move(state.Grid, enemy.Id, x, y) then
 					break
 				end
 			end
-			enemy.SkillIndex = math.floor(rng() * #BattleSkills.Enemy()) + 1
+			-- 쿨이 도는 스킬은 뺀다(슬라임은 쿨이 없어 옛 난수 한 번 그대로)
+			local list = BattleSkills.EnemyList(enemy.DefId)
+			local open = {}
+			for index, skill in list do
+				if (enemy.Cooldowns[skill.Id] or 0) <= 0 then
+					table.insert(open, index)
+				end
+			end
+			enemy.SkillIndex = open[math.floor(rng() * math.max(#open, 1)) + 1] or 1
+			local cooldown = list[enemy.SkillIndex].Cooldown
+			if cooldown then
+				enemy.Cooldowns[list[enemy.SkillIndex].Id] = cooldown
+			end
 			table.insert(planned, enemy)
 			table.insert(state.Planned, enemy.Id)
 		end
@@ -6527,6 +6682,18 @@ function GridBattle.EnemyPlan(state: State, rng: () -> number): { Unit }
 	-- 8번(B1): 적 [묶임]은 이 예고가 끝나면 풀린다(EndTurn 은 아군만 풀어 스택이 영구로 남았다). 면역 턴은 그대로 줄어든다
 	for _, enemy in GridBattle.AliveEnemies(state) do
 		BattleStatus.SpendAll(enemy.Status, ClassResources.BIND)
+	end
+	-- 진흙 웅덩이는 예고가 다 정해진 뒤에 놓는다(안전 칸을 세려면 모든 예고가 필요하다)
+	for _, enemy in planned do
+		local pool = GridBattle.EnemySkill(enemy).Pool
+		if pool and enemy.Alive then
+			mudPools(state, rng, enemy, pool)
+		end
+	end
+	-- [진흙]: 이번 턴을 시작한 칸을 적어 둔다(준비 단계에서 여러 번 끌어도 이 칸에서 한 칸까지)
+	for _, ally in GridBattle.Allies(state) do
+		local cell = BattleGrid.CellOf(state.Grid, ally.Id)
+		ally.MudFrom = if cell and BattleStatus.Total(ally.Status, "Mud") > 0 then { X = cell.X, Y = cell.Y } else nil
 	end
 	return planned
 end
@@ -6544,6 +6711,21 @@ end
 	  그 밖       예고 칸 고정(파티면 별 칸 위는 빠지고, 파워밤은 로프 열 제외)
 	  예고 없음   적 스킬 모양을 그 적의 행 기준으로
 ]]
+-- 이 적이 공격하는 줄들: 보통은 선 줄 하나, 여러 칸 몹(왕 슬라임)은 차지한 줄 모두
+local function enemyLanes(enemy: Unit, cell: BattleGrid.Cell): { number }
+	if not enemy.Block or enemy.Part then
+		return { cell.Y }
+	end
+	local lanes: { number } = {}
+	for _, c in enemy.Block do
+		if not table.find(lanes, c[2]) then
+			table.insert(lanes, c[2])
+		end
+	end
+	table.sort(lanes)
+	return lanes
+end
+
 function GridBattle.PlanThreatCells(state: State, enemy: Unit, index: number?): { { number } }
 	local out: { { number } } = {}
 	local cell = BattleGrid.CellOf(state.Grid, enemy.Id)
@@ -6579,13 +6761,22 @@ function GridBattle.PlanThreatCells(state: State, enemy: Unit, index: number?): 
 		return out
 	end
 	local skill = GridBattle.EnemySkill(enemy)
+	-- 피해도 거는 것도 없는 행동(진흙 웅덩이)은 닿는 칸이 없다
+	if skill.Damage <= 0 and not skill.Inflicts then
+		return out
+	end
 	local growCount = skill.GrowResource
 			and BattleSkills.GrowCount(skill, BattleStatus.Stack(enemy.Status, skill.GrowResource))
 		or 0
-	for _, shape in BattleSkills.AllShapes(skill) do
-		for _, c in BattleSkills.Cells(state.Grid, "Enemy", cell.Y, shape, growCount, cell.X) do
-			if c.Side ~= "Enemy" then
-				table.insert(out, { c.X, c.Y })
+	local seenCell: { [string]: boolean } = {}
+	for _, lane in enemyLanes(enemy, cell) do
+		for _, shape in BattleSkills.AllShapes(skill) do
+			for _, c in BattleSkills.Cells(state.Grid, "Enemy", lane, shape, growCount, cell.X) do
+				local key = c.X .. "," .. c.Y
+				if c.Side ~= "Enemy" and not seenCell[key] then
+					seenCell[key] = true
+					table.insert(out, { c.X, c.Y })
+				end
 			end
 		end
 	end
@@ -6699,14 +6890,19 @@ function GridBattle.EnemyThreatensAlly(state: State, enemy: Unit, index: number?
 		return false
 	end
 	local skill = GridBattle.EnemySkill(enemy)
+	if skill.Damage <= 0 and not skill.Inflicts then
+		return false
+	end
 	local growCount = skill.GrowResource
 			and BattleSkills.GrowCount(skill, BattleStatus.Stack(enemy.Status, skill.GrowResource))
 		or 0
-	-- 모션이 여럿이면 그중 하나라도 나를 걸면 위협이다.
-	for _, shape in BattleSkills.AllShapes(skill) do
-		for _, targetId in BattleSkills.Targets(state.Grid, "Enemy", cell.Y, shape, growCount, cell.X) do
-			if targetId == victim then
-				return true
+	-- 모션이 여럿이면 그중 하나라도 나를 걸면 위협이다. 여러 칸 몹은 차지한 줄 모두에서 보되 한 번만 맞는다.
+	for _, lane in enemyLanes(enemy, cell) do
+		for _, shape in BattleSkills.AllShapes(skill) do
+			for _, targetId in BattleSkills.Targets(state.Grid, "Enemy", lane, shape, growCount, cell.X) do
+				if targetId == victim then
+					return true
+				end
 			end
 		end
 	end
@@ -6872,7 +7068,7 @@ local function resolveDodgeBound(
 	end
 	-- 공격 한 방의 위력. 칼리스토는 공격력 0 에 사양 조건(성위·뭇별)을 먹인 값, 장판은 고정 피해(fixed)
 	local callisto = callistoOf(state, enemy)
-	local base: number = enemy.Power + skill.Damage
+	local base: number = if skill.Damage <= 0 and skill.OnHit then 0 else enemy.Power + skill.Damage
 	local fixed: number? = nil
 	if callisto then
 		base, fixed = callistoBase(callisto, ally, skill)
@@ -6916,6 +7112,25 @@ local function resolveDodgeBound(
 		if traits.Frost then
 			BattleStatus.RemoveBySource(ally.Status, "서리")
 			BattleStatus.AddModifier(ally.Status, "DamageDealt", -traits.Frost, 2, "서리")
+		end
+	end
+	-- 몹 스킬이 맞히면 거는 것(피해 0 인 스킬은 닿기만 하면 건다)
+	local onHit = skill.OnHit
+	if onHit and (taken > 0 or skill.Damage <= 0) then
+		if onHit.Spore then
+			pushLog(state, string.format("%s — [포자] %d", ally.Name, BattleStatus.AddSpore(ally.Status, onHit.Spore)))
+		end
+		if onHit.Bleed then
+			BattleStatus.AddBleed(ally.Status, onHit.Bleed)
+		end
+		if onHit.Mud then
+			BattleStatus.RemoveBySource(ally.Status, "진흙")
+			BattleStatus.AddModifier(ally.Status, "Mud", 1, 3, "진흙") -- 걸린 턴 끝에 1 줄어 다음 두 턴을 간다
+			pushLog(state, string.format("%s — [진흙] 한 턴에 한 칸까지만 움직일 수 있다", ally.Name))
+		end
+		if onHit.CritCut then
+			BattleStatus.RemoveBySource(ally.Status, skill.Name)
+			BattleStatus.AddModifier(ally.Status, "CritChance", -onHit.CritCut, 3, skill.Name)
 		end
 	end
 	if callisto then
@@ -7346,6 +7561,17 @@ function GridBattle.EndTurn(state: State)
 		end
 	end
 
+	-- 자라는 몹: 남은 턴이 줄고 0 이 되면 그 자리에서 자란다(그로기여도 자람)
+	for _, unit in GridBattle.AliveEnemies(state) do
+		local grow = unit.Grow
+		if grow then
+			grow.Left -= 1
+			if grow.Left <= 0 then
+				growEnemy(state, unit)
+			end
+		end
+	end
+
 	-- 칼리스토: 고찰 화상 · 남은 턴 숫자 · 재사용 대기 · 장판 · 작은 곰 자리
 	if state.Callisto then
 		callistoEndTurn(state, state.Callisto)
@@ -7372,7 +7598,26 @@ function GridBattle.EndTurn(state: State)
 		예고를 비운다. 이번 턴 몫은 이미 해소됐으므로, 남겨 두면 다음 턴에 같은
 		공격이 한 번 더 나간다.
 	]]
+	-- 히트 앤 런: 쓴 적은 다음에 맞는 공격 한 번을 피할 수 있게 된다
+	for _, enemyId in state.Planned do
+		local enemy = state.Units[enemyId]
+		local evade = if enemy and enemy.Alive and not enemy.Part then GridBattle.EnemySkill(enemy).Evade else nil
+		if evade then
+			enemy.Evade = evade
+		end
+	end
 	state.Planned = {}
+	-- 진흙 웅덩이: 턴이 끝나면 한 턴씩 줄고 0 이 되면 칸이 열린다
+	local keptPools = {}
+	for _, pool in state.MudPools or {} do
+		pool.Turns -= 1
+		if pool.Turns > 0 then
+			table.insert(keptPools, pool)
+		else
+			BattleGrid.SetEnabled(state.Grid, "Ally", pool.X, pool.Y, true)
+		end
+	end
+	state.MudPools = keptPools
 	-- 판 위 장판: 라운드 끝(적 행동 뒤)마다 한 턴 줄고, 0 이 되면 사라진다. 새 턴 시작(TurnStart)에 깔린 장판은 아래에서 오므로 이번에 안 줄어든다
 	local keptZones: { Zone } = {}
 	for _, zone in state.Zones do
@@ -7580,6 +7825,8 @@ function GridBattle.Snapshot(state: State): any
 			Plans = unit.Plans,
 			-- 적 정의 Id: 클라이언트가 모양을 고른다(칼리스토 = 사람 모양)
 			DefId = unit.DefId,
+			-- 자라는 몹의 남은 턴(이름표·상태 표시)
+			GrowLeft = if unit.Grow then unit.Grow.Left else nil,
 			-- 파티 전투(아군만): 직업·이번 턴 유도·고른 스킬·유도가 겨누는 행
 			ClassId = if unit.Side == "Ally" and not unit.Twin then unit.ClassId else nil,
 			Homing = if unit.Side == "Ally" and not unit.Twin then unit.Homing == true else nil,
@@ -7744,6 +7991,14 @@ function GridBattle.Snapshot(state: State): any
 				-- 카드 전투: 패·행동 칸(회사/카드전투_사양.md 의 화면 약속)
 				Cards = if state.Draw then cardsView(state) else nil,
 			}
+		end)(),
+		-- 진흙 웅덩이로 막힌 아군 칸 {X, Y, Turns}: 화면이 막힌 칸으로 칠한다
+		MudPools = (function()
+			local list = {}
+			for _, pool in state.MudPools or {} do
+				table.insert(list, { X = pool.X, Y = pool.Y, Turns = pool.Turns })
+			end
+			return list
 		end)(),
 		-- 판 위 장판(2×2): 화면이 칸을 칠한다
 		Zones = (function()

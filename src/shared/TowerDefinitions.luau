@@ -41,8 +41,8 @@ local THEMES: { Theme } = {
 		Id = "Forest",
 		Name = "숲",
 		Mood = "숲",
-		Battles = { { "SlimePoison", "Slime", "Slime" }, { "SlimePoison", "SlimePoison" }, { "SlimeHealer", "SlimeAngry" } },
-		Elites = { { "SlimePoison", "SlimePoison", "SlimeHealer" }, { "SlimeAngry", "SlimeAngry", "SlimePoison" } },
+		Battles = { { "Freshroom", "Freshroom", "Freshroom" }, { "VineWolf", "Freshroom" }, { "SlimePoison", "Freshroom", "Freshroom" } },
+		Elites = { { "VineWolf", "VineWolf" }, { "VineWolf", "Freshroom", "Freshroom", "SlimeHealer" } },
 		Boss = { Name = "이끼 왕", Enemies = { "KingMoss" } },
 	},
 	{
@@ -57,8 +57,8 @@ local THEMES: { Theme } = {
 		Id = "Swamp",
 		Name = "늪지대",
 		Mood = "늪지대",
-		Battles = { { "SlimePoison", "SlimeHealer", "SlimePoison" }, { "SlimeHealer", "SlimeHard" }, { "SlimePoison", "SlimePoison", "Slime", "Slime" } },
-		Elites = { { "SlimeHealer", "SlimeHealer", "SlimeAngry" }, { "SlimePoison", "SlimePoison", "SlimeHard", "SlimeHealer" } },
+		Battles = { { "FacelessFrog", "SlimePoison" }, { "FacelessFrog", "FacelessFrog" }, { "SlimePoison", "SlimeHealer", "SlimePoison" } },
+		Elites = { { "FacelessFrog", "FacelessFrog", "SlimeHealer" }, { "FacelessFrog", "SlimePoison", "SlimePoison", "SlimeHard" } },
 		Boss = { Name = "늪의 왕", Enemies = { "KingBog" } },
 	},
 	{

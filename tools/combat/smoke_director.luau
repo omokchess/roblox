@@ -352,6 +352,49 @@ end
 
 local folder = Instance.new("Folder")
 folder.Parent = workspace
+
+--=== 관절 몹(Mob.luau): 쉬는 자세 = 블렌더 자리, 늘이면 자식 붙는 자리도 는다 ===--
+try("관절 몹 자세", function()
+	local shared = game:GetService("ReplicatedStorage").Shared.Combat
+	local MobRigs = fakeRequire(shared.MobRigs)
+	local Mob = fakeRequire(client.Combat.Mob)
+	local home = CFrame.lookAt(Vector3.new(5, 2, 3), Vector3.new(9, 2, 1))
+	for id, rig in MobRigs do
+		local model = Mob.Build("시험", id)
+		model:PivotTo(home)
+		local body = Mob.new(model)
+		body:Apply({})
+		for _, spec in rig.Parts do
+			local at = (home * CFrame.new(spec.At[1], spec.At[2], spec.At[3])).Position
+			assert((model:FindFirstChild(spec.Name).CFrame.Position - at).Magnitude < 1e-3, spec.Name .. string.format(" 쉬는 자리가 %.4f 다름", (model:FindFirstChild(spec.Name).CFrame.Position - at).Magnitude))
+		end
+		-- Root 한 바퀴 반 돌리고 올리면 몸 전체가 같이 간다
+		body:Apply({ Root = { 0, 2, 0, 0, 180, 0 } })
+		local spec = rig.Parts[1]
+		local at = (home * CFrame.new(-spec.At[1], spec.At[2] + 2, -spec.At[3])).Position
+		assert((model:FindFirstChild(spec.Name).CFrame.Position - at).Magnitude < 1e-3, id .. " Root 회전")
+		-- 첫 관절(몸통)을 위로 두 배 늘이면 그 자식 관절의 부품은 몸통 기준 높이만큼 올라가고 크기는 그대로
+		body:Apply({ [rig.Joints[1].Name] = { 0, 0, 0, 0, 0, 0, 0, 100, 0 } })
+		for _, joint in rig.Joints do
+			if joint.Parent == rig.Joints[1].Name then
+				for _, p in rig.Parts do
+					if p.Joint == joint.Name then
+						local part_ = model:FindFirstChild(p.Name)
+						local rise = joint.Pivot[2] - rig.Joints[1].Pivot[2]
+						local want = (home * CFrame.new(p.At[1], p.At[2] + rise, p.At[3])).Position
+						assert((part_.CFrame.Position - want).Magnitude < 1e-3 and math.abs(part_.Size.Y - p.Size[2]) < 1e-3, p.Name .. " 늘이기")
+					end
+				end
+			end
+		end
+		model:Destroy()
+	end
+end)
+if require("@lune/process").args[1] == "pose" then
+	assert(#failures == 0, failures[1])
+	print("관절 몹 자세 통과")
+	return
+end
 local char = r6()
 local allyHome = CFrame.lookAt(Vector3.new(0, 3.4, 0), Vector3.new(1, 3.4, 0))
 local slimeHome = CFrame.lookAt(Vector3.new(10, 0, 0), Vector3.new(0, 0, 0))
@@ -392,6 +435,15 @@ for _, classId in CLASSES do
 			played += 1
 		end
 	end
+	-- 새 몹 스킬 Id(MobRigs·Mob 이 생기기 전): 모르는 Id 도 슬라임 상자가 오류 없이 움직여야 한다
+	try(classId .. " 모르는 적 스킬 Id", function()
+		director:Windup("slime", true)
+		step(0.3)
+		local play = director:PlayEnemyAttack("slime", "HitAndRun", "player", "Fail")
+		step(0.1)
+		play:SetResult({ Hits = { { { Id = "player", Damage = 7, Grade = "Fail" } } }, Reflect = 0 })
+	end)
+	settle(director, classId .. " 적 공격 HitAndRun", 5)
 	local skills = {}
 	for _, s in BattleSkills.ForClass(classId) do
 		table.insert(skills, s.Id)

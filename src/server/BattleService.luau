@@ -1075,7 +1075,10 @@ function BattleService:HandleGridAction(player: Player, request: any)
 			self:_publishBattle(player)
 			return
 		end
-		GridBattle.MoveAlly(battle, tonumber(request.X) or 1, tonumber(request.Y) or 1)
+		local ok, why = GridBattle.MoveAlly(battle, tonumber(request.X) or 1, tonumber(request.Y) or 1)
+		if not ok then
+			session.Notice = why
+		end
 		self:_publishBattle(player)
 	elseif kind == "Stance" then
 		-- 결투사 태세 전환: 턴당 한 번, 행동을 쓰지 않는다

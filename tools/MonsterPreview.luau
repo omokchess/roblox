@@ -46,7 +46,7 @@ local ok, err = pcall(function()
 		m.Parent = folder
 		local rig = Slime.new(m)
 		rig.Pivot = CFrame.new(base + Vector3.new(-30 + i * 5, 0, -18))
-		rig:Apply({ Body = { 0, 0, 0 }, Eyes = { 0, if i == 3 then 100 else 0 } })
+		rig:Apply({ Body = { 0, 0, 0 } })
 	end
 	-- 보스: 코어는 칸 위 Lift, 위성은 코어 앞 궤도(연출과 같은 DebugBoss.Orbit). 정면(-Z)이 카메라 쪽
 	local face = CFrame.lookAt(Vector3.zero, Vector3.new(0, 0, -1))

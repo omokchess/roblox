@@ -260,8 +260,17 @@ local function render(view: View)
 		if unit.DefId == "Callisto" then
 			h += Vector3.new(0, FLOAT_HEIGHT - 0.4, 0)
 		end
+		local old = if director:Has(id) then director:Model(id) else nil
+		if old and old:GetAttribute("DefId") ~= unit.DefId then
+			director:Remove(id)
+			old = nil
+		end
 		if not director:Has(id) then
 			director:AddEnemy(id, unit.Part, view.Folder, h, unit.DefId)
+			local made = director:Model(id)
+			if made then
+				made:SetAttribute("DefId", unit.DefId)
+			end
 		end
 		director:SetHome(id, h)
 		-- 칼리스토 페이즈 모습·무기(관전 화면은 컷신 없이 바로)

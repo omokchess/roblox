@@ -3,7 +3,7 @@
 	EncounterView — 필드 만남 몹을 **그린다**. (2026-09-28)
 
 	서버(`BattleService`)는 workspace.BattleEncounters 에 보이지 않는 자리 표시만 둔다(속성 Owner·EnemyId·Count).
-	여기서 전투와 같은 슬라임 틀(Combat/Slime)로 모양을 세우고 대기 모션으로 통통 튀게 한다.
+	여기서 전투와 같은 몸(Combat/Mob.Body — 슬라임·관절 몹)으로 모양을 세우고 대기 모션으로 통통 튀게 한다.
 	닿았는지는 서버가 거리로 판정한다 — 여기서는 보여 주기만 한다.
 ]]
 
@@ -13,8 +13,7 @@ local RunService = game:GetService("RunService")
 
 local CombatAnimator = require(script.Parent.Combat.CombatAnimator)
 local EnemyDefinitions = require(ReplicatedStorage.Shared.EnemyDefinitions)
-local Slime = require(script.Parent.Combat.Slime)
-local SlimeMotions = require(ReplicatedStorage.Shared.Combat.Motions.Slime)
+local Mob = require(script.Parent.Combat.Mob)
 
 local EncounterView = {}
 
@@ -39,20 +38,20 @@ function EncounterView.Start()
 			return
 		end
 		local enemy = EnemyDefinitions.Get(marker:GetAttribute("EnemyId") or "Slime")
-		local model = Slime.Build("Encounter_" .. enemy.Id, enemy.Color, enemy.Scale, enemy.Eroded)
+		local model, rig, motions = Mob.Body("Encounter_" .. enemy.Id, enemy)
 		-- 자리 표시는 몸통 가운데(높이 3), 슬라임 기준점은 바닥 가운데
 		local home = marker.CFrame * CFrame.new(0, -marker.Size.Y / 2, 0)
 		model:PivotTo(home)
 		model.Parent = holder
-		local rig = Slime.new(model)
+		rig.Pivot = home
 		local animator = CombatAnimator.new(rig)
-		animator:SetBase(SlimeMotions.Idle)
+		animator:SetBase(motions.Idle)
 		animator.baseT = math.random() * 1.7
 
 		local count = marker:GetAttribute("Count") or 1
 		local sign = Instance.new("BillboardGui")
 		sign.Size = UDim2.fromOffset(200, 40)
-		sign.StudsOffset = Vector3.new(0, 4.6, 0)
+		sign.StudsOffset = Vector3.new(0, model:GetAttribute("LabelY") + 0.4, 0)
 		sign.AlwaysOnTop = true
 		sign.MaxDistance = 90
 		sign.Parent = model.PrimaryPart

@@ -73,6 +73,7 @@ do
 	scan(BattleSkills.DuelistDefense(), "방어 태세")
 	scan(BattleSkills.Common(), "공용")
 	scan(BattleSkills.Enemy(), "적")
+	scan(BattleSkills.Mobs(), "몹")
 	scan(BattleSkills.Boss(), "보스")
 	print("1 속성 꼬리표: 스킬 " .. count .. "개 모두 있음")
 	-- 사양 4-1 대표값

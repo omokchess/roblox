@@ -206,6 +206,26 @@ local LIST: { Keyword } = {
 		Color = "#ff7a2f",
 	},
 	{
+		Id = "Spore",
+		Name = "포자",
+		Kind = "Debuff",
+		Description = "쌓인 수 5마다 받는 피해 한 대에 +1. 배율을 모두 곱한 뒤 더함.\n"
+			.. "더 쌓이지 않으면 2턴 뒤 한꺼번에 사라짐. 쌓일 때마다 2턴을 다시 셈.",
+		Scalable = false,
+		Unit = "",
+		Color = "#b7a05a",
+	},
+	{
+		Id = "Mud",
+		Name = "진흙",
+		Kind = "Debuff",
+		Description = "2턴 동안 한 턴에 상하좌우 한 칸까지만 옮길 수 있음.\n"
+			.. "턴을 시작한 칸이 기준이라 준비 단계에서 여러 번 끌어도 같음. 자리 바꾸기도 둘 다 지켜야 함.",
+		Scalable = false,
+		Unit = "",
+		Color = "#7a6244",
+	},
+	{
 		Id = "Oil",
 		Name = "기름",
 		Kind = "Debuff",

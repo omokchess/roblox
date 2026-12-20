@@ -43,7 +43,7 @@ local CombatRig = require(script.Parent.CombatRig)
 local CombatAnimator = require(script.Parent.CombatAnimator)
 local CombatWeapons = require(script.Parent.CombatWeapons)
 local CombatVfx = require(script.Parent.CombatVfx)
-local Slime = require(script.Parent.Slime)
+local Mob = require(script.Parent.Mob)
 local DebugBoss = require(script.Parent.DebugBoss)
 local Callisto = require(script.Parent.Callisto)
 local Alcor = require(script.Parent.Alcor)
@@ -201,13 +201,13 @@ end
 
 function CombatDirector:AddSlime(id: string, parent: Instance, home: CFrame, def: any?)
 	self:Remove(id)
-	local scale = def and def.Scale or 1
-	local model = Slime.Build("Slime_" .. id, def and def.Color, scale, def and def.Eroded)
+	local model, rig, motions = Mob.Body("Slime_" .. id, def)
 	model:PivotTo(home)
 	model.Parent = parent
-	local rig = Slime.new(model)
+	rig.Pivot = home
+	local mob = motions ~= SlimeMotions
 	local animator = CombatAnimator.new(rig)
-	animator:SetBase(SlimeMotions.Idle)
+	animator:SetBase(motions.Idle)
 	-- 여러 마리가 똑같이 튀지 않게 대기 시작점을 흩는다
 	animator.baseT = math.random() * 1.7
 	local actor: Actor = {
@@ -217,19 +217,19 @@ function CombatDirector:AddSlime(id: string, parent: Instance, home: CFrame, def
 		Rig = rig,
 		Animator = animator,
 		Weapons = nil,
-		ClassId = "Slime",
+		ClassId = if mob then "Mob" else "Slime",
 		WeaponType = nil,
 		Home = home,
 		Pos = home,
-		Chest = 1.4 * scale,
+		Chest = if mob then (model:GetAttribute("LabelY") :: number - 1) / 2 else 1.4 * (def and def.Scale or 1),
 		Ground = 0,
 		Dash = nil,
 		Held = false,
 		HeldAt = nil,
 		PendingDeath = false,
 		Dying = false,
-		Idle = SlimeMotions.Idle,
-		Motions = SlimeMotions,
+		Idle = motions.Idle,
+		Motions = motions,
 	}
 	self.Actors[id] = actor
 	return actor
@@ -479,11 +479,11 @@ function CombatDirector:SetHome(id: string, home: CFrame, instant: boolean?)
 		-- 칼리스토: 칸을 옮길 땐 낮게 미끄러지듯 한달음(사람 모양이라 통 튀지 않는다)
 		a.Dash = { From = a.Pos, To = home, T = 0, D = 0.32, Ease = "sineInOut", Arc = 0.4 }
 	elseif a.Kind == "Slime" and moved > 1 and not a.Dash and not a.Dying then
-		-- 슬라임은 미끄러지지 않고 통 튀어서 옮긴다
-		a.Dash = { From = a.Pos, To = home, T = 0, D = 0.35, Ease = "sineInOut", Arc = 1.8 }
-		local hop = SlimeMotions.Hit
-		if hop and not a.Animator:IsBusy() then
-			a.Animator:Play(hop, { Speed = 1.4 })
+		-- 슬라임은 미끄러지지 않고 통 튀어서, 몹은 제 걸음(Motions.Move, Arc = 뜨는 높이)으로 옮긴다
+		local move = a.Motions and a.Motions.Move
+		a.Dash = { From = a.Pos, To = home, T = 0, D = if move then move.Duration else 0.35, Ease = "sineInOut", Arc = if move then move.Arc or 0 else 1.8 }
+		if not a.Animator:IsBusy() then
+			a.Animator:Play(move or SlimeMotions.Hit, { Speed = if move then 1 else 1.4 })
 		end
 	end
 end

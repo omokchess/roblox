@@ -84,6 +84,8 @@ export type ModifierKind =
 	| "ParryForgive" -- 패링 QTE 에서 실수를 이만큼 더 성공으로 봐준다(결투사 간파·집중·연계). 합산
 	| "Faith" -- 신앙심(평면 수치). 퍼펫티어 「성사」가 방어력 증가를 이것으로 바꾼다. 효과 신앙심 = 유닛 신앙심 + 이 합
 	| "BoostNull" -- 0 보다 크면 이 유닛의 [가하는 피해량] 증가(양수 항)가 0 으로 친다(강제 결투 응수)
+	| "Spore" -- [포자] 쌓인 수. 5마다 받는 피해 한 대에 +1(AddSpore·SporeBonus). 2턴을 다시 세므로 안 쌓으면 한꺼번에 사라짐
+	| "Mud" -- [진흙]. 있는 동안 한 턴에 한 칸까지만 옮길 수 있음(GridBattle moveBlocked)
 
 export type Modifier = {
 	Kind: ModifierKind,
@@ -239,6 +241,20 @@ function BattleStatus.AddModifier(state: State, kind: ModifierKind, value: numbe
 		kind, value = "Faith", math.floor(-value * 100 + 0.5)
 	end
 	table.insert(state.Modifiers, { Kind = kind, Value = value, Turns = turns, Source = source, Attr = attr })
+end
+
+-- [포자](숲 몹): 쌓인 수를 보정값 하나에 담고 2턴을 다시 센다. 5마다 받는 피해 +1은 GridBattle.damageUnit 이 SporeBonus 로 더한다
+BattleStatus.SPORE_TURNS = 3 -- 걸린 턴 끝에 1 줄어 다음 두 턴을 간다
+BattleStatus.SPORE_STEP = 5
+function BattleStatus.AddSpore(state: State, amount: number): number
+	local total = BattleStatus.Total(state, "Spore") + amount
+	BattleStatus.RemoveBySource(state, "포자")
+	BattleStatus.AddModifier(state, "Spore", total, BattleStatus.SPORE_TURNS, "포자")
+	return total
+end
+
+function BattleStatus.SporeBonus(state: State): number
+	return math.floor(BattleStatus.Total(state, "Spore") / BattleStatus.SPORE_STEP)
 end
 
 --[[

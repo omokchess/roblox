@@ -57,9 +57,13 @@ export type EnemyDefinition = {
 		  Mend 턴이 끝날 때 적 모두 회복(각자 최대 체력 비율) · Split 쓰러지면 나뉘는 적 Id(둘) ·
 		  Residue 쓰러지면 살아 있는 다른 적 하나(체력 비율 가장 높은 적, 같으면 앞 칸)에 [가하는 피해량] + 를 겹쳐 검
 	]]
-	Traits: { Shield: number?, Anger: number?, Poison: number?, Burn: number?, Frost: number?, Mend: number?, Split: string?, Residue: number? }?,
-	-- 심연에 잠식된 몸(2026-12-19): 슬라임 젤리가 덜 비치고 보라 네온 알맹이·금·눈이 붙는다(Slime.Build)
+	Traits: { Shield: number?, Anger: number?, Poison: number?, Burn: number?, Frost: number?, Mend: number?, Split: string?, Residue: number?, Grow: { Into: string, Turns: number }? }?,
+	-- 심연에 잠식된 몸(2026-12-19): 슬라임 젤리가 덜 비치고 보라 네온 알맹이·금이 붙는다(Slime.Build)
 	Eroded: boolean?,
+	-- 차지하는 칸 { 가로, 세로 }(왕 슬라임 2×2). 없으면 한 칸. BattleGrid.PlaceBlock 으로 세우고 제 차례엔 들어가는 다른 자리로 옮긴다
+	Block: { number }?,
+	-- 이 적이 쓰는 스킬 Id(BattleSkills 의 몹 스킬). 없으면 슬라임 공격 둘(BattleSkills.EnemyList)
+	Skills: { string }?,
 }
 
 local CORE_CELLS = {}
@@ -75,6 +79,53 @@ end
 	`Combat/Slime.luau`·`Shared/Combat/Motions/Slime.luau`, 공격은 `BattleSkills` 의 적 스킬.
 ]]
 local definitions: { [string]: EnemyDefinition } = {
+	-- 새 몹 셋(2026-12-20 몹_사양.md). 모양·모션은 MobRigs·Mob 이 생기기 전까지 슬라임 상자로 그린다
+	Freshroom = {
+		Id = "Freshroom",
+		Name = "프레쉬룸",
+		MaxHealth = 34,
+		Power = 6,
+		Color = Color3.fromRGB(158, 92, 76),
+		MotionId = "Freshroom",
+		Behavior = "Strike",
+		Skills = { "HitAndRun" },
+		Traits = { Grow = { Into = "Oldroom", Turns = 3 } },
+		Passives = { { Name = "자람", Description = "나타난 뒤 세 번째 턴이 끝날 때 살아 있으면 올드룸으로 자람." } },
+		Lore = { { Name = "이야기", Description = "숲의 나무에서 갓 태어난 사람 모양 버섯. 말랑한 손으로 때리는 것밖에 못 함." } },
+	},
+	Oldroom = {
+		Id = "Oldroom",
+		Name = "올드룸",
+		MaxHealth = 110,
+		Power = 10,
+		Color = Color3.fromRGB(110, 78, 66),
+		MotionId = "Oldroom",
+		Behavior = "Strike",
+		Skills = { "SporeSlam", "SporeSweep", "SporeCloud" },
+		Lore = { { Name = "이야기", Description = "다 자란 프레쉬룸. 무겁고 넓은 갓 아래에서 포자를 뿌림." } },
+	},
+	VineWolf = {
+		Id = "VineWolf",
+		Name = "덩굴늑대",
+		MaxHealth = 58,
+		Power = 7,
+		Color = Color3.fromRGB(98, 90, 78),
+		MotionId = "VineWolf",
+		Behavior = "Strike",
+		Skills = { "VineWhip", "VineBite", "VineHowl" },
+		Lore = { { Name = "이야기", Description = "온몸이 덩굴에 감겨 불편하게 움직이는 늑대. 덩굴과 입으로 싸움." } },
+	},
+	FacelessFrog = {
+		Id = "FacelessFrog",
+		Name = "얼굴없는 개구리",
+		MaxHealth = 64,
+		Power = 7,
+		Color = Color3.fromRGB(96, 108, 62),
+		MotionId = "FacelessFrog",
+		Behavior = "Strike",
+		Skills = { "FrogPounce", "MudSpit", "MudPool" },
+		Lore = { { Name = "이야기", Description = "두꺼비만큼 큰 개구리. 얼굴이 늪 진흙에 덮여 얼굴이 없어 보임." } },
+	},
 	Slime = {
 		Id = "Slime",
 		Name = "슬라임",
@@ -147,7 +198,8 @@ local definitions: { [string]: EnemyDefinition } = {
 		Color = Color3.fromRGB(228, 190, 70),
 		MotionId = "Slime",
 		Behavior = "Strike",
-		Scale = 1.7,
+		Scale = 3,
+		Block = { 2, 2 },
 		Traits = { Split = "SlimeSmall" },
 		Passives = { { Name = "갈라짐", Description = "쓰러지면 작은 슬라임 둘로 나뉨." } },
 	},
@@ -217,7 +269,8 @@ local definitions: { [string]: EnemyDefinition } = {
 		Color = Color3.fromRGB(92, 138, 70),
 		MotionId = "Slime",
 		Behavior = "Strike",
-		Scale = 1.7,
+		Scale = 3,
+		Block = { 2, 2 },
 		Traits = { Poison = 4, Split = "SlimePoison" },
 		Passives = { { Name = "독 묻은 몸", Description = "공격이 닿으면 [독] 4를 검." }, { Name = "갈라짐", Description = "쓰러지면 독 슬라임 둘로 나뉨." } },
 	},
@@ -229,7 +282,8 @@ local definitions: { [string]: EnemyDefinition } = {
 		Color = Color3.fromRGB(222, 182, 118),
 		MotionId = "Slime",
 		Behavior = "Guard",
-		Scale = 1.7,
+		Scale = 3,
+		Block = { 2, 2 },
 		Traits = { Shield = 0.5, Split = "SlimeHard" },
 		Passives = { { Name = "굳은 껍질", Description = "최대 체력 50%의 보호막을 두르고 나타남." }, { Name = "갈라짐", Description = "쓰러지면 단단한 슬라임 둘로 나뉨." } },
 	},
@@ -241,7 +295,8 @@ local definitions: { [string]: EnemyDefinition } = {
 		Color = Color3.fromRGB(104, 96, 62),
 		MotionId = "Slime",
 		Behavior = "Focus",
-		Scale = 1.7,
+		Scale = 3,
+		Block = { 2, 2 },
 		Traits = { Mend = 0.04, Poison = 3, Split = "SlimeHealer" },
 		Passives = { { Name = "썩은 물", Description = "턴이 끝날 때 적 모두 최대 체력의 4%를 회복함." }, { Name = "독 묻은 몸", Description = "공격이 닿으면 [독] 3을 검." }, { Name = "갈라짐", Description = "쓰러지면 치유 슬라임 둘로 나뉨." } },
 	},
@@ -253,7 +308,8 @@ local definitions: { [string]: EnemyDefinition } = {
 		Color = Color3.fromRGB(120, 128, 150),
 		MotionId = "Slime",
 		Behavior = "Guard",
-		Scale = 1.7,
+		Scale = 3,
+		Block = { 2, 2 },
 		Traits = { Shield = 0.7, Anger = 0.1, Split = "SlimeHard" },
 		Passives = { { Name = "광석 껍질", Description = "최대 체력 70%의 보호막을 두르고 나타남." }, { Name = "분이 안 풀림", Description = "턴이 끝날 때마다 [가하는 피해량] +10%." }, { Name = "갈라짐", Description = "쓰러지면 단단한 슬라임 둘로 나뉨." } },
 	},
@@ -265,7 +321,8 @@ local definitions: { [string]: EnemyDefinition } = {
 		Color = Color3.fromRGB(186, 226, 246),
 		MotionId = "Slime",
 		Behavior = "Strike",
-		Scale = 1.7,
+		Scale = 3,
+		Block = { 2, 2 },
 		Traits = { Frost = 0.2, Split = "SlimeFrost" },
 		Passives = { { Name = "얼어붙는 몸", Description = "공격이 닿으면 2턴 동안 [가하는 피해량] −20%를 검." }, { Name = "갈라짐", Description = "쓰러지면 서리 슬라임 둘로 나뉨." } },
 	},
@@ -277,7 +334,8 @@ local definitions: { [string]: EnemyDefinition } = {
 		Color = Color3.fromRGB(232, 84, 36),
 		MotionId = "Slime",
 		Behavior = "Strike",
-		Scale = 1.7,
+		Scale = 3,
+		Block = { 2, 2 },
 		Traits = { Burn = 5, Anger = 0.1, Split = "SlimeFire" },
 		Passives = { { Name = "끓는 몸", Description = "공격이 닿으면 [화상] 5를 검." }, { Name = "분이 안 풀림", Description = "턴이 끝날 때마다 [가하는 피해량] +10%." }, { Name = "갈라짐", Description = "쓰러지면 불 슬라임 둘로 나뉨." } },
 	},

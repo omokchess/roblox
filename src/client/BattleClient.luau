@@ -546,6 +546,14 @@ local function buildEffects(snapshot: any, status: any, classId: string?, solo: 
 	if status.Oil > 0 then
 		add("Oil", "기름", "油", Color3.fromRGB(200, 180, 120), status.Oil, string.format("%d턴 동안 화염 피해 +50%%.", status.Oil))
 	end
+	-- 몹이 건 상태(보정값으로 저장됨): [포자] 쌓인 수 · [진흙]
+	for _, modifier in status.Modifiers or {} do
+		if modifier.Kind == "Spore" then
+			add("Spore", "포자", "胞", Color3.fromRGB(183, 160, 90), math.floor(modifier.Value), "쌓인 수 5마다 받는 피해 한 대에 +1.")
+		elseif modifier.Kind == "Mud" then
+			add("Mud", "진흙", "泥", Color3.fromRGB(122, 98, 68), nil, "한 턴에 상하좌우 한 칸까지만 옮길 수 있다.")
+		end
+	end
 
 	--[[
 		직업 자원. 순서를 고정해야 매 턴 자리가 흔들리지 않는다(해시 순회는 실행마다 순서가 달라진다).
@@ -643,7 +651,7 @@ function BattleClient:_setEnemyInfo(id: string, unit: any)
 	local info = label and label:FindFirstChild("Info")
 	if info and info:IsA("TextLabel") then
 		local hp = (self.hpShown and self.hpShown[id]) or unit.Health
-		info.Text = string.format("%s  %d/%d%s", unit.Name, hp, unit.MaxHealth, if unit.Stunned then "  ★그로기" else "")
+		info.Text = string.format("%s  %d/%d%s%s", unit.Name, hp, unit.MaxHealth, if unit.GrowLeft then string.format("  [성장 %d]", unit.GrowLeft) else "", if unit.Stunned then "  ★그로기" else "")
 	end
 end
 
@@ -1555,15 +1563,21 @@ function BattleClient:_ensureEnemyModel(id: string, name: string, home: CFrame, 
 		return nil
 	end
 	if director:Has(id) then
-		return director:Model(id)
+		local existing = director:Model(id)
+		-- 자란 몹(프레쉬룸 → 올드룸): DefId 가 바뀌면 몸을 새로 세운다
+		if not existing or existing:GetAttribute("DefId") == defId then
+			return existing
+		end
+		director:Remove(id)
 	end
 	local actor = director:AddEnemy(id, part, self.folder, home, defId)
 	local model = actor.Model
+	model:SetAttribute("DefId", defId)
 	local billboard = make("BillboardGui", {
 		Name = "Info",
 		Size = UDim2.fromOffset(if part then 200 else 160, 34),
 		-- 칼리스토는 주교관이 높다(머리 위 1.9)
-		StudsOffset = Vector3.new(0, if part then BOSS_LABEL[part] or 8 elseif defId == "Callisto" then 5.4 else 4.2 * (EnemyDefinitions.Get(defId or "Slime").Scale or 1), 0),
+		StudsOffset = Vector3.new(0, if part then BOSS_LABEL[part] or 8 elseif defId == "Callisto" then 5.4 else model:GetAttribute("LabelY") or 4.2, 0),
 		AlwaysOnTop = true,
 	}, model.PrimaryPart)
 	model:SetAttribute("Label", name)
@@ -2046,9 +2060,9 @@ function BattleClient:_paintTiles()
 				end
 			end
 		elseif unit and unit.Alive and unit.Y then
-			local foeSkill = BattleSkills.ByIndex(BattleSkills.Enemy(), unit.SkillIndex)
+			local foeSkill = BattleSkills.OfEnemy(unit.DefId, unit.SkillIndex)
 			local cells = {}
-			for _, shape in BattleSkills.AllShapes(foeSkill) do
+			for _, shape in if foeSkill.Damage > 0 or foeSkill.Inflicts then BattleSkills.AllShapes(foeSkill) else {} do
 				for _, cell in BattleSkills.Cells(grid, "Enemy", unit.Y, shape, nil, unit.X) do
 					table.insert(cells, cell)
 				end
@@ -2145,7 +2159,13 @@ function BattleClient:_paintTiles()
 	for _, m in (snapshot.Boss and snapshot.Boss.Mods) or {} do
 		modAt[m.X .. "," .. m.Y] = m.Kind
 	end
-	local gone = self.goneCells or {}
+	local gone = table.clone(self.goneCells or {})
+	-- 진흙 웅덩이로 막힌 칸: 지워진 칸과 같은 검은 칸으로 칠하고 남은 턴을 적는다(끌어 놓으면 서버가 이유를 알려 줌)
+	local mudAt: { [string]: number } = {}
+	for _, m in snapshot.MudPools or {} do
+		gone[m.X .. "," .. m.Y] = true
+		mudAt[m.X .. "," .. m.Y] = m.Turns
+	end
 	-- 판 층 고르기(2026-10-09 사용자): 기믹(버프·버그·회복·검수 준비중) / 공격 범위(레이저). 지워진 칸·내 자리는 늘 보인다.
 	-- 공격 범위는 판에 칠하지 않는다(같은 날 요청) — 아래 ThreatMarks 레이저 층만
 	local gimmick = self.layers.Gimmick
@@ -2174,6 +2194,7 @@ function BattleClient:_paintTiles()
 			BattleStage.Tag(
 				ally,
 				if callistoTag and not gone[cellKey] then callistoTag
+					elseif mudAt[cellKey] then string.format("진흙 웅덩이\n%d턴 막힘", mudAt[cellKey])
 					elseif gone[cellKey] or deleting[cellKey] or not gimmick then nil
 					elseif mod == "Buff" then "▲ 버프"
 					elseif mod == "Debuff" then "▼ 버그"
@@ -2183,6 +2204,7 @@ function BattleClient:_paintTiles()
 					elseif lightAt[cellKey] then Color3.fromRGB(235, 245, 255)
 					elseif lureAt[cellKey] then CALLISTO_LURE
 					elseif callistoTag then CALLISTO_RANGE
+					elseif mudAt[cellKey] then Color3.fromRGB(176, 140, 92)
 					elseif gone[cellKey] then Color3.fromRGB(235, 235, 235)
 					elseif deleting[cellKey] then TILE_DELETE
 					elseif mod == "Buff" then TILE_BUFF
@@ -3478,8 +3500,8 @@ function BattleClient:_partyThreatKeys(snapshot: any, grid: BattleGrid.Grid): { 
 				end
 			end
 		elseif unit.Y then
-			local foeSkill = BattleSkills.ByIndex(BattleSkills.Enemy(), unit.SkillIndex)
-			for _, shape in BattleSkills.AllShapes(foeSkill) do
+			local foeSkill = BattleSkills.OfEnemy(unit.DefId, unit.SkillIndex)
+			for _, shape in if foeSkill.Damage > 0 or foeSkill.Inflicts then BattleSkills.AllShapes(foeSkill) else {} do
 				for _, cell in BattleSkills.Cells(grid, "Enemy", unit.Y, shape, nil, unit.X) do
 					table.insert(cells, { cell.X, cell.Y })
 				end

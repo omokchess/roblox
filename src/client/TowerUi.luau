@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local AbilityCardDefinitions = require(Shared.AbilityCardDefinitions)
 local BattleGrid = require(Shared.BattleGrid)
+local BattleSkills = require(Shared.BattleSkills)
 local CharacterDefinitions = require(Shared.CharacterDefinitions)
 local EnemyDefinitions = require(Shared.EnemyDefinitions)
 local Gear = require(Shared.Gear)
@@ -864,6 +865,19 @@ function TowerUi:_battle(page: Instance, run: any)
 		end
 		text(page, table.concat(about, " "), X + 310, y, W - 310, 32, { TextSize = 15, TextWrapped = true })
 		y += 46
+		-- 몹이 쓰는 스킬(없으면 슬라임 공격 둘이라 적지 않는다)
+		if foe.Def.Skills then
+			local moves = {}
+			for _, id in foe.Def.Skills do
+				local skill = BattleSkills.ById(id)
+				if skill then
+					local note = plain(skill.Description or ""):gsub("^%- ", ""):gsub("\n%- ", " · "):gsub("\n", " ")
+					table.insert(moves, string.format("%s — %s", skill.Name, note))
+				end
+			end
+			text(page, table.concat(moves, "   "), X + 42, y - 10, W - 42, 54, { TextSize = 14, TextWrapped = true, TextYAlignment = TOP, TextColor3 = MUTED })
+			y += 56
+		end
 	end
 	button(page, "이어서 싸우기", X, y + 22, 260, 60, function()
 		self.entering = true
