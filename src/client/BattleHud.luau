@@ -1278,6 +1278,10 @@ function BattleHud:ShowSkillTip(skill: any, anchor: GuiObject, key: any)
 	end
 	if (skill.Damage or 0) > 0 then
 		table.insert(stats, statPart("피해", tostring(skill.Damage)))
+		if skill.Attr then
+			local edge = skill.Edge or 0
+			table.insert(stats, if edge > 0 then statPart("", skill.Attr .. " · 약점", STAMINA) elseif edge < 0 then statPart("", skill.Attr .. " · 내성", RED) else statPart("", skill.Attr))
+		end
 	end
 	if (skill.StaminaCost or 0) > 0 then
 		table.insert(stats, statPart("스테미나", tostring(skill.StaminaCost), STAMINA))

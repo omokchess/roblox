@@ -4,6 +4,8 @@
 
 	테마(사용자 2026-12-19): 7층마다 바뀐다 — 평원 · 숲 · 사막 · 늪지대 · 광산 · 설원 · 지열지대, 50층은 탑의 성역.
 	  Mood  그 층 싸움터의 하늘·안개(RegionAtmosphere 의 지역 이름)   배경 조각은 클라이언트 ArenaScenery 가 테마 Id 로 짓는다
+	  Affinity  그 테마의 적이 스킬 속성마다 더(+) 덜(−) 받는 피해(2026-12-20 사용자 "테마마다 유리한 직업이 다르게"). 지속 피해는 속성이 없다.
+	            속성 하나가 약점인 테마가 하나나 둘, 내성인 테마도 하나나 둘이 되게 나눴다. 성역은 상성이 없다
 	테마마다 전투·정예 편성 목록이 있고 그중 하나가 나온다. 보스는 테마마다 정해져 있다.
 
 	배율은 tools/tower_sim.luau 로 잰 값이다 — 고치면 다시 잴 것. 2026-12-19: 봇(리롤·킵 안 씀) 완주율 24%(못 피함) ~ 52%(잘 피함),
@@ -17,12 +19,14 @@ export type Encounter = {
 	HealthScale: number,
 	PowerScale: number,
 	Cells: { { number } }?,
+	Affinity: { [string]: number }?,
 }
 
 export type Theme = {
 	Id: string,
 	Name: string,
 	Mood: string,
+	Affinity: { [string]: number },
 	Battles: { { string } },
 	Elites: { { string } },
 	Boss: { Name: string, Enemies: { string } },
@@ -33,6 +37,7 @@ local THEMES: { Theme } = {
 		Id = "Plains",
 		Name = "평원",
 		Mood = "평원",
+		Affinity = { Physical = 0.25, Dark = 0.25, Holy = -0.25 },
 		Battles = { { "Slime", "Slime" }, { "Slime", "Slime", "Slime" }, { "SlimeAngry", "Slime" } },
 		Elites = { { "SlimeAngry", "SlimeAngry" }, { "SlimeHard", "Slime", "Slime" } },
 		Boss = { Name = "왕 슬라임", Enemies = { "SlimeKing" } },
@@ -41,6 +46,7 @@ local THEMES: { Theme } = {
 		Id = "Forest",
 		Name = "숲",
 		Mood = "숲",
+		Affinity = { Fire = 0.25, Curse = 0.25, Nature = -0.25, Water = -0.25 },
 		Battles = { { "Freshroom", "Freshroom", "Freshroom" }, { "VineWolf", "Freshroom" }, { "SlimePoison", "Freshroom", "Freshroom" } },
 		Elites = { { "VineWolf", "VineWolf" }, { "VineWolf", "Freshroom", "Freshroom", "SlimeHealer" } },
 		Boss = { Name = "이끼 왕", Enemies = { "KingMoss" } },
@@ -49,6 +55,7 @@ local THEMES: { Theme } = {
 		Id = "Desert",
 		Name = "사막",
 		Mood = "사막",
+		Affinity = { Water = 0.25, Nature = 0.25, Fire = -0.25, Holy = -0.25 },
 		Battles = { { "SlimeHard", "SlimeHard" }, { "SlimeHard", "SlimeFire" }, { "SlimeAngry", "SlimeFire", "Slime" } },
 		Elites = { { "SlimeHard", "SlimeHard", "SlimeAngry" }, { "SlimeFire", "SlimeFire", "SlimeHard" } },
 		Boss = { Name = "모래 왕", Enemies = { "KingSand" } },
@@ -57,6 +64,7 @@ local THEMES: { Theme } = {
 		Id = "Swamp",
 		Name = "늪지대",
 		Mood = "늪지대",
+		Affinity = { Holy = 0.25, Arcane = 0.25, Nature = -0.25, Dark = -0.25 },
 		Battles = { { "FacelessFrog", "SlimePoison" }, { "FacelessFrog", "FacelessFrog" }, { "SlimePoison", "SlimeHealer", "SlimePoison" } },
 		Elites = { { "FacelessFrog", "FacelessFrog", "SlimeHealer" }, { "FacelessFrog", "SlimePoison", "SlimePoison", "SlimeHard" } },
 		Boss = { Name = "늪의 왕", Enemies = { "KingBog" } },
@@ -65,6 +73,7 @@ local THEMES: { Theme } = {
 		Id = "Mine",
 		Name = "광산",
 		Mood = "광산",
+		Affinity = { Arcane = 0.25, Nature = 0.25, Physical = -0.25, Curse = -0.25 },
 		Battles = { { "SlimeHard", "SlimeHard", "SlimeHealer" }, { "SlimeHard", "SlimeAngry", "SlimeAngry" }, { "SlimeHard", "SlimeHard", "SlimeHard" } },
 		Elites = { { "SlimeHard", "SlimeHard", "SlimeHealer", "SlimeHealer" }, { "SlimeHard", "SlimeHard", "SlimeAngry", "SlimeAngry" } },
 		Boss = { Name = "광석 왕", Enemies = { "KingOre" } },
@@ -73,6 +82,7 @@ local THEMES: { Theme } = {
 		Id = "Snow",
 		Name = "설원",
 		Mood = "설원",
+		Affinity = { Fire = 0.25, Physical = 0.25, Water = -0.25, Arcane = -0.25 },
 		Battles = { { "SlimeFrost", "SlimeFrost", "Slime" }, { "SlimeFrost", "SlimeHard", "SlimeHealer" }, { "SlimeFrost", "SlimeFrost", "SlimeAngry" } },
 		Elites = { { "SlimeFrost", "SlimeFrost", "SlimeHealer", "SlimeAngry" }, { "SlimeFrost", "SlimeFrost", "SlimeHard", "SlimeHard" } },
 		Boss = { Name = "서리 왕", Enemies = { "KingFrost" } },
@@ -81,6 +91,7 @@ local THEMES: { Theme } = {
 		Id = "Volcano",
 		Name = "지열지대",
 		Mood = "화산",
+		Affinity = { Water = 0.25, Curse = 0.25, Fire = -0.25, Physical = -0.25 },
 		Battles = { { "SlimeFire", "SlimeFire", "SlimeAngry" }, { "SlimeFire", "SlimeFire", "SlimeHard", "Slime" }, { "SlimeAngry", "SlimeAngry", "SlimeHealer" },
 			{ "SlimeAshen", "SlimeFire", "SlimeAshen" }, { "SlimeClinker", "SlimeMourner", "SlimeFire" } },
 		Elites = { { "SlimeFire", "SlimeFire", "SlimeAngry", "SlimeAngry" }, { "SlimeFire", "SlimeFire", "SlimeHard", "SlimeHealer" },
@@ -91,6 +102,7 @@ local THEMES: { Theme } = {
 		Id = "Sanctuary",
 		Name = "탑의 성역",
 		Mood = "탑의성역",
+		Affinity = {},
 		Battles = {},
 		Elites = {},
 		-- 탑 관리인이 정해질 때까지 디버그가 대신 선다
@@ -136,6 +148,7 @@ function TowerDefinitions.Encounter(floor: number, kind: string, roll: number): 
 			Enemies = table.clone(theme.Boss.Enemies),
 			HealthScale = if final then D.FINAL_HEALTH else health * D.BOSS_HEALTH,
 			PowerScale = if final then D.FINAL_POWER else power * D.BOSS_POWER,
+			Affinity = theme.Affinity,
 		}
 	end
 	local elite = kind == "Elite"
@@ -145,6 +158,7 @@ function TowerDefinitions.Encounter(floor: number, kind: string, roll: number): 
 		Enemies = table.clone(list[math.clamp(math.floor(roll * #list) + 1, 1, #list)]),
 		HealthScale = health * (if elite then D.ELITE_HEALTH else 1),
 		PowerScale = power * (if elite then D.ELITE_POWER else 1),
+		Affinity = theme.Affinity,
 	}
 end
 

@@ -118,6 +118,10 @@ for climb = 1, climbs do
 		elseif run.Phase == "Reward" then
 			-- 가진 카드 강화 > 희귀 > 아무거나
 			local now, best, bestScore = run.Offers[1], 1, -1
+			if now.Kind == "Swap" then
+				handle(profile, { Op = "Skip" }) -- 봇은 교대하지 않는다(편성 그대로의 힘을 잰다)
+				continue
+			end
 			for index, pick in now.Picks do
 				local score = rng()
 				if pick.CardId then

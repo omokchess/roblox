@@ -238,6 +238,45 @@ local function cardView(run: any, classId: string, cardId: string, gain: number)
 	return { Id = card.Id, Name = card.Name, Grade = card.Grade, ClassId = card.ClassId, Tags = card.Tags, Art = card.Art, Level = level, MaxLevel = max, Description = about }
 end
 
+-- 테마 상성 한 줄(RichText)
+local ATTR_ORDER = { "Physical", "Fire", "Water", "Nature", "Arcane", "Holy", "Dark", "Curse" }
+local function affinityLine(theme: any): string
+	local weak, tough = {}, {}
+	for _, attr in ATTR_ORDER do
+		local value = theme.Affinity[attr]
+		if value then
+			table.insert(if value > 0 then weak else tough, BattleSkills.ATTR_NAMES[attr])
+		end
+	end
+	if #weak + #tough == 0 then
+		return "상성 없음"
+	end
+	return string.format('<font color="#%s">약점 %s</font>   내성 %s', GOLD:ToHex(), table.concat(weak, " · "), if #tough > 0 then table.concat(tough, " · ") else "없음")
+end
+
+-- 직업이 그 테마에서 유리한가(+) 불리한가(−): 피해를 주는 스킬들의 상성 평균
+local function edge(classId: string, theme: any): number
+	local sum, count = 0, 0
+	for _, skill in BattleSkills.ForClass(classId :: any) do
+		if skill.Damage > 0 then
+			local of = theme.Affinity
+			-- 연금술사 던지기는 병을 골라 던지니 가장 잘 듣는 병으로 센다
+			sum += if skill.Id == "Throw" then math.max(of.Fire or 0, of.Nature or 0, of.Water or 0) else of[BattleSkills.AttrOf(skill)] or 0
+			count += 1
+		end
+	end
+	return if count > 0 then sum / count else 0
+end
+local function edgeText(classId: string, theme: any): (string, Color3)
+	local value = edge(classId, theme)
+	if value >= 0.08 then
+		return "유리", GOLD
+	elseif value <= -0.08 then
+		return "불리", RED
+	end
+	return "", MUTED
+end
+
 local function plain(about: string): string
 	return (about:gsub("[%[%]`]", ""))
 end
@@ -468,6 +507,7 @@ function TowerUi:_map(page: Instance, run: any)
 	local last = math.min(TowerMap.FLOORS, first + TowerMap.ACT - 1)
 	text(page, TowerDefinitions.THEMES[act].Name, 40, 22, 300, 36, { Font = BLACK, TextSize = 30, TextColor3 = BONE })
 	text(page, if first == last then first .. "층" else string.format("%d – %d층", first, last), 40, 58, 300, 20, { TextSize = 14, TextColor3 = MUTED })
+	text(page, affinityLine(TowerDefinitions.THEMES[act]), 130, 58, 260, 20, { Name = "Affinity", TextSize = 14, TextColor3 = MUTED, RichText = true })
 
 	-- 탑 전체에서 지금 어디쯤: 테마마다 한 마디(아래 → 위)
 	local top = MAP_BOTTOM
@@ -674,8 +714,53 @@ local function gain(run: any): number
 	return if TowerRun.HasRelic(run, "BrokenCrown") then 2 else 1
 end
 
+-- 교대: 위에서 나갈 유닛, 아래에서 들어올 유닛을 누른다. 다음 테마의 상성을 같이 보여 준다
+function TowerUi:_swap(page: Instance, run: any, offer: any)
+	local theme = TowerDefinitions.Theme(run.Floor + 1)
+	self:_title(page, "교대")
+	text(page, string.format("다음은 %s   %s", theme.Name, affinityLine(theme)), X + 80, TOP_Y + 4, W - 80, 24, { TextSize = 16, TextColor3 = BODY, RichText = true })
+	local function cell(classId: string, x: number, y: number, w: number, on: boolean, note: string, act: (() -> ())?)
+		local box = plate(page, x, y, w, 66, act, { Name = "Swap_" .. classId, BackgroundColor3 = if on then BONE else PLATE })
+		text(box, className(classId), 12, 10, w - 60, 24, { Font = BLACK, TextSize = 16, TextColor3 = if on then INK elseif act then BONE else MUTED })
+		text(box, note, 12, 36, w - 24, 18, { TextSize = 13, TextColor3 = if on then InkUi.PAPER_INK else MUTED })
+		local label, color = edgeText(classId, theme)
+		text(box, label, w - 58, 10, 46, 24, { Font = BOLD, TextSize = 14, TextColor3 = if on then INK else color, TextXAlignment = RIGHT })
+	end
+	local y = TOP_Y + 44
+	text(page, "나갈 유닛", X, y, 200, 22, { TextSize = 15, TextColor3 = MUTED })
+	local w = (W - 3 * 10) / 4
+	for index, unit in run.Units do
+		local on = self.leaving == unit.ClassId
+		cell(unit.ClassId, X + (index - 1) * (w + 10), y + 28, w, on, string.format("카드 %d", #unit.Cards), function()
+			self.leaving = if on then nil else unit.ClassId
+			self:_render()
+		end)
+	end
+	y += 118
+	text(page, "들어올 유닛", X, y, 200, 22, { TextSize = 15, TextColor3 = MUTED })
+	text(page, "나간 유닛의 카드는 같은 등급·레벨의 새 카드로 바뀌고, 체력은 가득 찬 채 들어옵니다.", X + 110, y + 1, W - 110, 20, { TextSize = 14, TextColor3 = MUTED, TextXAlignment = RIGHT })
+	for index, pick in offer.Picks do
+		cell(pick.ClassId, X + (index - 1) % 4 * (w + 10), y + 28 + (index - 1) // 4 * 74, w, false, PartyBalance.ROLES[pick.ClassId] or "", if self.leaving then function()
+			if os.clock() - (self.takenAt or 0) < 0.4 then
+				return
+			end
+			self.takenAt = os.clock()
+			self:Send({ Op = "Pick", Index = index, Out = self.leaving })
+			self.leaving = nil
+		end else nil)
+	end
+	button(page, "그대로 간다", X + W - 190, TOP_Y + 420, 190, 38, function()
+		self.leaving = nil
+		self:Send({ Op = "Skip" })
+	end, { Name = "Skip", TextColor3 = MUTED })
+end
+
 function TowerUi:_reward(page: Instance, run: any)
 	local offer = run.Offers[1]
+	if offer.Kind == "Swap" then
+		self:_swap(page, run, offer)
+		return
+	end
 	self:_title(
 		page,
 		if offer.Kind == "Card"
@@ -683,8 +768,10 @@ function TowerUi:_reward(page: Instance, run: any)
 			elseif offer.Kind == "Relic" then (if (offer.Tier or 1) >= 2 then "보스 유물" else "유물")
 			else string.format("전리품 %d / %d", TowerRewardDefinitions.CHESTS - #run.Offers + 1, TowerRewardDefinitions.CHESTS)
 	)
-	local count, gap = #offer.Picks, 24
-	local w = if offer.Kind ~= "Card" then 250 elseif count >= 4 then 187 else 212
+	-- 주인공 없이 네 명 + 네 번째 의자면 다섯 장
+	local count = #offer.Picks
+	local gap = if count >= 5 then 13 else 24
+	local w = if offer.Kind ~= "Card" then 250 elseif count >= 5 then 153 elseif count >= 4 then 187 else 212
 	local x = X + (W - (w * count + gap * (count - 1))) / 2
 	local y = TOP_Y + 40
 	for index, pick in offer.Picks do
@@ -924,8 +1011,9 @@ function TowerUi:_tower(page: Instance)
 		local seen = highest >= first
 		local box = make("Frame", { Position = UDim2.fromOffset(40, y), Size = UDim2.fromOffset(w, 62), BackgroundColor3 = if seen then LIT else PLATE }, page)
 		make("UIStroke", { Color = BONE, Thickness = 1.5, Transparency = if seen then 0.3 else 0.8 }, box)
-		text(box, theme.Name, 16, 0, w - 100, 62, { Font = BLACK, TextSize = 18, TextColor3 = if seen then BONE else MUTED })
-		text(box, if first == last then first .. "층" else string.format("%d–%d층", first, last), w - 104, 0, 90, 62, { TextSize = 13, TextColor3 = MUTED, TextXAlignment = RIGHT })
+		text(box, theme.Name, 16, 6, w - 100, 30, { Font = BLACK, TextSize = 18, TextColor3 = if seen then BONE else MUTED })
+		text(box, affinityLine(theme), 16, 36, w - 24, 18, { TextSize = 12, TextColor3 = MUTED, RichText = true })
+		text(box, if first == last then first .. "층" else string.format("%d–%d층", first, last), w - 104, 6, 90, 30, { TextSize = 13, TextColor3 = MUTED, TextXAlignment = RIGHT })
 		if seen and highest <= last then
 			local at = y + 62 - 62 * (highest - first + 1) / (last - first + 1)
 			InkUi.Line(page, 34, at, 312, 2, GOLD, 0)

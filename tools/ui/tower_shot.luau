@@ -261,8 +261,24 @@ while profile.TowerRun do
 	elseif run.Phase == "Reward" then
 		local offer = run.Offers[1]
 		once("reward_" .. offer.Kind .. tostring(offer.Grade or offer.Tier or ""))
-		if #offer.Picks == 4 then
-			once("reward_four")
+		if offer.Kind == "Swap" then
+			-- 첫 교대는 하고(주인공을 내보내 네 명 모두 카드를 쓰게), 다음부터는 그대로 간다
+			local leaving, coming = "Protagonist", offer.Picks[6].ClassId
+			if shown.swapped then
+				press("Skip")
+				assert(last.Op == "Skip", "그대로 간다")
+			else
+				assert(not find("Swap_" .. coming).Active, "나갈 유닛부터 골라야 한다")
+				press("Swap_" .. leaving)
+				once("swap_pick")
+				press("Swap_" .. coming)
+				assert(last.Op == "Pick" and last.Out == leaving and run.Units[4].ClassId == coming, "교대")
+				shown.swapped = true
+			end
+			continue
+		end
+		if #offer.Picks >= 4 then
+			once("reward_" .. #offer.Picks)
 		end
 		pick += 1
 		if offer.Kind == "Card" then

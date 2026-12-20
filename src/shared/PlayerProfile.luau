@@ -52,7 +52,8 @@ export type TowerUnit = {
 	  Card  Picks = { { ClassId, CardId } }   Relic  Picks = { { Id } }   Loot  Picks = { { Id } }(ItemCatalog)
 ]]
 export type TowerOffer = {
-	Kind: "Card" | "Relic" | "Loot",
+	-- Swap = 테마 보스를 잡으면 유닛 하나와 교대(Picks 의 ClassId = 들어올 수 있는 직업)
+	Kind: "Card" | "Relic" | "Loot" | "Swap",
 	-- 카드 등급("Mixed" = 장마다 따로 굴림) / 유물 티어
 	Grade: string?,
 	Tier: number?,
@@ -80,6 +81,8 @@ export type TowerRun = {
 	Offers: { TowerOffer },
 	-- 50층에서 고른 전리품 Id(클리어 화면이 보여 준다)
 	Loot: { string }?,
+	-- 디버그 권한으로 시작한 등반: 교대 때 못 얻은 직업도 나온다
+	AllClasses: boolean?,
 	-- 지금 방: 싸움의 종류(사건에서 정예를 만나면 지도와 다르다) · 사건 · 상점 물건
 	Fight: string?,
 	EventId: string?,

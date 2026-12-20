@@ -286,6 +286,8 @@ export type BossState = {
 
 export type State = {
 	Floor: number,
+	-- 탑 테마 상성: 스킬 속성 → 적이 더(+) 덜(−) 받는 비율(Encounter.Affinity)
+	Affinity: { [string]: number }?,
 	Grid: BattleGrid.Grid,
 	Units: { [string]: Unit },
 	AllyId: string,
@@ -416,6 +418,7 @@ export type DebugFlags = {
 	  Enemies     적 정의 Id 목록(EnemyDefinitions)
 	  HealthScale / PowerScale  체력·공격력 배율
 	  Cells       적마다 설 칸 {x, y}(적 진영 좌표). 비었거나 겹치면 기본 배치(라인 돌려 세우기)
+	  Affinity    적 모두가 스킬 속성마다 더(+) 덜(−) 받는 피해(탑 테마 상성). 싸움 중에 나온 적도 같다
 ]]
 export type Encounter = {
 	Name: string?,
@@ -423,6 +426,7 @@ export type Encounter = {
 	HealthScale: number?,
 	PowerScale: number?,
 	Cells: { { number } }?,
+	Affinity: { [string]: number }?,
 }
 
 local ALLY_ID = "player"
@@ -2043,6 +2047,7 @@ function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter:
 		end
 	end
 
+	state.Affinity = encounter and encounter.Affinity
 	if bossDef then
 		pushLog(state, string.format("%s — 보스 %s", encounter and encounter.Name or "시험 전투", bossDef.Name))
 	else
@@ -2630,6 +2635,9 @@ local function damageUnit(
 	]]
 	local overheat = if bossNow and bossNow.Overheat > 0 then BOSS_OVERHEAT_TAKEN - 1 else 0
 	local zoneTaken = if kind == "True" then 0 else zoneSum(state, unit.Id, "Taken", attr)
+	if kind ~= "True" and attr and unit.Side == "Enemy" and state.Affinity then
+		zoneTaken += state.Affinity[attr] or 0
+	end
 	local scaled = BattleStatus.Damage({
 		Skill = amount,
 		Def = BattleStatus.TakenRatio(unit.Status, kind, unit.Resist and unit.Resist[kind], ignore, overheat, attr) + zoneTaken,
@@ -7765,6 +7773,9 @@ local function skillViews(state: State): { any }
 			Description = skill.Description or "",
 			ShapeText = BattleSkills.ShapeText(skill),
 			Damage = skill.Damage,
+			-- 속성과, 탑 테마 상성으로 적이 더(+) 덜(−) 받는 비율
+			Attr = BattleSkills.ATTR_NAMES[attrOf(skill, ally)],
+			Edge = state.Affinity and state.Affinity[attrOf(skill, ally)] or 0,
 			Range = BattleSkills.RangeText(skill),
 			-- 근거리 / 원거리 (요청).
 			RangeKind = skill.Range,
@@ -7912,6 +7923,7 @@ function GridBattle.Snapshot(state: State): any
 		Floor = state.Floor,
 		Turn = state.Turn,
 		Outcome = state.Outcome,
+		Affinity = state.Affinity,
 		Units = units,
 		AllyClassId = state.AllyClassId,
 		AllySkills = allySkills,

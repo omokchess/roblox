@@ -116,6 +116,7 @@ function UnitInfo.Render(page: Instance, classId: string, x: number, y: number, 
 				left = ART + 16
 			end
 			text(list, skill.Name, left, py, iw - left, 22, { Name = "Skill_" .. skill.Id, Font = BLACK, TextSize = 17, TextColor3 = BONE })
+			text(list, if skill.Id == "Throw" then "던진 병의 속성" else BattleSkills.ATTR_NAMES[BattleSkills.AttrOf(skill)] .. " 속성", iw - 110, py, 110, 22, { TextSize = 13, TextColor3 = MUTED, TextXAlignment = RIGHT })
 			text(list, skillLine(classId, skill), left, py + 24, iw - left, 20, { TextSize = 13, TextColor3 = MUTED })
 			local bottom = describe(list, skill.Description or "", left, py + 50, iw - left)
 			py = math.max(bottom, if left > 0 then py + ART else 0) + 16

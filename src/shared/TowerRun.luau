@@ -16,6 +16,7 @@ local AbilityCardDefinitions = require(script.Parent.AbilityCardDefinitions)
 local CharacterDefinitions = require(script.Parent.CharacterDefinitions)
 local Gear = require(script.Parent.Gear)
 local ItemCatalog = require(script.Parent.ItemCatalog)
+local PartyBalance = require(script.Parent.PartyBalance)
 local PartyDefinitions = require(script.Parent.PartyDefinitions)
 local PlayerProfile = require(script.Parent.PlayerProfile)
 local RelicDefinitions = require(script.Parent.RelicDefinitions)
@@ -194,6 +195,52 @@ local function offerLoot(run: Run)
 	end
 end
 
+-- 테마 보스를 잡으면(2026-12-20 사용자): 파티 밖에서 쉬던 유닛 하나와 교대할 수 있다. 얻은 직업이 모두 나온다 — 다음 테마의 상성을 보고 고르라고
+local function offerSwap(profile: Profile, run: Run)
+	local picks = {}
+	local classes = CharacterDefinitions.All()
+	table.insert(classes, CharacterDefinitions.Get(PartyDefinitions.PROTAGONIST_ID))
+	for _, class in classes do
+		if not unitOf(run, class.Id) and PartyBalance.ROLES[class.Id] and (run.AllClasses or CharacterDefinitions.IsUnlocked(class.Id, profile)) then
+			table.insert(picks, { ClassId = class.Id })
+		end
+	end
+	if #picks > 0 then
+		table.insert(run.Offers, { Kind = "Swap", Picks = picks } :: any)
+	end
+end
+
+-- leaving 이 나가고 classId 가 그 자리에 성한 몸으로 선다. 나간 유닛의 카드는 장마다 같은 등급·레벨의 새 직업 카드로 바뀐다(모은 힘은 안 잃고 구성만 새로)
+local function swapUnit(run: Run, leaving: Unit, classId: string): (boolean, string?)
+	local old = table.clone(leaving)
+	leaving.ClassId, leaving.Hp, leaving.Cards = classId, 1, {}
+	local ok, why = PartyDefinitions.Validate(run.Units)
+	if not ok then
+		leaving.ClassId, leaving.Hp, leaving.Cards = old.ClassId, old.Hp, old.Cards
+		return false, why
+	end
+	local random = dice(run)
+	for _, entry in old.Cards do
+		-- 이미 바꿔 받은 카드는 빼고 뽑는다. 그 등급이 바닥났으면(필수 넷 · 함께 못 드는 카드) 다른 등급으로
+		local found = false
+		for _, grade in { (AbilityCardDefinitions.Get(entry.CardId) :: any).Grade, "Rare", "Common" } do
+			for _, card in AbilityCardDefinitions.Draw(classId, grade, 99, random:NextInteger(1, 1e9), leaving.Cards) do
+				if not found and not cardIn(leaving, card.Id) then
+					found = true
+					learn(leaving, card.Id, entry.Level)
+				end
+			end
+		end
+	end
+	-- 이미 뽑아 둔 카드 보상에 나간 유닛 것이 있으니 다시 뽑는다
+	for _, made in run.Offers do
+		if made.Kind == "Card" then
+			made.Picks = cardPicks(run, made.Grade :: string)
+		end
+	end
+	return true, nil
+end
+
 -- 남은 할 일에 맞춰 단계를 정한다. 전리품까지 다 골랐으면 등반이 끝난다
 local function settle(profile: Profile, run: Run)
 	if run.Fight then
@@ -244,6 +291,7 @@ function TowerRun.Start(profile: Profile, units: { any }, seed: number, allClass
 		Relics = {},
 		Seen = {},
 		Offers = {},
+		AllClasses = allClasses or nil,
 	}
 	return true, nil
 end
@@ -432,6 +480,7 @@ function TowerRun.Won(profile: Profile, health: { [string]: number }): (boolean,
 	if run.Floor >= TowerMap.FLOORS then
 		offerLoot(run)
 	elseif fight == "Boss" then
+		offerSwap(profile, run)
 		offer(run, "Card", "Rare")
 		offer(run, "Relic", 2)
 	elseif fight == "Elite" then
@@ -452,14 +501,29 @@ function TowerRun.RerollPrice(run: Run): number
 	return if run.RerollCount < free then 0 else R.RerollCost(run.RerollCount - free)
 end
 
-function TowerRun.Pick(profile: Profile, index: number): (boolean, string?)
+-- out = 교대(Swap)에서 나갈 유닛의 직업 Id
+function TowerRun.Pick(profile: Profile, index: number, out: any?): (boolean, string?)
 	local run = profile.TowerRun
 	local now = run and run.Phase == "Reward" and run.Offers[1]
 	local pick = now and now.Picks[index]
 	if not run or not now or not pick then
 		return false, NOT_NOW
 	end
-	if now.Kind == "Card" then
+	if now.Kind == "Swap" then
+		local leaving = unitOf(run, out)
+		if not leaving then
+			return false, "나갈 유닛을 고르세요."
+		end
+		local name = CharacterDefinitions.Get(leaving.ClassId).Name
+		local ok, why = swapUnit(run, leaving, pick.ClassId :: string)
+		if not ok then
+			return false, why
+		end
+		table.remove(run.Offers, 1)
+		settle(profile, run)
+		run.Note = string.format("%s 대신 %s", name, CharacterDefinitions.Get(pick.ClassId :: string).Name)
+		return true, nil
+	elseif now.Kind == "Card" then
 		learn(unitOf(run, pick.ClassId) :: Unit, pick.CardId :: string, if TowerRun.HasRelic(run, "BrokenCrown") then 2 else 1)
 	elseif now.Kind == "Relic" then
 		table.insert(run.Relics, pick.Id :: string)
@@ -487,7 +551,7 @@ end
 function TowerRun.Reroll(profile: Profile): (boolean, string?)
 	local run = profile.TowerRun
 	local now = run and run.Phase == "Reward" and run.Offers[1]
-	if not run or not now or now.Kind == "Loot" then
+	if not run or not now or now.Kind == "Loot" or now.Kind == "Swap" then
 		return false, NOT_NOW
 	end
 	local price = TowerRun.RerollPrice(run)
@@ -663,7 +727,7 @@ function TowerRun.Handle(profile: Profile, request: any): (boolean, string?)
 	if op == "Enter" then
 		return TowerRun.Enter(profile, index)
 	elseif op == "Pick" then
-		return TowerRun.Pick(profile, index)
+		return TowerRun.Pick(profile, index, request.Out)
 	elseif op == "Skip" then
 		return TowerRun.Skip(profile)
 	elseif op == "Reroll" then

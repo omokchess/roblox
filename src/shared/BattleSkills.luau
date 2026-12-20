@@ -1794,6 +1794,11 @@ end
 
 local BattleSkills = {}
 
+-- 화면에 쓰는 속성 이름(직업사양_플로리스트_퍼펫티어.md 4-1)
+BattleSkills.ATTR_NAMES = {
+	Fire = "불", Nature = "자연", Physical = "물리", Water = "물", Dark = "어둠", Holy = "신성", Curse = "저주", Arcane = "마법",
+} :: { [string]: string }
+
 -- 스킬의 속성(꼬리표 없으면 물리). 연금술사 던지기는 병 따라 GridBattle 이 따로 정한다
 function BattleSkills.AttrOf(skill: Skill): string
 	return skill.Attr or "Physical"

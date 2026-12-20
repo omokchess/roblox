@@ -6,6 +6,7 @@
 local loadShared = require("./lune_env")
 
 local AbilityCardDefinitions = loadShared("AbilityCardDefinitions")
+local BattleSkills = loadShared("BattleSkills")
 local CardEffects = loadShared("CardEffects/init")
 local EnemyDefinitions = loadShared("EnemyDefinitions")
 local Gear = loadShared("Gear")
@@ -140,7 +141,7 @@ for classId in PartyBalance.STATS do
 end
 table.sort(order)
 
-local cleared, coinSum, relicSum, cardSum, levelSum = 0, 0, 0, 0, 0
+local cleared, coinSum, relicSum, cardSum, levelSum, swaps = 0, 0, 0, 0, 0, 0
 local rarity: { [string]: number } = {}
 for climb = 1, 300 do
 	local profile = unlocked()
@@ -154,6 +155,13 @@ for climb = 1, 300 do
 	until (TowerRun.Start(profile, units, climb * 77))
 	check(not TowerRun.Start(profile, units, 1), "두 번 시작")
 	local steps, coin, relics = 0, 0, 0
+	local function classIds(picks: { any }): { string }
+		local out = {}
+		for _, pick in picks do
+			table.insert(out, pick.ClassId)
+		end
+		return out
+	end
 	while profile.TowerRun do
 		local run = profile.TowerRun
 		steps += 1
@@ -181,8 +189,30 @@ for climb = 1, 300 do
 			check(TowerRun.Won(profile, health), "이김")
 		elseif run.Phase == "Reward" then
 			local now = run.Offers[1]
-			check(#now.Picks > 0 and #now.Picks <= 4, "고를 거리 수")
-			if now.Kind ~= "Loot" and roll(4) == 1 and run.Coin >= TowerRun.RerollPrice(run) then
+			check(#now.Picks > 0 and (#now.Picks <= 5 or now.Kind == "Swap"), "고를 거리 수")
+			if now.Kind == "Swap" then
+				check(run.Floor % 7 == 0 and run.Floor < 50, "교대는 테마 보스 다음")
+				check(not TowerRun.Handle(profile, { Op = "Reroll" }) and not TowerRun.Handle(profile, { Op = "Pick", Index = 1 }), "나갈 유닛을 골라야 한다")
+				if roll(2) == 1 then
+					check(TowerRun.Handle(profile, { Op = "Skip" }), "그대로 가기")
+				else
+					local leaving, coming = run.Units[roll(#run.Units)], now.Picks[roll(#now.Picks)].ClassId
+					local out, cards, x, y = leaving.ClassId, #leaving.Cards, leaving.X, leaving.Y
+					local ok = TowerRun.Handle(profile, { Op = "Pick", Index = table.find(classIds(now.Picks), coming), Out = out })
+					if ok then
+						swaps += 1
+						check(leaving.ClassId == coming and leaving.Hp == 1 and leaving.X == x and leaving.Y == y, "그 자리에 성한 몸으로")
+						check(#leaving.Cards == (if coming == "Protagonist" then 0 else cards), "카드 장수는 그대로")
+						for _, made in run.Offers do
+							for _, pick in made.Picks do
+								check(pick.ClassId ~= out, "나간 유닛의 카드는 보상에 안 남는다")
+							end
+						end
+					else
+						check(leaving.ClassId == out and #leaving.Cards == cards, "못 바꾸면 그대로")
+					end
+				end
+			elseif now.Kind ~= "Loot" and roll(4) == 1 and run.Coin >= TowerRun.RerollPrice(run) then
 				local before, price = run.Coin, TowerRun.RerollPrice(run)
 				check(TowerRun.Handle(profile, { Op = "Reroll" }) and run.Coin == before - price, "리롤 값")
 			elseif now.Kind ~= "Loot" and roll(12) == 1 then
@@ -231,6 +261,36 @@ for climb = 1, 300 do
 	-- 저장본이 그대로 다시 읽힌다
 	local again = PlayerProfile.Migrate(profile)
 	check(#PlayerProfile.ActiveSlot(again).Items == 3, "물건 저장")
+end
+check(swaps > 100, "교대가 실제로 일어난다")
+
+-- 테마 상성: 약점 속성은 +25%, 내성은 −25%, 속성 없는 피해와 고정 피해는 그대로. 모든 속성이 어느 테마에선가 약점이다
+do
+	local weak = {}
+	for _, theme in TowerDefinitions.THEMES do
+		for attr, value in theme.Affinity do
+			check(BattleSkills.ATTR_NAMES[attr] and math.abs(value) == 0.25, "상성 속성 이름과 값 " .. attr)
+			weak[attr] = weak[attr] or value > 0
+		end
+	end
+	for attr in BattleSkills.ATTR_NAMES do
+		check(weak[attr], attr .. " 이 약점인 테마가 있다")
+	end
+	local function hit(affinity: any): number
+		local sheet = Gear.Sheet("Berserker")
+		local state = GridBattle.NewParty(1, { { ClassId = "Berserker", X = 1, Y = 2, Cards = {}, Stats = sheet.Stats, Health = sheet.Health, Power = 5000, Faith = 1 } },
+			{ Name = "상성", Enemies = { "Slime" }, Cells = { { 1, 2 } }, HealthScale = 1e6, Affinity = affinity })
+		local foe = GridBattle.AliveEnemies(state)[1]
+		check(GridBattle.SetUnitSkill(state, "player", "BloodCrash"), "물리 스킬")
+		GridBattle.BeginTurn(state)
+		local before = foe.Health
+		GridBattle.ResolveUnitSkill(state, "player", function() return 0.999 end)
+		return before - foe.Health
+	end
+	local plain = hit(nil)
+	check(math.abs(hit({ Physical = 0.25 }) / plain - 1.25) < 0.01, "약점 +25%")
+	check(math.abs(hit({ Physical = -0.25 }) / plain - 0.75) < 0.01, "내성 −25%")
+	check(hit({ Fire = 0.25 }) == plain, "다른 속성은 그대로")
 end
 
 --=== 지면 빈손 · 중간 저장 이어하기 ===--
