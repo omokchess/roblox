@@ -806,8 +806,8 @@ local TESTER_OUT, TESTER_CRIT, TESTER_IN, TESTER_SHIELD = 35.0, 1.0, 0.2, 30 -- 
 -- 묶임 면역(2026-10-03 사용자: 묶임을 한 번 당한 뒤 2턴은 다시 묶이지 않게). 묶이는 순간 3 — 묶인 그 턴 끝과 다음 두 턴 끝에는 안 묶인다
 -- (묶인 턴엔 칸을 못 옮겨 예고 칸 위에서 또 끝나기 쉽다 — 예전엔 내내 묶였다)
 local LOCK_IMMUNE_TURNS = 3
--- 결투사 패리: 받는 피해 10%, 나머지 90% 를 되돌린다
-local PARRY_KEEP, PARRY_REFLECT = 0.1, 0.9
+-- 결투사 패리: 받는 피해 10%, 원래 피해의 45% 를 되돌린다(2026-12-21 사용자 승인 B5: 90 → 45)
+local PARRY_KEEP, PARRY_REFLECT = 0.1, 0.45
 GridBattle.PARRY_KEEP, GridBattle.PARRY_REFLECT = PARRY_KEEP, PARRY_REFLECT
 --[[
 	자동 패링(회피) 확률 상한(2026-11-08 사용자 Q13): "전체 자동 패리 확률을 50%로 캡". 한 번의 피격 판정에서 보정값 AutoParry + 카드(info.AutoParry)

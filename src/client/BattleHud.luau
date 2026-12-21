@@ -2307,7 +2307,7 @@ function BattleHud:FlashGrade(role: string, grade: string, word: string)
 		self:Flash(text, string.format("피해 ×%s", tostring(mult)), if grade == "Success" then GOLD elseif grade == "Partial" then BONE else RED)
 	else
 		local text = if grade == "Success" then word elseif grade == "Partial" then "막음" else "피격"
-		-- 결투사 패리는 피해를 다 막지 않는다(GridBattle.PARRY_KEEP — 10% 는 받고 90% 되돌림)
+		-- 결투사 패리는 피해를 다 막지 않는다(GridBattle.PARRY_KEEP — 10% 는 받고 원래 피해의 45% 를 되돌림)
 		local sub = if grade == "Success" and word == "패링" then "받는 피해량 −90%"
 			elseif grade == "Success" then "피해 없음"
 			elseif grade == "Partial" then "피해 절반" else "피해 그대로"

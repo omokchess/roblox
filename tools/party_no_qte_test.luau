@@ -43,16 +43,16 @@ local function party(members: { any }, enemies: { string }?, cells: { { number }
 	})
 end
 
--- 1) 결투사 기본 패링 확률(QTE 없는 전투만): 공격 태세 20% · 방어 태세 40% · 간파 +10%
+-- 1) 결투사 기본 패링 확률(QTE 없는 전투만): 공격 태세 10% · 방어 태세 20% · 간파 +10%
 do
 	local state = party({ member("Duelist", 3, 2) })
 	local me = GridBattle.Ally(state)
 	local attack = BattleStatus.Stack(me.Status, R.STANCE_ATTACK) > 0
 	local total = BattleStatus.Total(me.Status, "AutoParry")
-	check(math.abs(total - ((if attack then 0.2 else 0.4) + 0.1)) < 1e-6, "결투사 시작 패링 확률 = 태세 기본 + 간파 0.1, 실제 " .. total)
+	check(math.abs(total - ((if attack then 0.1 else 0.2) + 0.1)) < 1e-6, "결투사 시작 패링 확률 = 태세 기본 + 간파 0.1, 실제 " .. total)
 	GridBattle.ToggleStance(state)
 	local flipped = BattleStatus.Total(me.Status, "AutoParry")
-	check(math.abs(flipped - ((if attack then 0.4 else 0.2) + 0.1)) < 1e-6, "태세를 바꾸면 기본 패링이 따라 바뀐다, 실제 " .. flipped)
+	check(math.abs(flipped - ((if attack then 0.2 else 0.1) + 0.1)) < 1e-6, "태세를 바꾸면 기본 패링이 따라 바뀐다, 실제 " .. flipped)
 	-- 연계(PointBlank): 깊은 호흡 다음 턴에 쓰면 아군 패링 확률 +20%(3턴)
 	local chain = party({ member("Duelist", 3, 2) })
 	local chainAlly = GridBattle.Ally(chain)

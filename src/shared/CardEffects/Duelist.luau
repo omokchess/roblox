@@ -72,8 +72,9 @@ local function noQte(c: Card): boolean
 end
 
 -- 기본 패링 확률(태세별). 위 머리 주석의 근거
-local PARRY_BASE_ATTACK = 0.2
-local PARRY_BASE_DEFENSE = 0.4
+-- 2026-12-21 사용자 승인(B5): 20·40 → 10·20
+local PARRY_BASE_ATTACK = 0.1
+local PARRY_BASE_DEFENSE = 0.2
 
 local function refreshStance(c: Card)
 	local status = H.Status(c)
