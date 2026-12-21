@@ -16,6 +16,7 @@ local UiSkin = require(script.Parent.UiSkin)
 local AbilityCardDefinitions = require(ReplicatedStorage.Shared.AbilityCardDefinitions)
 local BattleSkills = require(ReplicatedStorage.Shared.BattleSkills)
 local CardAxes = require(ReplicatedStorage.Shared.CardAxes)
+local ClassPassives = require(ReplicatedStorage.Shared.ClassPassives)
 local Keywords = require(ReplicatedStorage.Shared.Keywords)
 
 local InkUi = {}
@@ -439,16 +440,17 @@ function InkUi.AxisMark(parent: Instance, shape: string, x: number, y: number, s
 	return box
 end
 
-local skillByName: { [string]: any }? = nil
-local function skillNamed(name: string): any
-	if not skillByName then
-		local found = {}
-		for _, skill in BattleSkills.All() do
-			found[skill.Name] = found[skill.Name] or skill
+-- 백틱 이름 = 카드 직업의 스킬 → 패시브(조율자 별 등) → 적 스킬 순으로 찾는다(BattleSkills.All 은 적 목록뿐). 돌려줌: 항목, 종류
+local function skillNamed(name: string, classId: string?): (any, string?)
+	local kit = ClassPassives.Get(classId or "")
+	for _, pair in { { BattleSkills.ForClass(classId or ""), "스킬" }, { if kit then kit.Passives else {}, "패시브" }, { BattleSkills.All(), "스킬" } } do
+		for _, entry in pair[1] do
+			if entry.Name == name then
+				return entry, pair[2]
+			end
 		end
-		skillByName = found
 	end
-	return (skillByName :: any)[name]
+	return nil, nil
 end
 
 local function plainText(text: string): string
@@ -474,7 +476,7 @@ end
 	x, top = 쪽지 왼쪽 위(카드를 담은 틀 기준). 돌려준 틀은 부른 쪽이 지운다
 ]]
 local TIP_W = 236
-function InkUi.CardTip(parent: Instance, card: any, x: number, top: number): Frame
+function InkUi.CardTip(parent: Instance, card: any, x: number, top: number, leftward: boolean?): Frame
 	local raw = AbilityCardDefinitions.Get(card.Id)
 	local source = if raw then raw.Description else card.Description or ""
 	local entries = {}
@@ -482,42 +484,52 @@ function InkUi.CardTip(parent: Instance, card: any, x: number, top: number): Fra
 	if axisIndex and axis then
 		table.insert(entries, { Mark = AXIS_SHAPES[axisIndex], Title = "덱 축 · " .. axis.Name, Body = axis.Blurb })
 	end
+	local seen = {}
+	for name in source:gmatch("`([^`]+)`") do
+		if not seen[name] then
+			seen[name] = true
+			local found, kind = skillNamed(name, card.ClassId)
+			if found then
+				table.insert(entries, { Title = found.Name .. " · " .. kind, Body = found.Description or "" })
+			end
+		end
+	end
 	for _, name in Keywords.Mentioned(source) do
 		local keyword = Keywords.ByName(name)
 		if keyword then
 			table.insert(entries, { Title = keyword.Name, Body = keyword.Description })
 		end
 	end
-	local seen = {}
-	for name in source:gmatch("`([^`]+)`") do
-		local skill = not seen[name] and skillNamed(name)
-		seen[name] = true
-		if skill then
-			table.insert(entries, { Title = skill.Name .. " · 스킬", Body = skill.Description or "" })
-		end
-	end
 	local tip = make("Frame", { Name = "CardTip", Position = UDim2.fromOffset(x, top), Size = UDim2.fromOffset(TIP_W, 40), BackgroundColor3 = InkUi.INK, ZIndex = 30 }, parent)
 	make("UIStroke", { Color = InkUi.MUTED, Thickness = 1, Transparency = 0.4 }, tip)
-	-- 카드를 키운 높이(약 400)를 넘지 않게: 넘치는 풀이는 '외 N개'로
-	local y, limit = 10, 400
+	-- 카드를 키운 높이(약 400)를 넘지 않게: 한 단이 차면 옆 단으로(leftward 면 왼쪽으로 넓힘), 두 단도 차면 '외 N개'
+	local y, limit, col, tall = 10, 400, 0, 10
 	for index, entry in entries do
 		local body, lines = clip(entry.Body, TIP_W - 24, 12, 4)
+		if y + 20 + lines * 15 + 8 > limit - 22 and col == 0 then
+			col, tall, y = 1, y, 10
+		end
+		local cx = col * TIP_W
 		if y + 20 + lines * 15 + 8 > limit - 22 then
-			InkUi.Text(tip, string.format("외 %d개", #entries - index + 1), 12, y, TIP_W - 24, 16, { TextSize = 12, TextColor3 = InkUi.MUTED, ZIndex = 31 })
+			InkUi.Text(tip, string.format("외 %d개", #entries - index + 1), cx + 12, y, TIP_W - 24, 16, { TextSize = 12, TextColor3 = InkUi.MUTED, ZIndex = 31 })
 			y += 20
 			break
 		end
-		local left = if entry.Mark then 26 else 12
+		local left = cx + (if entry.Mark then 26 else 12)
 		if entry.Mark then
-			InkUi.AxisMark(tip, entry.Mark, 12, y + 4, if entry.Mark == "Diamond" then 7 else 8, InkUi.GOLD)
+			InkUi.AxisMark(tip, entry.Mark, cx + 12, y + 4, if entry.Mark == "Diamond" then 7 else 8, InkUi.GOLD)
 		end
-		InkUi.Text(tip, entry.Title, left, y, TIP_W - left - 10, 18, { Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = InkUi.BONE, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 31 })
+		InkUi.Text(tip, entry.Title, left, y, TIP_W - (left - cx) - 10, 18, { Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = InkUi.BONE, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 31 })
 		y += 20
-		InkUi.Text(tip, body, 12, y, TIP_W - 24, lines * 15, { TextSize = 12, TextColor3 = InkUi.BODY, LineHeight = 1.05, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 31 })
+		InkUi.Text(tip, body, cx + 12, y, TIP_W - 24, lines * 15, { TextSize = 12, TextColor3 = InkUi.BODY, LineHeight = 1.05, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 31 })
 		y += lines * 15 + 8
 	end
-	InkUi.Text(tip, "오른쪽 클릭: 뒷면(잘 맞는 카드)", 12, y, TIP_W - 24, 16, { TextSize = 11, TextColor3 = InkUi.MUTED, ZIndex = 31 })
-	tip.Size = UDim2.fromOffset(TIP_W, y + 24)
+	tall = math.max(tall, y)
+	InkUi.Text(tip, "오른쪽 클릭: 뒷면(잘 맞는 카드)", 12, tall, TIP_W - 24, 16, { TextSize = 11, TextColor3 = InkUi.MUTED, ZIndex = 31 })
+	tip.Size = UDim2.fromOffset(TIP_W * (col + 1), tall + 24)
+	if leftward and col == 1 then
+		tip.Position = UDim2.fromOffset(x - TIP_W, top)
+	end
 	return tip
 end
 
@@ -690,7 +702,7 @@ function InkUi.Card(parent: Instance, card: any, x: number, y: number, w: number
 			tip:Destroy()
 		end
 		local half = w * scale / 2
-		tip = InkUi.CardTip(holder, card, if opts.TipLeft then w / 2 - half - 10 - TIP_W else w / 2 + half + 10, h / 2 - h * scale / 2 - 12)
+		tip = InkUi.CardTip(holder, card, if opts.TipLeft then w / 2 - half - 10 - TIP_W else w / 2 + half + 10, h / 2 - h * scale / 2 - 12, opts.TipLeft)
 	end)
 	paper.MouseLeave:Connect(function()
 		holder.ZIndex = 1
