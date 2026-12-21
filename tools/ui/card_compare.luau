@@ -33,7 +33,7 @@ for _, want in WANT do
 		table.insert(names, if other then other.Name else id)
 	end
 	if #names > 0 then
-		local footer = "함께 들 수 없음: " .. table.concat(names, ", ")
+		local footer = "호환 불가: " .. table.concat(names, ", ")
 		if InkUi.CardLayout then view.Footer = footer else view.Description ..= "\n" .. footer end
 	end
 	InkUi.Card(canvas, view, x, 20, want[2], { Owner = found.ClassId or "", Gain = 0 })

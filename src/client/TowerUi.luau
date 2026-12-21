@@ -234,7 +234,7 @@ local function cardView(run: any, classId: string, cardId: string, gain: number)
 			local other = AbilityCardDefinitions.Get(id)
 			table.insert(names, if other then other.Name else id)
 		end
-		footer = "함께 들 수 없음: " .. table.concat(names, ", ")
+		footer = "호환 불가: " .. table.concat(names, ", ")
 	end
 	return { Id = card.Id, Name = card.Name, Grade = card.Grade, ClassId = card.ClassId, Tags = card.Tags, Art = card.Art, Level = level, MaxLevel = max, Description = about, Footer = footer }
 end

@@ -23,7 +23,7 @@ for _, class in Characters.All() do
 			table.insert(all, {
 				Id = card.Id, Name = card.Name, Grade = card.Grade, Class = class.Id,
 				Description = Cards.Describe(card, Cards.MaxLevelFor(card)),
-				Footer = if #names > 0 then "함께 들 수 없음: " .. table.concat(names, ", ") else nil,
+				Footer = if #names > 0 then "호환 불가: " .. table.concat(names, ", ") else nil,
 			})
 		end
 	end

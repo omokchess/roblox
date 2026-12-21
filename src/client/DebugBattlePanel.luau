@@ -1005,7 +1005,7 @@ function DebugBattlePanel:_showCard(entry: any, level: number, maxLevel: number)
 			local other = AbilityCardDefinitions.Get(id)
 			table.insert(names, other and other.Name or id)
 		end
-		table.insert(notes, "배타 — 함께 들 수 없음: " .. table.concat(names, ", "))
+		table.insert(notes, "호환 불가: " .. table.concat(names, ", "))
 	end
 	if #notes > 0 then
 		local box = tile(body, 30, BAD)

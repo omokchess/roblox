@@ -50,6 +50,10 @@ CardView.Make = make
 	카드 폭이 좁아 자동 줄바꿈이 문장 한가운데를 자르지 않게, 문장 끝에서 먼저 끊는다.
 ]]
 function CardView.BreakSentences(text: string): string
+	-- 항목 양식("- 효과" 줄들)은 이미 줄이 나뉘어 있다 — 항목 가운데를 끊지 않는다
+	if text:find("^%s*%- ") or text:find("\n%s*%- ") then
+		return (text:gsub("%s+$", ""))
+	end
 	local broken = text:gsub("([다요]%.)%s+", "%1\n"):gsub("(%.)%s+", "%1\n")
 	return (broken:gsub("%s+$", ""))
 end

@@ -300,7 +300,7 @@ end
 --[[
 	카드 본문 자리. 글이 길면 글자를 줄이기 전에 그림 칸을 0.36h → 0.22h 로 줄여 본문을 위로 올리고,
 	그래도 안 들어가면 그때 글자를 하한(폭 250 기준 12, 절대 11)까지 줄인다. 문장마다 줄을 나눠 반 줄씩 띄우고,
-	card.Footer(함께 들 수 없음 같은 부가 정보)는 본문 밖 아래 꼬리말로.
+	card.Footer(호환 불가 같은 부가 정보)는 본문 밖 아래 꼬리말로.
 	돌려주는 값: ArtH, Size(본문 글자), Floor(하한), Fits, Rows = { { Text, Lines, Y, H } }, Footer = { Text, Size, Y, H }?
 ]]
 local BODY_FONT = Enum.Font.GothamMedium
@@ -333,14 +333,18 @@ function InkUi.CardLayout(card: any, w: number): any
 			if sentence:match("^%s*$") then
 				continue
 			end
+			-- 항목 글(2026-12-21 사용자 양식): "- 효과" / "  - 딸린 설명". 표시(-)는 따로 찍고 글은 그 오른쪽에서 줄을 바꾼다(내어쓰기)
+			local spaces, body = sentence:match("^(%s*)%- (.*)$")
+			local depth = if spaces then math.min(1, #spaces // 2) else -1
+			local indent = if depth >= 0 then (depth + 1) * size * 0.85 else 0
 			-- 필수 카드의 봉랍 리본(종이 그림에 박힘, 위 0.44h~0.57h 오른쪽)을 비켜 그 높이의 글만 폭을 줄인다
-			local wide = if card.Grade == "Essential" and y < 0.57 * h then textW * 0.73 / 0.84 else textW
-			local text, lines = InkUi.Wrap(sentence, wide, size, BODY_FONT)
+			local wide = (if card.Grade == "Essential" and y < 0.57 * h then textW * 0.73 / 0.84 else textW) - indent
+			local text, lines = InkUi.Wrap(body or sentence, wide, size, BODY_FONT)
 			local rowH = lines * size * 1.12 * LINE_GAP
 			if #rows > 0 then
-				y += size * gap
+				y += size * (if depth > 0 then gap * 0.25 else gap)
 			end
-			table.insert(rows, { Text = text, Lines = lines, Y = y, H = rowH })
+			table.insert(rows, { Text = text, Lines = lines, Y = y, H = rowH, Indent = indent, Marker = depth >= 0 })
 			y += rowH
 		end
 		return y <= bottom, { ArtH = artH, Size = size, Floor = floor, Rows = rows, Footer = footer, Fits = y <= bottom, H = h }
@@ -422,7 +426,15 @@ function InkUi.Card(parent: Instance, card: any, x: number, y: number, w: number
 		{ TextColor3 = if level > 0 and gain > 0 then Color3.fromRGB(150, 28, 22) else Color3.fromRGB(98, 74, 54), Font = Enum.Font.GothamBold }
 	)
 	for _, row in layout.Rows do
-		InkUi.Text(paper, InkUi.Figures(row.Text), 0.08 * w, row.Y, 0.84 * w, row.H, {
+		if row.Marker then
+			InkUi.Text(paper, "-", 0.08 * w + row.Indent - layout.Size * 0.7, row.Y, layout.Size * 0.7, layout.Size * 1.2, {
+				TextColor3 = InkUi.PAPER_INK,
+				TextSize = layout.Size,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextYAlignment = Enum.TextYAlignment.Top,
+			})
+		end
+		InkUi.Text(paper, InkUi.Figures(row.Text), 0.08 * w + (row.Indent or 0), row.Y, 0.84 * w - (row.Indent or 0), row.H, {
 			TextColor3 = InkUi.PAPER_INK,
 			TextSize = layout.Size,
 			RichText = true,
