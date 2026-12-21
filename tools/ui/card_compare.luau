@@ -13,11 +13,11 @@ local tag = process.args[1] or "after"
 
 local gui = roblox.Instance.new("ScreenGui")
 local canvas = InkUi.Canvas(gui)
-local WANT = { { "철벽", 187 }, { "양날의 검", 187 }, { "태우기 위한 별", 187 }, { "피로 물든 화원", 187 }, { "철벽", 250 } }
+local WANT = { { "철벽", 187 }, { "양날의 검", 187 }, { "지키기 위한 별", 187 }, { "피로 물든 화원", 187 }, { "단 하나의 걸작", 187 }, { "역수 발도", 187 }, { "로벨리아", 153 } }
 local x = 10
 for _, want in WANT do
 	local found
-	for _, classId in { "Duelist", "Attuner", "Florist" } do
+	for _, classId in { "Duelist", "Attuner", "Florist", "Puppeteer", "Alchemist", "AzureBlade" } do
 		for _, grade in { "Essential", "Rare", "Common" } do
 			for _, card in Cards.GetPool(classId, grade) do
 				if card.Name == want[1] then found = card end
