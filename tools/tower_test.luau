@@ -197,12 +197,31 @@ for climb = 1, 300 do
 					check(TowerRun.Handle(profile, { Op = "Skip" }), "그대로 가기")
 				else
 					local leaving, coming = run.Units[roll(#run.Units)], now.Picks[roll(#now.Picks)].ClassId
-					local out, cards, x, y = leaving.ClassId, #leaving.Cards, leaving.X, leaving.Y
+					local out, cards, x, y, old = leaving.ClassId, #leaving.Cards, leaving.X, leaving.Y, table.clone(leaving.Cards)
 					local ok = TowerRun.Handle(profile, { Op = "Pick", Index = table.find(classIds(now.Picks), coming), Out = out })
 					if ok then
 						swaps += 1
 						check(leaving.ClassId == coming and leaving.Hp == 1 and leaving.X == x and leaving.Y == y, "그 자리에 성한 몸으로")
-						check(#leaving.Cards == (if coming == "Protagonist" then 0 else cards), "카드 장수는 그대로")
+						-- 나간 유닛의 카드 몫(등급·레벨)만큼 새 카드를 하나씩 고른다
+						local levels = 0
+						for _, card in old do
+							levels += card.Level
+						end
+						local trade = run.Offers[1]
+						check(#leaving.Cards == 0 and (trade.Kind == "Trade") == (cards > 0 and coming ~= "Protagonist"), "카드 고르기가 교대 바로 뒤에")
+						if trade.Kind == "Trade" then
+							check(not TowerRun.Handle(profile, { Op = "Skip" }) and not TowerRun.Handle(profile, { Op = "Reroll" }), "카드 고르기는 건너뛰지 못함")
+							while run.Offers[1] == trade do
+								local before = #trade.Slots
+								check(#trade.Picks > 0 and TowerRun.Handle(profile, { Op = "Pick", Index = roll(#trade.Picks) }), "카드 고르기")
+								check(run.Offers[1] ~= trade or #trade.Slots == before - 1, "몫이 한 장씩 준다")
+							end
+							local got = 0
+							for _, card in leaving.Cards do
+								got += card.Level
+							end
+							check(#leaving.Cards == cards and got <= levels and got >= cards, "카드 장수는 그대로, 레벨은 새 카드 최대 레벨까지")
+						end
 						for _, made in run.Offers do
 							for _, pick in made.Picks do
 								check(pick.ClassId ~= out, "나간 유닛의 카드는 보상에 안 남는다")
@@ -269,7 +288,7 @@ do
 	local weak = {}
 	for _, theme in TowerDefinitions.THEMES do
 		for attr, value in theme.Affinity do
-			check(BattleSkills.ATTR_NAMES[attr] and math.abs(value) == 0.25, "상성 속성 이름과 값 " .. attr)
+			check(BattleSkills.ATTR_NAMES[attr] and math.abs(value) == 0.33, "상성 속성 이름과 값 " .. attr)
 			weak[attr] = weak[attr] or value > 0
 		end
 	end
@@ -288,9 +307,9 @@ do
 		return before - foe.Health
 	end
 	local plain = hit(nil)
-	check(math.abs(hit({ Physical = 0.25 }) / plain - 1.25) < 0.01, "약점 +25%")
-	check(math.abs(hit({ Physical = -0.25 }) / plain - 0.75) < 0.01, "내성 −25%")
-	check(hit({ Fire = 0.25 }) == plain, "다른 속성은 그대로")
+	check(math.abs(hit({ Physical = 0.33 }) / plain - 1.33) < 0.01, "약점 +33%")
+	check(math.abs(hit({ Physical = -0.33 }) / plain - 0.67) < 0.01, "내성 −33%")
+	check(hit({ Fire = 0.33 }) == plain, "다른 속성은 그대로")
 end
 
 --=== 지면 빈손 · 중간 저장 이어하기 ===--

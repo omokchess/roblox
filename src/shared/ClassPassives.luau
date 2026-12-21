@@ -151,17 +151,19 @@ local KITS: { [string]: ClassKit } = {
 			{
 				Id = "Pulsar_Beacon",
 				Name = "별들의 등대",
-				Description = "전투 시작 시 아군 전체에게 [가하는 피해량] +10%를 2턴 동안 부여함.",
+				Description = "- 전투 시작 시 아군 전체에게 [가하는 피해량] +20%를 2턴 동안 부여함.\n"
+					.. "- 그 2턴 안에 아군이 적을 처치할 때마다 [공명] 1 획득",
 			},
 			{
 				Id = "Pulsar_Neutron",
 				Name = "중성자",
-				Description = "매 턴 갱신되는 [도발] 3을 얻음.",
+				Description = "매 턴, 자신의 [도발]이 3 이하라면 3으로 갱신함.",
 			},
 			{
 				Id = "Pulsar_Spin",
 				Name = "자전",
-				Description = "[자기장]이 있으면 매 턴 스테미나를 4 더 얻음.",
+				Description = "- [자기장]이 있으면 매 턴 스테미나 회복량 +20%\n"
+					.. "- [자기장]이 없을 때 [공명]을 얻으면 [자기장] 1을 얻고, 3턴 동안 [가하는 피해량] +15%",
 			},
 		},
 	},

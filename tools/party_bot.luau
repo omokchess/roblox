@@ -28,8 +28,9 @@ local READY: { [string]: (has: (string) -> number) -> number } = {
 	Grind = function(has) return if has(R.HERB) >= 3 then 1 else 0.05 + 0.2 * has(R.HERB) end,
 	Mix = function(has) return math.clamp(math.min(has(R.EXTRACT), has(R.EMPTY_BOTTLE)) / 3, 0.05, 1) end,
 	Throw = function(has) return if has(R.POISON_BOTTLE) + has(R.FIRE_BOTTLE) + has(R.OIL_BOTTLE) > 0 then 1 else 0.3 end,
-	Magnetosphere = function(has) return if has(R.RESONATE) <= 1 then 1 else 0.4 end,
-	Converge = function(has) return if has(R.RESONATE) >= 2 then 1 else 0.3 end,
+	Magnetosphere = function(has) return if has(R.RESONATE) == 0 or has(R.FIELD) > 0 and has(R.RESONATE) >= 3 then 0.3 else 1 end,
+	Converge = function(has) return if has(R.RESONATE) >= 3 then 1 else 0.1 + 0.15 * has(R.RESONATE) end,
+	Flare = function(has) return if has(R.RESONATE) >= 3 then 0.6 else 1.2 end,
 }
 
 -- 지금 쓰면 맞는 적 수(3 까지만 센다)

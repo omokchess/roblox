@@ -210,7 +210,37 @@ local function offerSwap(profile: Profile, run: Run)
 	end
 end
 
--- leaving 이 나가고 classId 가 그 자리에 성한 몸으로 선다. 나간 유닛의 카드는 장마다 같은 등급·레벨의 새 직업 카드로 바뀐다(모은 힘은 안 잃고 구성만 새로)
+--[[
+	카드 고르기(Trade, 2026-12-20 사용자 T19): 교대로 들어온 유닛이 나간 유닛의 카드 몫만큼 새 직업 카드를 고른다.
+	Slots = 몫 하나에 { Grade, Level }(필수 → 희귀 → 일반, 높은 레벨부터). 맨 앞 몫의 등급에서 아직 못 든 카드가 Picks 다.
+	그 등급이 바닥났으면(필수 넷 · 함께 못 드는 카드) 희귀 → 일반에서 고른다. 몫이 다 떨어지면 끝난다.
+]]
+local function fillTrade(run: Run, made: any): boolean
+	local unit = unitOf(run, made.ClassId)
+	local slot = made.Slots[1]
+	if not unit or not slot then
+		return false
+	end
+	for _, grade in { slot.Grade, "Rare", "Common" } do
+		local open = {}
+		for _, card in AbilityCardDefinitions.Draw(unit.ClassId, grade, 99, 1, unit.Cards) do
+			open[card.Id] = not cardIn(unit, card.Id)
+		end
+		local picks = {}
+		for _, card in AbilityCardDefinitions.GetPool(unit.ClassId, grade) do
+			if open[card.Id] then
+				table.insert(picks, { ClassId = unit.ClassId, CardId = card.Id })
+			end
+		end
+		if #picks > 0 then
+			made.Grade, made.Picks = grade, picks
+			return true
+		end
+	end
+	return false
+end
+
+-- leaving 이 나가고 classId 가 그 자리에 성한 몸으로 선다. 나간 유닛의 카드 몫(등급·레벨)은 카드 고르기로 받는다
 local function swapUnit(run: Run, leaving: Unit, classId: string): (boolean, string?)
 	local old = table.clone(leaving)
 	leaving.ClassId, leaving.Hp, leaving.Cards = classId, 1, {}
@@ -219,18 +249,17 @@ local function swapUnit(run: Run, leaving: Unit, classId: string): (boolean, str
 		leaving.ClassId, leaving.Hp, leaving.Cards = old.ClassId, old.Hp, old.Cards
 		return false, why
 	end
-	local random = dice(run)
+	local order = { Essential = 1, Rare = 2, Common = 3 }
+	local slots = {}
 	for _, entry in old.Cards do
-		-- 이미 바꿔 받은 카드는 빼고 뽑는다. 그 등급이 바닥났으면(필수 넷 · 함께 못 드는 카드) 다른 등급으로
-		local found = false
-		for _, grade in { (AbilityCardDefinitions.Get(entry.CardId) :: any).Grade, "Rare", "Common" } do
-			for _, card in AbilityCardDefinitions.Draw(classId, grade, 99, random:NextInteger(1, 1e9), leaving.Cards) do
-				if not found and not cardIn(leaving, card.Id) then
-					found = true
-					learn(leaving, card.Id, entry.Level)
-				end
-			end
-		end
+		table.insert(slots, { Grade = (AbilityCardDefinitions.Get(entry.CardId) :: any).Grade, Level = entry.Level })
+	end
+	table.sort(slots, function(a, b)
+		return if a.Grade ~= b.Grade then (order[a.Grade] or 9) < (order[b.Grade] or 9) else a.Level > b.Level
+	end)
+	local trade = { Kind = "Trade", ClassId = classId, Slots = slots, Picks = {} }
+	if fillTrade(run, trade) then
+		table.insert(run.Offers, 2, trade :: any) -- 교대(맨 앞) 바로 다음
 	end
 	-- 이미 뽑아 둔 카드 보상에 나간 유닛 것이 있으니 다시 뽑는다
 	for _, made in run.Offers do
@@ -523,6 +552,15 @@ function TowerRun.Pick(profile: Profile, index: number, out: any?): (boolean, st
 		settle(profile, run)
 		run.Note = string.format("%s 대신 %s", name, CharacterDefinitions.Get(pick.ClassId :: string).Name)
 		return true, nil
+	elseif now.Kind == "Trade" then
+		learn(unitOf(run, pick.ClassId) :: Unit, pick.CardId :: string, (now :: any).Slots[1].Level)
+		table.remove((now :: any).Slots, 1)
+		run.Note = nil
+		if not fillTrade(run, now) then
+			table.remove(run.Offers, 1)
+		end
+		settle(profile, run)
+		return true, nil
 	elseif now.Kind == "Card" then
 		learn(unitOf(run, pick.ClassId) :: Unit, pick.CardId :: string, if TowerRun.HasRelic(run, "BrokenCrown") then 2 else 1)
 	elseif now.Kind == "Relic" then
@@ -543,6 +581,9 @@ function TowerRun.Skip(profile: Profile): (boolean, string?)
 	if not run or run.Phase ~= "Reward" or run.Offers[1].Kind == "Loot" then
 		return false, NOT_NOW
 	end
+	if run.Offers[1].Kind == "Trade" then
+		return false, "나간 유닛의 카드 몫을 마저 고르세요."
+	end
 	table.remove(run.Offers, 1)
 	settle(profile, run)
 	return true, nil
@@ -551,7 +592,7 @@ end
 function TowerRun.Reroll(profile: Profile): (boolean, string?)
 	local run = profile.TowerRun
 	local now = run and run.Phase == "Reward" and run.Offers[1]
-	if not run or not now or now.Kind == "Loot" or now.Kind == "Swap" then
+	if not run or not now or now.Kind == "Loot" or now.Kind == "Swap" or now.Kind == "Trade" then
 		return false, NOT_NOW
 	end
 	local price = TowerRun.RerollPrice(run)

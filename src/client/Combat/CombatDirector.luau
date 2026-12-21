@@ -695,7 +695,7 @@ function CombatDirector:_play(a: Actor, motion: any, targetsByHit: { { string } 
 	function play.SetResult(_, result: any)
 		play.Result = result
 		director:_showNumbers(play)
-		-- 펄서 자기권 반사: 공격한 쪽 머리 위에 청록 숫자
+		-- 받아넘기기로 되돌린 피해: 공격한 쪽 머리 위에 청록 숫자
 		if result and (result.Reflect or 0) > 0 then
 			local p = director:_targetPoint(a.Id)
 			if p then
@@ -926,6 +926,9 @@ function CombatDirector:_showNumbers(play: any)
 				if h.Parts then
 					-- 가변 연타(펄서 수렴): 모션의 타격은 한 번이라 숫자를 타마다 잇달아 띄운다
 					for n, part in h.Parts do
+						if part <= 0 then
+							continue -- 그 발에는 안 맞았다
+						end
 						task.delay((n - 1) * 0.12, CombatVfx.Number, p + Vector3.new((n - 1) * 0.5, 1.6 + (n - 1) * 0.5, 0), tostring(part), { Color = color, Big = dmg >= 30 })
 					end
 				else

@@ -5,27 +5,27 @@
 	출처: `유저 아이디어(직업).md` — 필드를 깔고 **적이 자신을 치게 만들어** 대가를 받아내는 섭딜.
 
 	수치 앵커
-	  자기장 = 3턴, 받는 피해 −20%, 피격 시 반사 8 + [감극]
-	  감극   = 2턴, 최대 3중첩, 중첩 1당 방어 −10% / 받는 피해 +5%
-	  공명   = 최대 3스택, 2스킬이 스택만큼 연타하고 스택 1당 피해 +30%
-	  수렴 12(3스택이면 12 × 1.9 를 세 번)
-	  패시브 중성자 = 적이 대상을 고를 때 자신이 뽑힐 확률 +30%
+	  자기장 = 3턴, 받는 피해 −25%, 피격 시 공격자에게 [감극] + 반격(공명을 쓰지 않는 수렴 첫 발 10)
+	  감극   = 2턴, 최대 3중첩, 중첩 1당 받는 피해 +15%
+	  공명   = 최대 3스택, 스택 1당 가하는 피해 +20%. 수렴이 전부 써서 그 수만큼 쏘고 1당 피해 +15%
+	  수렴 10 / 15 / 25(3스택이면 합 50 × 1.45)
+	  패시브 중성자 = 도발 3 유지
 
 	--------------------------------------------------------------------------
 	덱 빌딩 축 네 가지
 
-	  Ward    **필드**. [자기장]을 두르고 맞아 가며 반사한다.
+	  Ward    **필드**. [자기장]을 두르고 맞아 가며 반격한다.
 	  Chain   **전이**. [감극]을 쌓고 옮겨 적 쪽 방어를 무너뜨린다.
 	  Volley  **연사**. 한 턴에 2스킬을 몇 번 이어 쓰느냐로 화력을 낸다.
 	  Aegis   **지원**. 아군에게 버프와 보호를 돌린다.
 
 	축끼리 수치를 더하지 않습니다. **한쪽이 조건을 만들고 다른 쪽이 지불합니다**:
-	  Ward가 반사로 맞받으면      → Chain이 그 자리에서 [감극]을 얻는다.
+	  Ward가 반격으로 맞받으면      → Chain이 그 자리에서 [감극]을 얻는다.
 	  Chain이 3중첩을 채우면      → Volley의 발마다 그 적에게 붙는 값이 열린다.
 	  Volley가 [공명]을 쌓으면    → Ward의 사거리와 유지가 달라진다(임계 자속).
 	  Aegis가 아군을 지키면       → 중성자로 표적이 자신에게 몰려 Ward가 돌아간다.
 
-	그래서 맞아 가며 반사만 해도, 연사에 다 몰아도, 아군을 살리는 쪽으로 가도 굴러갑니다.
+	그래서 맞아 가며 반격만 해도, 연사에 다 몰아도, 아군을 살리는 쪽으로 가도 굴러갑니다.
 ]]
 
 local AbilityCardDefinitions = require(script.Parent.Parent.AbilityCardDefinitions)
@@ -40,7 +40,7 @@ local cards: { Card } = {
 		Id = "Pulsar_E_ImperfectLight",
 		Art = "Pulsar_E_ImperfectLight",
 		Name = "불완전한 빛",
-		Description = "2스킬이 [공명]과 상관없이 늘 {3}연타 최대치의 피해로 나가고, 쓸 때마다 피해량이 {15}%씩, 최대 {5}번까지 높아짐.\n대신 쓸 때마다 자신의 명중률이 {10}%씩 영구히 낮아짐.",
+		Description = "2스킬이 [공명]과 상관없이 늘 [공명] {3}을 소모한 것처럼 나가고, 쓸 때마다 피해량이 {15}%씩, 최대 {5}번까지 높아짐.\n대신 쓸 때마다 자신의 명중률이 {10}%씩 영구히 낮아짐.",
 		Levels = { { 3, 3 }, { 15, 20 }, { 5, 5 }, { 10, 8 } },
 		Grade = "Essential",
 		ClassId = CLASS_ID,
@@ -50,8 +50,8 @@ local cards: { Card } = {
 		Id = "Pulsar_E_NuclearPasta",
 		Art = "Pulsar_E_NuclearPasta",
 		Name = "핵파스타",
-		Description = "1스킬의 [자기장] 지속이 3턴에서 {2}턴으로 줄어듦. 반사 피해가 8에서 {20}으로 오르고, [감극] 스택당 수치가 {2}배가 됨.",
-		Levels = { { 2, 2 }, { 20, 28 }, { 2, 2 } },
+		Description = "1스킬의 [자기장] 지속이 3턴에서 {2}턴으로 줄어듦. [자기장]의 반격 피해가 {100}% 증가하고, [감극] 스택당 수치가 {2}배가 됨.",
+		Levels = { { 2, 2 }, { 100, 150 }, { 2, 2 } },
 		Excludes = { "Pulsar_E_Geostationary" },
 		Grade = "Essential",
 		ClassId = CLASS_ID,
@@ -61,8 +61,8 @@ local cards: { Card } = {
 		Id = "Pulsar_E_DimSupernova",
 		Art = "Pulsar_E_DimSupernova",
 		Name = "열화된 초신성",
-		Description = "3스킬이 적 전체를 대상으로 하고 명중률 감소가 {40}%가 됨. 3스킬을 쓰면 아군 전체에게 [가하는 피해량] +{15}% 버프를 {2}턴 동안 부여함.",
-		Levels = { { 40, 50 }, { 15, 20 }, { 2, 2 } },
+		Description = "3스킬의 명중률 감소가 {40}%가 되고, [화상]을 {3} 더 부여함. 3스킬을 쓰면 아군 전체에게 [가하는 피해량] +{15}% 버프를 {2}턴 동안 부여함.",
+		Levels = { { 40, 50 }, { 3, 5 }, { 15, 20 }, { 2, 2 } },
 		Grade = "Essential",
 		ClassId = CLASS_ID,
 		Tags = { "Aegis" },
@@ -71,7 +71,7 @@ local cards: { Card } = {
 		Id = "Pulsar_E_Geostationary",
 		Art = "Pulsar_E_Geostationary",
 		Name = "정지 궤도",
-		Description = "1스킬의 효과가 자신에게는 걸리지 않고, 무작위 아군 하나에게 부여됨. 반사 피해가 {2}배가 되고 재사용 대기가 {3}턴이 됨.",
+		Description = "1스킬의 [자기장]이 자신에게는 걸리지 않고, 무작위 아군 하나에게 부여됨. 그 아군이 맞으면 자신이 대신 반격함. 반격 피해가 {2}배가 되고 재사용 대기가 {3}턴이 됨.",
 		Levels = { { 2, 2.5 }, { 3, 3 } },
 		Excludes = { "Pulsar_E_NuclearPasta" },
 		Party = true,
@@ -108,7 +108,7 @@ local cards: { Card } = {
 		MaxLevel = 2,
 		Art = "Pulsar_R_Induction",
 		Name = "유도",
-		Description = "[자기장]이 유지되는 동안 2스킬이 [감극]을 {1}스택 더 부여함.",
+		Description = "[자기장]이 유지되는 동안 2스킬의 첫 번째 공격이 [감극]을 {1}스택 더 부여함.",
 		Levels = { { 1, 2 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
@@ -118,7 +118,7 @@ local cards: { Card } = {
 		Id = "Pulsar_R_Arc",
 		Art = "Pulsar_R_Arc",
 		Name = "방전",
-		Description = "반사 피해가 인접한 적에게도 {50}%로 퍼짐.",
+		Description = "[자기장]의 반격 피해가 인접한 적에게도 {50}%로 퍼짐.",
 		Levels = { { 50, 55, 60, 65, 70, 80 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
@@ -139,8 +139,8 @@ local cards: { Card } = {
 		Id = "Pulsar_R_Beacon",
 		Art = "Pulsar_R_Beacon",
 		Name = "등대 증폭",
-		Description = "별들의 등대 버프가 +{10}%에서 +{18}%가 되고 {1}턴 더 유지됨.",
-		Levels = { { 10, 10, 10, 10, 10, 10 }, { 18, 20, 22, 24, 26, 30 }, { 1, 1, 1, 1, 2, 2 } },
+		Description = "별들의 등대 버프가 +{20}%에서 +{28}%가 되고 {1}턴 더 유지됨.",
+		Levels = { { 20, 20, 20, 20, 20, 20 }, { 28, 30, 32, 34, 36, 40 }, { 1, 1, 1, 1, 2, 2 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
 		Tags = { "Aegis" },
@@ -160,8 +160,8 @@ local cards: { Card } = {
 		Id = "Pulsar_R_QteMastery",
 		Art = "Pulsar_R_QteMastery",
 		Name = "정밀 조율",
-		Description = "`수렴`의 대상에게 이미 [감극]이 있을 때 늘어나는 피해량이 {20}%에서 {35}%가 됨.",
-		Levels = { { 20, 20, 20, 20, 20, 20 }, { 35, 38, 41, 44, 47, 50 } },
+		Description = "[감극]이 있는 적에게 주는 `수렴`의 피해량이 {15}% 증가함.",
+		Levels = { { 15, 18, 21, 24, 27, 30 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
 		Tags = { "Volley", "Chain" },
@@ -193,7 +193,7 @@ local cards: { Card } = {
 		Id = "Pulsar_C_ReflectUp",
 		Art = "Pulsar_C_ReflectUp",
 		Name = "반사 강화",
-		Description = "1스킬의 반사 피해가 {4} 증가함.",
+		Description = "[자기장]의 반격 피해가 {4} 증가함.",
 		Levels = { { 4, 5, 6, 7, 8, 10 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -244,7 +244,7 @@ local cards: { Card } = {
 		Id = "Pulsar_C_Attraction",
 		Art = "Pulsar_C_Attraction",
 		Name = "인력",
-		Description = "[자기장]을 두른 채 공격받으면 {35}% 확률로 공격한 적에게 [감극] 1을 부여함.",
+		Description = "[자기장]을 두른 채 공격받으면 {35}% 확률로 공격한 적에게 [감극] 1을 더 부여함.",
 		Levels = { { 35, 41, 47, 53, 59, 67 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -266,7 +266,7 @@ local cards: { Card } = {
 		MaxLevel = 2,
 		Art = "Pulsar_C_Backflow",
 		Name = "역류",
-		Description = "반사 피해로 적을 처치하면, [공명]을 {1}스택 얻음.",
+		Description = "[자기장]의 반격으로 적을 처치하면, [공명]을 {1}스택 얻음.",
 		Levels = { { 1, 2 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -307,7 +307,7 @@ local cards: { Card } = {
 		Id = "Pulsar_C_StaticField",
 		Art = "Pulsar_C_StaticField",
 		Name = "정지장",
-		Description = "이동하지 않은 턴에는 반사 피해가 {50}% 증가함.",
+		Description = "이동하지 않은 턴에는 [자기장]의 반격 피해가 {50}% 증가함.",
 		Levels = { { 50, 55, 60, 65, 70, 80 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -367,7 +367,7 @@ local cards: { Card } = {
 		Id = "Pulsar_C_Discharge",
 		Art = "Pulsar_C_Discharge",
 		Name = "방출 조율",
-		Description = "[자기장]이 끝날 때 주변 {1}칸의 적에게 반사 피해의 {100}%만큼 폭발함.",
+		Description = "[자기장]이 끝날 때 주변 {1}칸의 적에게 `수렴` 첫 번째 공격의 {100}%만큼 피해를 줌.",
 		Levels = { { 1, 1, 1, 1, 1, 1 }, { 100, 110, 120, 130, 140, 160 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -377,7 +377,7 @@ local cards: { Card } = {
 		Id = "Pulsar_C_FixedAim",
 		Art = "Pulsar_C_FixedAim",
 		Name = "수렴 강화",
-		Description = "`수렴`이 [감극]이 없는 대상에게도 {15}% 확률로 [감극] 보너스(피해량 증가·[감극] 1 추가)를 받음.",
+		Description = "`수렴`이 [공명]을 3 소모하지 않아도 {15}% 확률로 첫 번째 공격에 [감극] 2를 부여함.",
 		Levels = { { 15, 20, 25, 30, 35, 40 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,

@@ -262,9 +262,12 @@ while profile.TowerRun do
 		local offer = run.Offers[1]
 		once("reward_" .. offer.Kind .. tostring(offer.Grade or offer.Tier or ""))
 		if offer.Kind == "Swap" then
-			-- 첫 교대는 하고(주인공을 내보내 네 명 모두 카드를 쓰게), 다음부터는 그대로 간다
+			-- 첫 교대는 주인공을 내보낸다(네 명 모두 카드를 쓰게). 두 번째는 카드를 든 유닛을 내보내 카드 고르기를 본다. 그다음부터는 그대로 간다
 			local leaving, coming = "Protagonist", offer.Picks[6].ClassId
-			if shown.swapped then
+			if shown.swapped == 1 then
+				leaving, coming = run.Units[1].ClassId, offer.Picks[1].ClassId
+			end
+			if shown.swapped == 2 then
 				press("Skip")
 				assert(last.Op == "Skip", "그대로 간다")
 			else
@@ -272,8 +275,8 @@ while profile.TowerRun do
 				press("Swap_" .. leaving)
 				once("swap_pick")
 				press("Swap_" .. coming)
-				assert(last.Op == "Pick" and last.Out == leaving and run.Units[4].ClassId == coming, "교대")
-				shown.swapped = true
+				assert(last.Op == "Pick" and last.Out == leaving and (shown.swapped == 1 or run.Units[4].ClassId == coming), "교대")
+				shown.swapped = (shown.swapped or 0) + 1
 			end
 			continue
 		end
@@ -281,6 +284,12 @@ while profile.TowerRun do
 			once("reward_" .. #offer.Picks)
 		end
 		pick += 1
+		if offer.Kind == "Trade" then
+			once("trade")
+			press("Card_" .. offer.Picks[#offer.Picks].CardId)
+			assert(last.Op == "Pick", "카드 고르기")
+			continue
+		end
 		if offer.Kind == "Card" then
 			if find("Reroll").Active and pick % 5 == 0 then
 				press("Reroll")

@@ -3546,12 +3546,12 @@ function BattleClient:_paintPartyTiles()
 	local hoverUnit = if hoverId then snapshot.Units[hoverId] else nil
 	if hovered and hoverUnit and hoverUnit.X and hoverUnit.Y then
 		local skill = BattleSkills.ById(hovered)
-		local grow = 0
+		local grow, shots = 0, nil
 		for _, member in snapshot.Party.Members do
 			if member.Id == hoverId then
 				for _, view in member.Skills do
 					if view.Id == hovered then
-						grow = view.Grow or 0
+						grow, shots = view.Grow or 0, view.Shots
 					end
 				end
 			end
@@ -3559,7 +3559,7 @@ function BattleClient:_paintPartyTiles()
 		if skill then
 			local motions = {}
 			local lane = hoverUnit.AimY or hoverUnit.Y
-			for _, shape in BattleSkills.AllShapes(skill) do
+			for _, shape in BattleSkills.AllShapes(skill, shots) do
 				local cells = {}
 				for _, c in BattleSkills.Cells(grid, "Ally", lane, shape, grow, hoverUnit.X) do
 					table.insert(cells, { Side = c.Side, X = c.X, Y = c.Y })

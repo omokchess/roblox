@@ -97,6 +97,13 @@ export type Skill = {
 	]]
 	Motions: { BattleGrid.Shape }?,
 	--[[
+		발마다 피해와 범위가 다른 스킬(펄서 수렴 10 → 15 → 25).
+		  MotionDamage  i 번째 모션의 피해(`Damage` 는 첫 발)
+		  ShotResource  이 자원 수만큼 쏜다(없으면 한 발). 모션 수를 넘으면 마지막 모션을 되풀이한다 — 몇 발인지는 GridBattle.Shots
+	]]
+	MotionDamage: { number }?,
+	ShotResource: string?,
+	--[[
 		**재사용 대기 턴.** `유저 아이디어(직업).md`에 스킬마다 "재사용 대기
 		N턴"으로 이미 적혀 있던 값인데, 옮겨 담을 자리가 없어 빠져 있었다
 		(요청: "직업 능력 탭에서 액티브 스킬 쿨타임 쓰는 칸이 없어"). 비우거나
@@ -1020,34 +1027,42 @@ local classSkills: { [string]: { Skill } } = {
 	},
 	Pulsar = {
 		{
-			Id = "Magnetosphere", Cooldown = 5,
+			Id = "Magnetosphere", Cooldown = 4,
 			Name = "자기권",
-			Description = "- 사용 시 [자기장] 획득\n"
-				.. "- 사용 시 [공명] 2 획득",
+			Description = "- 사용 시 [도발] 5, [자기장] 1 획득\n"
+				.. "- [공명]이 있을 때 사용하면 [공명] 1 획득",
 			Damage = 0,
 			Range = "Supporting",
 			Shape = { Kind = "Line", Radius = 1 , TargetSide = "Ally" },
 		},
 		{
-			Id = "Converge", Cooldown = 2,
+			Id = "Converge", Cooldown = 3,
 			Name = "수렴",
-			Description = "- [공명]을 모두 소모해 그 수만큼 연타함. 없으면 한 번만 때림.\n"
-				.. "- 소모한 [공명] 1당 피해량 +30%.\n"
-				.. "- 적중 시 [감극] 1 부여\n"
-				.. "- 대상에게 이미 [감극]이 있으면 [가하는 피해량] +20%, [감극] 1 추가 부여",
-			Damage = 12,
+			Description = "- [공명]을 모두 소모해 그 수만큼 공격함. 없으면 한 번 공격함.\n"
+				.. "- 공격할 때마다 세지고 더 깊이 뚫음.\n"
+				.. "  - 피해량: 10 / 15 / 25\n"
+				.. "  - 범위: 1칸 / 3칸 / 5칸\n"
+				.. "- 소모한 [공명] 1당 피해량 +15%\n"
+				.. "- [공명]을 3 소모하면 첫 번째 공격이 [감극] 2 부여",
+			Damage = 10,
+			MotionDamage = { 10, 15, 25 },
+			ShotResource = "Resonate",
 			Range = "Ranged",
-			Shape = { Kind = "Line", Radius = 4 , Cells = { { X = 3, Y = 0 }, { X = 2, Y = 0 }, { X = 1, Y = 0 }, { X = 0, Y = 0 } } },
+			Shape = { Kind = "Line", Radius = 1, Cells = { { X = 0, Y = 0 } } },
+			Motions = {
+				{ Kind = "Line", Radius = 3, Cells = { { X = 0, Y = 0 }, { X = 1, Y = 0 }, { X = 2, Y = 0 } } },
+				{ Kind = "Line", Radius = 5, Cells = { { X = 0, Y = 0 }, { X = 1, Y = 0 }, { X = 2, Y = 0 }, { X = 3, Y = 0 }, { X = 4, Y = 0 } } },
+			},
 		},
 		{
 			Id = "Flare", Cooldown = 3,
 			Name = "섬광",
-			Description = "- 적중 시 대상 [명중률] −30%\n"
-				.. "- 적중 시 [공명] 1 획득\n"
-				.. "- 적중 시 아군의 [자기장]을 1턴 연장",
+			Description = "- 사용 시 [공명] 1 획득\n"
+				.. "- 2턴 동안 적 전체의 [명중률] −30%\n"
+				.. "- 적 전체에게 [화상] 3 부여, 자신은 [화상] 1 획득",
 			Damage = 0,
 			Range = "Ranged",
-			Shape = { Kind = "Line", Radius = 3 , Cells = { { X = 3, Y = 0 }, { X = 2, Y = 0 }, { X = 1, Y = 0 }, { X = 0, Y = 0 } } },
+			Shape = { Kind = "All" },
 		},
 	},
 	WallPilgrim = {
@@ -1161,7 +1176,7 @@ local classSkills: { [string]: { Skill } } = {
 				.. "- 소모한 [원액] 수만큼 [빈 병]도 소모\n"
 				.. "  - [빈 병]이 모자라면 있는 만큼만 소모함.\n"
 				.. "- 소모한 [원액] 수만큼 [꽉 찬 병]을 획득\n"
-				.. "  - 병마다 종류를 따로 정하며, 종류별로 각각 25% 확률임.",
+				.. "  - 병마다 종류를 따로 정하며, 세 종류의 확률은 같음(각각 33%).",
 			Damage = 0,
 			Range = "Melee",
 			Shape = { Kind = "Line", Radius = 1 },
@@ -1669,8 +1684,8 @@ local duelDefenseSkills: { Skill } = {
 		Description = "- 방어 태세일 때 `앞뒤관통`이 바뀌는 스킬\n"
 			.. "- 사용 시 [도발] 5 획득\n"
 			.. "- 가장 앞의 적 하나에게 ([도발] × 1)턴 동안 [받는 피해량] +([도발] × 2)%\n"
-			.. "- 모든 아군에게 [보호막] (최대 체력 ÷ 20, 최대 30) 부여\n"
-			.. "  - [받는 피해량]이 1% 이상인 아군에게는 (최대 체력 ÷ 30, 최대 20)을 더 부여하고, 3턴 동안 [받는 피해량] −30%\n"
+			.. "- 모든 아군에게 [보호막] (최대 체력 ÷ 20, 최대 10) 부여\n"
+			.. "  - [받는 피해량]이 1% 이상인 아군에게는 (최대 체력 ÷ 30, 최대 7)을 더 부여하고, 3턴 동안 [받는 피해량] −30%\n"
 			.. "- 이 스킬로 얻은 [보호막]은 공격 태세가 되면 사라짐.",
 		Damage = 0,
 		Range = "Melee",
@@ -1804,13 +1819,25 @@ function BattleSkills.AttrOf(skill: Skill): string
 	return skill.Attr or "Physical"
 end
 
--- `Shape`(첫 모션)과 `Motions`(그 뒤를 잇는 모션들)를 순서대로 하나의 목록으로.
-function BattleSkills.AllShapes(skill: Skill): { BattleGrid.Shape }
+-- `Shape`(첫 모션)과 `Motions`(그 뒤를 잇는 모션들)를 순서대로 하나의 목록으로. shots = 이번에 나가는 발 수(ShotResource 스킬, 생략하면 전부)
+function BattleSkills.AllShapes(skill: Skill, shots: number?): { BattleGrid.Shape }
 	local shapes = { skill.Shape }
 	for _, motion in skill.Motions or {} do
 		table.insert(shapes, motion)
 	end
-	return shapes
+	if not shots then
+		return shapes
+	end
+	local fired = {}
+	for index = 1, shots do
+		fired[index] = shapes[math.min(index, #shapes)]
+	end
+	return fired
+end
+
+-- 화면에 적을 피해. 발마다 다르면 "10·15·25"
+function BattleSkills.DamageText(skill: any): string
+	return if skill.MotionDamage then table.concat(skill.MotionDamage, "·") else tostring(skill.Damage)
 end
 
 --[[
@@ -1818,13 +1845,12 @@ end
 	한 대상을 여러 번 때리는 스킬은 타 하나하나가 **독립 타격**이다 — 타마다 피해 공식 전체(버프·스킬·받는 피해·치명)를 따로 받는다.
 	대신 타 하나의 skill_base 를 낮춘다: 보정 0 에서 총합이 옛 규칙(한 방 × 1.2)과 같도록 `Damage × MULTI_HIT_TOTAL × (그 타의 몫)`.
 	  HitWeights   타 수 = 항목 수, 몫 = 비율 / 합 (진 발도술 4:6 · 메라크 10:2:2:2:2:4 …)
-	  repeats ≥ 2  가변 연타(펄서 수렴 — [공명] 수): 타마다 몫 1. 1.2배 총합 규칙은 여기 안 쓴다 — 총합을 묶으면 [공명]을 모을 까닭이 없어진다(2026-12-20)
-	  그 밖         한 타, 몫 1 (모션 여러 개인 스킬은 모션마다 `Damage` 가 그 모션 한 타의 몫)
+	  그 밖         한 타, 몫 1 (모션 여러 개인 스킬은 모션마다 `Damage`·`MotionDamage` 가 그 모션 한 타의 몫)
 ]]
 BattleSkills.MULTI_HIT_TOTAL = 1.2
 
 -- 타마다 skill_base 에 곱할 몫 목록(길이 = 타 수)
-function BattleSkills.HitShares(skill: Skill, repeats: number?): { number }
+function BattleSkills.HitShares(skill: Skill): { number }
 	local shares = {}
 	local weights = skill.HitWeights
 	if weights then
@@ -1834,10 +1860,6 @@ function BattleSkills.HitShares(skill: Skill, repeats: number?): { number }
 		end
 		for _, w in weights do
 			table.insert(shares, BattleSkills.MULTI_HIT_TOTAL * w / sum)
-		end
-	elseif (repeats or 1) >= 2 then
-		for _ = 1, repeats :: number do
-			table.insert(shares, 1)
 		end
 	else
 		shares[1] = 1
@@ -1981,6 +2003,13 @@ local SHAPE_TEXT: { [string]: string } = {
 
 function BattleSkills.ShapeText(skill: Skill): string
 	local text
+	if skill.ShotResource then
+		local counts = {}
+		for _, shape in BattleSkills.AllShapes(skill) do
+			table.insert(counts, #(shape.Cells or {}))
+		end
+		return string.format("관통 %s칸", table.concat(counts, "·"))
+	end
 	-- 직접 찍은 범위는 이름이 없다. 몇 칸인지만 알려 준다.
 	if skill.Shape.Cells then
 		text = string.format("지정 %d칸", #skill.Shape.Cells)

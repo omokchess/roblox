@@ -15,6 +15,7 @@
 	좌표는 아래 판(PartyHud PANEL 1000×150) 기준 픽셀. 부모의 UIScale 이 화면 크기로 키운다.
 ]]
 
+local BattleSkills = require(game:GetService("ReplicatedStorage").Shared.BattleSkills)
 local UiSkin = require(script.Parent.UiSkin)
 
 local HandView = {}
@@ -255,7 +256,7 @@ local function paint(face: any, card: Card)
 		line(card.Why, 70, 18, 7, RED)
 	else
 		if card.Damage > 0 then
-			line(tostring(card.Damage), 69, 12, 12, RED)
+			line(BattleSkills.DamageText(card), 69, 12, 12, RED)
 		end
 		line(if card.Stamina > 0 then "스테미나 " .. card.Stamina else "", 80, 9, 7, INK)
 	end

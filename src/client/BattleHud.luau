@@ -1067,7 +1067,7 @@ function BattleHud:_paintSlot(index: number)
 
 	local parts = {}
 	if (skill.Damage or 0) > 0 then
-		table.insert(parts, string.format('피해 <font color="%s">%d</font>', hex(BONE), skill.Damage))
+		table.insert(parts, string.format('피해 <font color="%s">%s</font>', hex(BONE), BattleSkills.DamageText(skill)))
 	end
 	if cost > 0 then
 		table.insert(parts, string.format('<font color="%s">◆ %d</font>', hex(if lacking then RED else STAMINA), cost))
@@ -1277,7 +1277,7 @@ function BattleHud:ShowSkillTip(skill: any, anchor: GuiObject, key: any)
 		table.insert(stats, statPart("", skill.ShapeText))
 	end
 	if (skill.Damage or 0) > 0 then
-		table.insert(stats, statPart("피해", tostring(skill.Damage)))
+		table.insert(stats, statPart("피해", BattleSkills.DamageText(skill)))
 		if skill.Attr then
 			local edge = skill.Edge or 0
 			table.insert(stats, if edge > 0 then statPart("", skill.Attr .. " · 약점", STAMINA) elseif edge < 0 then statPart("", skill.Attr .. " · 내성", RED) else statPart("", skill.Attr))

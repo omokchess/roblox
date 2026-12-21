@@ -66,7 +66,7 @@ BattleStatus.ATTRS = { "Fire", "Nature", "Physical", "Water", "Dark", "Holy", "C
 --[[
 	기한이 있는 보정값의 종류.
 
-	모두 **비율**이다(0.2 = 20%). Reflect만 예외로 절대값이다.
+	모두 **비율**이다(0.2 = 20%).
 ]]
 export type ModifierKind =
 	"DamageDealt" -- 주는 피해
@@ -77,7 +77,6 @@ export type ModifierKind =
 	| "Accuracy" -- 명중률
 	| "HealTaken" -- 받는 회복량
 	| "BuffTaken" -- 받는 버프 효율
-	| "Reflect" -- 피격 시 반사 피해 (절대값)
 	| "AutoParry" -- 자동 패링 확률 (QTE 를 못 막았을 때 이 확률로 패링)
 	| "StaminaGain" -- 스테미나 획득량(매 턴 회복·명상)
 	| "HealDealt" -- 주는 회복량
@@ -156,7 +155,6 @@ local SCALED_KINDS: { [string]: boolean } = {
 	Accuracy = true,
 	HealTaken = true,
 	BuffTaken = true,
-	Reflect = true,
 	StaminaGain = true,
 	HealDealt = true,
 	Faith = true,
@@ -534,6 +532,8 @@ function BattleStatus.CritMultiplier(critDamage: number?): number
 	return BattleStatus.CRIT_MULTIPLIER + (critDamage or 0)
 end
 
+BattleStatus.RESONATE_DEALT = 0.2
+
 -- 무기 공격력 → 무기 칸 항목
 function BattleStatus.WeaponRatio(power: number): number
 	return power * BattleStatus.WEAPON_PERCENT_PER_POWER / 100
@@ -577,6 +577,10 @@ function BattleStatus.DealtTerms(attacker: State, allow: { [string]: boolean }?,
 		then
 			table.insert(terms, modifier.Value)
 		end
+	end
+	-- [공명] 1당 +20%(펄서 — 정지 궤도로 자기장을 받은 아군도 얻는다)
+	if allow == nil then
+		table.insert(terms, (attacker.Stacks.Resonate or 0) * BattleStatus.RESONATE_DEALT)
 	end
 	return terms
 end

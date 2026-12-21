@@ -3,17 +3,19 @@
 	펄서 — 직업 키트·패시브·카드 34장의 전투 효과. (CardEffects 2판, 2026-09-28)
 
 	키트(Pulsar_Kit)
-	  [공명] 자기권 2 · 섬광 1(상한 3, 임계 자속 +)이 쌓고 수렴이 전부 써서 그 수만큼 연타한다(플라이휠은 남긴다).
-	         턴이 지나도 줄지 않는다 — 옛 '안 쓴 턴 끝에 1 감소'는 설명 어디에도 없던 규칙이라 뺐다(2026-12-20).
+	  2026-12-20 사용자 리메이크. 흐름: 섬광([공명] 1 → 자전이 [자기장]) → 자기권·맞기로 [공명] 3 → 수렴 3발.
+	  [공명] 상한 3(임계 자속 +), 턴이 지나도 줄지 않는다. 1당 가하는 피해 +20%(BattleStatus.DealtTerms). 수렴이 전부 쓴다(플라이휠은 남긴다).
+	  반격 = [자기장]을 두른 아군이 맞을 때 [공명]을 쓰지 않고 나가는 수렴 첫 발(GridBattle fieldStruck). 스킬 훅의 정보에 Counter = true.
 	  [감극] 지속(보정값 "감극")이 끝나면 스택도 비운다(고정 극이 붙잡는다).
 	  [자기장]이 끝나면 `FieldEnd` 훅을 쏜다(재충전·방출 조율·여광).
 	  아군 명중률(불완전한 빛)이 깎였으면 그만큼 스킬이 빗나간다.
 
-	축(CardAxes): 결계(Ward, 자기장·반사) · 연쇄(Chain, 감극) · 연사(Volley, 공명·수렴) · 비호(Aegis, 섬광·아군)
-	자리: 정지장(서 있기)·반사 — 제자리에서 맞받아치는 후열 포대. 수렴(원거리)은 뒤에서도 닿는다.
+	축(CardAxes): 결계(Ward, 자기장·반격) · 연쇄(Chain, 감극) · 연사(Volley, 공명·수렴) · 비호(Aegis, 섬광·아군)
+	자리: 정지장(서 있기)·반격 — 제자리에서 맞받아치는 후열 포대. 수렴(원거리)은 뒤에서도 닿는다.
 ]]
 
 local BattleSkillEffects = require(script.Parent.Parent.BattleSkillEffects)
+local BattleSkills = require(script.Parent.Parent.BattleSkills)
 local BattleStatus = require(script.Parent.Parent.BattleStatus)
 local ClassResources = require(script.Parent.Parent.ClassResources)
 
@@ -88,15 +90,14 @@ M.Pulsar_Kit = {
 		local now = hasField(c)
 		if c.Mem.field and not now then
 			BattleStatus.SpendAll(H.Status(c), R.FIELD)
-			CardEffects.Fire(c.Rt, "FieldEnd", { Reflect = c.Mem.reflect or 8 })
+			CardEffects.Fire(c.Rt, "FieldEnd", {})
 		end
 		c.Mem.field = now
 	end,
+	TurnEnd = function(c: Card)
+		c.Mem.field = c.Mem.field or hasField(c)
+	end,
 	BeforeSkill = function(c: Card, info: any)
-		if hasField(c) then
-			c.Mem.field = true
-			c.Mem.reflect = BattleStatus.Total(H.Status(c), "Reflect")
-		end
 		-- 아군 명중률(불완전한 빛): 깎인 만큼 빗나간다
 		local accuracy = BattleStatus.Total(H.Status(c), "Accuracy")
 		if accuracy < 0 and (info.Skill.Damage or 0) > 0 and H.Rng(c) < -accuracy then
@@ -104,20 +105,14 @@ M.Pulsar_Kit = {
 			H.Log(c, "빗나갔다")
 		end
 	end,
-	AfterSkill = function(c: Card, _info: any)
-		if hasField(c) then
-			c.Mem.field = true
-			c.Mem.reflect = BattleStatus.Total(H.Status(c), "Reflect")
-		end
-	end,
 }
 
 --=== 패시브 ===--
 
--- 별들의 등대: 전투 시작 시 아군 전체 주는 피해 +10%, 2턴 (등대 증폭·점등이 고친다)
+-- 별들의 등대: 전투 시작 시 아군 전체 주는 피해 +20%, 2턴. 그동안 아군이 적을 잡으면 공명 1 (등대 증폭·점등이 고친다)
 M.Pulsar_Beacon = {
 	BattleStart = function(c: Card)
-		local bonus = Q(c.Rt, "BeaconBonus", 0.1)
+		local bonus = Q(c.Rt, "BeaconBonus", 0.2)
 		local turns = math.floor(Q(c.Rt, "BeaconTurns", 2))
 		local shield = Q(c.Rt, "BeaconShield", 0)
 		for _, ally in H.Allies(c) do
@@ -125,6 +120,11 @@ M.Pulsar_Beacon = {
 			if shield > 0 then
 				BattleStatus.AddShield(ally.Status, math.floor(shield))
 			end
+		end
+	end,
+	AllyKill = function(c: Card)
+		if H.State(c).Turn <= math.floor(Q(c.Rt, "BeaconTurns", 2)) then
+			H.Gain(c, R.RESONATE, 1)
 		end
 	end,
 }
@@ -137,12 +137,20 @@ M.Pulsar_Neutron = {
 	end,
 }
 
--- 자전: [자기장]이 있으면 턴 끝에 스테미나 +4 (회전 +)
+-- 자전: [자기장]이 있으면 스테미나 회복 +20%. [자기장] 없이 [공명]을 얻으면 [자기장] 1, 3턴 주는 피해 +15%
 M.Pulsar_Spin = {
 	TurnEnd = function(c: Card)
+		H.Clear(c)
 		if hasField(c) then
-			local ally = H.Ally(c)
-			ally.Stamina = math.min(ally.MaxStamina, ally.Stamina + math.floor(Q(c.Rt, "SpinStamina", 4)))
+			H.Mod(c, "StaminaGain", 0.2, 2) -- 보정값은 턴 끝에 1 줄어든 다음 회복이 본다
+		end
+	end,
+	Gain = function(c: Card, id: string)
+		if id == R.RESONATE and not hasField(c) then
+			BattleSkillEffects.ApplyField(H.Status(c), BattleSkillEffects.FIELD_TURNS)
+			H.Clear(c, "kick")
+			H.Mod(c, "DamageDealt", 0.15, BattleSkillEffects.FIELD_TURNS, "kick")
+			H.Log(c, "자기장을 두른다")
 		end
 	end,
 }
@@ -150,48 +158,50 @@ M.Pulsar_Spin = {
 --=== 필수 ===--
 
 --[[
-	불완전한 빛: 수렴이 공명과 상관없이 늘 {1}연타 최대치, 쓸 때마다 +{2}% (최대 {3}번).
-	대신 쓸 때마다 자신의 명중률 −{4}% 영구.
+	불완전한 빛: 수렴이 늘 공명 {1}을 쓴 것처럼 나가고, 쓸 때마다 +{2}% (최대 {3}번).
+	대신 쓸 때마다 자신의 명중률 −{4}% 영구. 반격은 세지 않는다.
 ]]
 M.Pulsar_E_ImperfectLight = {
 	Rules = {
-		ConvergeFixedStacks = function(c: Card, _value: number): number
+		ConvergeShots = function(c: Card, _value: number): number
 			return c.V(1)
 		end,
 	},
 	BeforeSkill = function(c: Card, info: any)
-		if isSkill(info, "Converge") then
+		if isSkill(info, "Converge") and not info.Counter then
 			info.Bonus += math.min(c.Mem.uses or 0, c.V(3)) * c.P(2)
 		end
 	end,
 	AfterSkill = function(c: Card, info: any)
-		if isSkill(info, "Converge") then
+		if isSkill(info, "Converge") and not info.Counter then
 			c.Mem.uses = (c.Mem.uses or 0) + 1
 			H.Mod(c, "Accuracy", -c.P(4), -1, tostring(c.Mem.uses))
 		end
 	end,
 }
 
--- 핵파스타: 자기장 {1}턴, 반사 {2}, 감극 중첩당 ×{3}
+-- 핵파스타: 자기장 {1}턴, 반격 +{2}%, 감극 중첩당 ×{3}
 M.Pulsar_E_NuclearPasta = {
 	Rules = {
 		FieldTurns = function(c: Card, value: number): number
 			return value - 3 + c.V(1)
 		end,
-		FieldReflect = function(c: Card, value: number): number
-			return value - 8 + c.V(2)
-		end,
 		DepolarPer = function(c: Card, value: number): number
 			return value * c.V(3)
 		end,
 	},
+	BeforeSkill = function(c: Card, info: any)
+		if info.Counter then
+			info.Bonus += c.P(2)
+		end
+	end,
 }
 
--- 열화된 초신성: 섬광이 적 전체, 명중률 −{1}%. 섬광을 쓰면 아군 전체 피해 +{2}% {3}턴
+-- 열화된 초신성: 섬광 명중률 −{1}%, 화상 {2} 더. 섬광을 쓰면 아군 전체 피해 +{3}% {4}턴
 M.Pulsar_E_DimSupernova = {
 	Rules = {
-		FlareAll = function(_c: Card, _value: number): number
-			return 1
+		FlareBurn = function(c: Card, value: number): number
+			return value + c.V(2)
 		end,
 		FlareAccuracy = function(c: Card, value: number): number
 			return value - 0.3 + c.P(1)
@@ -200,7 +210,7 @@ M.Pulsar_E_DimSupernova = {
 	AfterSkill = function(c: Card, info: any)
 		if isSkill(info, "Flare") then
 			for _, ally in H.Allies(c) do
-				H.ModOn(c, ally, "DamageDealt", c.P(2), c.V(3))
+				H.ModOn(c, ally, "DamageDealt", c.P(3), c.V(4))
 			end
 			return true
 		end
@@ -208,17 +218,19 @@ M.Pulsar_E_DimSupernova = {
 	end,
 }
 
--- 정지 궤도(파티): 자기장이 다른 아군에게, 반사 ×{1}, 자기권 재사용 대기 {2}턴
+-- 정지 궤도(파티): 자기장이 다른 아군에게(펄서가 대신 반격), 반격 ×{1}, 자기권 재사용 대기 {2}턴
 M.Pulsar_E_Geostationary = {
 	Party = true,
 	Rules = {
 		FieldOnOther = function(_c: Card, _value: number): number
 			return 1
 		end,
-		FieldReflect = function(c: Card, value: number): number
-			return value * c.V(1)
-		end,
 	},
+	BeforeSkill = function(c: Card, info: any)
+		if info.Counter then
+			info.Mult *= c.V(1)
+		end
+	end,
 	AfterSkill = function(c: Card, info: any)
 		if isSkill(info, "Magnetosphere") then
 			H.Ally(c).Cooldowns.Magnetosphere = c.V(2)
@@ -267,7 +279,7 @@ M.Pulsar_R_Lock = {
 	end,
 }
 
--- 유도: 자기장 동안 수렴이 감극을 {1} 더
+-- 유도: 자기장 동안 수렴의 첫 발이 감극을 {1} 더
 M.Pulsar_R_Induction = {
 	Rules = {
 		ConvergeDepolarBonus = function(c: Card, value: number): number
@@ -276,15 +288,22 @@ M.Pulsar_R_Induction = {
 	},
 }
 
--- 방전: 반사 피해가 인접한 적에게도 {1}%
+-- 방전: 반격 피해가 인접한 적에게도 {1}%
 M.Pulsar_R_Arc = {
-	Reflected = function(c: Card, info: any)
-		local count = 0
-		for _, enemy in near(c, info.Target, 1) do
-			H.Hurt(c, enemy, info.Damage * c.P(1), "Physical")
-			count += 1
+	-- 쓰러지면 칸이 비므로 쏘기 전에 둘레를 적어 둔다
+	BeforeSkill = function(c: Card, info: any)
+		c.Mem.near = if info.Counter then near(c, info.Targets[1], 1) else nil
+	end,
+	AfterSkill = function(c: Card, info: any)
+		if not info.Counter or info.Total <= 0 then
+			return false
 		end
-		return count > 0
+		for _, enemy in c.Mem.near do
+			if enemy.Alive then
+				H.Hurt(c, enemy, info.Total * c.P(1), "Physical")
+			end
+		end
+		return #c.Mem.near > 0
 	end,
 }
 
@@ -319,12 +338,12 @@ M.Pulsar_R_Recharge = {
 	end,
 }
 
--- 정밀 조율: 수렴의 [감극] 연계 보너스(대상에게 이미 [감극]이 있을 때 피해 증가) {1}% → {2}%
+-- 정밀 조율: [감극]이 있는 대상에게 수렴 피해 +{1}%
 -- (2026-11-08 QTE 삭제 — 옛 '수렴 QTE 성공 보너스'. Id 는 저장 키라 그대로)
 M.Pulsar_R_QteMastery = {
 	Rules = {
 		ConvergeBonus = function(c: Card, value: number): number
-			return math.max(value, c.P(2))
+			return value + c.P(1)
 		end,
 	},
 }
@@ -354,13 +373,13 @@ M.Pulsar_R_Shroud = {
 
 --=== 일반 ===--
 
--- 반사 강화: 자기권 반사 +{1}
+-- 반사 강화: 반격 기본 피해 +{1}
 M.Pulsar_C_ReflectUp = {
-	Rules = {
-		FieldReflect = function(c: Card, value: number): number
-			return value + c.V(1)
-		end,
-	},
+	BeforeSkill = function(c: Card, info: any)
+		if info.Counter then
+			info.Flat += c.V(1)
+		end
+	end,
 }
 
 -- 감극 활용: 감극 3중첩인 적을 맞히면 감극을 터뜨려 중첩 × 6 고정 피해(2026-10-28 리메 — 옛 감극 1중첩당 피해 +3%)
@@ -378,13 +397,14 @@ M.Pulsar_C_DepolarDamage = {
 	end,
 }
 
--- 회전: 자전 스테미나 +{1}
+-- 회전: 자기장이 있으면 턴 끝에 스테미나 +{1}
 M.Pulsar_C_Spin = {
-	Rules = {
-		SpinStamina = function(c: Card, value: number): number
-			return value + c.V(1)
-		end,
-	},
+	TurnEnd = function(c: Card)
+		if hasField(c) then
+			local ally = H.Ally(c)
+			ally.Stamina = math.min(ally.MaxStamina, ally.Stamina + c.V(1))
+		end
+	end,
 }
 
 -- 궤도: 수렴을 쓴 다음 턴에는 스킬 스테미나 −{1}%
@@ -395,7 +415,7 @@ M.Pulsar_C_Orbit = {
 		end,
 	},
 	AfterSkill = function(c: Card, info: any)
-		if isSkill(info, "Converge") then
+		if isSkill(info, "Converge") and not info.Counter then
 			c.Mem.turn = H.State(c).Turn + 1
 		end
 	end,
@@ -438,15 +458,14 @@ M.Pulsar_C_Attraction = {
 -- 자화: 전투 시작 시 자기장 {1}턴
 M.Pulsar_C_Magnetize = {
 	BattleStart = function(c: Card)
-		BattleSkillEffects.ApplyField(H.Status(c), c.V(1), Q(c.Rt, "FieldReflect", 8))
-		c.Mem.field = true
+		BattleSkillEffects.ApplyField(H.Status(c), c.V(1))
 	end,
 }
 
--- 역류: 반사 피해로 적을 처치하면 공명 {1}
+-- 역류: 반격으로 적을 처치하면 공명 {1}
 M.Pulsar_C_Backflow = {
-	Reflected = function(c: Card, info: any)
-		if not info.Target.Alive then
+	AfterSkill = function(c: Card, info: any)
+		if info.Counter and info.Kills > 0 then
 			H.Gain(c, R.RESONATE, c.V(1))
 			return true
 		end
@@ -485,13 +504,13 @@ M.Pulsar_C_GuardLight = {
 	end,
 }
 
--- 정지장: 이동하지 않은 턴에는 반사 +{1}%
+-- 정지장: 이동하지 않은 턴에는 반격 +{1}%
 M.Pulsar_C_StaticField = {
-	Rules = {
-		ReflectAmount = function(c: Card, value: number): number
-			return if H.State(c).Moved then value else value * (1 + c.P(1))
-		end,
-	},
+	BeforeSkill = function(c: Card, info: any)
+		if info.Counter and not H.State(c).Moved then
+			info.Bonus += c.P(1)
+		end
+	end,
 }
 
 -- 잔상: 섬광을 쓰면 보호막 6(자기장이 있으면 두 배)(2026-10-28 리메 — 옛 섬광 명중률 감소 +5%p)
@@ -508,7 +527,7 @@ M.Pulsar_C_Afterimage = {
 -- 반동 제어: 수렴을 {1}번 쓸 때마다 다음 턴 받는 피해 −{2}%
 M.Pulsar_C_RecoilControl = {
 	AfterSkill = function(c: Card, info: any)
-		if not isSkill(info, "Converge") then
+		if not isSkill(info, "Converge") or info.Counter then
 			return false
 		end
 		c.Mem.uses = (c.Mem.uses or 0) + 1
@@ -571,16 +590,16 @@ M.Pulsar_C_Coil = {
 	end,
 }
 
--- 방출 조율: 자기장이 끝날 때 주변 {1}칸 적에게 반사 피해의 {2}%
+-- 방출 조율: 자기장이 끝날 때 주변 {1}칸 적에게 수렴 첫 발 피해의 {2}%
 M.Pulsar_C_Discharge = {
-	FieldEnd = function(c: Card, info: any)
+	FieldEnd = function(c: Card)
 		local mine = H.Cell(c)
 		local count = 0
 		for _, enemy in H.Enemies(c) do
 			local cell = H.Cell(c, enemy)
 			-- 적 칸은 반대편 격자라 중앙선을 사이에 두고 잰다(열 합)
 			if mine and cell and mine.X + cell.X - 1 <= c.V(1) + 1 and math.abs(cell.Y - mine.Y) <= c.V(1) then
-				H.Hurt(c, enemy, (info.Reflect or 8) * c.P(2), "Physical")
+				H.Hurt(c, enemy, BattleSkills.ById("Converge").Damage * c.P(2), "Physical")
 				count += 1
 			end
 		end
@@ -591,11 +610,10 @@ M.Pulsar_C_Discharge = {
 	end,
 }
 
--- 수렴 강화(Id Pulsar_C_FixedAim, 옛 이름 고정 조준 — 2026-11-08 사용자 Q13 "수렴 강화 카드로"): 수렴이 [감극]이 없는 대상에게도 {1}% 확률로 있는 것으로 쳐 연계 보너스를 받는다
--- (2026-11-08 QTE 삭제 — 옛 '방어 판정을 확률로 성공 판정으로'. 수렴 쪽 BattleSkillEffects 가 질의로 굴린다)
+-- 수렴 강화(Id Pulsar_C_FixedAim, 옛 이름 고정 조준): 공명을 3 쓰지 않아도 {1}% 확률로 첫 발이 감극 2
 M.Pulsar_C_FixedAim = {
 	Rules = {
-		ConvergeSynergyChance = function(c: Card, value: number): number
+		ConvergeBurstChance = function(c: Card, value: number): number
 			return value + c.P(1)
 		end,
 	},
@@ -604,7 +622,7 @@ M.Pulsar_C_FixedAim = {
 -- 여광: 자기장이 끝난 다음 턴까지 받는 피해 감소의 {1}%가 남는다
 M.Pulsar_C_Trailing = {
 	FieldEnd = function(c: Card)
-		H.Mod(c, "DamageTaken", -0.2 * c.P(1), 1)
+		H.Mod(c, "DamageTaken", BattleSkillEffects.FIELD_TAKEN * c.P(1), 1)
 		return true
 	end,
 }

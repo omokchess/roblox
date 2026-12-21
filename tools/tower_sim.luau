@@ -197,4 +197,4 @@ for _, stat in themes do
 		))
 	end
 end
-print(string.format("  아군 체력 변화(한 등반): 내 행동 −%.0f · 적 공격 −%.0f · 턴 끝 −%.0f", loss.Act / climbs, loss.Foe / climbs, loss.End / climbs))
+print(string.format("  아군 체력 변화(한 등반): 내 행동 %+.0f · 적 공격 %+.0f · 턴 끝 %+.0f", -loss.Act / climbs, -loss.Foe / climbs, -loss.End / climbs))

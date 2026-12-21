@@ -2514,6 +2514,7 @@ local function finishBattle(state: State)
 end
 
 local function creditKill(state: State, unit: Unit)
+	fireAll(state, "AllyKill", { Target = unit }) -- 누가 잡았든 파티 모두(별들의 등대)
 	if state.BindDepth > 0 then
 		fire(state, "Kill", { Target = unit })
 	elseif #allyUnits(state) <= 1 then
@@ -3052,6 +3053,68 @@ function GridBattle.AimLane(state: State, id: string, homing: boolean?): number?
 	return homingLane(state, cell.Y, homing, unit.HomingTarget)
 end
 
+-- ShotResource 스킬(펄서 수렴)이 이번에 나가는 발 수. 그런 스킬이 아니면 nil
+function GridBattle.Shots(state: State, skill: BattleSkills.Skill): number?
+	if not skill.ShotResource then
+		return nil
+	end
+	local stacks = BattleStatus.Stack(GridBattle.Ally(state).Status, skill.ShotResource)
+	return math.max(1, math.floor(query(state, skill.Id .. "Shots", stacks)))
+end
+
+--[[
+	[자기장]을 두른 아군이 맞았다: 공격자에게 [감극] 1(이미 걸려 있었으면 2, 두른 아군은 [공명] 1) → 펄서가 [공명]을 쓰지 않는 수렴으로 반격.
+	정지 궤도로 다른 아군이 두르고 있으면 펄서가 대신 쏜다. state.Counters 가 있으면 반격만 모아 뒀다 flushCounters 가 쏜다(연출에서 적의 한 동작이 안 끊기게).
+]]
+local function fieldStruck(state: State, holder: Unit, enemy: Unit)
+	if state.Outcome ~= "Ongoing" or not enemy.Alive or not BattleSkillEffects.HasField(holder.Status) then
+		return
+	end
+	local caster: Unit? = nil
+	for _, unit in allyUnits(state) do
+		if unit.ClassId == "Pulsar" and (unit == holder or not caster) then
+			caster = unit
+		end
+	end
+	if not caster then
+		return
+	end
+	local repeated = BattleStatus.Stack(enemy.Status, ClassResources.DEPOLAR) > 0
+	withUnit(state, caster.Id, function()
+		local stacks = BattleSkillEffects.ApplyDepolar(
+			enemy.Status,
+			if repeated then 2 else 1,
+			math.floor(query(state, "DepolarTurns", 2)),
+			query(state, "DepolarPer", 0.15)
+		)
+		pushLog(state, string.format("자기장 — %s 감극 %d", enemy.Name, stacks))
+	end)
+	if repeated and holder.Alive then
+		withUnit(state, holder.Id, gainResource, state, holder, ClassResources.RESONATE, 1)
+	end
+	local function shoot()
+		if caster.Alive and enemy.Alive then
+			withUnit(state, caster.Id, GridBattle.ResolveSkill, state, 1, "Partial", function()
+				return nextRandom(state)
+			end, "Converge", { Scale = 1, Counter = enemy.Id })
+		end
+	end
+	local waiting = (state :: any).Counters
+	if waiting then
+		table.insert(waiting, shoot)
+	else
+		shoot()
+	end
+end
+
+local function flushCounters(state: State)
+	local waiting = (state :: any).Counters
+	;(state :: any).Counters = nil
+	for _, shoot in waiting or {} do
+		shoot()
+	end
+end
+
 function GridBattle.ResolveSkill(
 	state: State,
 	skillIndex: any,
@@ -3059,7 +3122,8 @@ function GridBattle.ResolveSkill(
 	rng: (() -> number)?,
 	skillId: string?,
 	-- 공짜 시전(카드가 턴 끝에 쓰는 스킬 — 태우기 위한 별의 두베 → 메그레즈): 스테미나·재사용 대기·행동을 쓰지 않고 피해 ×Scale
-	free: { Scale: number }?
+	-- Counter = 이 적에게 하는 반격(펄서 자기장): 첫 모션만, 그 적이 선 칸에
+	free: { Scale: number, Counter: string? }?
 ): (boolean, string?)
 	if state.Outcome ~= "Ongoing" then
 		return false, "전투가 끝났습니다."
@@ -3180,8 +3244,11 @@ function GridBattle.ResolveSkill(
 	local hitUnits: { Unit } = {}
 	local seenUnit: { [string]: boolean } = {}
 	local homing = ally.Homing == true
-	for _, shape in BattleSkills.AllShapes(skill) do
-		local targets = BattleSkills.Targets(state.Grid, "Ally", aimLane(state, cell.Y, shape, homing, ally.HomingTarget), shape, growCount, cell.X)
+	local counter = free and free.Counter
+	for _, shape in BattleSkills.AllShapes(skill, if counter then 1 else GridBattle.Shots(state, skill)) do
+		local targets = if counter
+			then { counter }
+			else BattleSkills.Targets(state.Grid, "Ally", aimLane(state, cell.Y, shape, homing, ally.HomingTarget), shape, growCount, cell.X)
 		local aliveHits: { Unit } = {}
 		for _, targetId in targets do
 			local target = state.Units[targetId]
@@ -3248,6 +3315,7 @@ function GridBattle.ResolveSkill(
 	local dealtBy: { [string]: number } = {}
 
 	local context: BattleSkillEffects.Context = {
+		Counter = counter ~= nil,
 		Main = main,
 		Dealt = dealtBy,
 		Mark = function(unit, id)
@@ -3298,6 +3366,7 @@ function GridBattle.ResolveSkill(
 		ForceAttacks = function(units)
 			local anyState: any = state
 			anyState.EventHold = anyState.EventHold or {}
+			anyState.Counters = anyState.Counters or {}
 			local list: { Unit } = {}
 			for _, unit in units do
 				-- 보스 부위·칼리스토·알코르는 "스킬 1" 이 없다 — 강제로 쓰게 할 수 없다
@@ -3336,7 +3405,7 @@ function GridBattle.ResolveSkill(
 	-- 카드: 스킬 직전(주는 피해 +비율·치명 +확률·치명 피해·기본 피해 +)
 	-- Bonus 는 더하는 비율, Mult 는 곱하는 배율(반주자 "기본 피해량 60% 감소" 같은 것)
 	-- Attr = 스킬 속성, IsSkill = 직접 타격(스킬)이다(사양 4-2 — 훅은 그대로고 정보에 속성이 실린다)
-	local info = { Skill = skill, Targets = hitUnits, Grade = grade, Bonus = 0, Mult = 1, Crit = 0, CritDamage = 0, Flat = 0, Free = free ~= nil, Attr = attr, IsSkill = true, Main = main }
+	local info = { Skill = skill, Targets = hitUnits, Grade = grade, Bonus = 0, Mult = 1, Crit = 0, CritDamage = 0, Flat = 0, Free = free ~= nil, Counter = counter ~= nil, Attr = attr, IsSkill = true, Main = main }
 	fire(state, "BeforeSkill", info)
 	if free then
 		info.Mult *= free.Scale
@@ -3365,7 +3434,7 @@ function GridBattle.ResolveSkill(
 		info.Bonus += DEBUFF_OUT
 	end
 	-- 보스 패시브 [적응형 패치](아이디어 3): 같은 스킬을 잇달아 쓰면 그 스킬 피해 −15%씩(최대 −45%). 다른 스킬을 쓰면 풀린다
-	if state.Boss then
+	if state.Boss and not counter then
 		local boss = state.Boss
 		if boss.AdaptSkill == skill.Id then
 			boss.AdaptCount = math.min(ADAPT_MAX, boss.AdaptCount + 1)
@@ -3448,21 +3517,20 @@ function GridBattle.ResolveSkill(
 			앞뒤관통의 "9 × 2(합 18)"처럼, `skill.Damage`는 모션 하나의 몫이다.
 			같은 대상이 두 모션에 다 걸리면 두 번 맞는다(앞 모션에 쓰러졌으면 건너뛴다).
 		]]
-		-- 연타(2026-10-04): Before 가 context.Repeat 를 정하면 대상마다 그만큼 따로 때린다(펄서 수렴 — [공명] 수만큼).
-		-- 타격마다 치명타를 따로 굴리고 Hit 훅도 타격마다. 연출에는 대상마다 합친 피해로 보내고, 가변 연타는 타마다의 피해(Parts)도 보낸다
 		-- 다단히트(2026-11-06 사용자): 타 하나하나가 독립 타격 — 타마다 공식 전체와 치명타를 따로 받는다. 타 하나의 skill_base 는
 		-- 낮아져 있다(BattleSkills.HitShares: 보정 0 에서 총합 = 한 방 × 1.2). 모션 여러 개가 같은 대상을 때려도 나누지 않는다(모션마다 따로).
-		local shares = BattleSkills.HitShares(skill, math.floor(context.Repeat or 1))
+		-- 치명타도 타마다 따로 굴리고 Hit 훅도 타마다 쏜다
+		local shares = BattleSkills.HitShares(skill)
 		local repeats = #shares
 		-- 히트 앤 런: 이 스킬이 처음 닿는 순간 한 번 굴려 피하면 이 스킬의 모든 타격이 빗나간다(맞든 피하든 한 번으로 사라짐)
 		local evaded: { [string]: boolean } = {}
 		for index, aliveHits in motionHitUnits do
+			local motionDamage = if skill.MotionDamage then skill.MotionDamage[math.min(index, #skill.MotionDamage)] else skill.Damage
 			for _, target in aliveHits do
 				if not target.Alive then
 					continue
 				end
 				local sum, anyCrit = 0, false
-				local parts: { number } = {}
 				for hitIndex = 1, repeats do
 					if not target.Alive then
 						break
@@ -3489,7 +3557,7 @@ function GridBattle.ResolveSkill(
 					local hitBuffs = table.clone(buffs)
 					table.insert(hitBuffs, hitInfo.Bonus)
 					local amount = BattleStatus.Damage({
-						Skill = (skill.Damage + info.Flat) * shares[hitIndex],
+						Skill = (motionDamage + info.Flat) * shares[hitIndex],
 						Weapon = weapon,
 						Buffs = hitBuffs,
 						Skills = { skillBonus - 1, targetBonus },
@@ -3500,18 +3568,37 @@ function GridBattle.ResolveSkill(
 					local dealt = damageUnit(state, target, amount, (skill.Element or "Physical") :: any, true, nil, attr)
 					total += dealt
 					sum += dealt
-					table.insert(parts, dealt)
 					hitCount += 1
 					-- 맞으면 그로기가 찬다. 패리만큼은 아니지만 누적되면 스턴이 난다.
 					GroggyGauge.AddFrom(target.Groggy, "Hit")
 					dealtBy[target.Id] = (dealtBy[target.Id] or 0) + dealt
 					fire(state, "Hit", { Target = target, Damage = dealt, Crit = crit, Skill = skill, Attr = attr, IsSkill = true, Main = main })
 					if effect and effect.EachHit then
-						effect.EachHit(context, target, hitIndex)
+						effect.EachHit(context, target, hitIndex, index)
 					end
 				end
-				table.insert(eventHits[index], { Id = target.Id, Damage = sum, Crit = anyCrit, Evaded = evaded[target.Id] or nil, Parts = if context.Repeat and #parts > 1 then parts else nil })
+				table.insert(eventHits[index], { Id = target.Id, Damage = sum, Crit = anyCrit, Evaded = evaded[target.Id] or nil })
 			end
+		end
+		-- 여러 발이 연출 한 동작에 다 나가는 스킬(수렴): 대상마다 합치고 발마다의 피해는 Parts(그 발에 안 맞았으면 0)
+		if skill.MotionDamage then
+			local merged: { any } = {}
+			local byId: { [string]: any } = {}
+			for index, hits in eventHits do
+				for _, hit in hits do
+					local entry = byId[hit.Id]
+					if not entry then
+						entry = { Id = hit.Id, Damage = 0, Crit = false, Parts = table.create(#eventHits, 0) }
+						byId[hit.Id] = entry
+						table.insert(merged, entry)
+					end
+					entry.Damage += hit.Damage
+					entry.Crit = entry.Crit or hit.Crit
+					entry.Evaded = entry.Evaded or hit.Evaded
+					entry.Parts[index] = hit.Damage
+				end
+			end
+			eventHits = { merged }
 		end
 		pushLog(state, string.format("%s ×%.1f — %d명에게 %d 피해", skill.Name, multiplier, hitCount, total))
 	else
@@ -3540,7 +3627,7 @@ function GridBattle.ResolveSkill(
 	if not free then
 		marionetteSkillUsed(state, ally, skill)
 	end
-	fire(state, "AfterSkill", { Skill = skill, Hits = eventHits, Kills = kills, Grade = grade, Crits = crits, Total = total, Attr = attr, IsSkill = true, Targets = hitUnits, Main = main })
+	fire(state, "AfterSkill", { Skill = skill, Hits = eventHits, Kills = kills, Grade = grade, Crits = crits, Total = total, Attr = attr, IsSkill = true, Targets = hitUnits, Main = main, Free = free ~= nil, Counter = counter ~= nil })
 	ally.Main = nil
 
 	for _, list in eventHits do
@@ -3565,6 +3652,9 @@ function GridBattle.ResolveSkill(
 
 	watchEnd(state, watch)
 	refreshOutcome(state)
+	if held then
+		flushCounters(state)
+	end
 	return true, nil
 end
 
@@ -5447,6 +5537,7 @@ function GridBattle.ResolveEnemyPhase(
 				return rank[a] < rank[b] or (rank[a] == rank[b] and a < b)
 			end)
 			local evadedFor: { [string]: boolean } = {}
+			;(state :: any).Counters = {}
 			for _, victimId in victims do
 				if state.Outcome ~= "Ongoing" or not enemy.Alive then
 					break
@@ -5467,6 +5558,7 @@ function GridBattle.ResolveEnemyPhase(
 					table.insert(results, { Enemy = enemy, Index = index, Target = victimId, Taken = taken or 0, Grade = grade })
 				end
 			end
+			flushCounters(state)
 		end
 	end
 	return results
@@ -5511,7 +5603,7 @@ function GridBattle.PreviewCells(state: State, id: string, skillId: string?, hom
 		local grow = GridBattle.AllyGrowCount(state, skill)
 		local motions = {}
 		local lane = cell.Y
-		for index, shape in BattleSkills.AllShapes(skill) do
+		for index, shape in BattleSkills.AllShapes(skill, GridBattle.Shots(state, skill)) do
 			local shapeLane = aimLane(state, cell.Y, shape, on, unit.HomingTarget)
 			if index == 1 then
 				lane = shapeLane
@@ -7158,32 +7250,6 @@ local function resolveDodgeBound(
 		parryBack = damageUnit(state, enemy, full * PARRY_REFLECT, "Physical", true)
 	end
 
-	--[[
-		실제로 맞았으면 반사가 나간다(펄서 자기권).
-		`Reflect`는 비율이 아니라 절대값이고, [자기장]이 걸린 동안만 붙어 있다.
-	]]
-	local reflected = 0
-	if taken > 0 then
-		-- 카드가 반사량을 고친다(정지장 +50%, 정지 궤도 ×2 …)
-		local reflect = query(state, "ReflectAmount", BattleStatus.Total(ally.Status, "Reflect"))
-		if reflect > 0 then
-			local dealt = damageUnit(state, enemy, reflect, "Physical", true)
-			reflected = dealt
-			-- 자기권은 반사와 함께 [감극]도 건다.
-			local stacks = BattleSkillEffects.ApplyDepolar(
-				enemy.Status,
-				1,
-				math.floor(query(state, "DepolarTurns", 2)),
-				query(state, "DepolarPer", 0.15)
-			)
-			pushLog(
-				state,
-				string.format("자기장 반사 — %s에게 %d 피해, 감극 %d", enemy.Name, dealt, stacks)
-			)
-			fire(state, "Reflected", { Target = enemy, Damage = dealt })
-		end
-	end
-
 	if grade == "Success" then
 		-- 결투사만 패리(받아넘기기)로 취급 — 적 그로기를 채운다(사양).
 		-- 나머지 직업은 회피로 피해만 없앤다.
@@ -7230,7 +7296,7 @@ local function resolveDodgeBound(
 			Note = if callisto and base == 0 and not fixed and grade ~= "Success" then CALLISTO_NOTE[skill.Id] else nil,
 		} } },
 		Gimmick = gimmickCut,
-		Reflect = reflected + parryBack,
+		Reflect = parryBack,
 		ReflectKilled = not enemy.Alive,
 		Forced = forceSkill ~= nil or nil,
 	})
@@ -7239,6 +7305,9 @@ local function resolveDodgeBound(
 		watchEnd(state, watch)
 	end
 	refreshOutcome(state)
+	if grade ~= "Success" and incoming > 0 then
+		fieldStruck(state, ally, enemy)
+	end
 	return true, nil, taken
 end
 
@@ -7773,6 +7842,7 @@ local function skillViews(state: State): { any }
 			Description = skill.Description or "",
 			ShapeText = BattleSkills.ShapeText(skill),
 			Damage = skill.Damage,
+			MotionDamage = skill.MotionDamage, -- 발마다 피해(BattleSkills.DamageText)
 			-- 속성과, 탑 테마 상성으로 적이 더(+) 덜(−) 받는 비율
 			Attr = BattleSkills.ATTR_NAMES[attrOf(skill, ally)],
 			Edge = state.Affinity and state.Affinity[attrOf(skill, ally)] or 0,
@@ -7789,6 +7859,7 @@ local function skillViews(state: State): { any }
 			Blocked = skill.Damage > 0 and query(state, "NoAttackSkills", 0) >= 1,
 			-- 범위 미리보기용 실제 성장 단계(카드가 바꾼 것까지). 클라이언트는 이 값을 먼저 쓴다
 			Grow = GridBattle.AllyGrowCount(state, skill),
+			Shots = GridBattle.Shots(state, skill),
 		})
 	end
 

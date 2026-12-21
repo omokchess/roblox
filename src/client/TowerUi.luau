@@ -320,7 +320,10 @@ local function relicName(parent: Instance, id: string, x: number, y: number, w: 
 	for key, value in props or {} do
 		base[key] = value
 	end
-	text(parent, relic.Name, x, y, w, size + 6, base)
+	-- 좁은 칸(상점 줄)에서 긴 이름은 글자를 줄여 한 줄에
+	local name, fit = InkUi.Fit(relic.Name, w, size * 1.15, size, 11, base.Font)
+	base.TextSize = fit
+	text(parent, name, x, y, w, size + 6, base)
 end
 
 -- 유물 그림(그림이 없으면 이름 첫 글자)
@@ -710,6 +713,23 @@ end
 
 --=== 보상 ===--
 
+-- 카드를 그림째로 늘어놓는다(한 줄에 cols 장, 넘치면 굴린다). levels = 고르면 오르는 레벨(0 = 보기만)
+local function cardGrid(page: Instance, x: number, y: number, w: number, h: number, cols: number, cards: { any }, levels: number, onClick: ((any) -> ())?)
+	local gap = 14
+	local cw = math.floor((w - 24 - (cols - 1) * gap) / cols)
+	local ch = math.floor(cw * 830 / 512)
+	local list = InkUi.Scroller(page, x, y, w, h, math.ceil(#cards / cols) * (ch + gap) + gap)
+	for index, card in cards do
+		InkUi.Card(list, card, 6 + (index - 1) % cols * (cw + gap), gap + (index - 1) // cols * (ch + gap), cw, {
+			Owner = className(card.ClassId),
+			Gain = levels,
+			OnClick = if onClick then function()
+				onClick(card)
+			end else nil,
+		})
+	end
+end
+
 local function gain(run: any): number
 	return if TowerRun.HasRelic(run, "BrokenCrown") then 2 else 1
 end
@@ -738,7 +758,7 @@ function TowerUi:_swap(page: Instance, run: any, offer: any)
 	end
 	y += 118
 	text(page, "들어올 유닛", X, y, 200, 22, { TextSize = 15, TextColor3 = MUTED })
-	text(page, "나간 유닛의 카드는 같은 등급·레벨의 새 카드로 바뀌고, 체력은 가득 찬 채 들어옵니다.", X + 110, y + 1, W - 110, 20, { TextSize = 14, TextColor3 = MUTED, TextXAlignment = RIGHT })
+	text(page, "나간 유닛의 카드 수만큼 같은 등급·레벨로 새 카드를 고르고, 체력은 가득 찬 채 들어옵니다.", X + 110, y + 1, W - 110, 20, { TextSize = 14, TextColor3 = MUTED, TextXAlignment = RIGHT })
 	for index, pick in offer.Picks do
 		cell(pick.ClassId, X + (index - 1) % 4 * (w + 10), y + 28 + (index - 1) // 4 * 74, w, false, PartyBalance.ROLES[pick.ClassId] or "", if self.leaving then function()
 			if os.clock() - (self.takenAt or 0) < 0.4 then
@@ -755,10 +775,42 @@ function TowerUi:_swap(page: Instance, run: any, offer: any)
 	end, { Name = "Skip", TextColor3 = MUTED })
 end
 
+-- 카드 고르기: 교대로 들어온 유닛이 나간 유닛의 카드 몫(등급·레벨)을 하나씩 고른다
+local GRADE_NAMES = { Essential = "필수", Rare = "희귀", Common = "일반" }
+function TowerUi:_trade(page: Instance, run: any, offer: any)
+	local slot = offer.Slots[1]
+	self:_title(page, string.format("%s 카드 고르기", className(offer.ClassId)))
+	local left = {}
+	for _, s in offer.Slots do
+		table.insert(left, string.format("%s Lv%d", GRADE_NAMES[s.Grade] or s.Grade, s.Level))
+	end
+	text(page, string.format("남은 몫 %d장: %s", #offer.Slots, table.concat(left, " · ")), X + 220, TOP_Y + 6, W - 220, 22, { TextSize = 14, TextColor3 = MUTED, TextXAlignment = RIGHT, TextTruncate = Enum.TextTruncate.AtEnd })
+	local note = if offer.Grade ~= slot.Grade then string.format(" (%s 카드가 바닥나 %s 카드에서)", GRADE_NAMES[slot.Grade], GRADE_NAMES[offer.Grade]) else ""
+	text(page, string.format("%s 카드 한 장을 Lv%d로 고르세요%s", GRADE_NAMES[slot.Grade] or slot.Grade, slot.Level, note), X, TOP_Y + 34, W, 22, { TextSize = 16, TextColor3 = BODY })
+	local views = {}
+	for _, pick in offer.Picks do
+		table.insert(views, cardView(run, pick.ClassId, pick.CardId, slot.Level))
+	end
+	cardGrid(page, X, TOP_Y + 64, W, 372, 4, views, slot.Level, function(card: any)
+		if os.clock() - (self.takenAt or 0) < 0.4 then
+			return
+		end
+		self.takenAt = os.clock()
+		for index, pick in offer.Picks do
+			if pick.CardId == card.Id then
+				self:Send({ Op = "Pick", Index = index })
+			end
+		end
+	end)
+end
+
 function TowerUi:_reward(page: Instance, run: any)
 	local offer = run.Offers[1]
 	if offer.Kind == "Swap" then
 		self:_swap(page, run, offer)
+		return
+	elseif offer.Kind == "Trade" then
+		self:_trade(page, run, offer)
 		return
 	end
 	self:_title(
@@ -821,23 +873,6 @@ function TowerUi:_leave(page: Instance, label: string)
 	button(page, label, X + W - 190, TOP_Y + 396, 190, 38, function()
 		self:Send({ Op = "Choose", Choice = { Kind = "Leave" } })
 	end, { Name = "Leave" })
-end
-
--- 카드를 그림째로 늘어놓는다(한 줄에 cols 장, 넘치면 굴린다). levels = 고르면 오르는 레벨(0 = 보기만)
-local function cardGrid(page: Instance, x: number, y: number, w: number, h: number, cols: number, cards: { any }, levels: number, onClick: ((any) -> ())?)
-	local gap = 14
-	local cw = math.floor((w - 24 - (cols - 1) * gap) / cols)
-	local ch = math.floor(cw * 830 / 512)
-	local list = InkUi.Scroller(page, x, y, w, h, math.ceil(#cards / cols) * (ch + gap) + gap)
-	for index, card in cards do
-		InkUi.Card(list, card, 6 + (index - 1) % cols * (cw + gap), gap + (index - 1) // cols * (ch + gap), cw, {
-			Owner = className(card.ClassId),
-			Gain = levels,
-			OnClick = if onClick then function()
-				onClick(card)
-			end else nil,
-		})
-	end
 end
 
 function TowerUi:_rest(page: Instance, run: any)

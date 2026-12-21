@@ -45,8 +45,10 @@ local R = ClassResources
 	require하지 않아도 되고, 순환 참조가 생기지 않는다.
 ]]
 export type Context = {
-	-- 연타 수(Before 가 정한다 — 펄서 수렴. 없으면 1)
-	Repeat: number?,
+	-- [자기장] 반격으로 나가는 수렴인가(자원을 쓰지 않는 첫 발)
+	Counter: boolean?,
+	-- 수렴: 첫 발이 거는 [감극] 수(Before 가 정한다)
+	FirstDepolar: number?,
 	-- 시전자 (아군)
 	Ally: any,
 	-- 시전자의 상태이상 그릇
@@ -100,8 +102,8 @@ export type Effect = {
 	Before: ((Context) -> number)?,
 	-- 맞는 대상마다 더하는 [가하는 피해량](낙인 스택당 등). GridBattle 이 hitInfo.Bonus 에 더한다
 	TargetBonus: ((Context, any) -> number)?,
-	-- 타격 하나가 끝날 때마다(대상, 몇 번째 타격) — 연타 사이에 상태이상을 쌓아 다음 타격의 TargetBonus 가 보게
-	EachHit: ((Context, any, number) -> ())?,
+	-- 타격 하나가 끝날 때마다(대상, 모션 안에서 몇 번째 타격, 몇 번째 모션) — 연타 사이에 상태이상을 쌓아 다음 타격의 TargetBonus 가 보게
+	EachHit: ((Context, any, number, number) -> ())?,
 	-- 피해 계산 후.
 	After: ((Context) -> ())?,
 }
@@ -251,7 +253,7 @@ local musicianEffects: { [string]: Effect } = {
 	태세를 바꾼다. **스택만 뒤집는다** — 태세의 보정값(받는 피해·피해·치명·자동 패링)은 결투사 키트
 	(`CardEffects/Duelist` 의 Duelist_Kit)가 집중·카드(철벽·광검·양날·자세 낮추기…)를 보고 다시 건다.
 	  공격 태세: 받는 피해 +15%, 피해 +(20 + 집중×2)%, 치명 확률 +15%, 치명 피해 +(치명 확률÷2, 최대 40%), 모든 타격 출혈 1
-	  방어 태세: 받는 피해 −(55 + 집중×1.25)%, 피해 −(55 − 집중×2.5)%, (집중×5)% 자동 패링(궁극기·패링 불가에도)
+	  방어 태세: 받는 피해 −(15 + 집중×1.25)%, 피해 −(55 − 집중×2.5)%, (집중×5)% 자동 패링(궁극기·패링 불가에도)
 ]]
 function BattleSkillEffects.SetStance(status: BattleStatus.State, attack: boolean)
 	BattleStatus.SpendAll(status, R.STANCE_ATTACK)
@@ -270,7 +272,7 @@ local TAUNT_CAP = 20
 
 --[[
 	결투 신청(방어 태세 1번): [도발] 5. 지정 대상(가장 앞의 적)은 ([도발]×1)턴 동안 받는 피해 +([도발]×2)%.
-	모든 아군에게 보호막 (최대 체력÷20, 최대 30). 받는 피해량이 1% 이상인 아군은 (최대 체력÷30, 최대 20)을 더 받고 3턴 동안 받는 피해 −30%.
+	모든 아군에게 보호막 (최대 체력÷20, 최대 10). 받는 피해량이 1% 이상인 아군은 (최대 체력÷30, 최대 7)을 더 받고 3턴 동안 받는 피해 −30%.
 	얻은 보호막 양은 [결투 보호막]에 적어 둔다 — 키트가 공격 태세가 될 때 그만큼 지운다.
 ]]
 local function duelChallenge(ctx: Context, targets: { any }): ()
@@ -282,9 +284,9 @@ local function duelChallenge(ctx: Context, targets: { any }): ()
 	end
 	for _, member in ctx.Allies do
 		local status = ctx.StatusOf(member)
-		local granted = math.min(30, math.floor(member.MaxHealth / 20))
+		local granted = math.min(10, math.floor(member.MaxHealth / 20))
 		if BattleStatus.Total(status, "DamageTaken") >= 0.01 then
-			granted += math.min(20, math.floor(member.MaxHealth / 30))
+			granted += math.min(7, math.floor(member.MaxHealth / 30))
 			BattleStatus.AddModifier(status, "DamageTaken", -0.3, 3, "결투 신청")
 		end
 		BattleStatus.AddShield(status, granted)
@@ -527,18 +529,20 @@ local quasarEffects: { [string]: Effect } = {
 --=== 펄서 ===--
 
 --[[
-	[자기장] (`Keywords` Field): 3턴, 받는 피해 −20%, 피격 시 반사 8 + [감극].
-	스택(1)은 표시용이고 지속은 보정값(출처 "자기장")이 센다. 반사·감극은 GridBattle.ResolveDodge.
+	[자기장] (`Keywords` Field): 3턴, 받는 피해 −25%. 두른 아군이 맞으면 GridBattle fieldStruck 이 [감극]과 반격 수렴을 낸다.
+	스택(1)은 표시용이고 지속은 보정값(출처 "자기장")이 센다.
 ]]
-function BattleSkillEffects.ApplyField(status: BattleStatus.State, turns: number, reflect: number)
+BattleSkillEffects.FIELD_TURNS = 3
+BattleSkillEffects.FIELD_TAKEN = -0.25
+
+function BattleSkillEffects.ApplyField(status: BattleStatus.State, turns: number)
 	BattleStatus.SpendAll(status, R.FIELD)
 	BattleStatus.AddStack(status, R.FIELD, 1, 1)
 	BattleStatus.RemoveBySource(status, "자기장")
-	BattleStatus.AddModifier(status, "DamageTaken", -0.2, turns, "자기장")
-	BattleStatus.AddModifier(status, "Reflect", reflect, turns, "자기장")
+	BattleStatus.AddModifier(status, "DamageTaken", BattleSkillEffects.FIELD_TAKEN, turns, "자기장")
 end
 
--- [자기장] 지속을 늘리거나 줄인다(섬광 +1 · 임계 자속 + · 차폐 −). 안 두르고 있으면 아무 일도 없다
+-- [자기장] 지속을 늘리거나 줄인다(임계 자속 + · 차폐 −). 안 두르고 있으면 아무 일도 없다
 function BattleSkillEffects.ShiftField(status: BattleStatus.State, delta: number)
 	for _, modifier in status.Modifiers do
 		if modifier.Source == "자기장" and modifier.Turns > 0 then
@@ -583,8 +587,7 @@ end
 
 -- 자기장을 두른다. 정지 궤도면 자신이 아니라 무작위 다른 아군에게(파티).
 local function giveField(ctx: Context)
-	local turns = math.max(1, math.floor(ctx.Query("FieldTurns", 3)))
-	local reflect = ctx.Query("FieldReflect", 8)
+	local turns = math.max(1, math.floor(ctx.Query("FieldTurns", BattleSkillEffects.FIELD_TURNS)))
 	local holder = ctx.Ally
 	if ctx.Query("FieldOnOther", 0) >= 1 then
 		local others = {}
@@ -599,87 +602,71 @@ local function giveField(ctx: Context)
 			return
 		end
 	end
-	BattleSkillEffects.ApplyField(ctx.StatusOf(holder), turns, reflect)
-	ctx.Log(string.format("자기장 — 받는 피해 −20%%, 반사 %d (%d턴)", math.floor(reflect), turns))
+	BattleSkillEffects.ApplyField(ctx.StatusOf(holder), turns)
+	ctx.Log(string.format("자기장 — 받는 피해 −25%% (%d턴)", turns))
 end
 
+-- 펄서 리메이크(2026-12-20 사용자 원안): 섬광으로 [공명]을 시작하고, [자기장]을 두르고 맞아 가며 모아, 수렴으로 한꺼번에 쏜다
 local pulsarEffects: { [string]: Effect } = {
-	-- 2026-12-20 구조 수정(사용자 "펄서 구조가 잘못되어 있으니까"): 자기권 = 깔기(자기장·공명 2) → 섬광 = 유지(자기장 +1턴·공명 1) →
-	-- 수렴 = 터뜨리기. 옛 섬광은 자기권이 하는 일을 다 하고 재사용 대기까지 짧아서 자기권을 쓸 까닭이 없었다.
+	-- 자기권: [도발] 5, [자기장] 1. [공명]을 들고 쓰면 [공명] 1
 	Magnetosphere = {
 		After = function(ctx)
+			ctx.Ally.Taunt = math.min(TAUNT_CAP, (ctx.Ally.Taunt or 0) + 5)
 			giveField(ctx)
-			ctx.Gain(R.RESONATE, 2)
+			if BattleStatus.Stack(ctx.Status, R.RESONATE) > 0 then
+				ctx.Gain(R.RESONATE, 1)
+			end
 		end,
 	},
 
 	--[[
-		수렴: [공명] 수만큼 연타(타마다 온전한 한 타), 쓴 [공명] 1당 피해 +30%. 대상에게 이미 [감극]이 있으면(앞 순번 아군·지난 스킬이 걸어 둔 것) 피해 +20%(정밀 조율 +)·[감극] 1 더.
-		2026-11-08 QTE 삭제 — 옛 QTE 성공 보너스를 '앞서 걸린 [감극]'(행동 순서·배치) 조건으로 바꿨다. 수렴 강화(옛 고정 조준)는 [감극]이 없어도 확률로 있는 셈 친다.
-		2026-12-20 버그: 총합을 한 방의 1.2배로 묶어 두어 공명 0·1 은 같고 3 은 (버림 때문에) 2 보다 약했다 → 사용자 원안대로 되돌림.
-		쌓인 [공명]을 **전부 쓴다**(플라이휠만큼 남긴다) — 자기권·섬광으로 모으고 수렴으로 터뜨리는 박자.
+		수렴: [공명]을 전부 써서(플라이휠만큼 남긴다) 그 수만큼 쏜다 — 발마다 피해·범위가 다르다(BattleSkills MotionDamage·Motions, 발 수 GridBattle.Shots).
+		쓴 [공명] 1당 피해 +15%, 3 을 쓰면 첫 발이 [감극] 2. [공명]의 [가하는 피해량]은 쓰는 순간 사라져 수렴 자신에는 안 붙는다.
+		Counter = [자기장] 반격: [공명]을 쓰지 않으므로 첫 발만 나가고, 들고 있는 [공명]의 [가하는 피해량]을 받는다.
 	]]
 	Converge = {
 		Before = function(ctx)
-			local stacks = BattleStatus.Stack(ctx.Status, R.RESONATE)
-			local keep = math.floor(ctx.Query("ResonateFloor", 0))
-			BattleStatus.SpendStack(ctx.Status, R.RESONATE, math.max(0, stacks - keep))
-			local fixed = ctx.Query("ConvergeFixedStacks", -1)
-			if fixed >= 0 then
-				stacks = fixed
+			local spent = 0
+			if not ctx.Counter then
+				local stacks = BattleStatus.Stack(ctx.Status, R.RESONATE)
+				spent = math.floor(ctx.Query("ConvergeShots", stacks))
+				BattleStatus.SpendStack(ctx.Status, R.RESONATE, math.max(0, stacks - math.floor(ctx.Query("ResonateFloor", 0))))
+				ctx.Log(string.format("수렴 %d발", math.max(1, spent)))
 			end
-			-- 대상마다 '이미 [감극]이 있나'를 먼저 적어 둔다(After 가 감극을 더하기 전 상태). 수렴 강화는 없어도 확률로 있는 셈 친다
-			local synergy: { [string]: boolean } = {}
-			local chance = ctx.Query("ConvergeSynergyChance", 0)
-			for _, target in ctx.Targets do
-				synergy[target.Id] = BattleStatus.Stack(ctx.StatusOf(target), R.DEPOLAR) > 0 or (chance > 0 and ctx.Rng() < chance)
-			end
-			;(ctx :: any).Synergy = synergy
-			ctx.Repeat = math.max(1, stacks)
-			ctx.Log(string.format("수렴 %d연타", ctx.Repeat))
-			return 1 + stacks * 0.3
+			local burst = spent >= 3 or ctx.Rng() < ctx.Query("ConvergeBurstChance", 0)
+			ctx.FirstDepolar = (if burst then 2 else 0) + math.floor(ctx.Query("ConvergeDepolarBonus", 0))
+			return 1 + spent * 0.15
 		end,
 		TargetBonus = function(ctx, target)
-			local synergy: { [string]: boolean }? = (ctx :: any).Synergy
-			return if synergy and synergy[target.Id] then ctx.Query("ConvergeBonus", 0.2) else 0
+			return if BattleStatus.Stack(ctx.StatusOf(target), R.DEPOLAR) > 0 then ctx.Query("ConvergeBonus", 0) else 0
 		end,
-		After = function(ctx)
-			local synergy: { [string]: boolean } = (ctx :: any).Synergy or {}
-			local bonus = math.floor(ctx.Query("ConvergeDepolarBonus", 0))
-			for _, target in ctx.Targets do
-				if target.Alive then
-					local amount = 1 + (if synergy[target.Id] then 1 else 0) + bonus
-					depolar(ctx, target, amount)
-					ctx.Log(string.format("감극 +%d", amount))
-				end
+		EachHit = function(ctx, target, _hit, shot)
+			local amount = ctx.FirstDepolar or 0
+			if shot == 1 and amount > 0 and target.Alive then
+				depolar(ctx, target, amount)
+				ctx.Log(string.format("감극 +%d", amount))
 			end
 		end,
 	},
 
 	--[[
-		섬광: 피해 없음(잔광이 붙인다). 2턴 간 대상 명중률 −30% — 이 전투에는 적 명중 판정이 없어
-		**그 적이 주는 피해 −30%** 로 옮겼다. 맞히면 [공명] 1·아군이 두른 [자기장] 1턴 연장. 열화된 초신성이면 적 전체.
+		섬광: [공명] 1, 적 전체 2턴 간 명중률 −30% — 이 전투에는 적 명중 판정이 없어 **그 적이 주는 피해 −30%** 로 옮겼다.
+		적 전체 [화상] 3, 자신은 [화상] 1.
 	]]
 	Flare = {
 		After = function(ctx)
-			local targets = ctx.Targets
-			if ctx.Query("FlareAll", 0) >= 1 and ctx.Enemies then
-				targets = ctx.Enemies()
-			end
 			local cut = ctx.Query("FlareAccuracy", 0.3)
-			for _, target in targets do
+			local burn = math.floor(ctx.Query("FlareBurn", 3))
+			for _, target in ctx.Targets do
 				local status = ctx.StatusOf(target)
 				BattleStatus.RemoveBySource(status, "섬광")
 				BattleStatus.AddModifier(status, "Accuracy", -cut, 2, "섬광")
 				BattleStatus.AddModifier(status, "DamageDealt", -cut, 2, "섬광")
+				BattleStatus.AddBurn(status, burn)
 			end
-			ctx.Log(string.format("섬광 — 적 %d기 명중률 −%d%% (2턴)", #targets, math.floor(cut * 100 + 0.5)))
-			if #targets > 0 then
-				ctx.Gain(R.RESONATE, 1)
-				for _, ally in ctx.Allies do
-					BattleSkillEffects.ShiftField(ctx.StatusOf(ally), 1)
-				end
-			end
+			BattleStatus.AddBurn(ctx.Status, 1)
+			ctx.Log(string.format("섬광 — 적 %d기 명중률 −%d%% (2턴) · 화상 %d", #ctx.Targets, math.floor(cut * 100 + 0.5), burn))
+			ctx.Gain(R.RESONATE, 1)
 		end,
 	},
 }

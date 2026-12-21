@@ -1,7 +1,7 @@
 --[[
 	party_no_qte_test.luau — 파티 전투 QTE 삭제(2026-11-08)로 바꾼 카드·패시브가 실제로 도는지 본다.
 	  lune run tools/party_no_qte_test.luau
-	결투사 기본 패링 확률 · 광전사 자랑(같은 행이나 열의 아군) · 자동 패링 확률 상한 50% · 체력 스탯 피해 감소 · 펄서 수렴([감극] 연계) · 청의 검사 거짓 틈(도발한 턴에 맞기). 실패하면 오류로 끝난다.
+	결투사 기본 패링 확률 · 광전사 자랑(같은 행이나 열의 아군) · 자동 패링 확률 상한 50% · 체력 스탯 피해 감소 · 청의 검사 거짓 틈(도발한 턴에 맞기). 실패하면 오류로 끝난다.
 ]]
 local loadShared = require("./lune_env")
 
@@ -123,71 +123,7 @@ do
 	check(lostAt(4, 3) == 0, "행도 열도 다르면 자해 없음")
 end
 
--- 3) 펄서 수렴: 대상에게 이미 [감극]이 있으면 피해 +20%·[감극] 1 더
-do
-	local function converge(prime: boolean, cards: { any }?, roll: (() -> number)?): (number, number)
-		local state = party({ member("Pulsar", 3, 1, cards) }, { "Slime" }, { { 1, 1 } })
-		local enemy = GridBattle.AliveEnemies(state)[1]
-		if prime then
-			BattleSkillEffects.ApplyDepolar(enemy.Status, 1, 2, 0.15)
-		end
-		check(GridBattle.SetUnitSkill(state, "player", "Converge"), "수렴을 고른다")
-		local before = enemy.Health
-		GridBattle.BeginTurn(state)
-		GridBattle.ResolveUnitSkill(state, "player", roll or noCrit)
-		return before - enemy.Health, BattleStatus.Stack(enemy.Status, R.DEPOLAR)
-	end
-	local plainDamage, plainStacks = converge(false)
-	local primedDamage, primedStacks = converge(true)
-	check(plainStacks == 1, "연계 없으면 감극 +1 뿐, 실제 " .. plainStacks)
-	check(primedStacks == 3, "연계면 감극 1+1+1, 실제 " .. primedStacks)
-	local ratio = primedDamage / math.max(1, plainDamage)
-	check(ratio > 1.3 and ratio < 1.5, "연계 피해 ≈ ×1.2 × 감극 ×1.15, 실제 " .. ratio)
-	-- 고정 조준 40%(최대 레벨 근처): 감극이 없어도 가끔 연계가 터진다. 같은 상황을 여러 번 돌려 한 번은 섞여야 한다
-	local hits = 0
-	for _ = 1, 30 do
-		local _, stacks = converge(false, { { CardId = "Pulsar_C_FixedAim", Level = 6 } }, rng)
-		if stacks >= 2 then
-			hits += 1
-		end
-	end
-	check(hits >= 5 and hits <= 25, "고정 조준 40% 가 가끔 연계를 터뜨린다, 30번 중 " .. hits)
-end
-
--- 3-1) 펄서 구조(2026-12-20): 자기권 = 자기장 3턴 + 공명 2, 섬광 = 공명 1 + 자기장 1턴 연장(없으면 안 생김), 공명은 쉬어도 안 준다
-do
-	local state = party({ member("Pulsar", 3, 1) }, { "Slime" }, { { 1, 1 } })
-	local me = GridBattle.Ally(state)
-	local function field(): number
-		for _, modifier in me.Status.Modifiers do
-			if modifier.Source == "자기장" then
-				return modifier.Turns
-			end
-		end
-		return 0
-	end
-	local function cast(skillId: string)
-		me.Cooldowns = {}
-		check(GridBattle.SetUnitSkill(state, "player", skillId), skillId .. " 을 고른다")
-		GridBattle.BeginTurn(state)
-		GridBattle.ResolveUnitSkill(state, "player", noCrit)
-	end
-	cast("Flare")
-	check(BattleStatus.Stack(me.Status, R.RESONATE) == 1 and field() == 0, "섬광은 자기장을 새로 만들지 않는다")
-	GridBattle.EndTurn(state)
-	cast("Magnetosphere")
-	check(BattleStatus.Stack(me.Status, R.RESONATE) == 3 and field() == 3, "자기권: 공명 2 · 자기장 3턴")
-	GridBattle.EndTurn(state)
-	local left = field()
-	cast("Flare")
-	check(field() == left + 1, "섬광은 자기장을 1턴 늘린다")
-	for _ = 1, 3 do
-		GridBattle.EndTurn(state)
-	end
-	check(BattleStatus.Stack(me.Status, R.RESONATE) == 3, "공명은 안 쓴 턴이 지나도 줄지 않는다")
-end
-
--- 3-2) '아군 전체' 스킬은 파티 모두에게(2026-12-20: 11-08 부터 쓴 유닛 하나에게만 걸리던 버그) · 버팀목은 벽 5 인 아군 누구나 치명타를 막는다
+-- 3) '아군 전체' 스킬은 파티 모두에게(2026-12-20: 11-08 부터 쓴 유닛 하나에게만 걸리던 버그) · 버팀목은 벽 5 인 아군 누구나 치명타를 막는다
 do
 	local state = party({ member("WallMason", 3, 1), member("Pulsar", 3, 2), member("Musician", 3, 3) }, { "Slime" }, { { 1, 1 } })
 	check(GridBattle.SetUnitSkill(state, "player", "Consecrate"), "축성을 고른다")

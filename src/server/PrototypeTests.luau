@@ -668,7 +668,7 @@ local function runStatusAndSkillEffects()
 		sum += share
 	end
 	expect(math.abs(sum - 1.2) < 1e-9, "multi-hit shares must total 1.2")
-	expect(#BattleSkills.HitShares({} :: any, 3) == 3 and #BattleSkills.HitShares({} :: any, 1) == 1, "repeats decide the hit count")
+	expect(#BattleSkills.HitShares({} :: any) == 1, "a plain skill is one hit")
 	-- 화상·융해 (2026-11-06)
 	expect(math.abs(BattleStatus.BurnRatio(1) - 0.021) < 1e-9 and BattleStatus.BurnRatio(0) == 0, "burn: 2.1% at one stack")
 	expect(BattleStatus.MeltDamage(10, 4) == 30 and BattleStatus.MeltDamage(1000, 4) == 300 and BattleStatus.MeltBurn(5) == 7, "melt: burn x melt x 0.75, capped at 75 per stack, burn floor(melt x 1.5)")
@@ -732,21 +732,20 @@ local function runStatusAndSkillEffects()
 	expect(BattleStatus.Total(musicAlly.Status, "CritChance") > 0, "brillante must grant a crit buff")
 	expect(BattleStatus.Stack(musicAlly.Status, ClassResources.EIGHTH) == 2, "brillante must grant 2 eighth notes")
 
-	-- 펄서 자기권: 받는 피해 감소 + 반사가 걸린다.
+	-- 펄서 자기권: 받는 피해 감소 + 맞으면 반격.
 	local pulsarBattle = GridBattle.New(1, "펄서", 100, 10, "Pulsar")
 	local pulsarAlly = GridBattle.Ally(pulsarBattle)
 	GridBattle.MoveAlly(pulsarBattle, 1, 2)
 	GridBattle.ResolveSkill(pulsarBattle, 1, "Success") -- 자기권
 	expect(BattleStatus.Total(pulsarAlly.Status, "DamageTaken") < 0, "magnetosphere must reduce damage taken")
-	expect(BattleStatus.Total(pulsarAlly.Status, "Reflect") > 0, "magnetosphere must grant reflect")
 
 	--[[
-		그 반사가 실제로 적을 때리는지. 회피 실패(Fail)로 맞아야 반사가 나간다.
+		반격이 실제로 적을 때리는지. 회피 실패(Fail)로 맞아야 나간다.
 	]]
 	local reflectFoe = GridBattle.AliveEnemies(pulsarBattle)[1]
 	local foeHealthBefore = reflectFoe.Health
 	GridBattle.ResolveDodge(pulsarBattle, reflectFoe.Id, "Fail")
-	expect(reflectFoe.Health < foeHealthBefore, "reflect must damage the attacker")
+	expect(reflectFoe.Health < foeHealthBefore, "the field must strike back at the attacker")
 	expect(
 		BattleStatus.Stack(reflectFoe.Status, ClassResources.DEPOLAR) > 0,
 		"magnetosphere must also apply depolarisation"
@@ -885,9 +884,9 @@ local function runStatusAndSkillEffects()
 		expect(near(modBy(me, "DamageTaken", "집중"), -0.04) and near(modBy(me, "DamageDealt", "집중"), 0.08), "focus: 1% taken, 2% dealt per stack")
 		expect(me.MaxHealth == 200, "attack stance must not carry the +100 max health")
 
-		-- 방어 태세(집중 4): 받는 −(55+5)%, 가하는 −(55−10)%, 자동 패링 20%, 최대 체력 +100, 스킬 1·2 교체
+		-- 방어 태세(집중 4): 받는 −(15+5)%, 가하는 −(55−10)%, 자동 패링 20%, 최대 체력 +100, 스킬 1·2 교체
 		expect(GridBattle.ToggleStance(duel), "toggle to defense")
-		expect(near(modBy(me, "DamageTaken", "태세"), -0.60), "defense stance: taken -(55 + focus x 1.25)%")
+		expect(near(modBy(me, "DamageTaken", "태세"), -0.20), "defense stance: taken -(15 + focus x 1.25)%")
 		expect(near(modBy(me, "DamageDealt", "태세"), -0.45), "defense stance: dealt -(55 - focus x 2.5)%")
 		expect(near(modBy(me, "AutoParry", "태세"), 0.20), "defense stance: auto parry focus x 5%")
 		expect(me.MaxHealth == 300, "defense stance: max health +100")
@@ -895,11 +894,11 @@ local function runStatusAndSkillEffects()
 		expect(defenseList[1].Id == "DuelChallenge" and defenseList[2].Id == "ForcedDuel", "defense stance must swap slots 1 and 2")
 		expect(defenseList[3].Id == "DeepBreath", "slot 3 is shared")
 
-		-- 결투 신청: 도발 5 · 보호막(최대 체력÷20) · 공격 태세가 되면 그 보호막 삭제 · 체력 최대치 복귀
+		-- 결투 신청: 도발 5 · 보호막(최대 체력÷20, 최대 10) · 공격 태세가 되면 그 보호막 삭제 · 체력 최대치 복귀
 		me.Stamina = me.MaxStamina
 		GridBattle.ResolveSkill(duel, 1, "Partial")
 		expect(me.Taunt >= 5, "DuelChallenge grants taunt 5")
-		expect(me.Status.Shield == 15, "DuelChallenge shield = max health / 20")
+		expect(me.Status.Shield == 10, "DuelChallenge shield = max health / 20, at most 10")
 		GridBattle.EndTurn(duel)
 		expect(GridBattle.ToggleStance(duel), "toggle to attack")
 		expect(me.Status.Shield == 0, "DuelChallenge shield is removed when the attack stance returns")

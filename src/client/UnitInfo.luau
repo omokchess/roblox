@@ -55,7 +55,7 @@ local function skillLine(classId: string, skill: any): string
 		table.insert(parts, shape)
 	end
 	if skill.Damage > 0 then
-		table.insert(parts, "피해 " .. skill.Damage)
+		table.insert(parts, "피해 " .. BattleSkills.DamageText(skill))
 	end
 	local stamina = GridBattle.BaseStamina(classId, skill)
 	if stamina > 0 then

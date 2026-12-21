@@ -10,7 +10,7 @@
 	    「네 번의 준비, 한 번의 반격」 확정 패링과 집중 4 자동 패링(확률이 아님)은 상한과 무관하다.
 	  공격 태세  받는 피해 +15%, 피해 +(20+집중×2)%, 치명 확률 +15%, 치명 피해 +(치명 확률÷2, 최대 40%), 모든 타격 출혈 1.
 	             집중 4 이상에서 막지도 패링하지도 못하고 맞으면 집중 4를 써서 자동 패링(턴당 1회, 궁극기·패링 불가에도)
-	  방어 태세  받는 피해 −(55+집중×1.25)%, 피해 −(55−집중×2.5)%, (집중×5)% 확률 자동 패링(궁극기·패링 불가에도). 집중 자동 패링은 꺼진다
+	  방어 태세  받는 피해 −(15+집중×1.25)%, 피해 −(55−집중×2.5)%, (집중×5)% 확률 자동 패링(궁극기·패링 불가에도). 집중 자동 패링은 꺼진다
 	  공용 패시브 「네 번의 준비, 한 번의 반격」은 키트가 한다(집중 자동 패링보다 먼저 판정해야 해서).
 	  태세 효과 배율(StanceBoost)은 양날·자세 낮추기가, 페널티 감소는 공세·수세가 준다.
 	  철벽(방어 고정)·광검(공격 고정)은 태세를 바꿀 수 없게 막고(StanceLocked) 해당 태세로 되돌린다.
@@ -111,7 +111,7 @@ local function refreshStance(c: Card)
 			BattleStatus.AddModifier(status, "AutoParry", math.min(PARRY_BASE_ATTACK * boost, 1), -1, "패링")
 		end
 	else
-		BattleStatus.AddModifier(status, "DamageTaken", -(0.55 + 0.0125 * stacks * per) * boost, -1, "태세")
+		BattleStatus.AddModifier(status, "DamageTaken", -(0.15 + 0.0125 * stacks * per) * boost, -1, "태세")
 		BattleStatus.AddModifier(status, "DamageDealt", math.min(0, -math.max(0, 0.55 - 0.025 * stacks * per) + Q(c.Rt, "DefenseDealtCut", 0)), -1, "태세")
 		BattleStatus.AddModifier(status, "AutoParry", math.min(0.05 * stacks * per * boost, 1), -1, "태세")
 		if baseParry then

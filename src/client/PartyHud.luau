@@ -770,7 +770,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		if chosen then
 			brush(button, UDim2.fromOffset(PAPER_ART[1] * k, (PAPER_NAME_Y + PAPER_NAME_H) * k), UDim2.fromOffset(PAPER_ART[3] * k, 3), PAPER_RED)
 		end
-		local info = if why then why else string.format("%s스테미나 %d", if (skill.Damage or 0) > 0 then "피해 " .. skill.Damage .. "  " else "", skill.StaminaCost or 0)
+		local info = if why then why else string.format("%s스테미나 %d", if (skill.Damage or 0) > 0 then "피해 " .. BattleSkills.DamageText(skill) .. "  " else "", skill.StaminaCost or 0)
 		ink(info, PAPER_NAME_Y + PAPER_NAME_H + 6, 40, 11, if why then PAPER_RED else PAPER_INK)
 		local skillId = skill.Id
 		onClick(self, button, function()
@@ -877,6 +877,9 @@ function PartyHud:_cards(cards: any, members: { [string]: any }, units: any, sel
 	local stances = cards.Stances or {}
 	local mults = cards.GradeMult or {}
 	local full = #cards.Actions >= (cards.ActionMax or 0)
+	local function graded(damage: number, grade: string): number
+		return math.floor(damage * (mults[grade] or 1) + 0.5)
+	end
 	local function cardOf(entry: any): any
 		local member, view = members[entry.Unit], nil
 		for _, item in if member then member.Skills else {} do
@@ -894,6 +897,10 @@ function PartyHud:_cards(cards: any, members: { [string]: any }, units: any, sel
 		elseif view and (view.StaminaCost or 0) > (member.Stamina or 0) then
 			why = "스테미나 부족"
 		end
+		local motionDamage = if view and view.MotionDamage then {} else nil
+		for index, damage in if motionDamage then view.MotionDamage else {} do
+			motionDamage[index] = graded(damage, entry.Grade)
+		end
 		return {
 			Key = entry.Key,
 			Unit = entry.Unit,
@@ -903,7 +910,8 @@ function PartyHud:_cards(cards: any, members: { [string]: any }, units: any, sel
 			From = entry.From,
 			Special = entry.Slot == nil,
 			Name = if view then view.Name else (nameOfId(tostring(entry.SkillId)) or "?"),
-			Damage = if view then math.floor((view.Damage or 0) * (mults[entry.Grade] or 1) + 0.5) else 0,
+			Damage = if view then graded(view.Damage or 0, entry.Grade) else 0,
+			MotionDamage = motionDamage,
 			Stamina = if view then view.StaminaCost or 0 else 0,
 			Why = why,
 			View = view,
