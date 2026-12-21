@@ -226,7 +226,7 @@ local function cardView(run: any, classId: string, cardId: string, gain: number)
 		end
 	end
 	local max = AbilityCardDefinitions.MaxLevelFor(card)
-	local about = AbilityCardDefinitions.Describe(card, math.clamp(level + gain, 1, max))
+	local about = AbilityCardDefinitions.Describe(card, math.clamp(level + gain, 1, max), if level > 0 and gain > 0 then level else nil)
 	local footer: string? = nil
 	if card.Excludes and #card.Excludes > 0 then
 		local names = {}
@@ -724,6 +724,7 @@ local function cardGrid(page: Instance, x: number, y: number, w: number, h: numb
 		InkUi.Card(list, card, 6 + (index - 1) % cols * (cw + gap), gap + (index - 1) // cols * (ch + gap), cw, {
 			Owner = className(card.ClassId),
 			Gain = levels,
+			TipLeft = (index - 1) % cols >= cols / 2,
 			OnClick = if onClick then function()
 				onClick(card)
 			end else nil,
@@ -838,7 +839,7 @@ function TowerUi:_reward(page: Instance, run: any)
 			self:Send({ Op = "Pick", Index = index })
 		end
 		if offer.Kind == "Card" then
-			local paper = InkUi.Card(page, cardView(run, pick.ClassId, pick.CardId, gain(run)), left, y, w, { Owner = className(pick.ClassId), Gain = gain(run), OnClick = take })
+			local paper = InkUi.Card(page, cardView(run, pick.ClassId, pick.CardId, gain(run)), left, y, w, { Owner = className(pick.ClassId), Gain = gain(run), OnClick = take, TipLeft = index > count / 2 })
 			if self.fresh then
 				-- 더미에서 뽑혀 나오듯 아래 오른쪽에서 기울어 들어와 펴진다
 				paper.Position, paper.Rotation = UDim2.new(0.5, 260 - index * 40, 0.5, 420), 24

@@ -42,7 +42,7 @@ function Env.Fire(inst: any, name: string, ...: any)
 end
 for class, names in {
 	GuiObject = { "MouseEnter", "MouseLeave", "InputBegan" },
-	GuiButton = { "Activated" },
+	GuiButton = { "Activated", "MouseButton2Click" },
 	ProximityPrompt = { "Triggered" },
 } do
 	for _, name in names do

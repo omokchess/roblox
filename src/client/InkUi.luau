@@ -9,8 +9,14 @@
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local CardView = require(script.Parent.CardView)
 local UiSkin = require(script.Parent.UiSkin)
+local AbilityCardDefinitions = require(ReplicatedStorage.Shared.AbilityCardDefinitions)
+local BattleSkills = require(ReplicatedStorage.Shared.BattleSkills)
+local CardAxes = require(ReplicatedStorage.Shared.CardAxes)
+local Keywords = require(ReplicatedStorage.Shared.Keywords)
 
 local InkUi = {}
 
@@ -281,13 +287,37 @@ function InkUi.Tween(instance: Instance, seconds: number, goal: { [string]: any 
 	TweenService:Create(instance, TweenInfo.new(seconds, Enum.EasingStyle.Quart, Enum.EasingDirection.Out, 0, false, delay or 0), goal):Play()
 end
 
--- 설명 글: 백틱으로 싼 키워드는 굵게, 수치는 굵은 색 글씨로(기본은 종이 위 붉은 잉크). color = "#rrggbb"
+--[[
+	설명 글: 백틱으로 싼 스킬 이름은 굵게, `~~…~~` 는 취소선(사라지는 효과), 수치는 굵은 색 글씨로.
+	수치 색(2026-12-21 사용자 아이디어 11): 고정 수치는 진한 빨강, 퍼센트는 주황. 레벨이 오르는 '옛 값→새 값'은 옛 값을 흐리게.
+	color = "#rrggbb" 를 주면 수치를 모두 그 색으로(어두운 판 위 유물 글).
+]]
+local FIXED_INK, RATE_INK, OLD_INK = "#961c16", "#a8500c", "#8c7a66"
 function InkUi.Figures(content: string, color: string?): string
-	local open = string.format('<font color="%s"><b>', color or "#961c16")
+	local function paint(token: string, tint: string?, plain: boolean?): string
+		local hex = tint or color or (if token:sub(-1) == "%" then RATE_INK else FIXED_INK)
+		return if plain then string.format('<font color="%s">%s</font>', hex, token) else string.format('<font color="%s"><b>%s</b></font>', hex, token)
+	end
 	local out = {}
 	for index, part in content:split("`") do
 		local safe = part:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
-		safe = safe:gsub("%+?%d+%.?%d*%%?", open .. "%0</b></font>"):gsub("−" .. open, open .. "−")
+		-- '+20→30%' 는 자리표시로 빼 두고 나머지 수치를 칠한 뒤 되돌린다(칠한 태그 안 숫자를 또 칠하지 않게)
+		local held: { string } = {}
+		safe = safe:gsub("%+?%d+%.?%d*%%?→%d+%.?%d*%%?", function(token: string): string
+			table.insert(held, token)
+			return "\1" .. string.rep("D", #held) .. "\1"
+		end)
+		safe = safe:gsub("%+?%d+%.?%d*%%?", function(token: string): string
+			return paint(token)
+		end)
+		for slot, token in held do
+			local was, now = token:match("^(.-)→(.*)$")
+			local done = paint(was :: string, OLD_INK, true) .. "→" .. paint(now :: string, if color then nil elseif (now :: string):sub(-1) == "%" then RATE_INK else FIXED_INK)
+			safe = safe:gsub("\1" .. string.rep("D", slot) .. "\1", function(): string
+				return done
+			end, 1)
+		end
+		safe = safe:gsub('−(<font color="#%x+"><b>)', "%1−"):gsub('−(<font color="#%x+">)', "%1−"):gsub("~~(.-)~~", "<s>%1</s>")
 		table.insert(out, if index % 2 == 0 and part ~= "" then "<b>" .. safe .. "</b>" else safe)
 	end
 	return table.concat(out)
@@ -344,7 +374,7 @@ function InkUi.CardLayout(card: any, w: number): any
 			if #rows > 0 then
 				y += size * (if depth > 0 then gap * 0.25 else gap)
 			end
-			table.insert(rows, { Text = text, Lines = lines, Y = y, H = rowH, Indent = indent, Marker = depth >= 0 })
+			table.insert(rows, { Text = text, Lines = lines, Y = y, H = rowH, Indent = indent, Marker = depth >= 0, Depth = depth })
 			y += rowH
 		end
 		return y <= bottom, { ArtH = artH, Size = size, Floor = floor, Rows = rows, Footer = footer, Fits = y <= bottom, H = h }
@@ -378,6 +408,193 @@ function InkUi.CardLayout(card: any, w: number): any
 end
 
 local PAPER = { Common = "Bronze", Rare = "Silver", Essential = "Gold" }
+
+-- 덱 축 표시(2026-12-21 사용자 아이디어 6): 카드의 첫 축이 그 직업 네 축 중 몇 번째냐로 항목 머리 모양을 고른다 ◆ ■ ● ○
+local AXIS_SHAPES = { "Diamond", "Square", "Dot", "Ring" }
+local function axisOf(card: any): (number?, any)
+	local tag = card.Tags and card.Tags[1]
+	for index, axis in CardAxes.ForClass(card.ClassId or "") do
+		if axis.Id == tag then
+			return index, axis
+		end
+	end
+	return nil, nil
+end
+
+function InkUi.AxisMark(parent: Instance, shape: string, x: number, y: number, s: number, color: Color3): Frame
+	local box = make("Frame", {
+		Name = "Axis_" .. shape,
+		Position = UDim2.fromOffset(x, y),
+		Size = UDim2.fromOffset(s, s),
+		BackgroundColor3 = color,
+		BackgroundTransparency = if shape == "Ring" then 1 else 0,
+		Rotation = if shape == "Diamond" then 45 else 0,
+	}, parent)
+	if shape == "Dot" or shape == "Ring" then
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, box)
+	end
+	if shape == "Ring" then
+		make("UIStroke", { Color = color, Thickness = math.max(1, s * 0.2) }, box)
+	end
+	return box
+end
+
+local skillByName: { [string]: any }? = nil
+local function skillNamed(name: string): any
+	if not skillByName then
+		local found = {}
+		for _, skill in BattleSkills.All() do
+			found[skill.Name] = found[skill.Name] or skill
+		end
+		skillByName = found
+	end
+	return (skillByName :: any)[name]
+end
+
+local function plainText(text: string): string
+	return (text:gsub("~~", ""):gsub("[%[%]`{}]", ""))
+end
+
+-- 줄마다 폭에 맞춰 바꾸고 앞의 몇 줄만(쪽지·뒷면)
+local function clip(text: string, w: number, size: number, rows: number): (string, number)
+	local out, count = {}, 0
+	for _, line in plainText(text):split("\n") do
+		local wrapped, lines = InkUi.Wrap(line, w, size, Enum.Font.GothamMedium)
+		if count + lines > rows then
+			break
+		end
+		table.insert(out, wrapped)
+		count += lines
+	end
+	return table.concat(out, "\n"), count
+end
+
+--[[
+	풀이 쪽지(2026-12-21 사용자 아이디어 5): 카드에 마우스를 올리면 옆에 이 카드의 덱 축·[키워드]·`스킬` 풀이를 띄운다.
+	x, top = 쪽지 왼쪽 위(카드를 담은 틀 기준). 돌려준 틀은 부른 쪽이 지운다
+]]
+local TIP_W = 236
+function InkUi.CardTip(parent: Instance, card: any, x: number, top: number): Frame
+	local raw = AbilityCardDefinitions.Get(card.Id)
+	local source = if raw then raw.Description else card.Description or ""
+	local entries = {}
+	local axisIndex, axis = axisOf(card)
+	if axisIndex and axis then
+		table.insert(entries, { Mark = AXIS_SHAPES[axisIndex], Title = "덱 축 · " .. axis.Name, Body = axis.Blurb })
+	end
+	for _, name in Keywords.Mentioned(source) do
+		local keyword = Keywords.ByName(name)
+		if keyword then
+			table.insert(entries, { Title = keyword.Name, Body = keyword.Description })
+		end
+	end
+	local seen = {}
+	for name in source:gmatch("`([^`]+)`") do
+		local skill = not seen[name] and skillNamed(name)
+		seen[name] = true
+		if skill then
+			table.insert(entries, { Title = skill.Name .. " · 스킬", Body = skill.Description or "" })
+		end
+	end
+	local tip = make("Frame", { Name = "CardTip", Position = UDim2.fromOffset(x, top), Size = UDim2.fromOffset(TIP_W, 40), BackgroundColor3 = InkUi.INK, ZIndex = 30 }, parent)
+	make("UIStroke", { Color = InkUi.MUTED, Thickness = 1, Transparency = 0.4 }, tip)
+	-- 카드를 키운 높이(약 400)를 넘지 않게: 넘치는 풀이는 '외 N개'로
+	local y, limit = 10, 400
+	for index, entry in entries do
+		local body, lines = clip(entry.Body, TIP_W - 24, 12, 4)
+		if y + 20 + lines * 15 + 8 > limit - 22 then
+			InkUi.Text(tip, string.format("외 %d개", #entries - index + 1), 12, y, TIP_W - 24, 16, { TextSize = 12, TextColor3 = InkUi.MUTED, ZIndex = 31 })
+			y += 20
+			break
+		end
+		local left = if entry.Mark then 26 else 12
+		if entry.Mark then
+			InkUi.AxisMark(tip, entry.Mark, 12, y + 4, if entry.Mark == "Diamond" then 7 else 8, InkUi.GOLD)
+		end
+		InkUi.Text(tip, entry.Title, left, y, TIP_W - left - 10, 18, { Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = InkUi.BONE, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 31 })
+		y += 20
+		InkUi.Text(tip, body, 12, y, TIP_W - 24, lines * 15, { TextSize = 12, TextColor3 = InkUi.BODY, LineHeight = 1.05, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 31 })
+		y += lines * 15 + 8
+	end
+	InkUi.Text(tip, "오른쪽 클릭: 뒷면(잘 맞는 카드)", 12, y, TIP_W - 24, 16, { TextSize = 11, TextColor3 = InkUi.MUTED, ZIndex = 31 })
+	tip.Size = UDim2.fromOffset(TIP_W, y + 24)
+	return tip
+end
+
+--[[
+	뒷면(2026-12-21 사용자 아이디어 12): 오른쪽 클릭으로 뒤집으면 같은 직업에서 이 카드와 덱 축을 많이 나누는 카드,
+	이 카드가 부르는 스킬을 보여 준다. 함께 들 수 없는 카드는 뺀다
+]]
+local GRADE_ORDER = { Essential = 1, Rare = 2, Common = 3 }
+function InkUi.CardBack(paper: Instance, card: any, w: number, h: number): Frame
+	local k = w / 250
+	local back = make("Frame", { Name = "Back", Size = UDim2.fromScale(1, 1), BackgroundColor3 = InkUi.PAPER, ZIndex = 20 }, paper)
+	make("UIStroke", { Color = InkUi.PAPER_INK, Thickness = 1, Transparency = 0.5 }, back)
+	local raw = AbilityCardDefinitions.Get(card.Id) :: any
+	local tags = (raw and raw.Tags) or card.Tags or {}
+	local blocked: { [string]: boolean } = { [card.Id] = true }
+	for _, id in (raw and raw.Excludes) or {} do
+		blocked[id] = true
+	end
+	local scored = {}
+	for _, grade in { "Essential", "Rare", "Common" } do
+		for _, other in AbilityCardDefinitions.GetPool(card.ClassId, grade :: any) do
+			local shared = 0
+			for _, tag in other.Tags or {} do
+				shared += if table.find(tags, tag) then 1 else 0
+			end
+			local excludesMe = other.Excludes and table.find(other.Excludes, card.Id)
+			if shared > 0 and not blocked[other.Id] and not excludesMe then
+				table.insert(scored, { Card = other, Shared = shared })
+			end
+		end
+	end
+	table.sort(scored, function(a, b)
+		if a.Shared ~= b.Shared then
+			return a.Shared > b.Shared
+		end
+		return (GRADE_ORDER[a.Card.Grade] or 9) < (GRADE_ORDER[b.Card.Grade] or 9)
+	end)
+	local x, tw = 0.08 * w, 0.84 * w
+	local size = math.max(11, 14 * k)
+	InkUi.Text(back, "잘 맞는 카드", x, 0.05 * h, tw, 26 * k, { Font = Enum.Font.GothamBlack, TextSize = 19 * k, TextColor3 = InkUi.PAPER_INK, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 21 })
+	local names = {}
+	for _, tag in tags do
+		local axis = CardAxes.Get(tag, card.ClassId)
+		table.insert(names, if axis then axis.Name else tag)
+	end
+	InkUi.Text(back, "덱 축: " .. table.concat(names, " · "), x, 0.05 * h + 30 * k, tw, 18 * k, { Font = Enum.Font.GothamBold, TextSize = math.max(11, 13 * k), TextColor3 = Color3.fromRGB(98, 74, 54), TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 21 })
+	local y = 0.05 * h + 58 * k
+	for index = 1, math.min(7, #scored) do
+		local other = scored[index].Card
+		local axisIndex = axisOf(other)
+		if axisIndex then
+			InkUi.AxisMark(back, AXIS_SHAPES[axisIndex], x + 2, y + size * 0.32, size * 0.42, InkUi.PAPER_INK)
+		end
+		local grade = CardView.GRADE_STYLE[other.Grade]
+		InkUi.Text(back, string.format("%s  <font color=\"#8c7a66\">%s</font>", other.Name, if grade then grade.Name else ""), x + size * 0.9, y, tw - size * 0.9, size * 1.3, { TextSize = size, RichText = true, TextColor3 = InkUi.PAPER_INK, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 21 })
+		y += size * 1.45
+	end
+	if #scored == 0 then
+		InkUi.Text(back, "같은 축 카드 없음", x, y, tw, size * 1.3, { TextSize = size, TextColor3 = Color3.fromRGB(118, 98, 80), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 21 })
+		y += size * 1.45
+	end
+	local skills, seen = {}, {}
+	for name in ((raw and raw.Description) or ""):gmatch("`([^`]+)`") do
+		if not seen[name] then
+			seen[name] = true
+			table.insert(skills, name)
+		end
+	end
+	if #skills > 0 then
+		y += size * 0.5
+		InkUi.Line(back, x, y, tw, 1, InkUi.PAPER_INK, 0.6)
+		local text, lines = InkUi.Wrap("부르는 스킬: " .. table.concat(skills, ", "), tw, size, Enum.Font.GothamMedium)
+		InkUi.Text(back, text, x, y + 8, tw, lines * size * 1.25, { TextSize = size, TextColor3 = InkUi.PAPER_INK, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 21 })
+	end
+	InkUi.Text(back, "오른쪽 클릭: 앞면", x, 0.93 * h, tw, 16 * k, { TextSize = math.max(10, 12 * k), TextColor3 = Color3.fromRGB(118, 98, 80), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 21 })
+	return back
+end
 
 function InkUi.Card(parent: Instance, card: any, x: number, y: number, w: number, opts: any): Frame
 	local h = math.floor(w * 830 / 512)
@@ -425,8 +642,13 @@ function InkUi.Card(parent: Instance, card: any, x: number, y: number, w: number
 		math.max(11, 13 * k),
 		{ TextColor3 = if level > 0 and gain > 0 then Color3.fromRGB(150, 28, 22) else Color3.fromRGB(98, 74, 54), Font = Enum.Font.GothamBold }
 	)
+	local axisIndex = axisOf(card)
 	for _, row in layout.Rows do
-		if row.Marker then
+		if row.Marker and row.Depth == 0 and axisIndex then
+			local shape = AXIS_SHAPES[axisIndex]
+			local s = layout.Size * (if shape == "Diamond" then 0.36 else 0.42)
+			InkUi.AxisMark(paper, shape, 0.08 * w + row.Indent - layout.Size * 0.66, row.Y + layout.Size * 0.62 - s / 2, s, InkUi.PAPER_INK)
+		elseif row.Marker then
 			InkUi.Text(paper, "-", 0.08 * w + row.Indent - layout.Size * 0.7, row.Y, layout.Size * 0.7, layout.Size * 1.2, {
 				TextColor3 = InkUi.PAPER_INK,
 				TextSize = layout.Size,
@@ -456,16 +678,36 @@ function InkUi.Card(parent: Instance, card: any, x: number, y: number, w: number
 		})
 	end
 	-- 마우스를 올리면 읽을 만한 크기(폭 250 이상)로 키운다 — 다섯 장 보상(폭 153)의 작은 글도 13px 넘게. UIScale 이라 글자까지 같이 커진다
+	-- opts.TipLeft = 쪽지를 카드 왼쪽에(화면 오른쪽 카드)
 	local zoom = make("UIScale", { Scale = 1 }, paper)
+	local scale = math.max(1.05, 250 / w)
+	local tip: Frame? = nil
 	paper.MouseEnter:Connect(function()
 		holder.ZIndex = 5
 		InkUi.Tween(paper, 0.12, { Position = UDim2.new(0.5, 0, 0.5, -12), Rotation = 0 })
-		InkUi.Tween(zoom, 0.12, { Scale = math.max(1.05, 250 / w) })
+		InkUi.Tween(zoom, 0.12, { Scale = scale })
+		if tip then
+			tip:Destroy()
+		end
+		local half = w * scale / 2
+		tip = InkUi.CardTip(holder, card, if opts.TipLeft then w / 2 - half - 10 - TIP_W else w / 2 + half + 10, h / 2 - h * scale / 2 - 12)
 	end)
 	paper.MouseLeave:Connect(function()
 		holder.ZIndex = 1
 		InkUi.Tween(paper, 0.16, { Position = UDim2.fromScale(0.5, 0.5) })
 		InkUi.Tween(zoom, 0.16, { Scale = 1 })
+		if tip then
+			tip:Destroy()
+			tip = nil
+		end
+	end)
+	local back: Frame? = nil
+	paper.MouseButton2Click:Connect(function()
+		if back then
+			back.Visible = not back.Visible
+		else
+			back = InkUi.CardBack(paper, card, w, h)
+		end
 	end)
 	if opts.OnClick then
 		paper.Activated:Connect(opts.OnClick)

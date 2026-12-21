@@ -182,7 +182,8 @@ end
 	레벨은 1부터이며 범위를 벗어나면 가장 가까운 쪽으로 물린다 — 0레벨 미리보기는
 	1레벨 값을 보여준다.
 ]]
-function AbilityCardDefinitions.Describe(card: AbilityCard, level: number?): string
+-- from = 지금 레벨(카드를 올리는 화면): 바뀌는 값만 '옛 값→새 값'으로 적는다(2026-12-21 사용자 아이디어 2)
+function AbilityCardDefinitions.Describe(card: AbilityCard, level: number?, from: number?): string
 	--[[
 		**사다리가 없어도 중괄호는 벗긴다.**
 
@@ -196,7 +197,7 @@ function AbilityCardDefinitions.Describe(card: AbilityCard, level: number?): str
 	]]
 	local values = card.Levels
 	local step = math.floor(level or 1)
-	local function valueAt(slot: number): string?
+	local function valueAt(slot: number, at: number?): string?
 		if not values then
 			return nil
 		end
@@ -204,7 +205,7 @@ function AbilityCardDefinitions.Describe(card: AbilityCard, level: number?): str
 		if not ladder or #ladder == 0 then
 			return nil
 		end
-		return trim(ladder[math.clamp(step, 1, #ladder)])
+		return trim(ladder[math.clamp(at or step, 1, #ladder)])
 	end
 
 	--[[
@@ -214,7 +215,9 @@ function AbilityCardDefinitions.Describe(card: AbilityCard, level: number?): str
 	local seen = 0
 	local text = card.Description:gsub("{([%d%.%-]+)}", function(shown: string): string
 		seen += 1
-		return valueAt(seen) or shown
+		local now = valueAt(seen) or shown
+		local was = if from then valueAt(seen, math.floor(from)) else nil
+		return if was and was ~= now then was .. "→" .. now else now
 	end)
 
 	--[[

@@ -40,10 +40,12 @@ def child(node, cls):
 
 
 def colored(text, base):
-    """RichText → (글, 글자마다 색). font color 만 본다"""
-    out, colors, stack = [], [], [base]
+    """RichText → (글, 글자마다 색). font color 와 <s>(취소선 — 색 뒤 네 번째 값 1) 만 본다"""
+    out, colors, stack, strike = [], [], [base], 0
     for part in re.split(r"(<[^>]+>)", text):
-        if part.startswith("<font"):
+        if part in ("<s>", "</s>"):
+            strike += 1 if part == "<s>" else -1
+        elif part.startswith("<font"):
             m = re.search(r'color="(?:#([0-9a-fA-F]{6})|rgb\((\d+),\s*(\d+),\s*(\d+)\))"', part)
             stack.append(stack[-1] if not m else tuple(bytes.fromhex(m[1])) if m[1] else tuple(int(v) for v in m.groups()[1:]))
         elif part == "</font>":
@@ -51,7 +53,7 @@ def colored(text, base):
         elif not part.startswith("<"):
             part = part.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
             out.append(part)
-            colors += [stack[-1]] * len(part)
+            colors += [tuple(stack[-1][:3]) + ((1,) if strike else ())] * len(part)
     return "".join(out), colors
 
 
@@ -197,7 +199,10 @@ def paint(canvas, node, box, scale, rot, center):
                             stop = i
                             break
                         at = k + 1
-                d.text((tx + f.getlength(ln[:start]), ty - size * 0.16), ln[start:stop], font=f, fill=color + (a,))
+                d.text((tx + f.getlength(ln[:start]), ty - size * 0.16), ln[start:stop], font=f, fill=tuple(color[:3]) + (a,))
+                if len(color) > 3:  # 취소선
+                    x0, ym = tx + f.getlength(ln[:start]), ty + size * 0.42
+                    d.line([(x0, ym), (x0 + f.getlength(ln[start:stop]), ym)], fill=tuple(color[:3]) + (a,), width=max(1, int(size * 0.08)))
                 start = stop
             ty += lh
     ox, oy = x - pad, y - pad
