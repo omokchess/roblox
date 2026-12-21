@@ -281,23 +281,105 @@ function InkUi.Tween(instance: Instance, seconds: number, goal: { [string]: any 
 	TweenService:Create(instance, TweenInfo.new(seconds, Enum.EasingStyle.Quart, Enum.EasingDirection.Out, 0, false, delay or 0), goal):Play()
 end
 
--- 설명 글: 백틱은 떼고 수치만 굵은 색 글씨로(기본은 종이 위 붉은 잉크). color = "#rrggbb"
+-- 설명 글: 백틱으로 싼 키워드는 굵게, 수치는 굵은 색 글씨로(기본은 종이 위 붉은 잉크). color = "#rrggbb"
 function InkUi.Figures(content: string, color: string?): string
 	local open = string.format('<font color="%s"><b>', color or "#961c16")
-	local safe = content:gsub("`", ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
-	return (safe:gsub("%+?%d+%.?%d*%%?", open .. "%0</b></font>"):gsub("−" .. open, open .. "−"))
+	local out = {}
+	for index, part in content:split("`") do
+		local safe = part:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
+		safe = safe:gsub("%+?%d+%.?%d*%%?", open .. "%0</b></font>"):gsub("−" .. open, open .. "−")
+		table.insert(out, if index % 2 == 0 and part ~= "" then "<b>" .. safe .. "</b>" else safe)
+	end
+	return table.concat(out)
 end
 
 --[[
 	능력 카드 한 장(양피지). 전투 패와 같은 종이에 문양은 먹 한 색으로 찍는다.
 	card = AbilityCardDefinitions 의 카드 + Level(지금), opts = { Owner = 직업 이름, Gain = 오르는 레벨(0 = 가진 카드 보기), OnClick }
 ]]
+--[[
+	카드 본문 자리. 글이 길면 글자를 줄이기 전에 그림 칸을 0.36h → 0.22h 로 줄여 본문을 위로 올리고,
+	그래도 안 들어가면 그때 글자를 하한(폭 250 기준 12, 절대 11)까지 줄인다. 문장마다 줄을 나눠 반 줄씩 띄우고,
+	card.Footer(함께 들 수 없음 같은 부가 정보)는 본문 밖 아래 꼬리말로.
+	돌려주는 값: ArtH, Size(본문 글자), Floor(하한), Fits, Rows = { { Text, Lines, Y, H } }, Footer = { Text, Size, Y, H }?
+]]
+local BODY_FONT = Enum.Font.GothamMedium
+local LINE_GAP = 1.1
+local MIN_SIZE = 9 -- 하한(Floor) 안에 안 들어가는 카드만 여기까지 내려간다(넘쳐 나가는 것보다 낫다). 그런 카드는 문구를 줄일 후보
+-- 종이 그림(SkillPaper_*)에 이름 밑 가는 선이 0.47h 에 박혀 있다. 글이 길면 그림 칸을 0.30 으로 줄여 이름·등급 줄을 선 위로 올리고 본문을 선 바로 밑(0.49h)에서 시작한다(더 줄여도 선 위로는 못 간다)
+local ART_STEPS = { 0.36, 0.30 }
+
+function InkUi.CardLayout(card: any, w: number): any
+	local h = math.floor(w * 830 / 512)
+	local k = w / 250
+	local floor = math.max(11, 12 * k)
+	local textW = 0.84 * w * 0.98 -- 굵은 키워드가 조금 더 넓다
+	local sentences = CardView.BreakSentences(card.Description or ""):split("\n")
+	local footText = card.Footer
+	local gap = 0.3 -- 문장 사이(줄 높이 배). 하한까지 줄여도 넘치면 0 으로 붙인다
+	local function try(artH: number, size: number): (boolean, any)
+		local y = (if artH < 0.36 then 0.49 else artH + 0.17) * h
+		local bottom = 0.975 * h
+		local footer
+		if footText and footText ~= "" then
+			local fs = math.max(9, size * 0.8)
+			local text, lines = InkUi.Wrap(footText, textW, fs, BODY_FONT)
+			local fh = lines * fs * 1.12 + 8
+			bottom -= fh
+			footer = { Text = text, Size = fs, Y = bottom + 5, H = fh - 6, RuleY = bottom }
+		end
+		local rows = {}
+		for _, sentence in sentences do
+			if sentence:match("^%s*$") then
+				continue
+			end
+			-- 필수 카드의 봉랍 리본(종이 그림에 박힘, 위 0.44h~0.57h 오른쪽)을 비켜 그 높이의 글만 폭을 줄인다
+			local wide = if card.Grade == "Essential" and y < 0.57 * h then textW * 0.73 / 0.84 else textW
+			local text, lines = InkUi.Wrap(sentence, wide, size, BODY_FONT)
+			local rowH = lines * size * 1.12 * LINE_GAP
+			if #rows > 0 then
+				y += size * gap
+			end
+			table.insert(rows, { Text = text, Lines = lines, Y = y, H = rowH })
+			y += rowH
+		end
+		return y <= bottom, { ArtH = artH, Size = size, Floor = floor, Rows = rows, Footer = footer, Fits = y <= bottom, H = h }
+	end
+	local size = math.max(13, math.floor(18 * k))
+	local layout
+	for _, artH in ART_STEPS do
+		local ok
+		ok, layout = try(artH, size)
+		if ok then
+			return layout
+		end
+	end
+	while size > MIN_SIZE do
+		size = math.max(MIN_SIZE, size - 0.5)
+		local ok
+		ok, layout = try(ART_STEPS[#ART_STEPS], size)
+		if ok then
+			return layout
+		end
+	end
+	gap = 0
+	local fits, tight = try(ART_STEPS[#ART_STEPS], size)
+	if not fits and footText then
+		-- 그래도 넘치면 꼬리말을 본문 끝 한 줄로 붙인다(따로 띄울 자리가 없다)
+		table.insert(sentences, footText)
+		footText = nil
+		_, tight = try(ART_STEPS[#ART_STEPS], size)
+	end
+	return tight
+end
+
 local PAPER = { Common = "Bronze", Rare = "Silver", Essential = "Gold" }
 
 function InkUi.Card(parent: Instance, card: any, x: number, y: number, w: number, opts: any): Frame
 	local h = math.floor(w * 830 / 512)
 	local k = w / 250
 	local holder = make("Frame", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1 }, parent)
+	local layout = InkUi.CardLayout(card, w)
 	local paper = make("ImageButton", {
 		Name = "Card_" .. card.Id,
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -309,7 +391,7 @@ function InkUi.Card(parent: Instance, card: any, x: number, y: number, w: number
 	if not UiSkin.Set(paper, "SkillPaper_" .. (PAPER[card.Grade] or "Bronze")) then
 		InkUi.Line(paper, 0.06 * w, 0.47 * h, 0.88 * w, 1, InkUi.PAPER_INK, 0.3)
 	end
-	local art = make("Frame", { Position = UDim2.fromScale(0.16, 0.04), Size = UDim2.fromScale(0.68, 0.36), ClipsDescendants = true }, paper)
+	local art = make("Frame", { Position = UDim2.fromScale(0.16, 0.04), Size = UDim2.fromScale(0.68, layout.ArtH), ClipsDescendants = true }, paper)
 	local stamp = CardView.PaintArt(art, card)
 	art.BackgroundTransparency = 1
 	-- 목판으로 찍은 듯 먹과 뼈 두 색으로: 어두운 도형은 먹, 밝을수록 뼈색. 액자 원판(3)과 보석 속(21)은 등급·태그 색이라 늘 먹(층 번호는 CardArt.For)
@@ -328,29 +410,52 @@ function InkUi.Card(parent: Instance, card: any, x: number, y: number, w: number
 		end
 		return InkUi.Text(paper, text, 0.08 * w, ly * h, 0.84 * w, lh * h, base)
 	end
-	line(card.Name, 0.405, 0.075, 19 * k, { Font = Enum.Font.GothamBlack })
+	line(card.Name, layout.ArtH + 0.045, 0.075, 19 * k, { Font = Enum.Font.GothamBlack })
 	local level = card.Level or 0
 	local gain = opts.Gain or 1
 	local after = math.min(level + gain, card.MaxLevel)
 	line(
 		string.format("%s · %s · %s", opts.Owner or "", CardView.GRADE_STYLE[card.Grade].Name, if gain == 0 then string.format("%d / %d레벨", level, card.MaxLevel) elseif level > 0 then string.format("%d → %d레벨", level, after) else string.format("%d레벨", after)),
-		0.485,
+		layout.ArtH + 0.125,
 		0.045,
 		math.max(11, 13 * k),
 		{ TextColor3 = if level > 0 and gain > 0 then Color3.fromRGB(150, 28, 22) else Color3.fromRGB(98, 74, 54), Font = Enum.Font.GothamBold }
 	)
-	-- 필수 카드는 글이 길어 칸에 맞춰 줄인다. 수치가 굵어지는 만큼 폭을 조금 덜 쓰고, 필수는 봉랍 리본도 비킨다
-	local about, size = InkUi.Fit((CardView.BreakSentences(card.Description):gsub("`", "")), (if card.Grade == "Essential" then 0.73 else 0.8) * w, 0.425 * h, math.max(13, math.floor(18 * k)), 8, Enum.Font.GothamMedium)
-	line(InkUi.Figures(about), 0.54, 0.425, size, { RichText = true, TextWrapped = false, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top })
+	for _, row in layout.Rows do
+		InkUi.Text(paper, InkUi.Figures(row.Text), 0.08 * w, row.Y, 0.84 * w, row.H, {
+			TextColor3 = InkUi.PAPER_INK,
+			TextSize = layout.Size,
+			RichText = true,
+			TextWrapped = false,
+			LineHeight = LINE_GAP,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+		})
+	end
+	local footer = layout.Footer
+	if footer then
+		InkUi.Line(paper, 0.1 * w, footer.RuleY, 0.8 * w, 1, InkUi.PAPER_INK, 0.6)
+		InkUi.Text(paper, footer.Text, 0.08 * w, footer.Y, 0.84 * w, footer.H, {
+			TextColor3 = Color3.fromRGB(118, 98, 80),
+			TextSize = footer.Size,
+			TextWrapped = false,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			TextYAlignment = Enum.TextYAlignment.Top,
+		})
+	end
+	-- 마우스를 올리면 읽을 만한 크기(폭 250 이상)로 키운다 — 다섯 장 보상(폭 153)의 작은 글도 13px 넘게. UIScale 이라 글자까지 같이 커진다
+	local zoom = make("UIScale", { Scale = 1 }, paper)
+	paper.MouseEnter:Connect(function()
+		holder.ZIndex = 5
+		InkUi.Tween(paper, 0.12, { Position = UDim2.new(0.5, 0, 0.5, -12), Rotation = 0 })
+		InkUi.Tween(zoom, 0.12, { Scale = math.max(1.05, 250 / w) })
+	end)
+	paper.MouseLeave:Connect(function()
+		holder.ZIndex = 1
+		InkUi.Tween(paper, 0.16, { Position = UDim2.fromScale(0.5, 0.5) })
+		InkUi.Tween(zoom, 0.16, { Scale = 1 })
+	end)
 	if opts.OnClick then
-		paper.MouseEnter:Connect(function()
-			holder.ZIndex = 5
-			InkUi.Tween(paper, 0.12, { Position = UDim2.new(0.5, 0, 0.5, -12), Size = UDim2.fromScale(1.05, 1.05), Rotation = 0 })
-		end)
-		paper.MouseLeave:Connect(function()
-			holder.ZIndex = 1
-			InkUi.Tween(paper, 0.16, { Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1) })
-		end)
 		paper.Activated:Connect(opts.OnClick)
 	end
 	return paper

@@ -227,15 +227,16 @@ local function cardView(run: any, classId: string, cardId: string, gain: number)
 	end
 	local max = AbilityCardDefinitions.MaxLevelFor(card)
 	local about = AbilityCardDefinitions.Describe(card, math.clamp(level + gain, 1, max))
+	local footer: string? = nil
 	if card.Excludes and #card.Excludes > 0 then
 		local names = {}
 		for _, id in card.Excludes do
 			local other = AbilityCardDefinitions.Get(id)
 			table.insert(names, if other then other.Name else id)
 		end
-		about ..= "\n함께 들 수 없음: " .. table.concat(names, ", ")
+		footer = "함께 들 수 없음: " .. table.concat(names, ", ")
 	end
-	return { Id = card.Id, Name = card.Name, Grade = card.Grade, ClassId = card.ClassId, Tags = card.Tags, Art = card.Art, Level = level, MaxLevel = max, Description = about }
+	return { Id = card.Id, Name = card.Name, Grade = card.Grade, ClassId = card.ClassId, Tags = card.Tags, Art = card.Art, Level = level, MaxLevel = max, Description = about, Footer = footer }
 end
 
 -- 테마 상성 한 줄(RichText)
