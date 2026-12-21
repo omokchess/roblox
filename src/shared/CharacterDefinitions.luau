@@ -202,7 +202,7 @@ local definitions: { [string]: CharacterDefinition } = {
 	},
 	Berserker = {
 		Id = "Berserker",
-		Name = "광전사",
+		Name = "전쟁광", -- 2026-12-21 사용자: 광전사 → 전쟁광(Id 는 Berserker 그대로 — 저장 키)
 		Role = "유리대포",
 		Description = "체력을 대가로 강한 피해를 짧은 주기로 가한다.",
 		MoveSpeed = 1.05,

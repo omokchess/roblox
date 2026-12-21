@@ -31,7 +31,7 @@ local CLASS_NAME = {
 	WallMason = "월 메이슨",
 	WallBreaker = "월 브레이커",
 	Alchemist = "연금술사",
-	Berserker = "광전사",
+	Berserker = "전쟁광",
 	Attuner = "조율자",
 	AzureBlade = "청의 검사",
 }
