@@ -728,16 +728,16 @@ end
 	베고 난 끝 자세만 쓴다 — 2026-10-30 사용자: "매 동작은 항상 베는 동작이어야 해. 검을 들고서 있는 동작은 없애"(칼을 들고만 있는 자세는 뺌),
 	"검로들은 다 직선으로".
 ]]
-local PHANTOM_CUTS = { -- 2026-12-22 3판 자세의 손·칼끝 자리에 맞춤(끝 = 벤 자세의 날 가운데쯤)
-	PASS = { Vector3.new(-1.5, -0.6, -5), Vector3.new(4.2, 2.4, 3) }, -- 지나가며 앞 → 오른쪽 뒤로 가로베기
-	SWEEP = { Vector3.new(4.5, -0.2, -2), Vector3.new(-4.8, -0.6, -6) }, -- 오른쪽 → 왼 앞으로 크게
-	CLEAVE = { Vector3.new(0.3, 5, -2.5), Vector3.new(0.2, -2.2, -7) }, -- 위 → 앞 아래
-	KESA = { Vector3.new(3, 4, -2), Vector3.new(-3.2, -2.4, -6.4) }, -- 오른 어깨 위 → 왼 앞 아래
-	RISE = { Vector3.new(-2.5, -2.6, -3), Vector3.new(3.4, 5.4, -1.8) }, -- 왼 아래 → 오른 위
-	EMERGE = { Vector3.new(4.5, -1.2, -1), Vector3.new(-0.6, 2.4, -8.5) }, -- 오른쪽 낮은 곳 → 왼 앞 위(나타나며 베는 자세)
-	SKYRISE = { Vector3.new(-2, -2, -2), Vector3.new(3.4, 6.6, -1.8) }, -- 뛰어올라 오른 위로
-	SIDEKESA = { Vector3.new(-1.2, 4, -3.4), Vector3.new(5.4, -2.4, -4.6) }, -- 오른쪽으로 틀어 사선베기
-	BACKSWEEP = { Vector3.new(-3.8, -0.2, 3.1), Vector3.new(3.1, -0.6, 7) }, -- 뒤돌아 휩쓸기
+local PHANTOM_CUTS = { -- 2026-12-23 4판 자세의 날 자리에 맞춤(끝 = 벤 자세의 날 가운데쯤 — tools/combat/design/azure_poses.py)
+	PASS = { Vector3.new(3.2, -0.2, -4.5), Vector3.new(1.6, 1.9, 5.2) }, -- 지나가며 앞 → 오른쪽 뒤로 가로베기
+	SWEEP = { Vector3.new(4.5, -0.2, -2), Vector3.new(-4.2, -0.6, -6.4) }, -- 오른쪽 → 왼 앞으로 크게
+	CLEAVE = { Vector3.new(0.2, 5, -3.2), Vector3.new(0, -2.5, -8) }, -- 위 → 앞 아래
+	KESA = { Vector3.new(3, 4, -2), Vector3.new(-2.6, -2.5, -6.6) }, -- 오른 어깨 위 → 왼 앞 아래
+	RISE = { Vector3.new(-2.5, -2.6, -3), Vector3.new(3, 5.4, -2) }, -- 왼 아래 → 오른 위
+	EMERGE = { Vector3.new(4.5, -1.2, -2), Vector3.new(-0.3, 1.6, -8.8) }, -- 오른쪽 낮은 곳 → 왼 앞 위(나타나며 베는 자세)
+	SKYRISE = { Vector3.new(-2, -2, -2), Vector3.new(3, 6.6, -2) }, -- 뛰어올라 오른 위로
+	SIDEKESA = { Vector3.new(2.7, 4, 2.4), Vector3.new(5.7, -2.5, -4.2) }, -- 오른쪽으로 틀어 사선베기(KESA 를 −75° 돌림)
+	BACKSWEEP = { Vector3.new(-4.9, -0.2, 0.8), Vector3.new(2.4, -0.6, 7.3) }, -- 뒤돌아 휩쓸기(SWEEP 를 165° 돌림)
 }
 local PHANTOM_POSES = { "PASS", "SWEEP", "CLEAVE", "KESA", "RISE", "EMERGE", "SKYRISE", "SIDEKESA", "BACKSWEEP" }
 -- 검로 크기: 2026-10-30 사용자 "검로 크기를 더 키워주고(발도술의 절정 급)" — 길이 1.6배, 굵기는 절정의 PeakPath 와 같은 범위(× MARK)
@@ -816,7 +816,8 @@ function Fx.Phantom(ctx: any)
 		name = PHANTOM_POSES[rng:NextInteger(1, #PHANTOM_POSES)]
 	until name ~= s.lastPhantom
 	s.lastPhantom = name
-	local ghost = Common.Ghost(ctx, pose(name), cf, { Transparency = 0.5, FadeIn = 0.03, Life = 30 })
+	-- 2026-12-23: 0.5 → 0.75(진하기 절반) — 겹친 잔상 17개가 검흔과 적을 가렸다
+	local ghost = Common.Ghost(ctx, pose(name), cf, { Transparency = 0.75, FadeIn = 0.03, Life = 30 })
 	local a, b = cutLine(ctx, rng, name, cf, CUT_LENGTH)
 	local width = rng:NextNumber(CUT_WIDTH[1], CUT_WIDTH[2])
 	local mark = stroke(a, b, { Width = width, Color = ICE, Grow = 0.05, Keep = true, Bits = 4 })

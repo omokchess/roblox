@@ -1,7 +1,8 @@
 """청의 검사 모션 파일(src/shared/Combat/Motions/AzureBlade.luau)을 통째로 만든다(조건부 획득 직업).
-2026-12-22 3판(회사/지시/청의검사_모션_3.md): 자세는 azure_poses.py(숨은 윗팔·허벅지로 팔다리를 몸에서 뗀 새 자세 표), 여기는 박자·사건·키 사이.
+2026-12-23 4판(회사/지시/청의검사_모션_3.md): 자세는 azure_poses.py(팔다리를 몸에 붙인 표), 여기는 박자·사건·키 사이.
+만든 뒤 팔다리 틈·몸통 기울기·머리 높이(azure_poses.LIMIT)도 재고, 하나라도 넘으면 실패(종료 코드 1)로 끝난다.
 키 줄 = (시각, 곡선, 바탕 자세 이름[, 자세 값][, "[약]/[중]/[강]"]) — 자세 값은 azure_poses 의 함수에 k(무게 실림)·r(힘 빠짐)을 넣은 것.
-키 사이(between): 손·발은 자리로, 팔뚝·종아리는 방향으로, 칼·검집은 상태(꽂힘·뽑음·쥔 손)대로 잇는다. 재생(채널 직선 보간)이 그 길에서
+키 사이(between): 팔다리는 붙은 채 방향으로, 칼은 손을, 꽂힌 검집은 칼을 따라 잇는다. 재생(채널 직선 보간)이 그 길에서
 벗어나는 곳에만 중간 키를 넣는다. 만든 뒤 칼·검집 겹침 / 몸 파고듦 / 땅 아래를 0.01~0.02초마다 짚어 알린다.
 쓰는 법: python tools/combat/design/azure_gen.py
 """
@@ -15,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import azure_poses as A  # noqa: E402
 from azure_poses import add, dist, norm, scale, sub, tr, mm, mv  # noqa: E402
 import posecalc  # noqa: E402
-from twohand import HIDDEN, HIP, angles, f, lift, near, orient, to_angles, to_orient  # noqa: E402
+from twohand import HIDDEN, angles, f, lift, near, orient, to_angles, to_orient  # noqa: E402
 
 KEYS = ["Root", "Torso", "Head", "RUp", "RArm", "LUp", "LArm", "RThigh", "RLeg", "LThigh", "LLeg", "W", "O"]
 BODY = KEYS[:-2]
@@ -138,34 +139,8 @@ def _lerp(a, b, u):
     return tuple(x + (y - x) * u for x, y in zip(a, b))
 
 
-def _arc(a, b, u):
-    """어깨에서 본 손 자리: 방향은 호, 길이는 직선(휘두르는 손이 몸을 가로지르지 않게)"""
-    la, lb = math.sqrt(sum(x * x for x in a)), math.sqrt(sum(x * x for x in b))
-    na, nb = norm(a), norm(b)
-    th = math.acos(max(-1, min(1, sum(x * y for x, y in zip(na, nb)))))
-    if th < 0.05 or th > 3.0:
-        return _lerp(a, b, u)
-    v = tuple((math.sin((1 - u) * th) * x + math.sin(u * th) * y) / math.sin(th) for x, y in zip(na, nb))
-    return scale(v, la + (lb - la) * u)
-
-
-def _aim(R, d):
-    """회전 R 을 아래쪽(-Y)이 d 를 보게 가장 짧게 돌린다"""
-    a = mv(R, (0, -1, 0))
-    v = A.cross(a, d)
-    c = sum(x * y for x, y in zip(a, d))
-    k = 1 / (1 + max(c, -0.999))
-    x, y, z = v
-    M = ((c + k * x * x, k * x * y - z, k * x * z + y), (k * x * y + z, c + k * y * y, k * y * z - x), (k * x * z - y, k * y * z + x, c + k * z * z))
-    return mm(M, R)
-
-
-def _place(P, limb, joint, base_R, end, R):
-    """팔뚝·종아리 파트를 아래 가운데(손·발) end·회전 R(월드)로"""
-    A.hidden(P, limb, joint, base_R, add(end, mv(R, (0, A.FOREARM, 0))), R)
-
-
 FLOOR = -2.96  # 키 사이 길이 이보다 땅에 잠기면 든다(두 끝 자세가 더 낮으면 거기까지)
+LOOSE = []  # 쥔 손이 자루에서 0.45 넘게 떨어지는 곳
 
 
 def _arm_low(p, R):
@@ -176,87 +151,98 @@ def _sword_low(o, R):
     return min(add(o, mv(R, (0, y, A.sori(y))))[1] for y in (-1.3, A.TIP_Y))
 
 
+def _hang_arm(Q, side, e, R, room):
+    """팔을 어깨에 단다: 위 가운데 = 어깨 + e(몸통 공간), 회전 R. 틈은 room 안으로 묶는다 → 손 자리"""
+    limb = side + "Arm"
+    T, sh = A.T_of(Q), A.shoulder_pt(Q, side)
+    n = math.sqrt(sum(x * x for x in e))
+    if n > room:
+        e = scale(e, room / n)
+    top = add(sh, mv(T.R, e))
+    A.hidden(Q, limb, sh, T.R, top, R)
+    return add(top, mv(R, (0, -A.FOREARM, 0)))
+
+
 def between(Pa, Pb, u):
-    """두 자세 사이 진행도 u 의 자세"""
+    """두 자세 사이 진행도 u 의 자세. 다리는 엉덩이에, 팔은 어깨에 붙은 채(틈은 두 자세 중 큰 쪽을 넘지 않는다) 방향만 잇는다"""
     a, b = Pa["_"], Pb["_"]
     wa, wb = solve(Pa), solve(Pb)
     ra, rb = Pa["Root"], Pb["Root"]
+    Q = {"Root": tuple(_lerp(ra, rb, u)), "RThigh": (0, 0, 0, 0), "LThigh": (0, 0, 0, 0), "_": {}}
     y = ra[1] + lift(Pa) + (rb[1] + lift(Pb) - ra[1] - lift(Pa)) * u
-    Q = {"Root": (ra[0] + (rb[0] - ra[0]) * u, y, ra[2] + (rb[2] - ra[2]) * u, ra[3] + (rb[3] - ra[3]) * u, ra[4] + (rb[4] - ra[4]) * u, 0),
-         "RThigh": (0, 0, 0, 0), "LThigh": (0, 0, 0, 0)}
+    Q["Root"] = (Q["Root"][0], y) + Q["Root"][2:]
     for k in ("Torso", "Head"):
         Q[k] = tuple(to_orient(_rot(orient(*Pa[k]).R, orient(*Pb[k]).R, u)))
-    # 다리: 발 자리와 종아리 방향. 멀리 옮기는 발은 땅을 끌지 않게 조금 든다
-    for limb in ("RLeg", "LLeg"):
-        fa, fb = wa[limb].pt((0, -1, 0)), wb[limb].pt((0, -1, 0))
-        R = _rot(wa[limb].R, wb[limb].R, u)
-        p = _lerp(fa, fb, u)
-        go = math.hypot(fb[0] - fa[0] - (rb[0] - ra[0]), fb[2] - fa[2] - (rb[2] - ra[2]))
-        p = (p[0], p[1] + min(0.3, 0.12 * go) * math.sin(math.pi * u), p[2])
-        low = min(add(p, mv(R, (x, h, z)))[1] for x in (-0.5, 0.5) for z in (-0.5, 0.5) for h in (0, 2))
-        p = (p[0], p[1] + max(0.0, -3 - low), p[2])
-        rt = Q["Root"]
-        rc = A.CF(A.pelvis(rt[4], rt[3]), (rt[0], rt[1] + lift(Q), rt[2]))
-        _place(Q, limb, rc.pt(HIP[limb]), rc.R, p, R)
-        Q["Root"] = (rt[0], y - lift(Q), rt[2], rt[3], rt[4], 0)
+    # 다리: 골반에서 본 방위각·벌림을 잇고, 발이 땅에 잠기면 그만큼 더 벌린다. 크게 옮기는 발은 조금 든다
+    for side in "RL":
+        az, tilt, face, gap = _lerp(a[side + "L"], b[side + "L"], u)
+        step = min(0.25, abs(a[side + "L"][0] - b[side + "L"][0]) / 200) * math.sin(math.pi * u)
+        yaw = Q["Root"][4]
+        A.set_leg(Q, side, az, A.stand(y + 2 - step - gap * 0.5, az + yaw, face + yaw, tilt), face, gap)
     T = solve(Q)["Torso"]
     drawn = "drawn" in (a["mode"], b["mode"])
     depth = a["depth"] + (b["depth"] - a["depth"]) * u
-    # 검집은 몸통에 붙어 간다. 손이 검집째 들고 휘두르는 사이(두 자세 다 carry)만 손 → 칼 → 검집 차례
-    swung = not drawn and a.get("carry") and b.get("carry")
+    led = a["R"] and b["R"] and not drawn  # 두 자세 다 오른손이 꽂힌 칼을 쥐고 있다 → 손이 칼을, 칼이 검집을 이끈다
     Q["O"] = _slerp6(Pa["O"], Pb["O"], u)
-    if not drawn and bool(a.get("carry")) != bool(b.get("carry")):  # 등 ↔ 손: 칼자루가 머리를 지나지 않게 오른쪽으로 비켜 돈다
-        oc = A.back_cf(Q)
-        A.set_back(Q, oc.R, add(oc.p, mv(T.R, (1.3 * math.sin(math.pi * u), 0, 0))))
-    if not drawn and not swung:
-        oc = A.back_cf(Q)
-        low = A.saya_point(Q, 4.95)[1]
-        floor = min(FLOOR + 0.15, A.saya_point(Pa, 4.95)[1], A.saya_point(Pb, 4.95)[1])
-        if low < floor:  # 검집 끝이 땅을 파지 않게 통째로 든다
-            A.set_back(Q, oc.R, add(oc.p, (0, floor - low, 0)))
-        Q["RArm"], Q["RUp"] = Pa["RArm"], Pa["RUp"]
-        A.place_sword(Q, depth)
     for side in "RL":
         limb = side + "Arm"
         R = _rot(wa[limb].R, wb[limb].R, u)
-        ha, hb = wa[limb].pt((0, -1, 0)), wb[limb].pt((0, -1, 0))
-        ga, gb = a[side], b[side]
-        sh = T.pt(A.SHOULDER[limb])
-        # 팔꿈치는 어깨에서 본 방향·거리로(몸통 공간), 팔뚝은 방향으로 잇는다 → 손은 그 끝. 쥔 손은 아래에서 쥔 자리에 맞춘다
         ea, eb = (mv(tr(w["Torso"].R), sub(w[limb].pt((0, 1, 0)), A.shoulder_pt(X, side))) for w, X in ((wa, Pa), (wb, Pb)))
-        elbow = add(sh, mv(T.R, _arc(ea, eb, u)))
-        p = add(elbow, mv(R, (0, -A.FOREARM, 0)))
-        held = False
-        if ga and gb and ga[0] == gb[0]:  # 두 자세 다 쥐고 있다 → 쥔 자리에서 떨어지지 않는다
+        e = _lerp(ea, eb, u)
+        room = max(0.22, A.dist(ea, (0, 0, 0)) * (1 - u) + A.dist(eb, (0, 0, 0)) * u)
+        ga, gb = a[side], b[side]
+        goal = None
+        if side == "L" and ga and gb and ga[0] == gb[0]:  # 두 자세 다 왼손이 쥐고 있다 → 쥔 자리를 따라간다
             gy = ga[1] + (gb[1] - ga[1]) * u
-            held = ga[0] == "O" or side == "L" or not (drawn or swung)
-            if ga[0] == "O":
-                p = A.saya_point(Q, gy)
-            elif held:
-                p = A.wpoint(Q, "W", (0, gy, A.sori(gy)))
-        if held:  # 손이 옮겨 간 만큼 팔뚝을 돌린다(팔꿈치 자리는 그대로 두고 길이만 맞춘다)
-            R = _aim(R, norm(sub(p, elbow)))
-        else:
-            floor = min(FLOOR, _arm_low(ha, wa[limb].R), _arm_low(hb, wb[limb].R))
-            p = (p[0], p[1] + max(0.0, floor - _arm_low(p, R)), p[2])
-        keep_w = A.weapon_cf(Q, "W") if side == "R" and "W" in Q else None
-        _place(Q, limb, sh, T.R, p, R)
+            goal = A.saya_point(Q, gy) if ga[0] == "O" else A.wpoint(Q, "W", (0, gy, A.sori(gy)))
+        p = _hang_arm(Q, side, e, R, room)
+        if goal is None and _arm_low(p, R) < FLOOR:  # 손이 땅을 스치면 팔을 그만큼 든다
+            goal = (p[0], p[1] + FLOOR - _arm_low(p, R), p[2])
+        if goal is not None:
+            sh = A.shoulder_pt(Q, side)
+            for _ in range(4):
+                R = A.turn_to(R, norm(sub(goal, add(sh, mv(T.R, e)))))
+                p = _hang_arm(Q, side, e, R, room)
+                slip = sum(x * y for x, y in zip(sub(goal, p), mv(R, (0, -1, 0))))
+                e = mv(tr(T.R), add(mv(T.R, e), scale(mv(R, (0, -1, 0)), slip)))
+                n = math.sqrt(sum(x * x for x in e))
+                e = scale(e, min(1, room / n)) if n > 1e-9 else e
+            p = _hang_arm(Q, side, e, R, room)
+            if side == "L" and ga and gb and dist(p, goal) > 0.45:
+                LOOSE.append((CURRENT[0], round(u, 2), round(dist(p, goal), 2)))
         if side == "R":
-            if drawn or swung:
+            if drawn or led:
                 gy = (ga[1] if ga else 0) + ((gb[1] if gb else 0) - (ga[1] if ga else 0)) * u
-                Rw = _rot(A.weapon_cf(Pa, "W").R, A.weapon_cf(Pb, "W").R, u)
-                o = sub(p, mv(Rw, (0, gy, 0)))
+                if led:  # 칼집은 몸통에서 본 방향을 잇는다
+                    Rs = mm(T.R, _rot(mm(tr(wa["Torso"].R), A.back_cf(Pa).R), mm(tr(wb["Torso"].R), A.back_cf(Pb).R), u))
+                    Rw = mm(Rs, A.sword_in_saya(depth)[0])
+                else:
+                    Rw = _rot(A.weapon_cf(Pa, "W").R, A.weapon_cf(Pb, "W").R, u)
+                o = sub(p, mv(Rw, (0, gy, A.sori(gy))))
                 ca, cb = A.weapon_cf(Pa, "W"), A.weapon_cf(Pb, "W")
                 up = min(FLOOR + 0.15, _sword_low(ca.p, ca.R), _sword_low(cb.p, cb.R)) - _sword_low(o, Rw)
-                if up > 0:  # 칼끝이 땅을 스치면 손이 그만큼 높이 돈다
-                    o, p = (o[0], o[1] + up, o[2]), (p[0], p[1] + up, p[2])
-                    _place(Q, limb, sh, T.R, p, R)
+                if up > 0:  # 칼끝이 땅을 스치면 손목으로 날 끝을 든다(팔은 그대로)
+                    d = mv(Rw, (0, 1, 0))
+                    v = max(-0.98, min(0.98, d[1] + up / (A.TIP_Y - gy)))
+                    side_ = math.hypot(d[0], d[2]) or 1.0
+                    q = (d[0] / side_ * math.sqrt(1 - v * v), v, d[2] / side_ * math.sqrt(1 - v * v))
+                    Rw = mm(_swing(d, q), Rw)
+                    o = sub(p, mv(Rw, (0, gy, A.sori(gy))))
                 Q["W"] = A.aim(Q, "W", Rw, o)
-                if swung:
-                    A.saya_with_sword(Q)
+                if led:
+                    A.saya_of_sword(Q, depth)
             else:
-                Q["W"] = A.aim(Q, "W", keep_w.R, keep_w.p)
+                A.place_sword(Q, depth)
     return Q
+
+
+def _swing(a, b):
+    """방향 a 를 b 로 옮기는 가장 짧은 회전"""
+    return mm(A.turn_to(_base(a), b), tr(_base(a)))
+
+
+def _base(a):
+    return A.frame(scale(a, -1), (0, 0, -1) if abs(a[2]) < 0.8 else (0, 1, 0))
 
 
 def _near3(v, s):
@@ -364,6 +350,9 @@ OUTER = (0.075 * A.K, 0.17 * A.K)  # 검집 겉 반폭(두께 x · 너비 z)
 BLADE = (0.0325 * A.K, 0.125 * A.K)  # 날 반두께 · 반너비(밑동 0.135 ~ 끝 0.11 의 가운데)
 BLADE_Y = [0.6 + i * 0.12 for i in range(44)]
 CLIPS, DIGS, LOWS, FRAMES = [], [], [], {}
+WORST = {}  # 모션마다 (버팀, 센 박)의 가장 큰 다리 틈·팔 틈·기울기, 머리 높이
+HIDE = {"SpaceCut": (2.51, 4.87)}  # 몸이 보이지 않는 사이(Fx Disappear ~ Return)
+BAD = []  # 지시서 한도(azure_poses.LIMIT)를 넘은 곳
 CURRENT = [""]
 
 
@@ -393,13 +382,30 @@ def saya_clip(P):
 ONLY = sys.argv[1:] if __name__ == "__main__" else []  # 모션 이름을 주면 그것만 검사하고 파일은 쓰지 않는다
 
 
-def _check(out):
+def _limits(P, t, strong):
+    """틈·기울기·머리 높이(지시서 1~3)를 재어 WORST 에 적고, 넘으면 BAD 에"""
+    if HIDE.get(CURRENT[0], (9, 0))[0] < t < HIDE.get(CURRENT[0], (9, 0))[1]:
+        return
+    hot = any(-0.1 <= t - s <= 0.1 for s in strong)
+    got = {"Leg": max(A.seg_len(P, "RThigh"), A.seg_len(P, "LThigh")), "Arm": max(A.seg_len(P, "RUp"), A.seg_len(P, "LUp")), "Lean": A.lean(P)}
+    w = WORST.setdefault(CURRENT[0], {"Head": 9.0})
+    w["Head"] = min(w["Head"], A.head_over(P))
+    if w["Head"] < 0.3:
+        BAD.append(f"{CURRENT[0]} {t:.3f} 머리 높이 {w['Head']:.2f}")
+    for k, v in got.items():
+        w[k, hot] = max(w.get((k, hot), 0), v)
+        if v > A.LIMIT[k][hot] + 0.005:
+            BAD.append(f"{CURRENT[0]:14s} {t:6.3f} {'센 박' if hot else '버팀'} {k} {v:.2f} > {A.LIMIT[k][hot]}")
+
+
+def _check(out, strong=()):
     """keys() 가 만든 키 줄(중간 키 포함)을 재생처럼 짚어 칼·검집 겹침 / 칼·검집이 몸에 파고듦 / 땅 아래(−3.15)를 적는다"""
     for (t0, _, a, Pa), (t1, e, b, Pb) in zip(out, out[1:]):
         steps = max(2, math.ceil((t1 - t0) / 0.012))
         clip, dig, low, blow = 0, {}, 0.0, 0.0
         for j in range(steps + 1):
             Q = _blend(Pa, Pb, _ease(e, j / steps))
+            _limits(Q, t0 + (t1 - t0) * j / steps, strong)
             clip = max(clip, saya_clip(Q))
             n, y = A.hits(Q)
             for k, v in n.items():
@@ -463,8 +469,11 @@ def keys(spec, smooth=False):
         for again in range(4):
             out = [x[:3] + (P,) for x, P in zip(out, smooth_rolls([x[3] for x in out]))]
             more = []
-            for a, b in zip(out, out[1:]):  # 칼이 아직 검집 겉으로 비어져 나오는 사이엔 키를 하나 더
-                if again < 3 and b[0] - a[0] > 0.002 and b[1] == "linear" and any(saya_clip(_blend(a[3], b[3], x)) for x in (0.17, 0.33, 0.5, 0.67, 0.83)):
+            for a, b in zip(out, out[1:]):  # 칼이 아직 검집 겉으로 비어져 나오거나 칼끝이 길에서 벗어나는 사이엔 키를 하나 더
+                if again == 3 or b[0] - a[0] <= 0.002 or b[1] != "linear":
+                    continue
+                m = (a[0] + b[0]) / 2
+                if any(saya_clip(_blend(a[3], b[3], x)) for x in (0.17, 0.33, 0.5, 0.67, 0.83)) or b[0] - a[0] > 0.006 and _off(path(m), _blend(a[3], b[3], 0.5)) > 0.2:
                     m = round((a[0] + b[0]) / 2, 4)
                     more.append((m, "linear", b[2], unwrap(path(m), a[3])))
                     beats[m] = beats[b[0]]
@@ -476,7 +485,7 @@ def keys(spec, smooth=False):
             d = _off(path(m), _blend(P, Q, _ease(e, 0.5)))
             if d > 0.3:
                 JUMPS.append(f"{CURRENT[0]:14s} {x:6.3f}~{y:6.3f}  {name}  {d:.2f}")
-    _check(out)
+    _check(out, [x[0] for x in items if beats[x[0]] == "[강]"])
     FRAMES[CURRENT[0]] = [x[0] for x in items]
     lines = []
     for t, e, name, P in out:
@@ -513,10 +522,11 @@ head = '''--!strict
 	청의 검사 — 자기 키만 한 대태도를 등에 메고 다니는 방랑 검사. (2026-10-25, 조건부 획득 직업)
 
 	성격: 말없고 느긋하다. 대태도를 등에 뒤로 눕혀 메고 옆으로 튼 넓은 런지로 서서, 칼자루를 잡을 듯 말 듯 손을 띄워 둔다.
-	2026-12-22 3판(회사/지시/청의검사_모션_3.md — 사용자: "변경점이 1도 없는데?"): 대기부터 모든 자세를 새로 잡았다.
-	  · 팔다리 = 팔뚝·종아리: 모든 키가 숨은 윗팔·허벅지(RUp·LUp·RThigh·LThigh)를 쓴다. 팔다리가 몸에서 떨어져 있고 센 박에 튀어 나간다.
+	2026-12-23 4판(회사/지시/청의검사_모션_3.md — 사용자: "너무 과해. 알아보기 힘들 정도야 … 다리와 몸의 거리를 너무 떨어뜨려놓지 마"):
+	  · 다리는 엉덩이에, 팔은 어깨에 붙는다(다리 틈 0, 팔 틈은 버팀 0.25 · 센 박 0.5 이하). 몸통 기울기는 버팀 45° · 센 박 60° 이하.
+	  · 과장은 깊은 런지(낮출수록 다리가 크게 벌어짐) · 몸통 비틀기 · 큰 칼 궤적 · 몸이 뒤로 물렀다 앞으로 박히는 자리 이동으로 낸다. 스킬마다 큰 자세는 센 박 하나.
 	  · 박자는 사용자 손 모션 그대로 — quadInOut, 느린 모음 → 멈칫 0.3초 → 센 박(키 간격 0.08초).
-	  · 후딜레이: 마지막 타격 뒤 친 자세로 0.4~0.65초 — 앞 1/3 은 무게가 실려 가라앉고, 뒤 2/3 은 힘이 빠지며 팔다리가 끌려온다. 그 다음에야 납도.
+	  · 후딜레이: 마지막 타격 뒤 친 자세로 0.4~0.65초 — 앞 1/3 은 무게가 실려 가라앉고, 뒤 2/3 은 힘이 빠지며 팔이 끌려온다. 그 다음에야 납도.
 	  · 대기 = 숨 하나(4.25초), 뜬 두 손은 몸보다 0.3초 늦게 오르내린다. 들림 = 좌우 시계추, 늘어진 팔다리가 늦게 따라온다.
 	  키 줄 끝 주석의 [강]/[중]/[약]이 그 박이다(중간 키는 다음 키의 박을 따른다).
 	연출 흐름(사용자가 정한 것)은 그대로:
@@ -543,7 +553,7 @@ text += "\t-- 잔상이 쓰는 자세(Fx/AzureBlade)\n\tPoses = { " + ", ".join(
 
 
 def hold(base, fn, t, s):
-    """후딜레이 두 키(친 순간 t, 남는 시간 s): 앞 1/3 = 무게가 실려 더 가라앉고 팔다리가 조금 더 나감 · 뒤 2/3 = 힘이 빠지며 끌려옴"""
+    """후딜레이 두 키(친 순간 t, 남는 시간 s): 앞 1/3 = 무게가 실려 더 가라앉음 · 뒤 2/3 = 힘이 빠지며 끌려옴"""
     return [(r(t + s / 3), "quadOut", base, fn(1), "[약]"), (r(t + s), E, base, fn(0.45, 1), "[약]")]
 
 
@@ -594,13 +604,13 @@ text += '''	-- 버릇(가끔) 강약중강약: 떠 있던 손이 칼자루를 �
 
 ''' % r(1.25 + STRIKE)
 
-text += motion("Held", "들림: 뒷덜미를 잡힌 듯 축 늘어져 좌우로 천천히 시계추 — 왼[약] · 오른[중]. 두 팔·종아리는 몸보다 늦게 흔들린다", HELD_LEN,
+text += motion("Held", "들림: 뒷덜미를 잡힌 듯 축 늘어져 좌우로 천천히 시계추 — 왼[약] · 오른[중]. 두 팔·다리는 몸보다 늦게 흔들린다", HELD_LEN,
                [(t, None if t == 0 else E, "HANG", A.hang(pendulum(t), pendulum(t - HELD_LAG)), "[중]" if t == 2 else "[약]") for t in [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4]],
                [], "\t\tLoop = true,\n\t\tSmooth = true,\n", 1)
-text += "\n" + motion("Drop", "내려놓임 강약중: 툭 떨어져 종아리가 벌어지고 두 손은 아직 위에[강] · 종아리가 모이며 깊이 가라앉아 왼손으로 짚고[약] · 일어서 대기로[중]", DROP_LEN,
+text += "\n" + motion("Drop", "내려놓임 강약중: 툭 떨어져 다리가 벌어지고 두 손은 아직 위에[강] · 다리가 모이며 깊이 가라앉아 왼손이 땅을 찾고[약] · 일어서 대기로[중]", DROP_LEN,
                       [(0, None, "HANG"), (DROP_TOUCH, "quadIn", "LAND", "[강]"), (DROP_DEEP, E, "LAND", A.land(1), "[약]"), (DROP_LEN, E, "STANCE", "[중]")],
                       ['{ t = %s, k = "Fx", n = "Touchdown" }' % DROP_TOUCH], "\t\tBlendIn = 0.03,\n", 1)
-text += "\n" + motion("Hit", "피격 강약중: 배를 맞아 몸이 먼저 접히고[강] · 두 팔과 앞종아리가 뒤늦게 앞으로 튕겨 나갔다[중] · 늘어지며 밀리고[약] · 자세를 되잡는다[중]", HIT_LEN,
+text += "\n" + motion("Hit", "피격 강약중: 배를 맞아 몸이 먼저 접히고[강] · 두 팔과 앞다리가 뒤늦게 앞으로 튕겼다[중] · 늘어지며 밀리고[약] · 자세를 되잡는다[중]", HIT_LEN,
                       [(0, None, "STANCE"), (HIT_IN, E, "RECOIL", A.recoil(1, 0.1), "[강]"), (r(HIT_IN + 0.09), "quadOut", "RECOIL", A.recoil(1.05, 1.1), "[중]"),
                        (HIT_PEAK, E, "RECOIL", A.recoil(1.1, 0.85), "[약]"), (HIT_LEN, E, "STANCE", "[중]")],
                       [], "\t\tBlendIn = 0.02,\n", 1)
@@ -609,8 +619,8 @@ text += "\n" + motion("Hit", "피격 강약중: 배를 맞아 몸이 먼저 접�
 def guard(up, end):
     """방어: 칼자루를 물고[중] 검집째 오른쪽 옆으로 휘돌려 확 막는다[강] → 버팀 up 까지[약] → 옆으로 되돌려[중] 등에 딸깍[강] → 대기[약]"""
     click = r(up + 0.36)
-    return [(0, None, "STANCE"), (0.05, "quadIn", "GRAB", "[중]"), (0.095, "linear", "ASIDE", "[중]"), (0.14, "quadOut", "BLOCK", "[강]"),
-            (0.24, E, "BLOCK", A.block(1), "[약]"), (up, E, "BLOCK", A.block(0.7), "[약]"), (r(up + 0.17), "quadIn", "ASIDE", "[중]"), (r(up + 0.28), "quadOut", "GRAB", A.grab(0.5), "[중]"),
+    return [(0, None, "STANCE"), (0.05, "quadIn", "GRAB", "[중]"), (0.095, "linear", "ASIDE", A.aside(-0.42, 0, (0.75, 0.55, 0.3), (-0.26, 0.71, -0.65)), "[중]"), (0.14, "quadOut", "BLOCK", "[강]"),
+            (0.24, E, "BLOCK", A.block(1), "[약]"), (up, E, "BLOCK", A.block(0.7), "[약]"), (r(up + 0.17), "quadIn", "ASIDE", A.aside(-0.42, 0, (0.75, 0.55, 0.3), (-0.26, 0.71, -0.65)), "[중]"), (r(up + 0.28), "quadOut", "GRAB", A.grab(0.5), "[중]"),
             (click, E, "GRAB", "[강]"), (end, E, "STANCE", "[약]")], click
 
 
@@ -618,8 +628,8 @@ spec, click = guard(0.42, 1.15)
 text += "\n" + motion("Guard", "방어 중강약중강약: 칼자루를 물어[중] 검집째 휘돌려 막고[강] · 밀리며 버티고[약] · 옆으로 되돌려[중] · 등에 딸깍[강] · 숨[약]", 1.15, spec,
                       ['{ t = 0.13, k = "Fx", n = "Block" }', '{ t = %s, k = "Fx", n = "Click" }' % click], "\t\tBlendIn = 0.03,\n", 1)
 text += "\n" + motion("Dodge", "회피 강약중: 검집 끝을 앞 땅에 찍고 그 축으로 몸이 낮게 뒤로 눕는다(선 자리에 잔상)[강] · 더 흘러 버티다[약] · 검집을 거두며 돌아온다[중]", DODGE_LEN,
-                      [(0, None, "STANCE"), (DODGE_IN / 2, "quadIn", "ASIDE", A.aside(-0.7, 0.9, (0.9, -0.1, -0.3)), "[강]"), (DODGE_IN, "quadOut", "LIMBO", "[강]"),
-                       (r(DODGE_IN + DODGE_HOLD), "quadOut", "LIMBO", A.limbo(1), "[약]"), (0.68, "quadIn", "ASIDE", A.aside(-0.6, 0.6, (0.9, -0.2, -0.3)), "[중]"), (DODGE_LEN, "quadOut", "STANCE", "[중]")],
+                      [(0, None, "STANCE"), (0.02, "quadIn", "GRAB", "[강]"), (DODGE_IN / 2, "linear", "ASIDE", A.aside(-0.6, 0.9, (0.9, 0.0, -0.3)), "[강]"), (DODGE_IN, "quadOut", "LIMBO", "[강]"),
+                       (r(DODGE_IN + DODGE_HOLD), "quadOut", "LIMBO", A.limbo(1), "[약]"), (0.66, "quadIn", "ASIDE", A.aside(-0.5, 0.6, (0.9, 0.0, -0.3)), "[중]"), (0.84, "quadOut", "GRAB", "[중]"), (DODGE_LEN, E, "STANCE", "[중]")],
                       ['{ t = 0.01, k = "Fx", n = "Afterimage" }'], "\t\tBlendIn = 0.02,\n", 1)
 
 S = []
@@ -672,7 +682,7 @@ tail = tail[:4]
 last = r(click + 0.03)
 rest = STAY["TrueIaido"]
 end = r(last + rest + 0.35)
-S.append(motion("TrueIaido", "진 발도술: 무릎 꿇고 머리 위 칼자루를 쥐고[약] 천천히 뽑다[약] 멈칫[약] 일어서며 확 빠짐[강] → 활처럼 젖혀 치켜들어[중] 숨을 멈추고[약] → 온몸을 접으며 내리벤다[강] "
+S.append(motion("TrueIaido", "진 발도술: 깊이 주저앉아 어깨 너머 칼자루를 쥐고[약] 천천히 뽑다[약] 멈칫[약] 일어서며 확 빠짐[강] → 활처럼 젖혀 치켜들어[중] 숨을 멈추고[약] → 깊이 내려앉으며 내리벤다[강] "
                 "검기를 날린다(선이 따라감) → 가라앉고[약] 검기가 행 전체를 벤 뒤(1타) 힘이 빠지고[약] → 어깨로 넘겨[중] 맞추고[약] 딸깍 꽂는 순간 선이 다시 벤다(2타)[강] → 고개 숙인 채 버팀[약] · 대기[약]", end,
                 [(0, None, "STANCE"), (0.25, E, "KNEEL", "[약]"), (0.58, E, "KNEEL", A.kneel(1.3), "[약]"), (0.86, E, "KNEEL", A.kneel(1.5, 1), "[약]"),
                  (0.95, E, "KNEEL", A.kneel(2.1, 0.6), "[중]"), (1.03, E, "UNSHEATHE", "[강]"), (1.22, E, "ARCH", "[중]"), (r(down - STRIKE), E, "ARCH", A.arch(1), "[약]"),
@@ -692,7 +702,7 @@ vanish = r(ching + 0.32)
 last = r(vanish + 0.7)
 gone = r(last + STAY["IaidoPeak"])
 tail, click, end = sheathe(gone, 1.7, 0.2)
-S.append(motion("IaidoPeak", "발도술의 절정: 땅에 붙듯 엎드려 칼자루를 쥐고[약] 천천히 뽑다[약][중] 챙! 멈춰 날에 빛[강] · 온몸이 한 번 떨리고[약] · 사라져 줄 끝에 이미 벤 자세로(ZAN)[강] · "
+S.append(motion("IaidoPeak", "발도술의 절정: 낮게 웅크려 칼자루를 쥐고[약] 천천히 뽑다[약][중] 챙! 멈춰 날에 빛[강] · 온몸이 한 번 떨리고[약] · 사라져 줄 끝에 이미 벤 자세로(ZAN)[강] · "
                 "줄 전체를 가르는 칼날이 반짝일 때마다 타격 · 마지막 타격에 한 번 더 가라앉고[약] 힘이 빠지고[약] → 천천히 일어서며 어깨로 넘겨[중] 등 뒤로 딸깍[강] 돌아온다[약]", end,
                 [(0, None, "STANCE"), (0.28, E, "PROWL", A.prowl(0), "[약]"), (0.62, E, "PROWL", A.prowl(1.5), "[약]"), (0.9, E, "PROWL", A.prowl(2.7), "[중]"),
                  (ching, E, "PROWL", "[강]"), (1.08, E, "PROWL", A.prowl(3, 0.3), "[약]"), (1.12, "linear", "PROWL", A.prowl(3, 0.3, 0.09), "[약]"), (1.16, "linear", "PROWL", A.prowl(3, 0.4, -0.07), "[약]"),
@@ -737,7 +747,7 @@ spec = [(0, None, "STANCE"), (r(STEP - STRIKE), E, "FOOTLIFT", "[중]"), (STEP, 
         (r(h(1.05) + STRIKE), "quadIn", "RUNOFF", "[강]"),
         # 박찬 뒤에도 앞으로 달려 나간다 — 둘째 걸음 도중(VANISH)에 사라진다
         (h(1.27), "linear", "RUNOFF", A.run(1, -6.2), "[중]"), (h(1.4), "linear", "RUNOFF", A.run(0, -8.4), "[중]"),
-        (h(1.44), "linear", "BARE", "[약]"), (h(1.5), "linear", "EMERGE", "[약]"),  # 보이지 않는 사이에 벤 끝 자세로
+        (h(1.44), "linear", "BARE", "[약]"), (h(1.5), "linear", "EMERGE", A.emerge(0.5), "[약]"),  # 보이지 않는 사이에 벤 끝 자세로
         # 벤 끝으로 나타나 가라앉으며 버티다 · 칼을 어깨로 넘겨 검집 입에 천천히 맞춰 밀어 넣는다(딸깍)
         (RETURN, "linear", "EMERGE", "[강]"), (r(RETURN + 0.18), "quadOut", "EMERGE", A.emerge(1), "[약]"), (r(RETURN + 0.42), E, "EMERGE", A.emerge(0.45, 1), "[약]"),
         (r(RETURN + 0.66), "quadIn", "FLIP", "[중]"), (r(RETURN + 0.85), "quadOut", "MOUTH", "[약]"), (SHEATHED, E, "NOTO", "[강]"),
@@ -761,7 +771,7 @@ events += ['{ t = %s, k = "Hit", i = %d, fx = "MarkHit" }' % (round(HITS_FROM + 
 # 카메라는 CamOrbit 의 맺음 자리에 머물다가 모션이 끝나면(감독이 Shot 을 놓으며) 전투 카메라로 돌아간다 — 2026-10-30 사용자 "공격이 완전히 종료된 후에"
 events += ['{ t = %s, k = "Fx", n = "FinalBreak" }' % round(LAST_HIT + 0.04, 3), '{ t = %s, k = "Stop", d = 0.1 }' % round(LAST_HIT + 0.05, 3),
            '{ t = %s, k = "Shake", a = 0.7, d = 0.5 }' % round(LAST_HIT + 0.06, 3)]
-S.append(motion("SpaceCut", "공간의 이해([집중력]) 컷신: 떨어진 앞종아리를 천천히 들어[중] 또옥 내딛고(발 확대)[강] 스프린트 출발 자세로 칼자루를 쥐고[중] 버티다[약][약] 박차고[강] 달려 나가다 사라진다[중] → "
+S.append(motion("SpaceCut", "공간의 이해([집중력]) 컷신: 앞다리를 천천히 들어[중] 또옥 내딛고(발 확대)[강] 스프린트 출발 자세로 칼자루를 쥐고[중] 버티다[약][약] 박차고[강] 달려 나가다 사라진다[중] → "
                 "보이지 않게 블링크 17번(무작위 자리·잔상·검흔, 점점 빨라짐) → 제자리에 오른쪽에서 왼 앞 위로 베며 나타나[강] 가라앉고[약] 천천히 칼을 검집에 맞춰[약] 밀어 넣으면 "
                 "딸깍 흑백[강] → 검흔 17개가 하나씩 파바바박 터지는 17연타 → 버팀[약] · 대기[약] (고정 피해)",
                 round(RETURN + 3.05, 3), spec, events))
@@ -775,8 +785,8 @@ spec, click = guard(0.75, 1.5)
 S.append(motion("Guard", "가드(스킬) 중강약중강약: 칼자루를 물어[중] 검집째 휘돌려 막고[강] · 오래 버티고[약] · 옆으로 되돌려[중] · 등에 딸깍[강] · 숨[약]", 1.5, spec,
                 ['{ t = 0.13, k = "Fx", n = "Block" }', '{ t = %s, k = "Fx", n = "Click" }' % click]))
 S.append(motion("Meditate", "호흡 중약중약: 검집을 끌러[중] 무릎 앞에 눕히며 정좌하고[약] 크게 들이쉬고[중] 길게 내쉰 뒤[약] 칼을 들어[중] 대기로[약]", 3.4,
-                [(0, None, "STANCE"), (0.22, "quadIn", "ASIDE", "[중]"), (0.4, "linear", "ASIDE", A.aside(-0.7, 0, (0.7, -0.2, -0.7)), "[중]"), (0.65, "quadOut", "SEIZA", A.seiza(0, False), "[약]"), (0.85, E, "SEIZA", "[약]"),
-                 (1.6, E, "SEIZA", A.seiza(1), "[중]"), (2.35, E, "SEIZA", A.seiza(-0.3), "[약]"), (2.55, E, "SEIZA", A.seiza(0, False), "[약]"), (2.75, "quadIn", "ASIDE", A.aside(-0.7, 0, (0.7, -0.2, -0.7)), "[중]"), (2.9, "linear", "ASIDE", "[중]"),
+                [(0, None, "STANCE"), (0.22, "quadIn", "ASIDE", "[중]"), (0.4, "linear", "ASIDE", A.aside(-0.7, 0, (0.6, -0.1, -0.75)), "[중]"), (0.65, "quadOut", "SEIZA", A.seiza(0, False), "[약]"), (0.85, E, "SEIZA", "[약]"),
+                 (1.6, E, "SEIZA", A.seiza(1), "[중]"), (2.35, E, "SEIZA", A.seiza(-0.3), "[약]"), (2.55, E, "SEIZA", A.seiza(0, False), "[약]"), (2.75, "quadIn", "ASIDE", A.aside(-0.7, 0, (0.6, -0.1, -0.75)), "[중]"), (2.9, "linear", "ASIDE", "[중]"),
                  (3.05, "quadOut", "GRAB", "[중]"), (3.4, E, "STANCE", "[약]")],
                 ['{ t = 1, k = "Fx", n = "Meditate" }']))
 text += "\n\tSkills = {\n" + "\n".join(S) + "\t},\n}\n"
@@ -784,5 +794,9 @@ if __name__ == "__main__":
     if not ONLY:
         open(OUT, "w", encoding="utf-8", newline="\n").write(text)
     print("썼다" if not ONLY else "검사만", os.path.normpath(OUT), text.count("\t\tK("), "키")
-    for what, found in (("칼·검집 겹침", CLIPS), ("튀는 중간 키", JUMPS), ("몸 파고듦", DIGS), ("땅 아래", LOWS)):
-        print(what + ":", "없음" if not found else "\n  " + "\n  ".join(found))
+    for what, found in (("칼·검집 겹침", CLIPS), ("튀는 중간 키", JUMPS), ("몸 파고듦", DIGS), ("땅 아래", LOWS), ("왼손 놓침", LOOSE), ("한도 넘음", BAD)):
+        print(what + ":", "없음" if not found else "\n  " + "\n  ".join(str(x) for x in found[:40]))
+    print("모션            다리 틈(버팀/센 박)  팔 틈        기울기      머리-골반")
+    for name, w in WORST.items():
+        print(f"{name:14s} " + "  ".join(f"{w.get((k, False), 0):5.2f}/{w.get((k, True), 0):5.2f}" for k in ("Leg", "Arm", "Lean")) + f"  {w['Head']:.2f}")
+    sys.exit(1 if BAD else 0)
