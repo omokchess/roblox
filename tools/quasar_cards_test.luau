@@ -126,6 +126,21 @@ do
 	check(takenPlain > 0 and takenEH <= takenPlain * 0.65, string.format("사건의 지평선 Lv2: 차징 중 받는 피해 −40%% (%d → %d)", takenPlain, takenEH))
 	check(dealtEH > dealtPlain, string.format("사건의 지평선: 받은 피해가 붕괴 피해로 (%d → %d)", dealtPlain, dealtEH))
 	check(massPlain >= 100 and massEH == 0, string.format("사건의 지평선: 붕괴 질량 0 (%d → %d)", massPlain, massEH))
+	-- 상한(2026-12-22 사용자 125/175%): 많이 맞아도 얹는 피해는 그 단계 붕괴 기본 피해의 175% 에서 멈춘다
+	local function many(n: number): number
+		local state, me = duo(card("E_EventHorizon", 2))
+		local foe = GridBattle.AliveEnemies(state)[1]
+		cast(state, me, "Collapse")
+		for _ = 1, n do
+			hitBy(state, foe, me)
+			me.Health = me.MaxHealth
+		end
+		GridBattle.EndTurn(state)
+		cast(state, me, "Collapse")
+		return lastHit(state, "Collapse")
+	end
+	local d20, d40 = many(20), many(40)
+	check(d20 > dealtEH and d40 <= d20 * 1.05, string.format("사건의 지평선: 얹는 피해 상한 (3타 %d · 20타 %d · 40타 %d)", dealtEH, d20, d40))
 end
 
 -- 블랙홀: 턴 시작마다 [끌림] 없는 적에게 1턴 [끌림] · [끌림] 적에게 받는 피해 +20/10%

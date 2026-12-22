@@ -400,6 +400,7 @@ M.Quasar_E_BlackHole = {
 --[[
 	사건의 지평선: 차징 중 받는 피해 −{1}%, 차징 중 받은 피해를 모아 발동하는 `붕괴`의 기본 피해량에 {2}% 얹는다.
 	대가로 `붕괴`가 [질량]을 주지 않는다(CollapseMassScale 0). 모은 피해는 차징을 시작할 때·발동할 때 비운다.
+	얹는 피해 상한 = 그 단계 `붕괴` 기본 피해의 {3}%(2026-12-22 사용자: 125% / 175%). 단계 = 차징 스택 −1(1~3, BattleSkills 붕괴 주석).
 ]]
 M.Quasar_E_EventHorizon = {
 	Rules = {
@@ -423,7 +424,9 @@ M.Quasar_E_EventHorizon = {
 		if startsCharge(c, info) then
 			c.Mem.absorbed = 0
 		elseif isSkill(info, "Collapse") and charge(c) > 0 then
-			local flat = math.floor((c.Mem.absorbed or 0) * c.P(2))
+			local stages = info.Skill.StageDamage or { { info.Skill.Damage } }
+			local base = stages[math.clamp(charge(c) - 1, 1, #stages)][1]
+			local flat = math.floor(math.min((c.Mem.absorbed or 0) * c.P(2), base * c.P(3)))
 			c.Mem.absorbed = 0
 			if flat > 0 then
 				info.Flat += flat
