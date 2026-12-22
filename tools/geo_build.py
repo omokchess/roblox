@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import geo_plan_draw as G  # noqa: E402
 
-OUT = os.path.join(HERE, "geo_out")
+OUT = os.environ.get("GEO_DATA") or os.path.join(HERE, "geo_out")
 SEA, BED = G.SEA, -28.0
 
 # 색: 탑의 지열지대 배경(ArenaThemes/Volcano.luau)과 같은 표
@@ -32,7 +32,7 @@ C = {
     "wood": (84, 62, 46), "woodD": (60, 44, 34), "woodL": (110, 84, 62), "char": (34, 30, 30), "charL": (52, 46, 44),
     "iron": (62, 60, 66), "bronze": (150, 120, 72), "bronzeD": (112, 86, 50), "rope": (134, 112, 80), "cloth": (124, 44, 34), "clothD": (92, 34, 28),
     "obsid": (26, 24, 31), "lava": (255, 92, 20), "lavaH": (255, 132, 44), "lavaD": (150, 36, 10),
-    "sulfur": (178, 156, 84), "sulfurD": (138, 112, 62), "abyss": (126, 74, 214), "dregs": (24, 21, 27), "glass": (255, 190, 110), "sea": (40, 52, 60), "arena": (138, 126, 102),
+    "sulfur": (178, 156, 84), "sulfurD": (138, 112, 62), "abyss": (126, 74, 214), "dregs": (24, 21, 27), "glass": (255, 190, 110), "sea": (40, 52, 60), "arena": (138, 126, 102), "herb": (86, 104, 58), "herbD": (62, 76, 44), "hot": (92, 142, 134), "hotL": (150, 184, 170), "rime": (176, 164, 140),
 }
 
 

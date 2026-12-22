@@ -3,13 +3,14 @@
 ability/props.py — 탑 능력 카드 정물이 여러 장에 걸쳐 쓸 물건. (2026-12-22)
 장면 규칙은 symbols/lib.py 와 같다(z 위, 카메라는 -Y 쪽, 빛은 왼쪽 위 앞). 그릴 것은 회사/능력카드그림_상징표.md.
 
-  true_rapier(...) 결투사 레이피어(gear 것)                       true_odachi(...) 청의 검사 대태도(칼집 없이) — 둘 다 게임 무기 1:1
+  true_rapier(...) 결투사 레이피어(gear 것)                       true_odachi(...) 청의 검사 대태도(칼집 없이), true_violin·true_bow 음악가 바이올린·활 — 모두 게임 무기 1:1
   seal(...)     봉랍(문양·쪼개짐) — '피' 주제 카드의 대체물. 쪼개질 때는 붉은 재질을 쓰지 않는다     envelope(...) 네 귀를 접은 봉투
   hoop(...)     둥근 고리(쇠고리·테·사슬 고리)                      brass/wood/paper 재질
   shaft(...)    돌려 깎은 기둥(손 좌표 단면을 위로 돌린다)
   look(...)     능력 카드 기본 카메라·빛(폭은 가운데 74%)          cutout(...)  손으로 찍은 윤곽을 두께로 민 판(오목해도 된다)
   board(...)    나뭇결 판자·각재                                   strip(...)   납작한 끈·띠
   plate(...)    가운뎃줄을 따라 폭이 변하는 판                      saya_odachi(...) 칼집에 든 대태도 1:1
+  cog/cartwheel/masonry 톱니 윤곽·살 달린 수레바퀴·돌 줄눈
   marks/pen/arcs 찍은 뒤 장면 좌표로 긋는 펜 획                     red/iron   붉은 끈·쇠 재질
   칼은 늘이거나 굵히지 않는다(2026-12-22 사용자: 무기 비율 그대로) — 작으면 화면 대각선으로 놓는다
 """
@@ -56,6 +57,23 @@ def true_odachi(R, at, wrap_red=False, name="Od"):
     same = mat(name + "Same", 0.92, 0.7, axis=ax, sep=0.75)
     return whole("Odachi_Main", dict(OdachiBlade=steel, OdachiEdge=steel, OdachiFittings=fit, OdachiIron=iron, OdachiSame=same, OdachiWrap=wrap), R, at=at, name=name,
                  keep=lambda V, k: V[:, 2] < 0.75 if k == "OdachiIron" else np.ones(len(V), bool))   # 날등에 겹친 홈줄은 가는 선 덩어리가 되어 뺀다
+
+
+def true_violin(R, at, name="Vi", red_string=False):
+    """바이올린 1:1(활 없이). z -1.60(밑) → 0.63(머리), 앞판은 +y 쪽"""
+    R = np.asarray(R, np.float64)
+    ax = R[:, 2]
+    m = lambda n, *a, **k: mat(name + n, *a, **dict(dict(axis=ax, sep=0.8), **k))
+    return whole("Violin_Off", dict(ViolinTop=m("Top", 0.88, 0.45, 0.1, axis=R @ A(1, 0.25, 0.12), sep=0.95), ViolinMaple=m("Maple", 0.42, 0.35, 0.2), ViolinEbony=m("Ebony", 0.06, 0.25, 0.3, crease=False),
+                                    ViolinSilver=m("Silver", 0.8, 0.3, 0.6, line=0.5), ViolinBridge=m("Pale", 0.95, 0.6, line=0.8), ViolinString=m("Str", 0.05, 0.6, line=0.35, crease=False)), R, at=at, name=name)
+
+
+def true_bow(R, at, name="Vb"):
+    """바이올린 활 1:1. z -0.43(손잡이) → 2.82(끝), 털은 -y 쪽"""
+    ax = np.asarray(R)[:, 2]
+    m = lambda n, *a, **k: mat(name + n, *a, **dict(dict(axis=ax, sep=0.75), **k))
+    return whole("Violin_Main", dict(ViolinBow=m("Wood", 0.34, 0.4, 0.2, line=0.75), ViolinEbony=m("Ebony", 0.06, 0.3, 0.2, line=0.8), ViolinHair=m("Hair", 0.98, 0.7, line=0.6),
+                                     ViolinPearl=m("Pearl", 0.95, 0.4, line=0.5), ViolinSilver=m("Silver", 0.8, 0.3, 0.6, line=0.5)), R, at=at, name=name)
 
 
 # ── 봉랍·봉투 ─────────────────────────────────────
@@ -294,6 +312,44 @@ def saya_odachi(R, at, name="Os"):
     return whole("Odachi_Off", dict(OdachiFittings=fit, OdachiSaya=lacq, OdachiSageo=cord), R, at=np.asarray(at) + np.asarray(R) @ A(0, 0, 0.99), name=name + "O")
 
 
+# ── 바퀴·톱니·돌쌓기 ──────────────────────────────
+
+
+def cog(r, n, h=0.11, phase=0.0, k=0.24):
+    """톱니바퀴 윤곽(국소 xy 다각형): r 피치 반지름, n 이 수, h 이 높이의 반, phase 이 하나의 가운데 각(라디안)"""
+    p = 2 * np.pi / n
+    q = []
+    for i in range(n):
+        for a, rr in ((-k - 0.06, r - h), (-k + 0.05, r + h * 0.9), (k - 0.05, r + h * 0.9), (k + 0.06, r - h)):
+            t = phase + (i + a) * p
+            q.append((rr * np.cos(t), rr * np.sin(t)))
+    return np.array(q)
+
+
+def cartwheel(name, c, R, r, m, tyre, n=10, w=0.13, hub=None):
+    """살 달린 수레바퀴: 국소 z = 굴대. m 나무, tyre 쇠테, hub 바퀴통 재질"""
+    k = r / 1.4
+    lathe(name + "F", [(r - 0.24 * k, -w), (r - 0.24 * k, w), (r - 0.05 * k, w), (r - 0.05 * k, -w), (r - 0.24 * k, -w)], m, n=140, at=c, R=R, smooth=False)
+    lathe(name + "T", [(r - 0.05 * k, -w * 1.12), (r - 0.05 * k, w * 1.12), (r, w * 1.12), (r, -w * 1.12), (r - 0.05 * k, -w * 1.12)], tyre, n=140, at=c, R=R, smooth=False)
+    for i in range(n):
+        a = 2 * np.pi * (i + 0.25) / n
+        d = np.asarray(R) @ A(np.cos(a), np.sin(a), 0)
+        tube("%sS%d" % (name, i), np.linspace(c + d * 0.15 * r, c + d * (r - 0.20 * k), 12), np.linspace(0.085, 0.062, 12) * k, m, n=10)
+    lathe(name + "H", np.array([(0.001, -0.34), (0.15, -0.34), (0.20, -0.28), (0.29, -0.12), (0.29, 0.12), (0.20, 0.28), (0.15, 0.34), (0.001, 0.34)]) * k, hub or m, n=60, at=c, R=R)
+
+
+def masonry(h=0.22, w=0.46, depth=0.022, wide=0.016):
+    """돌 쌓은 줄눈(sdf·cutout 의 disp): 세운 벽의 가로줄과 어긋난 세로줄"""
+    def f(V):
+        u = V[:, 0] + V[:, 1]
+        row = np.floor(V[:, 2] / h)
+        a = np.abs((V[:, 2] / h) % 1 - 0.5) * h
+        b = np.abs((u / w + 0.5 * (row % 2)) % 1 - 0.5) * w
+        d = np.minimum(h / 2 - a, w / 2 - b)
+        return depth * (1 - sstep(wide * 0.5, wide * 1.6, d)) + 0.010 * noise3(V, 5.0, 3)
+    return f
+
+
 # ── 찍은 뒤 긋는 획(장면 좌표로) ──────────────────
 
 
@@ -335,4 +391,4 @@ def iron(name="Iron", tone=0.32, axis=(0, 0, 1), **kw):
     return mat(name, tone, 0.35, 0.8, axis=axis, **dict(dict(sep=0.8), **kw))
 
 
-__all__ = ["plate", "saya_odachi", "pen", "marks", "room", "arcs", "red", "iron", "tube_pegs", "rope", "STAND", "FLAT", "look", "true_rapier", "true_odachi", "poly2", "cutout", "oval", "board", "beam", "strip", "bow", "coil", "basis", "A", "brass", "wood", "paper", "seal", "envelope", "hoop", "shaft", "toward", "unit", "rot"]
+__all__ = ["cog", "cartwheel", "masonry", "plate", "saya_odachi", "pen", "marks", "room", "arcs", "red", "iron", "tube_pegs", "rope", "STAND", "FLAT", "look", "true_rapier", "true_odachi", "true_violin", "true_bow", "poly2", "cutout", "oval", "board", "beam", "strip", "bow", "coil", "basis", "A", "brass", "wood", "paper", "seal", "envelope", "hoop", "shaft", "toward", "unit", "rot"]

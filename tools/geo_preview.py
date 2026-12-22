@@ -17,8 +17,9 @@ sys.path[:0] = [HERE, os.path.join(HERE, "arena")]
 import preview as V  # noqa: E402
 
 OUT = os.environ.get("GEO_OUT") or os.path.join(HERE, "geo_shots")
+DATA = os.environ.get("GEO_DATA") or os.path.join(HERE, "geo_out")
 DENSITY = float(os.environ.get("GEO_FOG", "0.26"))
-with open(os.path.join(HERE, "geo_out", "views.json"), encoding="utf-8") as _f:
+with open(os.path.join(DATA, "views.json"), encoding="utf-8") as _f:
     VIEWS = json.load(_f)
 
 
@@ -27,7 +28,7 @@ def main():
     pick, half = (args[0] if args else "all"), "반" in args
     # 들판 분위기(RegionAtmosphere "지열" 과 같은 값): 짙기, 안개색, 바깥 주변광, 밝기, 색조, 채도, 대비, 번짐
     mood = [DENSITY, (180, 148, 130), (140, 126, 124), 2.7, (255, 238, 224), .02, .16, 1.2]
-    with open(os.path.join(HERE, "geo_out", "parts.json"), encoding="utf-8") as f:
+    with open(os.path.join(DATA, "parts.json"), encoding="utf-8") as f:
         rows = json.load(f)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
@@ -44,7 +45,7 @@ def main():
             lights.append((cf[:3], extra["light"]))
     bag.add("Block", (9000, 2, 9000), (-1260, -4.5, -2880, 1, 0, 0, 0, 1, 0, 0, 0, 1), (40, 52, 60), "SmoothPlastic")
     bag.build()
-    kits = json.load(open(os.path.join(HERE, "geo_out", "kits.json"), encoding="utf-8"))
+    kits = json.load(open(os.path.join(DATA, "kits.json"), encoding="utf-8"))
     blend = os.path.join(HERE, "geo_out", "roman_kit.blend")             # geo_kitblend.py 가 만든다
     if kits and os.path.exists(blend):
         names = sorted({"KIT_" + k[1] for k in kits})
