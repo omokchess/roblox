@@ -687,7 +687,8 @@ function CombatDirector:_play(a: Actor, motion: any, targetsByHit: { { string } 
 		Deadline = os.clock() + ((motion.Duration or 1) + 2) / slowScale(),
 	}
 	for _, ev in motion.Events or {} do
-		if ev.k == "Hit" then
+		-- st = 그 단계부터만 나오는 사건(2026-12-22 특이점 2·3타)
+		if ev.k == "Hit" and (ev.st or 1) <= play.Stage then
 			play.HitCount += 1
 		end
 	end
@@ -704,6 +705,12 @@ function CombatDirector:_play(a: Actor, motion: any, targetsByHit: { { string } 
 			if result.ReflectKilled then
 				director:Kill(a.Id)
 			end
+		end
+	end
+	-- 내려놓임처럼 끊어도 되는 연출(Soft)은 같은 배우의 새 연출이 오면 바로 끝낸다(2026-12-22 사용자: 내려놓고 턴을 열면 스킬 모션으로)
+	for _, other in self.Plays do
+		if other.Soft and other.Actor == a then
+			other.Done = true
 		end
 	end
 	table.insert(self.Plays, play)
@@ -731,6 +738,9 @@ local function groupOf(play: any, i: number): number
 end
 
 function CombatDirector:_event(play: any, ev: any)
+	if (ev.st or 1) > play.Stage then
+		return
+	end
 	local a: Actor = play.Actor
 	local k = ev.k
 	if k == "Hit" then
@@ -1156,7 +1166,8 @@ function CombatDirector:Drop(id: string, home: CFrame)
 	a.Dash = { From = a.Pos, To = home, T = 0, D = 0.08, Ease = "quadIn" }
 	local drop = self:_motion(a, "Drop")
 	if drop then
-		self:_play(a, drop, { {} })
+		-- 기다리지 않는 연출: 바쁨(IsBusy)에 안 셈 — 턴이 열려 스킬을 쓰면 그 자리에서 끊긴다
+		self:_play(a, drop, { {} }).Soft = true
 	end
 end
 
@@ -1199,7 +1210,7 @@ end
 
 function CombatDirector:IsBusy(): boolean
 	for _, play in self.Plays do
-		if not play.Done then
+		if not play.Done and not play.Soft then
 			return true
 		end
 	end

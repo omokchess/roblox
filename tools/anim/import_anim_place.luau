@@ -43,8 +43,36 @@ local saves = rig:FindFirstChild("AnimSaves")
 assert(saves, "인형에 AnimSaves 가 없다 — Eclipse 로 저장한 게 없다")
 
 --=== 이름 → 자리 ===--
--- 마커 한글 이름 → 이미 있는 효과(Fx 이름)
-local USER_FX = { ["사라지는 이펙트"] = "Blink", ["다시 생기는 이펙트"] = "Blink" }
+-- 마커 한글 이름 → 효과(Fx 이름). "직업:이름" 이 먼저
+local USER_FX = {
+	["사라지는 이펙트"] = "Blink",
+	["다시 생기는 이펙트"] = "Blink",
+	["Quasar:칼 생성"] = "SingularityBlade", -- 1타: 대상 위에 검이 생겨 꽂힘
+}
+--[[
+	사용자가 말로 정한 덧붙임(다시 가져와도 남는다). 시각은 첫 "딜" 기준 초.
+	  Hold = { 언제("end" = 끝, 숫자 = 딜+초), 늘릴 초 } — 그 자세를 그대로 버티고, 뒤의 키·사건은 그만큼 밀린다
+	  Drop = 코드 모션에서 가져오지 않을 Fx 이름 · Add = 덧붙일 사건({ 초, 사건 }, st = 그 단계부터)
+]]
+local AFTER: { [string]: any } = {
+	-- 2026-12-22 "찌르고 나서 좀 더 버티게 해줘"
+	["Duelist.PointBlank"] = { Hold = { 0.04, 0.5 } },
+	-- 2026-12-22 "첫 타에는 위에서 아래로 칼이 꽂히고, 둘째 타에선 적 열 끝에서 첫 열로 쭉 칼날이 한번 쓸고,
+	-- 세번째 타격에선 적 두번째 열에 첫번째 행에서 쾅 하고 칼날로 검이 찍게"
+	["Quasar.Singularity"] = {
+		Hold = { "end", 0.85 },
+		Drop = { SummonSword = true, DropSword = true, SingularityBeam = true },
+		Add = {
+			{ 0.12, { k = "Fx", n = "SingularitySweep", st = 2 } },
+			{ 0.35, { k = "Hit", i = 2, fx = "SingularityCut", st = 2 } },
+			{ 0.351, { k = "Stop", d = 0.05, st = 2 } },
+			{ 0.42, { k = "Fx", n = "SingularitySlam", st = 3 } },
+			{ 0.7, { k = "Hit", i = 3, fx = "SingularityCut", st = 3 } },
+			{ 0.701, { k = "Stop", d = 0.08, st = 3 } },
+			{ 0.702, { k = "Shake", a = 0.5, d = 0.3, st = 3 } },
+		},
+	},
+}
 local BASE_NAMES = { "Idle", "GuardIdle", "Held", "Drop", "Hit", "Guard", "Dodge", "Death" }
 local skillIds, seenId = {}, {}
 local function addId(id)
@@ -491,6 +519,39 @@ for _, id in ids do
 		else set[tg.key] or Common[tg.key]
 	local m = MotionImport.FromSequence(seq, code)
 	m.Loop = if code then code.Loop == true else seq.Loop
+	local after = AFTER[classId .. "." .. tg.key] or {}
+	local deal1 = nil
+	for _, ev in m.Events do
+		if ev.k == "딜" then
+			deal1 = math.min(deal1 or math.huge, ev.t)
+		end
+	end
+	-- 버팀: 그 자리의 키를 늘릴 초만큼 뒤에 한 번 더(같은 자세), 뒤 키·표시는 밀린다. 사건은 코드 사건을 옮긴 뒤 민다
+	local holdAt, holdAdd = nil, 0
+	if after.Hold then
+		local at = if after.Hold[1] == "end" then m.Keys[#m.Keys].t else assert(deal1, "딜 표시 없음") + after.Hold[1]
+		holdAdd = after.Hold[2]
+		local idx = #m.Keys
+		for i, key in m.Keys do
+			if key.t >= at - 1e-4 then
+				idx = i
+				break
+			end
+		end
+		holdAt = m.Keys[idx].t
+		for i = idx + 1, #m.Keys do
+			m.Keys[i].t += holdAdd
+		end
+		local copy = table.clone(m.Keys[idx])
+		copy.t, copy.e = holdAt + holdAdd, "linear"
+		table.insert(m.Keys, idx + 1, copy)
+		m.Duration += holdAdd
+		for _, ev in m.Events do
+			if ev.t > holdAt + 1e-4 then
+				ev.t += holdAdd
+			end
+		end
+	end
 	local dense = m.Keys
 	m.Keys = reduce(m.Keys)
 	totalKeys += #m.Keys
@@ -510,7 +571,8 @@ for _, id in ids do
 				table.insert(deals, { t = ev.t })
 			elseif string.find(ev.k, "[\128-\255]") then
 				user = true
-				table.insert(extra, if USER_FX[ev.k] then { t = ev.t, k = "Fx", n = USER_FX[ev.k] } else { t = ev.t, k = "Mark", n = ev.k })
+				local fx = USER_FX[classId .. ":" .. ev.k] or USER_FX[ev.k]
+				table.insert(extra, if fx then { t = ev.t, k = "Fx", n = fx } else { t = ev.t, k = "Mark", n = ev.k })
 			end
 		end
 		if user and code and code.Events then
@@ -520,12 +582,28 @@ for _, id in ids do
 			end
 			local kept = {}
 			for _, ev in code.Events do
-				if not (ev.k == "Fx" and replaced[ev.n]) then
+				if not (ev.k == "Fx" and (replaced[ev.n] or (after.Drop and after.Drop[ev.n]))) then
 					table.insert(kept, ev)
 				end
 			end
 			local peaks = if #deals > 0 then deals else speedPeaks(seq, m.Duration)
-			m.Events, notes = retime(kept, code.Duration, m.Duration, peaks, #deals > 0)
+			m.Events, notes = retime(kept, code.Duration, m.Duration - holdAdd, peaks, #deals > 0)
+			for _, ev in m.Events do
+				if holdAt and ev.t > holdAt + 1e-4 then
+					ev.t += holdAdd
+				end
+			end
+			for _, add in after.Add or {} do
+				local ev = table.clone(add[2])
+				ev.t = deal1 + add[1]
+				table.insert(m.Events, ev)
+			end
+			if holdAt then
+				table.insert(notes, string.format("%.2f 에서 %.2f초 버팀", holdAt, holdAdd))
+			end
+			if after.Add then
+				table.insert(notes, string.format("사건 %d개 덧붙임(단계별)", #after.Add))
+			end
 			for _, ev in extra do
 				table.insert(m.Events, ev)
 				table.insert(notes, string.format("'%s' %.2f → %s %s", ev.n, ev.t, ev.k, if ev.k == "Mark" then "(효과 없음 — 만들 것)" else ""))

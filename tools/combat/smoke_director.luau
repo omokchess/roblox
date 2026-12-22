@@ -515,6 +515,31 @@ for _, classId in CLASSES do
 		settle(director, classId .. " 스킬 " .. skillId, 12)
 		played += 1
 	end
+	-- 특이점 단계별 타수(2026-12-22 사용자: 1타 꽂힘 · 2타 쓸기 · 3타 내려찍기 — 사건 st 로 단계마다)
+	if classId == "Quasar" then
+		for stage = 1, 3 do
+			try("Quasar 특이점 " .. stage .. "단계", function()
+				local play = director:PlaySkill("player", "Singularity", { { "slime" }, { "slime" }, { "slime" } }, nil, stage)
+				assert(play.HitCount == stage, string.format("특이점 %d단계 타수 %d", stage, play.HitCount))
+				step(0.15)
+				play:SetResult({ Hits = { { { Id = "slime", Damage = 10 } }, { { Id = "slime", Damage = 13 } }, { { Id = "slime", Damage = 15 } } } })
+				step(4.2)
+				assert(play.HitsSeen == stage, string.format("특이점 %d단계에서 본 타격 %d", stage, play.HitsSeen))
+			end)
+			settle(director, "Quasar 특이점 " .. stage .. "단계", 6)
+		end
+	end
+	-- 내려놓임은 기다리지 않는다(2026-12-22 사용자: 내려놓고 턴을 열면 스킬 모션으로)
+	try(classId .. " 내려놓임 중 스킬", function()
+		director:Hold("player")
+		step(0.2)
+		director:Drop("player", allyHome)
+		step(0.15)
+		assert(not director:IsBusy(), "내려놓임이 바쁨으로 잡힘")
+		local play = director:PlaySkill("player", "Guard", { {} })
+		assert(play and not play.Soft, "스킬 재생이 안 만들어짐")
+	end)
+	settle(director, classId .. " 내려놓임 중 스킬", 6)
 	-- 쓰러짐
 	try(classId .. " 슬라임 쓰러짐", function()
 		director:Kill("slime")
