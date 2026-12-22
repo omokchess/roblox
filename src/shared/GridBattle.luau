@@ -135,6 +135,7 @@ export type Unit = {
 	Main: Unit?,
 	FlosOrder: { string }?,
 	NoActTurns: number?,
+	ChargeBroke: string?, -- 퀘이사: 이번 스킬이 붕괴 차징을 끊었으면 그 스킬 Id(특이점 차징 중 보너스)
 	--[[
 		퍼펫티어(2026-11-29): 실에 묶인 마리오네트의 기록(Owner = 퍼펫티어 Id · Origin = 묶이기 전 칸 · Prior = 묶이기 전 체력 · PriorMax = 묶이기 전 최대 체력)
 		· 숙달 목록(퍼펫티어) · 퍼펫이 불러진 순서 · 퍼펫 페널티(쿨 +1 …)를 받는가
@@ -2612,6 +2613,12 @@ local function growEnemy(state: State, unit: Unit)
 	pushEvent(state, { Kind = "Grow", Actor = unit.Id, From = from.Id, To = into.Id })
 end
 
+-- 이번 타격에 얹는 것(퀘이사): [끌림]이 [중력] 든 공격자에게 맞을 때 받는 피해량 + · [방어관통]. ResolveSkill 이 타격마다 켜고 끈다
+local function setHitMods(state: State, takenBonus: number, pierce: number)
+	local loose: any = state
+	loose.TakenBonus, loose.Pierce = takenBonus, pierce
+end
+
 local function damageUnit(
 	state: State,
 	unit: Unit,
@@ -2639,10 +2646,15 @@ local function damageUnit(
 	if kind ~= "True" and attr and unit.Side == "Enemy" and state.Affinity then
 		zoneTaken += state.Affinity[attr] or 0
 	end
-	local scaled = BattleStatus.Damage({
-		Skill = amount,
-		Def = BattleStatus.TakenRatio(unit.Status, kind, unit.Resist and unit.Resist[kind], ignore, overheat, attr) + zoneTaken,
-	})
+	local loose: any = state
+	local pierce: number = if kind == "True" then 0 else loose.Pierce or 0
+	local def = BattleStatus.TakenRatio(unit.Status, kind, unit.Resist and unit.Resist[kind], ignore, overheat, attr) + zoneTaken
+	if kind ~= "True" then
+		def += loose.TakenBonus or 0
+		-- [방어관통]: 맞는 쪽의 [받는 피해량] 감소를 그 비율만큼 무시한다
+		def -= BattleStatus.TakenCut(unit.Status, attr) * pierce
+	end
+	local scaled = BattleStatus.Damage({ Skill = amount, Def = def })
 	if kind == "Fire" then
 		scaled = math.min(scaled, FIRE_DAMAGE_CAP)
 	end
@@ -2660,7 +2672,10 @@ local function damageUnit(
 	if state.Debug and state.Debug.God and unit.Side == "Ally" then
 		scaled = 0
 	end
-	local absorbed, remaining = BattleStatus.Absorb(unit.Status, scaled)
+	-- [방어관통]: 보호막도 그 비율만큼 건너뛴다
+	local bypass = scaled * pierce
+	local absorbed, remaining = BattleStatus.Absorb(unit.Status, scaled - bypass)
+	remaining += bypass
 	if absorbed > 0 then
 		pushLog(state, string.format("%s 보호막이 %d 막았다", unit.Name, math.floor(absorbed)))
 	end
@@ -2833,6 +2848,10 @@ makeEnv = function(state: State): any
 		-- 적을 끌어당긴다(중력). ids 가 있으면 그 적만
 		Pull = function(columns: number, ids: { [string]: boolean }?): number
 			return GridBattle.PullEnemies(state, columns, ids)
+		end,
+		-- [끌림] 이동: 이 적을 아군 anchor 가 선 쪽으로 한 칸(퀘이사 키트 TurnEnd)
+		PullToward = function(enemy: Unit, anchor: Unit): boolean
+			return GridBattle.PullTowardAlly(state, enemy.Id, anchor.Id)
 		end,
 		-- 속성 연계 표식을 건다(이미 있었는지) · 속성 타격으로 맞힌 것으로 쳐 표식을 소모한다(Lychnis 불꽃) · 장판
 		Mark = function(unit: Unit, id: string): boolean
@@ -3055,6 +3074,10 @@ end
 
 -- ShotResource 스킬(펄서 수렴)이 이번에 나가는 발 수. 그런 스킬이 아니면 nil
 function GridBattle.Shots(state: State, skill: BattleSkills.Skill): number?
+	-- 단계마다 타수가 다른 스킬(퀘이사 특이점 1·2·3타)
+	if skill.StageDamage then
+		return #skill.StageDamage[math.min(#skill.StageDamage, GridBattle.AllyGrowCount(state, skill) + 1)]
+	end
 	if not skill.ShotResource then
 		return nil
 	end
@@ -3114,6 +3137,9 @@ local function flushCounters(state: State)
 		shoot()
 	end
 end
+
+-- 차징(붕괴)을 끊지 않는 스킬. 특이점은 끊는다(2026-12-22 사용자 Q2) — 끊기 전 차징 중이었는지는 ally.ChargeBroke 로 남겨 특이점 보너스가 본다
+local CHARGE_KEEP: { [string]: boolean } = { Collapse = true, Guard = true, Meditate = true }
 
 function GridBattle.ResolveSkill(
 	state: State,
@@ -3205,6 +3231,13 @@ function GridBattle.ResolveSkill(
 		state.LastSkillId = skill.Id
 		-- 스킬을 썼다. `행동하지 않고 턴을 마치면` 카드가 이번 턴에는 발동하지 않는다.
 		state.Acted = true
+		-- 퀘이사: 붕괴 차징 중에 가드·호흡·붕괴 말고 다른 스킬을 쓰면 차징이 끊긴다
+		ally.ChargeBroke = nil
+		if BattleStatus.Stack(ally.Status, ClassResources.CHARGE) > 0 and not CHARGE_KEEP[skill.Id] then
+			ally.ChargeBroke = skill.Id
+			BattleStatus.SpendAll(ally.Status, ClassResources.CHARGE)
+			pushLog(state, string.format("%s — 차징이 끊겼다", skill.Name))
+		end
 		if not noCost then
 			local short = math.max(0, staminaCost - ally.Stamina)
 			ally.Stamina = math.max(0, ally.Stamina - staminaCost)
@@ -3232,6 +3265,8 @@ function GridBattle.ResolveSkill(
 		multiplier *= GridBattle.GRADE_MULT[state.PlayGrade] or 1
 	end
 	local growCount = GridBattle.AllyGrowCount(state, skill)
+	-- 단계마다 타격이 다른 스킬(붕괴·특이점): 이번 단계의 타격 목록(타 하나 = 모션 하나)
+	local stageHits: { number }? = if skill.StageDamage then skill.StageDamage[math.min(#skill.StageDamage, growCount + 1)] else nil
 
 	--[[
 		앞뒤관통처럼 모션이 여럿이면(요청: "모션상 단계") 모션마다 범위를 따로
@@ -3525,7 +3560,7 @@ function GridBattle.ResolveSkill(
 		-- 히트 앤 런: 이 스킬이 처음 닿는 순간 한 번 굴려 피하면 이 스킬의 모든 타격이 빗나간다(맞든 피하든 한 번으로 사라짐)
 		local evaded: { [string]: boolean } = {}
 		for index, aliveHits in motionHitUnits do
-			local motionDamage = if skill.MotionDamage then skill.MotionDamage[math.min(index, #skill.MotionDamage)] else skill.Damage
+			local motionDamage = if stageHits then stageHits[math.min(index, #stageHits)] elseif skill.MotionDamage then skill.MotionDamage[math.min(index, #skill.MotionDamage)] else skill.Damage
 			for _, target in aliveHits do
 				if not target.Alive then
 					continue
@@ -3565,7 +3600,14 @@ function GridBattle.ResolveSkill(
 						Crit = crit,
 						CritDamage = critDamage,
 					})
+					-- [끌림] 적은 [중력] 든 공격자에게 받는 피해 +15% · [방어관통]은 이번 타격에만
+					setHitMods(
+						state,
+						if BattleSkillEffects.HasPull(target.Status) and BattleStatus.Stack(ally.Status, ClassResources.GRAVITY) > 0 then BattleSkillEffects.PULL_TAKEN else 0,
+						math.clamp(BattleStatus.Total(ally.Status, "Pierce"), 0, 1)
+					)
 					local dealt = damageUnit(state, target, amount, (skill.Element or "Physical") :: any, true, nil, attr)
+					setHitMods(state, 0, 0)
 					total += dealt
 					sum += dealt
 					hitCount += 1
@@ -3581,7 +3623,7 @@ function GridBattle.ResolveSkill(
 			end
 		end
 		-- 여러 발이 연출 한 동작에 다 나가는 스킬(수렴): 대상마다 합치고 발마다의 피해는 Parts(그 발에 안 맞았으면 0)
-		if skill.MotionDamage then
+		if skill.MotionDamage or (stageHits and #stageHits > 1) then
 			local merged: { any } = {}
 			local byId: { [string]: any } = {}
 			for index, hits in eventHits do
@@ -3683,6 +3725,14 @@ end
 
 function GridBattle.StaminaCost(state: State, skill: BattleSkills.Skill): number
 	local base = GridBattle.BaseStamina(state.AllyClassId, skill)
+	-- 단계마다 스테미나가 다른 스킬(퀘이사 붕괴 10/20/30 · 특이점 10/20/35). 붕괴는 차징을 시작할 때 0
+	if skill.StageStamina then
+		if skill.StartFree and BattleStatus.Stack(GridBattle.Ally(state).Status, skill.GrowResource or "") <= 0 then
+			base = 0
+		else
+			base = skill.StageStamina[math.min(#skill.StageStamina, GridBattle.AllyGrowCount(state, skill) + 1)]
+		end
+	end
 	-- 모든 스킬(StaminaCost) → 이 스킬만(<Id>StaminaCost, 궤도처럼 한 스킬을 보는 카드) 순서로 고친다
 	local cost = query(state, "StaminaCost", base)
 	cost = query(state, skill.Id .. "StaminaCost", cost)
@@ -4015,6 +4065,31 @@ function GridBattle.PullToFront(state: State, enemyId: string): number
 		return cell.X - x
 	end
 	return 0
+end
+
+--[[
+	[끌림](퀘이사) 이동: 적 enemyId 를 아군 anchorId 가 선 행 쪽으로 한 칸, 이미 같은 행이거나 막혀 있으면 중앙선 쪽으로 한 칸(빈 칸일 때만).
+	보스·칼리스토·여러 칸 적·[묶임]은 안 끌린다. 옮겼는가.
+]]
+function GridBattle.PullTowardAlly(state: State, enemyId: string, anchorId: string): boolean
+	local unit = state.Units[enemyId]
+	local from, anchor = BattleGrid.CellOf(state.Grid, enemyId), BattleGrid.CellOf(state.Grid, anchorId)
+	if not unit or not unit.Alive or unit.Side ~= "Enemy" or not from or not anchor or unit.Part or callistoOf(state, unit) then
+		return false
+	end
+	if BattleStatus.Stack(unit.Status, ClassResources.BIND) > 0 then
+		return false
+	end
+	if anchor.Y ~= from.Y then
+		local y = from.Y + (if anchor.Y > from.Y then 1 else -1)
+		if cellFree(state, "Enemy", from.X, y) and BattleGrid.Move(state.Grid, enemyId, from.X, y) then
+			return true
+		end
+	end
+	if from.X > 1 and cellFree(state, "Enemy", from.X - 1, from.Y) then
+		return (BattleGrid.Move(state.Grid, enemyId, from.X - 1, from.Y))
+	end
+	return false
 end
 
 --=== 파티 전투 (2026-11-08) ===--
@@ -6737,11 +6812,7 @@ function GridBattle.EnemyPlan(state: State, rng: () -> number): { Unit }
 		else
 			-- 빈 칸을 찾을 때까지 몇 번만 시도한다. 격자가 꽉 찰 일이 없어 금방 끝난다.
 			-- [도발]은 여기에 개입하지 않는다. 라인 선택은 순수하게 유지한다.
-			-- [중력]에 걸린 적은 앞 두 열(조석력이면 더 앞)에서만 움직인다
 			local width = state.Grid.Width
-			if BattleSkillEffects.HasGravity(enemy.Status) then
-				width = math.clamp(math.floor(query(state, "GravityColumns", 2)), 1, width)
-			end
 			-- 8번(B1): [묶임] 적은 칸을 옮기지 않는다(rng 도 안 쓴다 — 묶이지 않은 적의 난수 순서 유지는 포기, 묶인 판만 달라짐)
 			local pinned = BattleStatus.Stack(enemy.Status, ClassResources.BIND) > 0
 			local size = if enemy.DefId then EnemyDefinitions.Get(enemy.DefId).Block else nil
@@ -7014,6 +7085,64 @@ end
 	사양: 패리 성공 시 상대 그로기가 오른다(QteDefinitions.PARRY_GROGGY_GAIN).
 	Dodge 배율은 Success 0 / Partial 0.5 / Fail 1.0 — 즉 성공하면 아예 안 맞는다.
 ]]
+--[[
+	퀘이사 [중력]: 자신과 같은 행에 있지 않은 적이 공격할 때 그 적의 [가하는 피해량] −([중력])% (모든 공격, 누구를 치든).
+	[중력]을 든 아군이 여럿이면 가장 센 것 하나. 여러 줄을 차지한 적은 그 줄 어디에 아군이 있어도 "같은 행"이다.
+]]
+local function gravityCut(state: State, enemy: Unit): number
+	local at = BattleGrid.CellOf(state.Grid, enemy.Id)
+	if not at then
+		return 0
+	end
+	local lanes = enemyLanes(enemy, at)
+	local cut = 0
+	for _, unit in allyUnits(state) do
+		local gravity = BattleStatus.Stack(unit.Status, ClassResources.GRAVITY)
+		local cell = BattleGrid.CellOf(state.Grid, unit.Id)
+		if gravity > 0 and cell and not table.find(lanes, cell.Y) then
+			cut = math.max(cut, gravity / 100)
+		end
+	end
+	return cut
+end
+
+--[[
+	붕괴 차징 중에 맞았다(퀘이사): 차징 단계 s = 차징 스택(최대 3). 그 턴 첫 피격에만(턴당 1회):
+	  ① 공격자 한 칸에 `낙하`를 재사용 대기·스테미나 없이(Counter — 질량·중력을 쓰는 낙하의 소모 효과는 나가지 않는다)
+	  ② s ≥ 2: 다음 턴부터 s 턴간 [가하는 피해량] +10%(2)·+20%(3) — 같은 효과는 갱신
+	  ③ s = 3 이고 공격자에게 [끌림]이 있으면 다음 턴 1턴 ([질량] ÷ 10)% [방어관통]
+	반격은 state.Counters 가 있으면 모아 뒀다 flushCounters 가 쏜다(fieldStruck 과 같다).
+]]
+local function quasarStruck(state: State, holder: Unit, enemy: Unit)
+	local level = math.min(3, BattleStatus.Stack(holder.Status, ClassResources.CHARGE))
+	local loose: any = holder
+	if state.Outcome ~= "Ongoing" or level <= 0 or holder.ClassId ~= "Quasar" or loose.StruckTurn == state.Turn then
+		return
+	end
+	loose.StruckTurn = state.Turn
+	if level >= 2 then
+		BattleStatus.RemoveBySource(holder.Status, "붕괴 차징")
+		BattleStatus.AddModifier(holder.Status, "DamageDealt", if level >= 3 then 0.2 else 0.1, level + 1, "붕괴 차징")
+	end
+	if level >= 3 and BattleSkillEffects.HasPull(enemy.Status) then
+		BattleStatus.RemoveBySource(holder.Status, "붕괴 차징 관통")
+		BattleStatus.AddModifier(holder.Status, "Pierce", math.min(1, BattleStatus.Stack(holder.Status, ClassResources.MASS) / 1000), 2, "붕괴 차징 관통")
+	end
+	local function shoot()
+		if holder.Alive and enemy.Alive then
+			withUnit(state, holder.Id, GridBattle.ResolveSkill, state, 1, "Partial", function()
+				return nextRandom(state)
+			end, "Infall", { Scale = 1, Counter = enemy.Id })
+		end
+	end
+	local waiting = (state :: any).Counters
+	if waiting then
+		table.insert(waiting, shoot)
+	else
+		shoot()
+	end
+end
+
 local function resolveDodgeBound(
 	state: State,
 	enemyId: string,
@@ -7183,6 +7312,8 @@ local function resolveDodgeBound(
 	table.insert(buffs, zoneSum(state, enemy.Id, "Dealt", attr))
 	table.insert(buffs, if boss then bossBuffTotal(boss, "Damage") else 0)
 	table.insert(buffs, BattleStatus.TetanusTerm(enemy.Status))
+	-- 퀘이사 [중력]: 자신과 같은 행에 있지 않은 적이 공격할 때 그 적의 [가하는 피해량] −([중력])%
+	table.insert(buffs, -gravityCut(state, enemy))
 	-- 강제 결투 응수: 가하는 피해량 증가 항은 0 으로 친다(감소 항은 그대로)
 	if BattleStatus.Total(enemy.Status, "BoostNull") > 0 then
 		for index, term in buffs do
@@ -7307,6 +7438,7 @@ local function resolveDodgeBound(
 	refreshOutcome(state)
 	if grade ~= "Success" and incoming > 0 then
 		fieldStruck(state, ally, enemy)
+		quasarStruck(state, ally, enemy)
 	end
 	return true, nil, taken
 end
@@ -7554,7 +7686,7 @@ function GridBattle.EndTurn(state: State)
 			if BattleStatus.SpendAll(unit.Status, ClassResources.SPASM) > 0 then
 				BattleSkillEffects.SetImmune(unit.Status, ClassResources.SPASM, 3)
 			end
-			for id, source in { [ClassResources.SHOCK] = "쇼크", [ClassResources.BRAND] = "낙인", [ClassResources.POLLEN] = "꽃가루" } do
+			for id, source in { [ClassResources.SHOCK] = "쇼크", [ClassResources.BRAND] = "낙인", [ClassResources.POLLEN] = "꽃가루", [ClassResources.PULL] = "끌림" } do
 				if BattleStatus.Stack(unit.Status, id) > 0 then
 					local alive = false
 					for _, modifier in unit.Status.Modifiers do

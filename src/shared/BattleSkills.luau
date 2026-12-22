@@ -104,6 +104,16 @@ export type Skill = {
 	MotionDamage: { number }?,
 	ShotResource: string?,
 	--[[
+		단계마다 타격이 다른 스킬(퀘이사 붕괴·특이점, 2026-12-21). 단계 = GrowCount(GrowResource 스택, 오프셋·나눗셈 적용) + 1.
+		  GrowOffset    GrowResource 스택에서 이만큼 먼저 뺀다(붕괴: 차징 스택 1 = 방금 시작이라 2 를 뺀다. 특이점: 질량 300 을 뺀다)
+		  StageDamage   단계마다 타격 목록(한 타 = 한 번의 독립 타격 — 특이점 2단계 14 + 14, 3단계 10 + 13 + 15). 타 수 = 목록 길이(GridBattle.Shots)
+		  StageStamina  단계마다 스테미나(비우면 BaseStamina) · StartFree 이면 GrowResource 가 0 일 때(차징 시작) 0
+	]]
+	GrowOffset: number?,
+	StageDamage: { { number } }?,
+	StageStamina: { number }?,
+	StartFree: boolean?,
+	--[[
 		**재사용 대기 턴.** `유저 아이디어(직업).md`에 스킬마다 "재사용 대기
 		N턴"으로 이미 적혀 있던 값인데, 옮겨 담을 자리가 없어 빠져 있었다
 		(요청: "직업 능력 탭에서 액티브 스킬 쿨타임 쓰는 칸이 없어"). 비우거나
@@ -172,6 +182,14 @@ export type Skill = {
 	Evade: number?,
 	Pool: { Cells: number, Turns: number }?,
 }
+
+-- 기준점 어디서든 판 전체를 덮는 상대 좌표(퀘이사 특이점 3단계 "적 진영 전체" — 격자 밖 칸은 CellsInShape 가 걸러 낸다)
+local ALL_CELLS: { { X: number, Y: number } } = {}
+for x = -5, 5 do
+	for y = -2, 2 do
+		table.insert(ALL_CELLS, { X = x, Y = y })
+	end
+end
 
 -- 적 전용. 적은 직업이 없으므로 이 중에서 무작위로 고른다. 지금은 슬라임 공격 둘뿐이다.
 local enemySkills: { Skill } = {
@@ -985,44 +1003,91 @@ local classSkills: { [string]: { Skill } } = {
 		},
 	},
 	Quasar = {
+		--[[
+			2026-12-21 사용자 퀘이사 리워크안. 단계 = 차징한 턴(붕괴) · [질량] 구간(특이점). 피해·범위·스테미나가 단계마다 다르다(StageDamage·StageStamina, 범위는 Shape.Stages).
+			차징 스택: 1 = 방금 시작(피해 없음), 턴마다 1 씩(최대 4) — 쓸 때 1턴 차징 = 스택 2.
+		]]
 		{
 			Id = "Collapse",
 			Name = "붕괴",
-			Description = "- 차징 중이 아닐 때 쓰면 차징을 시작함.\n"
-				.. "- 차징 중에는 매 턴 적에게 [중력] 1 부여\n"
-				.. "- 차징 1턴마다 [가하는 피해량] +25%, 공격 범위 1칸 확대(최대 2턴)",
+			Description = "- 처음 사용 시 피해를 가하지 않고 차징함. 이때는 스테미나를 쓰지 않음.\n"
+				.. "- 차징한 뒤 다시 사용하면 차징한 턴(최대 3)에 따라 단계가 정해짐.\n"
+				.. "  - 피해량: 22 / 28 / 34\n"
+				.. "  - 범위: `(n,n)` / `(n,n) ~ (n+1,n)` / `(n-1,n-1) ~ (n+1,n+1)`\n"
+				.. "  - 스테미나 소모량: 10 / 20 / 30\n"
+				.. "- 사용 후 맞힌 적에게 [끌림] 1 부여\n"
+				.. "- `차징 1턴`\n"
+				.. "  - 이 스킬의 피해량 +10%.\n"
+				.. "  - 사용 후 [질량] +100.\n"
+				.. "  - 차징 중 피격 시 공격자 한 칸에 `낙하`를 재사용 대기 없이 사용함(턴당 1회).\n"
+				.. "- `차징 2턴`\n"
+				.. "  - 이 스킬의 피해량 +15%.\n"
+				.. "  - 사용 후 [질량] +350.\n"
+				.. "  - 차징 중 피격 시 다음 턴부터 2턴간 [가하는 피해량] +10%.\n"
+				.. "- `차징 3턴`\n"
+				.. "  - 이 스킬의 피해량 +30%.\n"
+				.. "  - 사용 후 [질량] +500.\n"
+				.. "  - 차징 중 피격 시 다음 턴부터 3턴간 [가하는 피해량] +20%.\n"
+				.. "  - 차징 중 [끌림]이 있는 적에게 피격 시 다음 턴에 ([질량] ÷ 10)%의 [방어관통] 획득.\n"
+				.. "- 차징 중 `가드`·`호흡` 외의 행동(스킬·이동)을 하면 차징이 취소됨(`특이점`도 취소됨).",
 			Damage = 22,
 			Range = "Melee",
-			-- 차징 턴 수만큼 범위 단계가 켜진다
+			-- 차징 스택 2 = 1턴 차징 = 1단계, 3 = 2단계, 4 = 3단계(스택 0·1 도 1단계 범위)
 			GrowResource = ClassResources.CHARGE,
-			Shape = { Kind = "Square", Radius = 1 , Cells = { { X = 0, Y = 0 } } , Stages = { { { X = 0, Y = -1 }, { X = 1, Y = -1 }, { X = 1, Y = 0 }, { X = 1, Y = 1 }, { X = 0, Y = 1 }, { X = 0, Y = 0 } }, { { X = 0, Y = -1 }, { X = 0, Y = 0 }, { X = 0, Y = 1 }, { X = 1, Y = 1 }, { X = 1, Y = 0 }, { X = 1, Y = -1 }, { X = 2, Y = -1 }, { X = 2, Y = 0 }, { X = 2, Y = 1 } } } },
+			GrowOffset = 2,
+			StageDamage = { { 22 }, { 28 }, { 34 } },
+			StageStamina = { 10, 20, 30 },
+			StartFree = true,
+			Shape = { Kind = "Square", Radius = 1, Cells = { { X = 0, Y = 0 } }, Stages = { { { X = 1, Y = 0 } }, { { X = -1, Y = -1 }, { X = -1, Y = 0 }, { X = -1, Y = 1 }, { X = 0, Y = -1 }, { X = 0, Y = 1 }, { X = 1, Y = -1 }, { X = 1, Y = 1 } } } },
 		},
 		{
 			Id = "Singularity", Cooldown = 5,
 			Name = "특이점",
-			Description = "- 가진 [질량]을 전부 소모\n"
-				.. "- 소모한 스택 1당 [가하는 피해량] +1%(20스택까지)\n"
-				.. "- 이 스킬의 피해량 −50%\n"
-				.. "- 소모량에 따라 3단계로 범위가 달라짐.\n"
-				.. "  - 1단계(1~7스택): 범위 `(n+1,n)`, 피해 10\n"
-				.. "  - 2단계(8~14스택): 범위 `(n+1,n) + (n+1,n±1)`, 피해 12\n"
-				.. "  - 3단계(15~20스택): 범위 `(n+1,n) ~ (n+3,n±1)`, 피해 14",
-			-- 2026-10-03 사용자: 풀세팅 한 방 25만·2턴 쿨 — 딜탱 본분에 맞게 극 너프(18 → 10, 질량 1당 3% → 1%·20까지, 재사용 4 → 5)
-			Damage = 10,
+			Description = "- [질량]에 따라 단계가 정해짐. [질량]은 소모하지 않음.\n"
+				.. "  - 피해량: 18 / 28 / 38\n"
+				.. "  - 범위: `(n-1,n-1) ~ (n+1,n+1) - {(n-1,n+1), (n+1,n+1), (n-1,n-1), (n+1,n-1)}` / `(n-1,n-1) ~ (n+1,n+1)` / 적 진영 전체\n"
+				.. "  - 스테미나 소모량: 10 / 20 / 35\n"
+				.. "- [질량] 300~599\n"
+				.. "  - 범위 내 [끌림]이 있는 대상에게 [가하는 피해량] +15%.\n"
+				.. "  - [가하는 피해량] +([중력])%.\n"
+				.. "- [질량] 600~899\n"
+				.. "  - 두 번 타격함(14 + 14).\n"
+				.. "  - 범위 내 [끌림]이 있는 대상에게 [가하는 피해량] +25%.\n"
+				.. "  - [가하는 피해량] +([중력] × 2)%.\n"
+				.. "  - `붕괴` 차징 중에 사용하면 [질량] +100, [중력] +2.\n"
+				.. "- [질량] 900~1000\n"
+				.. "  - 세 번 타격함(10 + 13 + 15).\n"
+				.. "  - 범위 내 [끌림]이 있는 대상에게 [가하는 피해량] +35%.\n"
+				.. "  - [가하는 피해량] +([중력] × 2)%.\n"
+				.. "  - `붕괴` 차징 중에 사용하면 [질량] +300, [중력] +3.\n"
+				.. "    - [중력]이 상한이면 3턴간 [중력] 상한을 뚫을 수 있고, 3턴간 [가하는 피해량] +([중력] × 3)%(최대 25%).\n"
+				.. "- 스테미나가 부족하면 부족한 만큼 체력을 깎고 사용함.",
+			Damage = 18,
 			Range = "Melee",
-			-- 질량 8 이상 2단계, 15 이상 3단계(7.5 로 나눈 몫)
+			-- 질량 300~599 는 1단계(보너스만), 600 → 2단계, 900 → 3단계
 			GrowResource = ClassResources.MASS,
-			GrowDivisor = 7.5,
-			Shape = { Kind = "Cross", Radius = 1 , Cells = { { X = 1, Y = 0 }, { X = 0, Y = 0 } } , Stages = { { { X = 1, Y = -1 }, { X = 1, Y = 0 }, { X = 1, Y = 1 }, { X = 0, Y = 0 } }, { { X = 3, Y = 1 }, { X = 3, Y = 0 }, { X = 3, Y = -1 }, { X = 2, Y = -1 }, { X = 2, Y = 0 }, { X = 2, Y = 1 }, { X = 1, Y = 1 }, { X = 1, Y = 0 }, { X = 1, Y = -1 }, { X = 0, Y = 0 } } } },
+			GrowOffset = 300,
+			GrowDivisor = 300,
+			StageDamage = { { 18 }, { 14, 14 }, { 10, 13, 15 } },
+			StageStamina = { 10, 20, 35 },
+			HealthForStamina = true,
+			Shape = { Kind = "Cross", Radius = 1, Cells = { { X = 0, Y = 0 }, { X = -1, Y = 0 }, { X = 1, Y = 0 }, { X = 0, Y = -1 }, { X = 0, Y = 1 } }, Stages = { { { X = -1, Y = -1 }, { X = -1, Y = 1 }, { X = 1, Y = -1 }, { X = 1, Y = 1 } }, ALL_CELLS } },
 		},
 		{
-			Id = "Infall", Cooldown = 3,
+			Id = "Infall", Cooldown = 4,
 			Name = "낙하",
-			Description = "- 사용 시 [질량] 3 획득\n"
-				.. "- 이 스킬로 적을 처치하면 [질량] 5 추가 획득",
-			Damage = 32,
+			Description = "- 피해량: 30\n"
+				.. "- 스테미나 소모량: 25\n"
+				.. "- 사용 후 맞힌 적에게 [끌림] 1 부여\n"
+				.. "- 보유 중인 [질량]과 [중력]을 모두 소모하고 이번 전투 동안 다음 효과를 얻음.\n"
+				.. "  - [질량] 획득 효율 +(소모한 [질량])%.\n"
+				.. "  - [가하는 피해량] +(소모한 [질량] ÷ 50)%(최대 30%).\n"
+				.. "  - 모든 스킬의 기본 피해량 +(소모한 [중력] ÷ 2)(최대 5).\n"
+				.. "  - 여러 번 쓰면 합쳐짐.",
+			Damage = 30,
+			Stamina = 25,
 			Range = "Melee",
-			Shape = { Kind = "Line", Radius = 1 , Cells = { { X = 1, Y = 0 }, { X = 0, Y = 0 } } },
+			Shape = { Kind = "Line", Radius = 2, Cells = { { X = 0, Y = 0 }, { X = 1, Y = 0 } } },
 		},
 	},
 	Pulsar = {
@@ -1837,6 +1902,17 @@ end
 
 -- 화면에 적을 피해. 발마다 다르면 "10·15·25"
 function BattleSkills.DamageText(skill: any): string
+	if skill.StageDamage then
+		local totals = {}
+		for _, hits in skill.StageDamage do
+			local sum = 0
+			for _, damage in hits do
+				sum += damage
+			end
+			table.insert(totals, tostring(sum))
+		end
+		return table.concat(totals, " / ")
+	end
 	return if skill.MotionDamage then table.concat(skill.MotionDamage, "·") else tostring(skill.Damage)
 end
 
@@ -2082,7 +2158,7 @@ function BattleSkills.GrowCount(skill: Skill, rawStack: number): number
 	if not skill.GrowResource then
 		return 0
 	end
-	return math.floor(rawStack / (skill.GrowDivisor or 1))
+	return math.floor(math.max(0, rawStack - (skill.GrowOffset or 0)) / (skill.GrowDivisor or 1))
 end
 
 -- 위 칸들 중 실제로 유닛이 있는 것. 대미지 대상이다(아군을 겨누면 아군이 대상이다).

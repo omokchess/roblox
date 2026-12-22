@@ -1338,11 +1338,11 @@ local function runParty()
 	expect(heroEnemy.Health < heroHealth, "the protagonist's basic attack must damage the enemy in its row")
 
 	--=== 앞 유닛이 건 디버프가 뒤 유닛 피해에 먹는다 ===--
-	local function followUpDamage(quasarSkill: string?): number
-		local state = party({ member("Quasar", 6, 1), member("WallMason", 5, 1) })
-		if quasarSkill then
-			expect(GridBattle.SetUnitSkill(state, "player", quasarSkill), "pick the front unit's skill")
-		end
+	-- 2026-12-21 퀘이사 리워크로 붕괴 첫 사용이 차징만 하게 됨 → 펄서 수렴(공명 3 → 첫 타격 [감극] 2)으로 바꿈
+	local function followUpDamage(pulsarSkill: string?): number
+		local state = party({ member("Pulsar", 6, 1), member("WallMason", 5, 1) })
+		state.Units.player.Status.Stacks.Resonate = 3
+		expect(GridBattle.SetUnitSkill(state, "player", pulsarSkill or "Converge"), "pick the front unit's skill")
 		GridBattle.BeginTurn(state)
 		GridBattle.ResolveUnitSkill(state, "player", noCrit)
 		GridBattle.ResolveUnitSkill(state, "ally2", noCrit)

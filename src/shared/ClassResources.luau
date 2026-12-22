@@ -33,8 +33,9 @@ ClassResources.DUEL_NEXT = "DuelNext" -- 강제 결투 응수: 다음 턴 시작
 
 -- 퀘이사
 ClassResources.MASS = "Mass" -- 질량
-ClassResources.CHARGE = "Charge" -- 붕괴 차징 턴
-ClassResources.GRAVITY = "Gravity" -- 중력 (적에게)
+ClassResources.CHARGE = "Charge" -- 붕괴 차징(1 = 방금 시작, 1 늘 때마다 차징 1턴 — 2026-12-21 리워크)
+ClassResources.GRAVITY = "Gravity" -- 중력 (퀘이사 자신에게 — 2026-12-21 리워크, 옛 적 디버프는 끌림이 이어받음)
+ClassResources.PULL = "Pull" -- 끌림 (적에게)
 
 -- 펄서
 ClassResources.FIELD = "Field" -- 자기장 (남은 턴)
@@ -135,7 +136,9 @@ local CAPS: { [string]: number } = {
 	[ClassResources.METER] = 3, -- 박자표는 1에서 3까지
 	[ClassResources.FOCUS] = 8, -- 2026-11-07 결투사 리메이크: 최대 8
 	[ClassResources.RAGE] = 8,
-	[ClassResources.MASS] = 20,
+	[ClassResources.MASS] = 1000, -- 2026-12-21 퀘이사 리워크: 20 → 1000
+	[ClassResources.GRAVITY] = 10,
+	[ClassResources.PULL] = 1,
 	[ClassResources.DEPOLAR] = 3,
 	[ClassResources.RESONATE] = 3,
 	[ClassResources.ZEAL] = 10,
@@ -224,6 +227,7 @@ local LABELS: { [string]: string } = {
 	[ClassResources.MASS] = "질량",
 	[ClassResources.CHARGE] = "차징",
 	[ClassResources.GRAVITY] = "중력",
+	[ClassResources.PULL] = "끌림",
 	[ClassResources.FIELD] = "자기장",
 	[ClassResources.DEPOLAR] = "감극",
 	[ClassResources.RESONATE] = "공명",
@@ -281,7 +285,7 @@ end
 local BY_CLASS: { [string]: { string } } = {
 	Musician = { ClassResources.QUARTER, ClassResources.EIGHTH, ClassResources.SIXTEENTH, ClassResources.METER, ClassResources.BRILLANTE },
 	Duelist = { ClassResources.FOCUS, ClassResources.STANCE_ATTACK, ClassResources.READY, ClassResources.LAST_STAND },
-	Quasar = { ClassResources.MASS, ClassResources.CHARGE },
+	Quasar = { ClassResources.MASS, ClassResources.GRAVITY, ClassResources.CHARGE },
 	Pulsar = { ClassResources.FIELD, ClassResources.RESONATE },
 	WallPilgrim = { ClassResources.WALL },
 	WallMason = { ClassResources.WALL },

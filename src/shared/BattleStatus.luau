@@ -85,6 +85,8 @@ export type ModifierKind =
 	| "BoostNull" -- 0 보다 크면 이 유닛의 [가하는 피해량] 증가(양수 항)가 0 으로 친다(강제 결투 응수)
 	| "Spore" -- [포자] 쌓인 수. 5마다 받는 피해 한 대에 +1(AddSpore·SporeBonus). 2턴을 다시 세므로 안 쌓으면 한꺼번에 사라짐
 	| "Mud" -- [진흙]. 있는 동안 한 턴에 한 칸까지만 옮길 수 있음(GridBattle moveBlocked)
+	| "Pierce" -- [방어관통](퀘이사, 2026-12-21): 비율. 맞는 적의 [받는 피해량] 감소·보호막을 그만큼 무시(GridBattle damageUnit)
+	| "GravityCap" -- [중력] 상한 돌파(퀘이사 특이점): 합이 상한에 더해짐
 
 export type Modifier = {
 	Kind: ModifierKind,
@@ -160,7 +162,7 @@ local SCALED_KINDS: { [string]: boolean } = {
 	Faith = true,
 	AutoParry = true,
 }
--- ClassResources 의 적에게 거는 상태 스택(광신·낙인·파상풍·쇼크·경련·감극·중력·융해·성위)
+-- ClassResources 의 적에게 거는 상태 스택(광신·낙인·파상풍·쇼크·경련·감극·끌림·융해·성위)
 local SCALED_STACKS: { [string]: boolean } = {
 	Zeal = true,
 	Brand = true,
@@ -168,7 +170,7 @@ local SCALED_STACKS: { [string]: boolean } = {
 	Shock = true,
 	Spasm = true,
 	Depolar = true,
-	Gravity = true,
+	Pull = true,
 	Melt = true,
 	Seongwi = true,
 }
@@ -636,6 +638,17 @@ function BattleStatus.TakenRatio(defender: State, element: Element, resist: numb
 		r = math.max(0, r - (ignore or 0))
 	end
 	return def - r
+end
+
+-- 맞는 쪽의 [받는 피해량] 감소 보정(음수 항)만의 합(≤ 0). [방어관통]이 이 비율만큼 무시한다
+function BattleStatus.TakenCut(defender: State, attr: string?): number
+	local cut = 0
+	for _, modifier in defender.Modifiers do
+		if modifier.Kind == "DamageTaken" and modifier.Value < 0 and (modifier.Attr == nil or modifier.Attr == attr) then
+			cut += modifier.Value
+		end
+	end
+	return cut
 end
 
 --[[

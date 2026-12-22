@@ -45,8 +45,11 @@ local R = ClassResources
 	require하지 않아도 되고, 순환 참조가 생기지 않는다.
 ]]
 export type Context = {
-	-- [자기장] 반격으로 나가는 수렴인가(자원을 쓰지 않는 첫 발)
+	-- [자기장] 반격으로 나가는 수렴인가(자원을 쓰지 않는 첫 발) · 차징 중 피격으로 나가는 낙하인가
 	Counter: boolean?,
+	-- 퀘이사: 붕괴가 정한 단계(0 = 차징을 막 시작) · 특이점이 정한 질량 구간(0~3)
+	Stage: number?,
+	Tier: number?,
 	-- 수렴: 첫 발이 거는 [감극] 수(Before 가 정한다)
 	FirstDepolar: number?,
 	-- 시전자 (아군)
@@ -437,91 +440,120 @@ local duelistEffects: { [string]: Effect } = {
 --=== 퀘이사 ===--
 
 --[[
-	[중력] (`Keywords` Gravity): 최대 1스택, 받는 피해 +15%, 공격 실패 +10%, 앞 두 열로 끌려온다.
-	스택은 "걸려 있다" 표시이고, 지속은 보정값(출처 "중력")이 센다 — 보정이 끝나면 풀린 것.
-	매 턴 끌려오는 것·공격 실패는 퀘이사 키트(`CardEffects/Quasar`)가 한다.
+	퀘이사 리워크(2026-12-21 사용자 원안, 회사/퀘이사_리워크_사양.md).
+	[끌림] (`Keywords` Pull): 적에게. 최대 1스택, 3턴. [중력]을 가진 아군에게 맞을 때 받는 피해 +15%(GridBattle.ResolveSkill 이 TakenBonus 로 넣는다),
+	턴이 끝나면 한 칸 끌려온다(퀘이사 키트 TurnEnd). 스택은 "걸려 있다" 표시이고, 지속은 값 0 인 보정값(출처 "끌림")이 센다 —
+	보정이 끝나면 GridBattle.EndTurn 이 스택도 비운다.
+	[중력]·[질량]·[방어관통]은 퀘이사 자신의 것이다 — 규칙은 `CardEffects/Quasar`(키트·패시브)와 GridBattle(피해 줄이기·방어관통)이 한다.
 ]]
-function BattleSkillEffects.ApplyGravity(status: BattleStatus.State, turns: number)
-	BattleStatus.SpendAll(status, R.GRAVITY)
-	BattleStatus.AddStack(status, R.GRAVITY, 1, 1)
-	BattleStatus.RemoveBySource(status, "중력")
-	BattleStatus.AddModifier(status, "DamageTaken", 0.15, turns, "중력")
+BattleSkillEffects.PULL_TURNS = 3
+BattleSkillEffects.PULL_TAKEN = 0.15
+
+function BattleSkillEffects.ApplyPull(status: BattleStatus.State, turns: number)
+	BattleStatus.SpendAll(status, R.PULL)
+	BattleStatus.AddStack(status, R.PULL, 1, 1)
+	BattleStatus.RemoveBySource(status, "끌림")
+	BattleStatus.AddModifier(status, "DamageTaken", 0, turns, "끌림")
 end
 
-function BattleSkillEffects.HasGravity(status: BattleStatus.State): boolean
-	for _, modifier in status.Modifiers do
-		if modifier.Source == "중력" then
-			return true
+function BattleSkillEffects.HasPull(status: BattleStatus.State): boolean
+	return BattleStatus.Stack(status, R.PULL) > 0
+end
+
+local COLLAPSE_BONUS = { 0.1, 0.15, 0.3 } -- 차징 1·2·3턴: 이 스킬의 피해량 +
+local COLLAPSE_MASS = { 100, 350, 500 } -- 사용 뒤 [질량] +
+local SINGULARITY_PULL = { 0.15, 0.25, 0.35 } -- 질량 300·600·900 이상: [끌림] 대상에게 가하는 피해량 +
+local SINGULARITY_MASS = { [2] = 100, [3] = 300 } -- 붕괴 차징 중에 쓰면 [질량] +
+local SINGULARITY_GRAVITY = { [2] = 2, [3] = 3 } -- 〃 [중력] +
+
+local function pullTargets(ctx: Context)
+	local turns = math.floor(ctx.Query("PullTurns", BattleSkillEffects.PULL_TURNS))
+	for _, target in ctx.Targets do
+		if target.Alive then
+			BattleSkillEffects.ApplyPull(ctx.StatusOf(target), turns)
 		end
 	end
-	return false
 end
 
 local quasarEffects: { [string]: Effect } = {
 	--[[
-		붕괴: 차징을 시작한다(피해 없음). 차징은 턴마다 1씩 차오르고(최대 2, 과충전 3 — 키트),
-		차징 중에는 매 턴 적에게 [중력]. 다시 쓰면 발동 — 차징 1턴당 피해 +25%(가속 차징 +)·범위 +1단계.
+		붕괴: 차징 중이 아니면 차징을 시작한다(피해 없음, 스테미나 0). 차징은 턴마다 1씩 차오른다(최대 3턴 — 키트).
+		차징한 뒤 다시 쓰면 발동 — 차징 스택 s 에서 단계 = s − 1(1~3). 피해·범위·스테미나는 단계 표(BattleSkills StageDamage 등)가 정하고,
+		여기서는 그 단계의 피해 +10%·15%·30% 와 사용 뒤 [질량]·[끌림]을 낸다. 차징 중 피격 반응은 GridBattle.quasarStruck.
 	]]
 	Collapse = {
 		Before = function(ctx)
 			local charge = BattleStatus.Stack(ctx.Status, R.CHARGE)
 			if charge <= 0 then
-				BattleStatus.AddStack(ctx.Status, R.CHARGE, 1, math.floor(ctx.Query("ChargeCap", 2)))
+				BattleStatus.AddStack(ctx.Status, R.CHARGE, 1, math.floor(ctx.Query("ChargeCap", 4)))
+				ctx.Stage = 0
 				ctx.Log("붕괴 차징 시작")
 				return 0
 			end
+			local stage = math.clamp(charge - 1, 1, 3)
 			BattleStatus.SpendAll(ctx.Status, R.CHARGE)
-			local step = 0.25 + ctx.Query("ChargeStep", 0)
-			ctx.Log(string.format("붕괴 발동 — 차징 %d턴 (피해 +%d%%)", charge, math.floor(charge * step * 100 + 0.5)))
-			return 1 + charge * step
+			ctx.Stage = stage
+			ctx.Log(string.format("붕괴 발동 — 차징 %d턴 (피해 +%d%%)", stage, math.floor(COLLAPSE_BONUS[stage] * 100 + 0.5)))
+			return 1 + COLLAPSE_BONUS[stage] + ctx.Query("CollapseBonus", 0)
 		end,
 		After = function(ctx)
-			-- 차징을 막 시작했으면 범위 안 적에게 바로 [중력]
-			if BattleStatus.Stack(ctx.Status, R.CHARGE) <= 0 then
+			local stage = ctx.Stage or 0
+			if stage <= 0 then
 				return
 			end
-			local turns = math.floor(ctx.Query("GravityTurns", 2))
-			for _, target in ctx.Targets do
-				BattleSkillEffects.ApplyGravity(ctx.StatusOf(target), turns)
-			end
+			ctx.Gain(R.MASS, COLLAPSE_MASS[stage] + ctx.Query("CollapseMass", 0))
+			pullTargets(ctx)
+			ctx.Log(string.format("질량 %d", BattleStatus.Stack(ctx.Status, R.MASS)))
 		end,
 	},
 
 	--[[
-		특이점: [질량]을 전부 태운다. 소모 1당 피해 +5%(압축 +). 소모량으로 단계가 갈린다 —
-		1단계(1~7) 기본 10 · 2단계(8~14) 12 · 3단계(15~) 14. 질량 보너스는 20스택까지만 센다.
-		(2026-10-03 사용자 "딜탱 본분에 맞게 극 너프": 풀세팅 한 방 25만 — 거센 빛 50스택 × 압축 8% 로 ×5 까지 올랐다) 범위는 GrowResource(질량 ÷ 7.5)가 넓힌다.
+		특이점: [질량]을 소모하지 않는다. 단계(범위·타수·피해·스테미나)는 질량 구간이 정한다(BattleSkills).
+		질량 300 이상이면 [가하는 피해량] +(중력)%(600 이상은 ×2), [끌림] 대상에게 +15·25·35%.
+		붕괴 차징 중에 쓰면 600 이상은 [질량] +100·[중력] +2, 900 이상은 +300·+3 — [중력]이 상한이면 3턴 동안 상한을 뚫고 [가하는 피해량] +(중력 × 3)%(최대 25%).
 	]]
 	Singularity = {
 		Before = function(ctx)
-			local spent = BattleStatus.SpendAll(ctx.Status, R.MASS)
-			local tier = if spent >= 15 then 3 elseif spent >= 8 then 2 else 1
-			tier = math.max(tier, math.floor(ctx.Query("SingularityTier", 0)))
-			local per = ctx.Query("SingularityPerMass", 0.01)
-			local power = ctx.Ally.Power or 0
-			local base = ({ 10, 12, 14 })[tier]
-			local counted = math.min(spent, 20)
-			ctx.Log(string.format("특이점 %d단계 — 질량 %d 소모 (피해 +%d%%)", tier, spent, math.floor(counted * per * 100 + 0.5)))
-			-- 딜탱 계수 0.5(2026-10-03: 너프 뒤에도 풀세팅 38만으로 버서커 주력기와 같았다)
-			-- 2026-11-06 피해 공식: 스킬 피해 10 에 무기가 %로 곱해지므로 옛 평면 합 (power + base) 을 (10 × (1 + 무기%)) 로 나눠 같은 값을 낸다
-			return 0.5 * (1 + counted * per) * (power + base) / (10 * (1 + BattleStatus.WeaponRatio(power)))
+			local mass = BattleStatus.Stack(ctx.Status, R.MASS)
+			local gravity = BattleStatus.Stack(ctx.Status, R.GRAVITY)
+			local tier = if mass >= 900 then 3 elseif mass >= 600 then 2 elseif mass >= 300 then 1 else 0
+			tier = math.min(3, math.max(tier, math.floor(ctx.Query("SingularityTier", 0))))
+			ctx.Tier = tier
+			local bonus = if tier >= 2 then gravity * 2 elseif tier >= 1 then gravity else 0
+			ctx.Log(string.format("특이점 — 질량 %d · 중력 %d (피해 +%d%%)", mass, gravity, bonus))
+			return 1 + bonus / 100
+		end,
+		TargetBonus = function(ctx, target)
+			local tier = ctx.Tier or 0
+			if tier >= 1 and BattleSkillEffects.HasPull(ctx.StatusOf(target)) then
+				return SINGULARITY_PULL[tier] + ctx.Query("SingularityPullBonus", 0)
+			end
+			return 0
+		end,
+		After = function(ctx)
+			local tier = ctx.Tier or 0
+			-- 특이점은 차징을 끊으므로(사용자 Q2) 끊기 전 차징 중이었는지를 본다
+			if tier < 2 or (ctx.Ally :: any).ChargeBroke ~= "Singularity" then
+				return
+			end
+			ctx.Gain(R.MASS, SINGULARITY_MASS[tier])
+			ctx.Gain(R.GRAVITY, SINGULARITY_GRAVITY[tier])
+			if tier >= 3 then
+				local gravity = BattleStatus.Stack(ctx.Status, R.GRAVITY)
+				if gravity >= math.floor(ctx.Query("GravityCap", ClassResources.Cap(R.GRAVITY) or 10)) then
+					BattleStatus.RemoveBySource(ctx.Status, "중력 돌파")
+					BattleStatus.AddModifier(ctx.Status, "GravityCap", 5, 3, "중력 돌파")
+					BattleStatus.AddModifier(ctx.Status, "DamageDealt", math.min(0.25, gravity * 3 / 100), 3, "중력 돌파")
+					ctx.Log(string.format("중력 상한 돌파 — 3턴 (가하는 피해량 +%d%%)", math.floor(math.min(25, gravity * 3) + 0.5)))
+				end
+			end
 		end,
 	},
 
-	-- 낙하: 사용만 해도 질량 3. 이 스킬로 처치하면 5 추가(낙하 연습 +).
+	-- 낙하: 맞힌 적에게 [끌림]. 질량·중력을 태우는 일은 퀘이사 키트(AfterSkill)가 한다 — 차징 중 피격으로 나가는 낙하(Counter)에는 없다.
 	Infall = {
 		After = function(ctx)
-			ctx.Gain(R.MASS, 3)
-			local killed = 0
-			for _, target in ctx.Targets do
-				if not target.Alive then
-					killed += 1
-				end
-			end
-			if killed > 0 then
-				ctx.Gain(R.MASS, ctx.Query("InfallKillMass", 5))
-			end
-			ctx.Log(string.format("질량 %d", BattleStatus.Stack(ctx.Status, R.MASS)))
+			pullTargets(ctx)
 		end,
 	},
 }
@@ -1720,10 +1752,10 @@ function BattleSkillEffects.ResetFlos(ally: any)
 end
 
 --[[
-	디버프 제거. "디버프" = 지속 피해(출혈·독·화상·기름) · 해로운 스택(묶임·쇼크·파상풍·낙인·경련·감극·광신·중력·융해) ·
+	디버프 제거. "디버프" = 지속 피해(출혈·독·화상·기름) · 해로운 스택(묶임·쇼크·파상풍·낙인·경련·감극·광신·끌림·융해) ·
 	해로운 보정값(가하는 −, 받는 +, 치명·명중 −, 받는 회복·버프 효율 −). 카드가 스스로 건 위험(출처 "카드:…")은 디버프로 치지 않는다.
 ]]
-local DEBUFF_STACKS = { R.BIND, R.SHOCK, R.TETANUS, R.BRAND, R.SPASM, R.DEPOLAR, R.ZEAL, R.GRAVITY, R.MELT }
+local DEBUFF_STACKS = { R.BIND, R.SHOCK, R.TETANUS, R.BRAND, R.SPASM, R.DEPOLAR, R.ZEAL, R.PULL, R.MELT }
 
 local function harmfulModifier(modifier: BattleStatus.Modifier): boolean
 	if string.sub(modifier.Source, 1, 7) == "카드:" then
@@ -2213,7 +2245,7 @@ end
 
 function BattleSkillEffects.DisplayName(skillId: string, status: BattleStatus.State): string?
 	if skillId == "Collapse" and BattleStatus.Stack(status, R.CHARGE) > 0 then
-		return string.format("붕괴 발동 (차징 %d)", BattleStatus.Stack(status, R.CHARGE))
+		return string.format("붕괴 발동 (차징 %d턴)", math.clamp(BattleStatus.Stack(status, R.CHARGE) - 1, 1, 3))
 	end
 	return nil
 end
