@@ -76,6 +76,7 @@ local ok, err = pcall(function()
 		mp.Size = mp.Size * k
 		mp.Anchored = true
 		mp.CanCollide, mp.CanQuery, mp.CanTouch = false, false, false
+		mp.DoubleSided = true -- 열린 조각의 속이 비쳐 보이지 않게(2026-12-23)
 		mp:SetAttribute("Offset", offset)
 		mp.CFrame = offset
 		mp.Name = group

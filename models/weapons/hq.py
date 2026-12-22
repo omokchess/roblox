@@ -112,6 +112,10 @@ def mesh(name, mat, rows, closed=True, cap0=None, cap1=None, sub=1, solid=0.0, f
         bm = bmesh.new()
         bm.from_mesh(ob.data)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        # 끝이 열린 관은 recalc 가 안쪽을 바깥으로 고를 때가 있다(2026-12-23 검집·자루 가죽의 속이 비쳐 보임) → 가운데에서 본 부피가 음수면 뒤집는다
+        c = sum((v.co for v in bm.verts), Vector()) / max(1, len(bm.verts))
+        if sum((f.calc_center_median() - c).dot(f.normal) * f.calc_area() for f in bm.faces) < 0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces)
         bm.to_mesh(ob.data)
         bm.free()
     O.finish(ob, HOST, mat, sub, solid=solid, offset=0.0)
