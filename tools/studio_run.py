@@ -88,7 +88,7 @@ def lf(b):
     return b.replace(b"\r\n", b"\n")
 
 
-def sync(st, dry, only=()):
+def sync(st, dry, only=(), force=False):
     subprocess.run([sys.executable, "tools/studio_sync.py"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
     items = json.load(open(os.path.join(ROOT, "tools/sync.json"), encoding="utf-8"))
     if only:  # sync Combat/Motions/Authored ... — 다른 작업이 고치는 중인 파일을 빼고 일부만 올릴 때(2026-12-22)
@@ -117,7 +117,7 @@ return HS:JSONEncode({ out, gone })""" % (quote(json.dumps([i["path"] for i in i
         print("바꿈" if have else "새로", "/".join(it["path"]))
     for p in gone:
         print("지움", "/".join(p))
-    if hand:
+    if hand and not force:  # --force: Studio 판이 지금 작업의 바탕임을 확인했을 때만
         raise SystemExit("멈춤 — Studio 에만 있는 판(저장소 이력에 없음). 먼저 가져오거나 커밋할 것: %s" % hand)
     if dry:
         return
@@ -171,7 +171,7 @@ if __name__ == "__main__":
         elif cmd in ("server", "client"):
             print(st.run(rest[0], cmd.capitalize()))
         elif cmd == "sync":
-            sync(st, "--dry" in rest, [r for r in rest if r and not r.startswith("--")])
+            sync(st, "--dry" in rest, [r for r in rest if r and not r.startswith("--")], "--force" in rest)
         elif cmd in ("play", "stop"):
             print(st.tool("start_stop_play", is_start=cmd == "play")[0].get("text"))
         elif cmd == "log":
