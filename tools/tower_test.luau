@@ -338,7 +338,7 @@ do
 	local plain = TowerRun.Encounter(run)
 	run.Trials = { "ThickHide", "SharpTeeth", "OneMore", "Overlap", "Simmer", "Chosen", "HeavyCrown" }
 	local hard = TowerRun.Encounter(run)
-	check(math.abs(hard.HealthScale / plain.HealthScale - 1.25) < 1e-6 and math.abs(hard.PowerScale / plain.PowerScale - 1.25) < 1e-6 and #hard.Enemies == #plain.Enemies + 1, "체력 · 공격력 · 하나 더")
+	check(math.abs(hard.HealthScale / plain.HealthScale - 1.25) < 1e-6 and math.abs(hard.PowerScale / plain.PowerScale - 1.25) < 1e-6 and #hard.Enemies == #plain.Enemies + 3, "체력 · 공격력 · 무리")
 	run.Fight = "Boss"
 	local boss = TowerRun.Encounter(run)
 	run.Trials = nil
@@ -360,6 +360,32 @@ do
 	run.Trials = { "LongStairs", "NoSuchTrial" }
 	TowerRun.Repair(profile)
 	check(#run.Trials == 1, "없어진 시련은 뺀다")
+end
+
+--=== 닫히지 않는 문: 전투당 1회 부활 + 1턴 무적(2026-12-23 사용자) ===--
+do
+	local profile = unlocked()
+	TowerRun.Start(profile, PartyBalance.EXAMPLES[1].Units, 5)
+	local run = profile.TowerRun
+	run.Relics = { "OpenDoor" }
+	local state = GridBattle.NewParty(1, TowerRun.Members(run), { Name = "부활", Enemies = { "Slime" } })
+	local allies = {}
+	for _, unit in state.Units do
+		if unit.Side == "Ally" then
+			table.insert(allies, unit)
+		end
+	end
+	local one, two = allies[1], allies[2]
+	GridBattle.DebugHitPart(state, one.Id, 9999)
+	check(one.Alive and math.abs(one.Health - one.MaxHealth * 0.7) <= 1, "체력 70%로 부활")
+	local hp = one.Health
+	GridBattle.DebugHitPart(state, one.Id, 9999)
+	check(one.Alive and one.Health == hp, "부활한 턴엔 무적")
+	GridBattle.DebugHitPart(state, two.Id, 9999)
+	check(not two.Alive, "두 번째는 쓰러진다")
+	state.Turn += 2
+	GridBattle.DebugHitPart(state, one.Id, 9999)
+	check(not one.Alive, "1턴 뒤엔 무적이 풀린다")
 end
 
 --=== 지면 빈손 · 중간 저장 이어하기 ===--

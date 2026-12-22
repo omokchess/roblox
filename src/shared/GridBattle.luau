@@ -2681,7 +2681,7 @@ local function damageUnit(
 			breakCharge(state)
 		end
 	end
-	if state.Debug and state.Debug.God and unit.Side == "Ally" then
+	if (state.Debug and state.Debug.God and unit.Side == "Ally") or ((unit :: any).SafeUntil or 0) >= state.Turn then
 		scaled = 0
 	end
 	-- [방어관통]: 보호막도 그 비율만큼 건너뛴다

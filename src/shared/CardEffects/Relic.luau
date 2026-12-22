@@ -94,16 +94,16 @@ M.LateBell = {
 M.DryWell = {
 	TurnStart = function(c: Card)
 		local v = values("DryWell")
-		if H.HealthRatio(c) < v[1] / 100 then
+		if H.HealthRatio(c) <= v[1] / 100 then
 			H.Heal(c, v[2] / 100)
 		end
 	end,
 }
 M.LastCandle = whileTrue("DamageTaken", -values("LastCandle")[2] / 100, function(c: Card): boolean
-	return H.HealthRatio(c) < values("LastCandle")[1] / 100
+	return H.HealthRatio(c) <= values("LastCandle")[1] / 100
 end)
 M.FullCup = whileTrue("CritChance", values("FullCup")[2] / 100, function(c: Card): boolean
-	return H.HealthRatio(c) > values("FullCup")[1] / 100
+	return H.HealthRatio(c) >= values("FullCup")[1] / 100
 end)
 M.BloodTooth = {
 	Kill = function(c: Card)
@@ -114,7 +114,7 @@ M.HunterMark = bonusAgainst("HunterMark", function(target: any): boolean
 	return target.Health >= target.MaxHealth
 end, 1)
 M.CoffinNail = bonusAgainst("CoffinNail", function(target: any, v: { number }): boolean
-	return target.Health < target.MaxHealth * v[1] / 100
+	return target.Health <= target.MaxHealth * v[1] / 100
 end, 2)
 M.WetFlint = bonusAgainst("WetFlint", function(target: any): boolean
 	local status: BattleStatus.State = target.Status
@@ -146,13 +146,28 @@ M.AbyssEye = {
 }
 M.IronVow = whileTrue("DamageTaken", -values("IronVow")[2] / 100, H.IsFront)
 M.GuillotineRope = whileTrue("DamageDealt", values("GuillotineRope")[2] / 100, function(c: Card): boolean
-	return H.HealthRatio(c) < values("GuillotineRope")[1] / 100
+	return H.HealthRatio(c) <= values("GuillotineRope")[1] / 100
 end)
 M.StarLens = {
 	BattleStart = function(c: Card)
 		local v = values("StarLens")
 		H.Mod(c, "CritChance", v[1] / 100, -1)
 		H.Mod(c, "CritDamage", v[2] / 100, -1, "치명")
+	end,
+}
+-- 전투당 1회(파티 전체에서 한 번): 쓰러질 유닛이 체력 {1}%로 되살아나고 1턴 동안 무적(damageUnit 이 SafeUntil 을 본다). 2026-12-23 사용자
+M.OpenDoor = {
+	Lethal = function(c: Card, save: any)
+		local state = H.State(c)
+		if save.Cancel or c.Rt.Quiet or state.OpenDoorUsed then
+			return false
+		end
+		state.OpenDoorUsed = true
+		save.Cancel = true
+		save.Health = H.Ally(c).MaxHealth * values("OpenDoor")[1] / 100
+		H.Ally(c).SafeUntil = state.Turn + 1
+		H.Log(c, H.Ally(c).Name .. " 부활 — 1턴 동안 무적")
+		return true
 	end,
 }
 M.EndlessMarch = {

@@ -55,16 +55,16 @@ local function skillLine(classId: string, skill: any): string
 		table.insert(parts, shape)
 	end
 	if skill.Damage > 0 then
-		table.insert(parts, "피해 " .. BattleSkills.DamageText(skill))
+		table.insert(parts, "피해량: " .. BattleSkills.DamageText(skill))
 	end
 	local stamina = GridBattle.BaseStamina(classId, skill)
 	if stamina > 0 then
-		table.insert(parts, "스테미나 " .. stamina)
+		table.insert(parts, "소모 스테미나: " .. stamina)
 	end
 	if (skill.Cooldown or 0) > 0 then
-		table.insert(parts, string.format("재사용 %d턴", skill.Cooldown))
+		table.insert(parts, string.format("쿨타임: %d턴", skill.Cooldown))
 	end
-	return table.concat(parts, "  ·  ")
+	return table.concat(parts, " · ")
 end
 
 -- (x, y, w, h) 자리에 그린다. buttons = { { 이름, 누르면 } } 오른쪽 위부터 왼쪽으로
@@ -87,8 +87,8 @@ function UnitInfo.Render(page: Instance, classId: string, x: number, y: number, 
 		InkUi.Line(page, x, at + 26, STATS_W, 1, BONE, 0.85)
 		at += 31
 	end
-	stat("최대 체력", sheet.Health)
-	stat("무기 공격력", sheet.Power)
+	stat("최대 체력:", sheet.Health)
+	stat("무기 공격력:", sheet.Power)
 	for _, id in StatDefinitions.Order do
 		stat((StatDefinitions.Get(id) :: any).Name, sheet.Stats[id])
 	end
@@ -154,11 +154,11 @@ function UnitInfo.Render(page: Instance, classId: string, x: number, y: number, 
 		end },
 		{ "특수·강화 스킬", #upgrades + #swaps > 0, function()
 			if #upgrades > 0 then
-				section("강화 스킬", "조건이 차면 패에 들어옵니다. 조건이 없으면 늘 쓸 수 있습니다.")
+				section("강화 스킬", "턴에 구애받지 않는 별개의 스킬로, 조건 만족시 패에 들어옵니다.")
 				rows(upgrades)
 			end
 			if #swaps > 0 then
-				section("특수 스킬", "상태에 따라 원래 스킬 자리가 이 스킬로 바뀝니다.")
+				section("특수 스킬", "턴에 구애받지 않는 별개의 스킬로, 조건 만족시 패에 들어옵니다.")
 				rows(swaps)
 			end
 		end },

@@ -79,7 +79,7 @@ end
 ]]
 function PartyDefinitions.Validate(units: { Member }, engineOnly: boolean?): (boolean, string?)
 	if #units == 0 then
-		return false, "유닛이 한 명도 없습니다."
+		return false, "출전할 유닛이 없습니다."
 	end
 	-- engineOnly(전투 엔진 GridBattle.NewParty 가 씀): 인원 규칙은 건너뛴다 — 엔진은 유닛 몇 명이든 돌아야 하고, 이 규칙은 편성(패널·서버·프리셋)의 것
 	if not engineOnly then
@@ -88,28 +88,28 @@ function PartyDefinitions.Validate(units: { Member }, engineOnly: boolean?): (bo
 			others += if unit.ClassId == PartyDefinitions.PROTAGONIST_ID then 0 else 1
 		end
 		if others < PartyDefinitions.MIN_UNITS then
-			return false, string.format("주인공 말고 %d명이 더 필요합니다.", PartyDefinitions.MIN_UNITS - others)
+			return false, string.format("%d명의 유닛이 더 필요합니다.", PartyDefinitions.MIN_UNITS - others)
 		end
 		if #units > PartyDefinitions.PARTY_SIZE then
-			return false, string.format("파티는 %d명까지입니다 (지금 %d명).", PartyDefinitions.PARTY_SIZE, #units)
+			return false, string.format("파티의 최대치는 %d명입니다. (현재 %d명.)", PartyDefinitions.PARTY_SIZE, #units)
 		end
 	end
 	local seenClass: { [string]: boolean } = {}
 	local seenCell: { [string]: boolean } = {}
 	for _, unit in units do
 		if not PartyBalance.ROLES[unit.ClassId] then
-			return false, string.format("없는 직업입니다 (%s).", tostring(unit.ClassId))
+			return false, string.format("보유중인 유닛이 아닙니다. (%s).", tostring(unit.ClassId))
 		end
 		if seenClass[unit.ClassId] then
-			return false, string.format("같은 직업을 두 명 놓을 수 없습니다 (%s).", unit.ClassId)
+			return false, string.format("같은 유닛은 중복으로 배치할 수 없습니다. (%s).", unit.ClassId)
 		end
 		seenClass[unit.ClassId] = true
 		if unit.X ~= math.floor(unit.X) or unit.Y ~= math.floor(unit.Y) or unit.X < 1 or unit.X > BattleGrid.DEFAULT_WIDTH or unit.Y < 1 or unit.Y > BattleGrid.DEFAULT_HEIGHT then
-			return false, string.format("격자 밖의 칸입니다 (%s: %s, %s).", unit.ClassId, tostring(unit.X), tostring(unit.Y))
+			return false, string.format("격자 밖의 칸입니다. (%s: %s, %s)", unit.ClassId, tostring(unit.X), tostring(unit.Y))
 		end
 		local key = unit.X .. "," .. unit.Y
 		if seenCell[key] then
-			return false, string.format("두 유닛이 같은 칸에 있습니다 (%s).", key)
+			return false, string.format("두 유닛이 같은 칸에 있습니다. (%s.)", key)
 		end
 		seenCell[key] = true
 	end

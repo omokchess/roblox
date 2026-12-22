@@ -64,7 +64,7 @@ function GearUi.Describe(parent: Instance, item: any, x: number, y: number, w: n
 	InkUi.Line(parent, x, y + PICTURE + 14, w, 1)
 	local at = y + PICTURE + 26
 	if item.BaseDamage > 0 then
-		text(parent, "무기 공격력", x, at, w, 24, { TextSize = 16 })
+		text(parent, "공격력", x, at, w, 24, { TextSize = 16 })
 		text(parent, "+" .. item.BaseDamage, x, at, w, 24, { TextSize = 18, TextColor3 = GOLD, Font = BLACK, TextXAlignment = RIGHT })
 		at += 30
 	end
@@ -77,7 +77,7 @@ function GearUi.Describe(parent: Instance, item: any, x: number, y: number, w: n
 		end
 	end
 	if item.StatRequirement > 0 then
-		text(parent, string.format("%s %d 필요", statName(item.PrimaryStat), item.StatRequirement), x, at + 6, w, 20, { TextSize = 13, TextColor3 = MUTED })
+		text(parent, string.format("요구 스탯: %s %d", statName(item.PrimaryStat), item.StatRequirement), x, at + 6, w, 20, { TextSize = 13, TextColor3 = MUTED })
 	end
 end
 
@@ -126,10 +126,10 @@ function GearUi.Render(page: Instance, packet: any, view: any, send: (any) -> ()
 				92, 36, w - 106, 20, { TextSize = 13 }
 			)
 			if not met then
-				text(box, string.format("%s %d 필요", statName(item.PrimaryStat), item.StatRequirement), w - 124, 10, 110, 24, { TextSize = 13, TextColor3 = RED, TextXAlignment = RIGHT })
+				text(box, string.format("요구 스탯: %s %d", statName(item.PrimaryStat), item.StatRequirement), w - 124, 10, 110, 24, { TextSize = 13, TextColor3 = RED, TextXAlignment = RIGHT })
 			end
 		else
-			text(box, "비었음", 92, 0, w - 106, 70, { TextSize = 15, TextColor3 = MUTED })
+			text(box, "-", 92, 0, w - 106, 70, { TextSize = 15, TextColor3 = MUTED })
 		end
 	end
 
@@ -146,7 +146,7 @@ function GearUi.Render(page: Instance, packet: any, view: any, send: (any) -> ()
 		y += 31
 	end
 	row("최대 체력", base.Health, sheet.Health)
-	row("무기 공격력", base.Power, sheet.Power)
+	row("공격력", base.Power, sheet.Power)
 	for _, id in StatDefinitions.Order do
 		row(statName(id), base.Stats[id], sheet.Stats[id])
 	end
@@ -158,10 +158,7 @@ function GearUi.Render(page: Instance, packet: any, view: any, send: (any) -> ()
 		local one, two = ItemDefinitions.RarityTier(rarity(ItemCatalog.Get(a.Id)).Id), ItemDefinitions.RarityTier(rarity(ItemCatalog.Get(b.Id)).Id)
 		return if one ~= two then one > two else a.Uid < b.Uid
 	end)
-	text(page, string.format("가진 물건 %d", #sorted), lx, top, lw, 26, { Font = BOLD, TextSize = 17, TextColor3 = BONE })
-	if #sorted == 0 then
-		text(page, "탑을 끝까지 오르면 물건을 얻습니다.", lx, top + 42, lw, 26, { TextColor3 = MUTED, TextSize = 16 })
-	end
+	text(page, string.format("가진 아이템 %d", #sorted), lx, top, lw, 26, { Font = BOLD, TextSize = 17, TextColor3 = BONE })
 	local h = 58
 	local list = InkUi.Make("ScrollingFrame", {
 		Position = UDim2.fromOffset(lx, top + 40),

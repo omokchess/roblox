@@ -321,7 +321,7 @@ end
 -- allClasses: 아직 못 얻은 직업도 데려간다(디버그 권한)
 function TowerRun.Start(profile: Profile, units: { any }, seed: number, allClasses: boolean?): (boolean, string?)
 	if profile.TowerRun then
-		return false, "이미 오르는 중입니다."
+		return false, "이미 등반중입니다."
 	end
 	local ok, reason = PartyDefinitions.Validate(units)
 	if not ok then
@@ -330,7 +330,7 @@ function TowerRun.Start(profile: Profile, units: { any }, seed: number, allClass
 	local party: { Unit } = {}
 	for _, unit in units do
 		if not allClasses and not CharacterDefinitions.IsUnlocked(unit.ClassId, profile) then
-			return false, string.format("아직 얻지 못한 직업입니다 (%s).", CharacterDefinitions.Get(unit.ClassId).Name)
+			return false, string.format("아직 획득하지 못한 유닛입니다 (%s).", CharacterDefinitions.Get(unit.ClassId).Name)
 		end
 		table.insert(party, { ClassId = unit.ClassId, X = unit.X, Y = unit.Y, Hp = 1, Cards = {} })
 	end
@@ -356,7 +356,7 @@ end
 -- 졌거나 포기했다. 가지고 나가는 것은 없다
 function TowerRun.Lost(profile: Profile): (boolean, string?)
 	if not profile.TowerRun then
-		return false, "오르는 중이 아닙니다."
+		return false, "등반중이 아닙니다."
 	end
 	profile.TowerRun = nil
 	return true, nil
@@ -476,6 +476,11 @@ function TowerRun.Enter(profile: Profile, lane: number): (boolean, string?)
 	return true, nil
 end
 
+-- 얻는 프론에 곱하는 값(얇은 지갑)
+function TowerRun.CoinScale(run: Run): number
+	return 1 - trialValue(run, "Coin")
+end
+
 --=== 싸움 ===--
 
 function TowerRun.Encounter(run: Run): TowerDefinitions.Encounter?
@@ -487,8 +492,11 @@ function TowerRun.Encounter(run: Run): TowerDefinitions.Encounter?
 	local boss = fight == "Boss"
 	made.HealthScale *= 1 + trialValue(run, "Health") + (if boss then trialValue(run, "BossHealth") elseif fight == "Elite" then trialValue(run, "EliteHealth") else 0)
 	made.PowerScale *= 1 + trialValue(run, "Power") + (if boss then trialValue(run, "BossPower") elseif fight == "Elite" then trialValue(run, "ElitePower") else 0)
-	if not boss and trialValue(run, "Extra") > 0 then
-		table.insert(made.Enemies, made.Enemies[1])
+	if not boss then
+		local base = #made.Enemies
+		for i = 1, trialValue(run, "Extra") do
+			table.insert(made.Enemies, made.Enemies[(i - 1) % base + 1])
+		end
 	end
 	made.Shield, made.Anger = trialValue(run, "Shield"), trialValue(run, "Anger")
 	return made
@@ -541,7 +549,7 @@ function TowerRun.Won(profile: Profile, health: { [string]: number }): (boolean,
 	end
 	run.Fight = nil
 	local shallow = trialValue(run, "Sleep") > 0 -- 얕은 잠
-	local revive = if shallow then 0.1 elseif TowerRun.HasRelic(run, "OpenDoor") then relicValue(run, "OpenDoor") / 100 else R.REVIVE
+	local revive = if shallow then 0.1 else R.REVIVE
 	for _, unit in run.Units do
 		local left = health[unit.ClassId] or 0
 		unit.Hp = if left > 0 then math.clamp(left, 0.01, 1) else revive
@@ -552,7 +560,7 @@ function TowerRun.Won(profile: Profile, health: { [string]: number }): (boolean,
 	if TowerRun.HasRelic(run, "Bandage") then
 		shiftHp(run, relicValue(run, "Bandage") / 100)
 	end
-	local coin = if TowerRun.HasRelic(run, "BrokenCrown") then 0 else math.floor((R.COIN[fight] + relicValue(run, "ThickPurse")) * (1 - trialValue(run, "Coin")))
+	local coin = if TowerRun.HasRelic(run, "BrokenCrown") then 0 else math.floor((R.COIN[fight] + relicValue(run, "ThickPurse")) * TowerRun.CoinScale(run))
 	run.Coin += coin
 	run.Note = if coin > 0 then string.format("프론 +%d", coin) else nil
 	if run.Floor >= TowerMap.FLOORS then
@@ -591,7 +599,7 @@ function TowerRun.Pick(profile: Profile, index: number, out: any?): (boolean, st
 	if now.Kind == "Swap" then
 		local leaving = unitOf(run, out)
 		if not leaving then
-			return false, "나갈 유닛을 고르세요."
+			return false, "제거할 유닛을 고르세요."
 		end
 		local name = CharacterDefinitions.Get(leaving.ClassId).Name
 		local ok, why = swapUnit(run, leaving, pick.ClassId :: string)
@@ -635,7 +643,7 @@ function TowerRun.Skip(profile: Profile): (boolean, string?)
 		return false, NOT_NOW
 	end
 	if run.Offers[1].Kind == "Trade" then
-		return false, "나간 유닛의 카드 몫을 마저 고르세요."
+		return false, "제거한 유닛이 보유한 카드 수와 일치해야 합니다."
 	end
 	table.remove(run.Offers, 1)
 	settle(profile, run)
@@ -648,11 +656,11 @@ function TowerRun.Reroll(profile: Profile): (boolean, string?)
 	if not run or not now or now.Kind == "Loot" or now.Kind == "Swap" or now.Kind == "Trade" or now.Kind == "Trial" then
 		return false, NOT_NOW
 	elseif trialValue(run, "NoReroll") > 0 then
-		return false, "눈먼 거울 때문에 다시 뽑을 수 없습니다."
+		return false, "눈먼 거울 유물로 인해 리롤할 수 없습니다."
 	end
 	local price = TowerRun.RerollPrice(run)
 	if run.Coin < price then
-		return false, string.format("프론이 모자랍니다 (%d 필요).", price)
+		return false, string.format("프론이 부족합니다. (%d 필요.)", price)
 	end
 	local picks = if now.Kind == "Card" then cardPicks(run, now.Grade :: string) else relicPicks(run, now.Tier :: number, 3)
 	run.Coin -= price
@@ -711,11 +719,14 @@ end
 local function applyEffect(run: Run, effect: TowerEvents.Effect, notes: { string })
 	local kind, value = effect[1], effect[2]
 	if kind == "Coin" then
+		if value > 0 then
+			value = math.floor(value * TowerRun.CoinScale(run)) -- 얇은 지갑: 사건에서 얻는 프론도
+		end
 		run.Coin = math.max(0, run.Coin + value)
-		table.insert(notes, string.format("프론 %s%d", if value >= 0 then "+" else "−", math.abs(value)))
+		table.insert(notes, string.format("%s%d 프론", if value >= 0 then "+" else "−", math.abs(value)))
 	elseif kind == "Heal" or kind == "Hurt" then
 		shiftHp(run, if kind == "Heal" then value else -value)
-		table.insert(notes, string.format("모두 체력 %d%% %s", value * 100, if kind == "Heal" then "회복" else "잃음"))
+		table.insert(notes, string.format("전체 체력 %d%% %s", value * 100, if kind == "Heal" then "회복" else "잃음"))
 	elseif kind == "Card" or kind == "Relic" then
 		offer(run, kind, value)
 	elseif kind == "Train" then
@@ -764,7 +775,7 @@ function TowerRun.Choose(profile: Profile, choice: any): (boolean, string?)
 		end
 		if option then
 			if not TowerRun.CanChoose(run, option) then
-				return false, "고를 수 없습니다."
+				return false, "선택할 수 없습니다."
 			end
 			local notes: { string } = {}
 			for _, effect in option.Effects do
@@ -786,7 +797,7 @@ function TowerRun.Choose(profile: Profile, choice: any): (boolean, string?)
 		end
 		local price = TowerRun.Price(run, entry)
 		if run.Coin < price then
-			return false, string.format("프론이 모자랍니다 (%d 필요).", price)
+			return false, string.format("프론이 부족합니다. (%d 필요.)", price)
 		end
 		run.Coin -= price
 		entry.Sold = true
@@ -802,16 +813,16 @@ function TowerRun.Choose(profile: Profile, choice: any): (boolean, string?)
 	-- 쉼터
 	if kind == "Heal" then
 		if TowerRun.HasRelic(run, "BlackHeart") then
-			return false, "검은 숯 때문에 회복할 수 없습니다."
+			return false, "검은 숯 유물로 인해 회복할 수 없습니다."
 		end
 		local amount = TowerRun.RestHeal(run)
 		shiftHp(run, amount)
-		run.Note = string.format("모두 체력 %d%% 회복", amount * 100 + 0.5)
+		run.Note = string.format("유닛 전체 체력 회복 (%d%%)", amount * 100 + 0.5)
 	elseif kind == "Train" then
 		local unit = unitOf(run, choice.ClassId)
 		local entry = unit and cardIn(unit, choice.CardId)
 		if not entry or entry.Level >= maxLevel(entry.CardId) then
-			return false, "올릴 수 없는 카드입니다."
+			return false, "이미 최대 레벨입니다."
 		end
 		entry.Level += 1
 		run.Note = string.format("%s +1레벨", cardName(entry.CardId))

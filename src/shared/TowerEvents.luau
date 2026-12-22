@@ -20,38 +20,38 @@ local events: { Event } = {
 	{
 		Id = "BlindFiddler",
 		Name = "눈먼 악사",
-		Text = "계단참에 앉은 악사가 줄 하나 남은 바이올린을 켠다.\n곡이 끝나면 다음 곡의 값을 묻는다.",
+		Text = "계단참에 앉은 악사가 줄이 남은 바이올린을 켠다.\n연주를 마치니 뭔가를 기다리는 것 같다.",
 		Options = {
-			{ Text = "프론을 놓고 끝까지 듣는다", Need = { Coin = 30 }, Effects = { { "Coin", -30 }, { "Train", 2 } } },
-			{ Text = "한 곡만 듣고 일어선다", Effects = { { "Heal", 0.1 } } },
+			{ Text = "프론을 놓고 한 곡을 더 듣는다.", Need = { Coin = 30 }, Effects = { { "Coin", -30 }, { "Train", 2 } } },
+			{ Text = "그냥 듣고 일어선다.", Effects = { { "Heal", 0.1 } } },
 		},
 	},
 	{
 		Id = "SinkingShrine",
 		Name = "가라앉은 사당",
-		Text = "물이 무릎까지 찬 방 한가운데에 사당이 잠겨 있다.\n제단 위의 물건은 아직 젖지 않았다.",
+		Text = "물이 무릎까지 찬 방 한가운데에 사당이 잠겨 있다.\n제단 위에 아직 젖지 않는 물건이 보인다.",
 		Options = {
-			{ Text = "손을 넣어 꺼낸다", Effects = { { "Hurt", 0.2 }, { "Relic", 1 } } },
-			{ Text = "물을 떠 마신다", Effects = { { "Heal", 0.2 } } },
-			{ Text = "바닥의 동전만 줍는다", Effects = { { "Coin", 35 } } },
+			{ Text = "물건을 꺼내본다.", Effects = { { "Hurt", 0.2 }, { "Relic", 1 } } },
+			{ Text = "방 안의 물을 마셔본다.", Effects = { { "Heal", 0.2 } } },
+			{ Text = "물 속에 일렁이는 동전을 줍는다.", Effects = { { "Coin", 35 } } },
 		},
 	},
 	{
 		Id = "TwoDoors",
 		Name = "두 개의 문",
-		Text = "똑같이 생긴 문이 둘 있다.\n한쪽에서는 따뜻한 바람이, 다른 쪽에서는 쇠 냄새가 난다. 어느 쪽인지는 자꾸 바뀐다.",
+		Text = "똑같은 크기, 똑같은 형태의 문이 나란히 놓여있다.\n한쪽에서는 따뜻한 바람이 불어오고, 다른 한쪽에서는 쇠 냄새가 난다.",
 		Options = {
-			{ Text = "아무 문이나 연다", Effects = { { "Flip", { "Relic", 1 }, { "Hurt", 0.25 } } } },
-			{ Text = "문을 두고 벽을 따라 돈다", Effects = { { "Coin", 15 } } },
+			{ Text = "따뜻한 바람이 불어오는 문을 연다.", Effects = { { "Flip", { "Relic", 1 }, { "Hurt", 0.25 } } } },
+			{ Text = "쇠 냄새가 나는 문을 연다.", Effects = { { "Coin", 15 } } },
 		},
 	},
 	{
 		Id = "WallFace",
 		Name = "벽 속의 얼굴",
-		Text = "벽돌 사이에 얼굴이 끼어 있다.\n눈을 뜨더니, 잊고 싶은 것이 있으면 대신 맡아 주겠다고 한다.",
+		Text = "벽돌 사이에 얼굴이 끼어 있다.\n다가가니 눈을 뜨며 잊고싶은 것 하나를 맡아주겠다고 한다.",
 		Options = {
-			{ Text = "기억 하나를 맡긴다", Need = { Card = 1 }, Effects = { { "LoseCard" }, { "Card", "Rare" } } },
-			{ Text = "입을 막고 지나간다", Effects = { { "Coin", 20 } } },
+			{ Text = "기억 하나를 맡긴다.", Need = { Card = 1 }, Effects = { { "LoseCard" }, { "Card", "Rare" } } },
+			{ Text = "입을 막고 지나간다.", Effects = { { "Coin", 20 } } },
 		},
 	},
 	{
@@ -59,74 +59,74 @@ local events: { Event } = {
 		Name = "길 잃은 바람 사냥꾼",
 		Text = "늪에서 온 사냥꾼이 부러진 창을 붕대로 감고 있다.\n위층에서 쫓던 짐승을 놓쳤다며 같이 가겠느냐고 묻는다.",
 		Options = {
-			{ Text = "함께 쫓는다", Effects = { { "Elite" } } },
-			{ Text = "붕대를 나눠 쓴다", Effects = { { "Heal", 0.15 } } },
+			{ Text = "함께 올라간다.", Effects = { { "Elite" } } },
+			{ Text = "조금의 붕대를 받는다.", Effects = { { "Heal", 0.15 } } },
 		},
 	},
 	{
 		Id = "WeighingHand",
 		Name = "저울을 든 손",
-		Text = "천장에서 내려온 커다란 손이 저울을 들고 있다.\n한쪽 접시는 비어 있고, 다른 쪽에는 낡은 유물이 놓여 있다.",
+		Text = "천장에서 내려온 커다란 손이 저울을 들고 있다.\n한쪽 접시는 비어 있고, 다른쪽 접시에는 낡은 유물이 놓여 있다.",
 		Options = {
-			{ Text = "프론을 올린다", Need = { Coin = 70 }, Effects = { { "Coin", -70 }, { "Relic", 1 } } },
-			{ Text = "피를 올린다", Effects = { { "Hurt", 0.3 }, { "Relic", 1 } } },
-			{ Text = "유물을 올린다", Need = { Relic = 1 }, Effects = { { "LoseRelic" }, { "Coin", 110 } } },
+			{ Text = "프론을 바친다.", Need = { Coin = 70 }, Effects = { { "Coin", -70 }, { "Relic", 1 } } },
+			{ Text = "피를 바친다.", Effects = { { "Hurt", 0.3 }, { "Relic", 1 } } },
+			{ Text = "유물을 바친다.", Need = { Relic = 1 }, Effects = { { "LoseRelic" }, { "Coin", 110 } } },
 		},
 	},
 	{
 		Id = "FrozenKitchen",
 		Name = "얼어붙은 부엌",
-		Text = "솥이 끓던 모습 그대로 얼어 있다.\n부뚜막에는 아직 불씨가 하나 남아 있다.",
+		Text = "솥이 끓던 모습 그대로 얼어 있다.\n부뚜막에는 아직 불씨가 하나 남아 있는 것 같다.",
 		Options = {
-			{ Text = "솥을 녹여 나눠 먹는다", Effects = { { "Heal", 0.3 } } },
-			{ Text = "불씨로 날을 달군다", Effects = { { "Train", 1 } } },
+			{ Text = "솥을 녹여 다같이 나눠 먹는다.", Effects = { { "Heal", 0.3 } } },
+			{ Text = "불을 지펴 날을 달군다.", Effects = { { "Train", 1 } } },
 		},
 	},
 	{
 		Id = "DiceKeeper",
 		Name = "주사위 지기",
-		Text = "카지노 조끼를 입은 슬라임이 주사위 컵을 내민다.\n말은 못 하지만 규칙은 벽에 적혀 있다.",
+		Text = "카지노 조끼를 입은 슬라임이 주사위 컵을 내민다.\n말이 통하지는 않지만, 벽에 규칙이 쓰여있다.",
 		Options = {
-			{ Text = "크게 건다", Need = { Coin = 50 }, Effects = { { "Flip", { "Coin", 80 }, { "Coin", -50 } } } },
-			{ Text = "작게 건다", Need = { Coin = 20 }, Effects = { { "Flip", { "Coin", 30 }, { "Coin", -20 } } } },
-			{ Text = "컵을 빼앗는다", Effects = { { "Elite" } } },
+			{ Text = "올인.", Need = { Coin = 50 }, Effects = { { "Flip", { "Coin", 80 }, { "Coin", -50 } } } },
+			{ Text = "조금만 건다.", Need = { Coin = 20 }, Effects = { { "Flip", { "Coin", 30 }, { "Coin", -20 } } } },
+			{ Text = "컵을 빼앗는다.", Effects = { { "Elite" } } },
 		},
 	},
 	{
 		Id = "OldTrainingHall",
 		Name = "텅 빈 수련장",
-		Text = "바닥에 발자국이 수백 겹 패어 있다.\n마지막 발자국은 벽을 뚫고 나갔다.",
+		Text = "바닥에 수백 개의 발자국이 보인다.\n가장 최근의 것으로 보이는 발자국은 벽을 뚫고 이어진다.",
 		Options = {
-			{ Text = "지칠 때까지 따라 밟는다", Effects = { { "Hurt", 0.15 }, { "Train", 2 } } },
-			{ Text = "벽 너머를 살핀다", Effects = { { "Card", "Common" } } },
+			{ Text = "지칠 때까지 발자국의 경로를 따라해본다.", Effects = { { "Hurt", 0.15 }, { "Train", 2 } } },
+			{ Text = "벽 너머를 살펴본다.", Effects = { { "Card", "Common" } } },
 		},
 	},
 	{
 		Id = "SixChairs",
 		Name = "여섯 의자",
-		Text = "둥근 탁자에 의자가 여섯. 다섯은 먼지가 쌓였고 하나는 따뜻하다.\n누군가 방금까지 앉아 있었다.",
+		Text = "여섯 개의 의자가 둥근 탁자를 중심으로 일정하게 놓여있다.\n다섯 개의 의자에는 먼지가 쌓여있지만, 하나의 의자는 깨끗하게 보인다.",
 		Options = {
-			{ Text = "따뜻한 의자에 앉는다", Effects = { { "Card", "Rare" } } },
-			{ Text = "먼지 쌓인 의자에 기도한다", Effects = { { "Heal", 0.2 }, { "Coin", 10 } } },
+			{ Text = "깨끗한 의자에 한명이 앉는다.", Effects = { { "Card", "Rare" } } },
+			{ Text = "먼지가 쌓인 의자에 한명씩 앉는다.", Effects = { { "Heal", 0.2 }, { "Coin", 10 } } },
 		},
 	},
 	{
 		Id = "BlackPuddle",
 		Name = "검은 웅덩이",
-		Text = "바닥에 고인 것이 심연에서 샌 물인지 그림자인지 알 수 없다.\n들여다보면 웅덩이 쪽에서도 들여다본다.",
+		Text = "바닥에 심연처럼 어두운 웅덩이가 고여있다.\n웅덩이를 들여다보면 저 너머에서도 들여다보는 느낌이 든다.",
 		Options = {
-			{ Text = "손을 담근다", Effects = { { "Hurt", 0.35 }, { "Relic", 2 } } },
-			{ Text = "돌을 던져 넣는다", Effects = { { "Flip", { "Coin", 60 }, { "Elite" } } } },
-			{ Text = "물러선다", Effects = {} },
+			{ Text = "손을 담가본다.", Effects = { { "Hurt", 0.35 }, { "Relic", 2 } } },
+			{ Text = "돌을 던져본다.", Effects = { { "Flip", { "Coin", 60 }, { "Elite" } } } },
+			{ Text = "무시하고 지나간다.", Effects = {} },
 		},
 	},
 	{
 		Id = "SleepingGuard",
 		Name = "잠든 문지기",
-		Text = "문지기가 창에 기대 자고 있다.\n허리춤의 열쇠 꾸러미가 숨소리에 맞춰 흔들린다.",
+		Text = "문지기가 자신의 창에 기댄 채로 자고 있다.\n허리춤의 열쇠 꾸러미가 숨소리에 맞춰 흔들린다.",
 		Options = {
-			{ Text = "열쇠를 푼다", Effects = { { "Flip", { "Card", "Rare" }, { "Elite" } } } },
-			{ Text = "옆에 앉아 같이 잔다", Effects = { { "Heal", 0.25 } } },
+			{ Text = "열쇠를 가져간다.", Effects = { { "Flip", { "Card", "Rare" }, { "Elite" } } } },
+			{ Text = "옆에 앉아 같이 잔다.", Effects = { { "Heal", 0.25 } } },
 		},
 	},
 }
@@ -148,16 +148,17 @@ end
 
 local GRADES: { [string]: string } = { Common = "일반", Rare = "희귀", Essential = "필수" }
 
-local function one(effect: Effect): string
+local function one(effect: Effect, coinScale: number): string
 	local kind, value = effect[1], effect[2]
 	if kind == "Coin" then
-		return string.format("프론 %s%d", if value >= 0 then "+" else "−", math.abs(value))
+		value = if value > 0 then math.floor(value * coinScale) else value
+		return string.format("%s%d 프론", if value >= 0 then "+" else "−", math.abs(value))
 	elseif kind == "Heal" then
-		return string.format("모두 체력 %d%% 회복", value * 100)
+		return string.format("유닛 전체 체력 %d%% 회복", value * 100)
 	elseif kind == "Hurt" then
-		return string.format("모두 체력 %d%% 잃음", value * 100)
+		return string.format("유닛 전체 체력 %d%% 감소", value * 100)
 	elseif kind == "Card" then
-		return GRADES[value] .. " 카드 하나"
+		return GRADES[value] .. " 카드 한 장"
 	elseif kind == "Relic" then
 		return if value >= 2 then "보스 유물 하나" else "유물 하나"
 	elseif kind == "Train" then
@@ -167,21 +168,21 @@ local function one(effect: Effect): string
 	elseif kind == "LoseRelic" then
 		return "무작위 유물 하나를 잃음"
 	elseif kind == "Elite" then
-		return "정예와 전투"
+		return "정예 전투"
 	elseif kind == "Flip" then
-		return string.format("반반: %s / %s", one(value), one(effect[3]))
+		return string.format("%s / %s", one(value, coinScale), one(effect[3], coinScale))
 	end
 	error("모르는 결과: " .. tostring(kind))
 end
 
 -- 고르는 줄에 붙는 결과 글
-function TowerEvents.Describe(option: Option): string
+function TowerEvents.Describe(option: Option, coinScale: number?): string
 	if #option.Effects == 0 then
-		return "아무 일 없음"
+		return "아무 일도 벌어지지 않았다."
 	end
 	local parts = {}
 	for _, effect in option.Effects do
-		table.insert(parts, one(effect))
+		table.insert(parts, one(effect, coinScale or 1))
 	end
 	return table.concat(parts, " · ")
 end

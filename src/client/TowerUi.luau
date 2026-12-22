@@ -52,12 +52,12 @@ local TOP_Y = 112 -- 오른쪽 내용 첫 줄
 
 -- 방 → 무엇을 얻나(갈 방 줄에 붙는다)
 local ROOM_GAIN: { [string]: string } = {
-	Battle = string.format("프론 %d · 카드 한 장", TowerRewardDefinitions.COIN.Battle),
-	Elite = string.format("프론 %d · 희귀 카드 · 유물", TowerRewardDefinitions.COIN.Elite),
-	Boss = string.format("프론 %d · 희귀 카드 · 보스 유물", TowerRewardDefinitions.COIN.Boss),
-	Rest = "회복하거나 카드 한 장을 올림",
-	Shop = "프론으로 카드 · 유물 · 치료를 삼",
-	Event = "가 봐야 앎",
+	Battle = string.format("%d 프론 획득 · 카드 한 장", TowerRewardDefinitions.COIN.Battle),
+	Elite = string.format("%d 프론 획득 · 희귀 카드 · 유물", TowerRewardDefinitions.COIN.Elite),
+	Boss = string.format("%d 프론 획득 · 희귀 카드 · 보스 유물", TowerRewardDefinitions.COIN.Boss),
+	Rest = "회복하거나 카드 한 장의 레벨 +1.",
+	Shop = "카드 · 유물 구매 혹은 치유.",
+	Event = "무작위 사건이 발생함.",
 	Treasure = "필수 카드 한 장",
 }
 local ROOM_LETTER: { [string]: string } = { Battle = "전", Elite = "정", Boss = "왕", Rest = "쉼", Shop = "상", Event = "?", Treasure = "보" }
@@ -198,7 +198,7 @@ function TowerUi:_gates()
 		if not part:IsA("BasePart") then
 			return
 		end
-		local prompt = make("ProximityPrompt", { ActionText = "탑에 들어가기", ObjectText = "탑", HoldDuration = 0.3, MaxActivationDistance = 14, RequiresLineOfSight = false }, part)
+		local prompt = make("ProximityPrompt", { ActionText = "입장", ObjectText = "탑", HoldDuration = 0.3, MaxActivationDistance = 14, RequiresLineOfSight = false }, part)
 		prompt.Triggered:Connect(function()
 			self:SetOpen(true)
 		end)
@@ -483,7 +483,7 @@ function TowerUi:_head(page: Instance, run: any)
 		text(page, message or "", X, 38, 600, 24, { TextColor3 = RED, TextSize = 15 })
 		return
 	end
-	corner(if self.giveUp then "정말 포기" else "포기", 1080, 92, function()
+	corner(if self.giveUp then "정말 포기하겠습니까?" else "포기하기", 1080, if self.giveUp then 156 else 92, function()
 		if self.giveUp then
 			self:Send({ Op = "GiveUp" })
 		else
@@ -497,11 +497,11 @@ function TowerUi:_head(page: Instance, run: any)
 		text(page, TowerDefinitions.Theme(run.Floor).Name, X + 150, 28, 160, 20, { TextSize = 15, TextColor3 = MUTED })
 		text(page, TowerMap.NAMES[room.Kind], X + 150, 46, 160, 24, { TextSize = 19, TextColor3 = BODY, Font = BOLD })
 	end
-	InkUi.Icon(page, "주화", X + 310, 32, 34, "●", { ImageColor3 = GOLD })
+	InkUi.Icon(page, "프론", X + 310, 32, 34, "●", { ImageColor3 = GOLD })
 	text(page, tostring(run.Coin), X + 350, 30, 120, 38, { Font = BLACK, TextSize = 26, TextColor3 = GOLD })
 	local trials = run.Trials or {}
 	if #trials > 0 then
-		local tag = text(page, string.format("시련 %d · 별 %d", #trials, TrialDefinitions.Stars(trials)), X + 430, 32, 126, 36, { Name = "Trials", Font = BOLD, TextSize = 16, TextColor3 = RED, Active = true })
+		local tag = text(page, string.format("시련 %d · 별 %d", #trials, TrialDefinitions.Stars(trials)), X + 415, 32, 108, 36, { Name = "Trials", Font = BOLD, TextSize = 16, TextColor3 = RED, Active = true })
 		self:_hover(tag, function()
 			return self:_trialTip(trials, X + 430, 74)
 		end)
@@ -662,8 +662,7 @@ end
 -- 가진 유물 전부(두 줄로, 넘치면 굴린다)
 function TowerUi:_relicList(page: Instance, run: any)
 	self:_title(page, "유물 " .. #run.Relics)
-	text(page, "파티 모두에게 적용됩니다.", X + 130, TOP_Y + 6, 300, 24, { TextSize = 15 })
-	button(page, "돌아가기", X + W - 104, TOP_Y, 104, 32, function()
+	button(page, "닫기", X + W - 104, TOP_Y, 104, 32, function()
 		self.relics = false
 		self:_render()
 	end, { Name = "RelicsBack", TextSize = 14 })
@@ -767,8 +766,8 @@ end
 -- 교대: 위에서 나갈 유닛, 아래에서 들어올 유닛을 누른다. 다음 테마의 상성을 같이 보여 준다
 function TowerUi:_swap(page: Instance, run: any, offer: any)
 	local theme = TowerDefinitions.Theme(run.Floor + 1)
-	self:_title(page, "교대")
-	text(page, string.format("다음은 %s   %s", theme.Name, affinityLine(theme)), X + 80, TOP_Y + 4, W - 80, 24, { TextSize = 16, TextColor3 = BODY, RichText = true })
+	self:_title(page, "편성 교체")
+	text(page, string.format("다음은 %s   %s", theme.Name, affinityLine(theme)), X + 130, TOP_Y + 4, W - 80, 24, { TextSize = 16, TextColor3 = BODY, RichText = true })
 	local function cell(classId: string, x: number, y: number, w: number, on: boolean, note: string, act: (() -> ())?)
 		local box = plate(page, x, y, w, 66, act, { Name = "Swap_" .. classId, BackgroundColor3 = if on then BONE else PLATE })
 		text(box, className(classId), 12, 10, w - 60, 24, { Font = BLACK, TextSize = 16, TextColor3 = if on then INK elseif act then BONE else MUTED })
@@ -777,7 +776,7 @@ function TowerUi:_swap(page: Instance, run: any, offer: any)
 		text(box, label, w - 58, 10, 46, 24, { Font = BOLD, TextSize = 14, TextColor3 = if on then INK else color, TextXAlignment = RIGHT })
 	end
 	local y = TOP_Y + 44
-	text(page, "나갈 유닛", X, y, 200, 22, { TextSize = 15, TextColor3 = MUTED })
+	text(page, "제거할 유닛", X, y, 200, 22, { TextSize = 15, TextColor3 = MUTED })
 	local w = (W - 3 * 10) / 4
 	for index, unit in run.Units do
 		local on = self.leaving == unit.ClassId
@@ -787,8 +786,8 @@ function TowerUi:_swap(page: Instance, run: any, offer: any)
 		end)
 	end
 	y += 118
-	text(page, "들어올 유닛", X, y, 200, 22, { TextSize = 15, TextColor3 = MUTED })
-	text(page, "나간 유닛의 카드 수만큼 같은 등급·레벨로 새 카드를 고르고, 체력은 가득 찬 채 들어옵니다.", X + 110, y + 1, W - 110, 20, { TextSize = 14, TextColor3 = MUTED, TextXAlignment = RIGHT })
+	text(page, "추가할 유닛", X, y, 200, 22, { TextSize = 15, TextColor3 = MUTED })
+	text(page, "제거한 유닛이 보유한 카드 수만큼 같은 등급·레벨로 새 카드를 선택합니다.", X + 110, y + 1, W - 110, 20, { TextSize = 14, TextColor3 = MUTED, TextXAlignment = RIGHT })
 	for index, pick in offer.Picks do
 		cell(pick.ClassId, X + (index - 1) % 4 * (w + 10), y + 28 + (index - 1) // 4 * 74, w, false, PartyBalance.ROLES[pick.ClassId] or "", if self.leaving then function()
 			if os.clock() - (self.takenAt or 0) < 0.4 then
@@ -799,7 +798,7 @@ function TowerUi:_swap(page: Instance, run: any, offer: any)
 			self.leaving = nil
 		end else nil)
 	end
-	button(page, "그대로 간다", X + W - 190, TOP_Y + 420, 190, 38, function()
+	button(page, "출발", X + W - 190, TOP_Y + 420, 190, 38, function()
 		self.leaving = nil
 		self:Send({ Op = "Skip" })
 	end, { Name = "Skip", TextColor3 = MUTED })
@@ -809,13 +808,13 @@ end
 local GRADE_NAMES = { Essential = "필수", Rare = "희귀", Common = "일반" }
 function TowerUi:_trade(page: Instance, run: any, offer: any)
 	local slot = offer.Slots[1]
-	self:_title(page, string.format("%s 카드 고르기", className(offer.ClassId)))
+	self:_title(page, string.format("%s 카드 선택", className(offer.ClassId)))
 	local left = {}
 	for _, s in offer.Slots do
 		table.insert(left, string.format("%s Lv%d", GRADE_NAMES[s.Grade] or s.Grade, s.Level))
 	end
-	text(page, string.format("남은 몫 %d장: %s", #offer.Slots, table.concat(left, " · ")), X + 220, TOP_Y + 6, W - 220, 22, { TextSize = 14, TextColor3 = MUTED, TextXAlignment = RIGHT, TextTruncate = Enum.TextTruncate.AtEnd })
-	local note = if offer.Grade ~= slot.Grade then string.format(" (%s 카드가 바닥나 %s 카드에서)", GRADE_NAMES[slot.Grade], GRADE_NAMES[offer.Grade]) else ""
+	text(page, string.format("남은 카드 %d장: %s", #offer.Slots, table.concat(left, " · ")), X + 220, TOP_Y + 6, W - 220, 22, { TextSize = 14, TextColor3 = MUTED, TextXAlignment = RIGHT, TextTruncate = Enum.TextTruncate.AtEnd })
+	local note = if offer.Grade ~= slot.Grade then string.format(" (%s 카드가 부족해 %s 카드에서)", GRADE_NAMES[slot.Grade], GRADE_NAMES[offer.Grade]) else ""
 	text(page, string.format("%s 카드 한 장을 Lv%d로 고르세요%s", GRADE_NAMES[slot.Grade] or slot.Grade, slot.Level, note), X, TOP_Y + 34, W, 22, { TextSize = 16, TextColor3 = BODY })
 	local views = {}
 	for _, pick in offer.Picks do
@@ -841,7 +840,7 @@ function TowerUi:_trial(page: Instance, run: any, offer: any)
 		local luck, chests = TowerRun.LootLuck(run, extra)
 		return string.format("상자 %d개 · 전설 %.0f%%", chests, TowerRewardDefinitions.LootChance("Legendary", luck) * 100)
 	end
-	text(page, "고르면 탑을 다 오를 때까지 이어지고, 50층 전리품이 좋아집니다. 고르지 않아도 됩니다.", X + 80, TOP_Y + 4, W - 80, 24, { TextSize = 15, TextColor3 = BODY })
+	text(page, "시련은 선택사항입니다.", X + 80, TOP_Y + 4, W - 80, 24, { TextSize = 15, TextColor3 = BODY })
 	text(page, string.format("지금 전리품   별 %d   %s", TrialDefinitions.Stars(run.Trials), loot(0)), X, TOP_Y + 36, W, 24, { TextSize = 16, TextColor3 = GOLD })
 	for index, pick in offer.Picks do
 		local trial = TrialDefinitions.Get(pick.Id) :: any
@@ -858,7 +857,7 @@ function TowerUi:_trial(page: Instance, run: any, offer: any)
 		text(row, loot(trial.Stars), W - 242, 48, 220, 28, { TextSize = 15, TextColor3 = GOLD, TextXAlignment = RIGHT })
 		self:_slideIn(row, index, 26, 0)
 	end
-	button(page, "시련 없이 간다", X + W - 190, TOP_Y + 396, 190, 38, function()
+	button(page, "이대로 출발한다.", X + W - 190, TOP_Y + 396, 190, 38, function()
 		self:Send({ Op = "Skip" })
 	end, { Name = "Skip", TextColor3 = MUTED })
 end
@@ -922,10 +921,10 @@ function TowerUi:_reward(page: Instance, run: any)
 		return
 	end
 	local price = TowerRun.RerollPrice(run)
-	button(page, if price == 0 then "다시 뽑기 · 공짜" else string.format("다시 뽑기 · 프론 %d", price), X + W / 2 - 196, TOP_Y + 396, 190, 38, if run.Coin >= price and TrialDefinitions.Sum(run.Trials, "NoReroll") == 0 then function()
+	button(page, if price == 0 then "다시 뽑기 · 0 프론" else string.format("다시 뽑기 · %d 프론", price), X + W / 2 - 196, TOP_Y + 396, 190, 38, if run.Coin >= price and TrialDefinitions.Sum(run.Trials, "NoReroll") == 0 then function()
 		self:Send({ Op = "Reroll" })
 	end else nil, { Name = "Reroll" })
-	button(page, "받지 않음", X + W / 2 + 6, TOP_Y + 396, 190, 38, function()
+	button(page, "보상 포기", X + W / 2 + 6, TOP_Y + 396, 190, 38, function()
 		self:Send({ Op = "Skip" })
 	end, { Name = "Skip", TextColor3 = MUTED })
 end
@@ -946,12 +945,12 @@ function TowerUi:_rest(page: Instance, run: any)
 	local box = plate(page, X, y, left, 340, if blocked then nil else function()
 		self:Send({ Op = "Choose", Choice = { Kind = "Heal" } })
 	end, { Name = "Heal" })
-	InkUi.Icon(box, "방_Rest", (left - 120) / 2, 44, 120, "쉼", { ImageTransparency = if blocked then 0.6 else 0 })
-	text(box, "쉬기", 0, 190, left, 34, { Font = BLACK, TextSize = 24, TextColor3 = if blocked then MUTED else BONE, TextXAlignment = CENTER })
-	text(box, if blocked then "검은 숯 때문에\n회복할 수 없음" else string.format("모두 체력 %d%% 회복", math.floor(heal + 0.5)), 16, 232, left - 32, 44, { TextSize = 15, TextXAlignment = CENTER, TextYAlignment = TOP, TextWrapped = true })
+	InkUi.Icon(box, "방_Rest", (left - 120) / 2, 44, 120, "휴식함", { ImageTransparency = if blocked then 0.6 else 0 })
+	text(box, "휴식", 0, 190, left, 34, { Font = BLACK, TextSize = 24, TextColor3 = if blocked then MUTED else BONE, TextXAlignment = CENTER })
+	text(box, if blocked then "검은 숯 유물로 인해\n회복할 수 없습니다." else string.format("유닛 전체 체력 회복. (%d%%)", math.floor(heal + 0.5)), 16, 232, left - 32, 44, { TextSize = 15, TextXAlignment = CENTER, TextYAlignment = TOP, TextWrapped = true })
 
 	local lx, lw = X + left + 24, W - left - 24
-	text(page, "카드 한 장 +1레벨", lx, y, 400, 24, { Font = BOLD, TextSize = 17, TextColor3 = BONE })
+	text(page, "선택한 카드의 레벨 +1", lx, y, 400, 24, { Font = BOLD, TextSize = 17, TextColor3 = BONE })
 	local rows = {}
 	for _, unit in run.Units do
 		for _, entry in unit.Cards do
@@ -967,7 +966,7 @@ function TowerUi:_rest(page: Instance, run: any)
 	if #rows == 0 then
 		text(page, "올릴 카드가 없음", lx, y + 38, 400, 24, { TextColor3 = MUTED })
 	end
-	self:_leave(page, "지나가기")
+	self:_leave(page, "출발하기")
 end
 
 function TowerUi:_shop(page: Instance, run: any)
@@ -982,7 +981,7 @@ function TowerUi:_shop(page: Instance, run: any)
 				self:Send({ Op = "Choose", Choice = { Kind = "Buy", Index = index } })
 			end
 			else nil
-		local tag = if entry.Sold then "팔림" else "프론 " .. price
+		local tag = if entry.Sold then "재고 소진" else "프론 " .. price
 		local ink = if entry.Sold then MUTED elseif can then GOLD else RED
 		if entry.Kind == "Card" then
 			local x = X + cards * (cw + gap)
@@ -1004,10 +1003,10 @@ function TowerUi:_shop(page: Instance, run: any)
 			relicName(box, entry.Id, 72, 9, w - 154, 16, if entry.Sold then { TextColor3 = MUTED } else nil)
 			relicAbout(box, entry.Id, 72, 36, w - 84, 14, if entry.Sold then { TextTransparency = 0.5 } else nil)
 		else
-			InkUi.Icon(box, "방_Rest", 10, 12, 52, "쉼", faded)
+			InkUi.Icon(box, "방_Rest", 10, 12, 52, "휴식", faded)
 			local ink2 = if entry.Sold then MUTED else BONE
 			text(box, "치료", 72, 9, w - 154, 22, { Font = BLACK, TextSize = 16, TextColor3 = ink2 })
-			text(box, string.format("모두 체력 %d%% 회복", math.floor(TowerRun.ShopHeal(run) * 100 + 0.5)), 72, 36, w - 84, 20, { TextSize = 14, TextColor3 = ink2 })
+			text(box, string.format("유닛 전체 체력 회복. (%d%%)", math.floor(TowerRun.ShopHeal(run) * 100 + 0.5)), 72, 36, w - 84, 20, { TextSize = 14, TextColor3 = ink2 })
 		end
 		text(box, tag, w - 92, 10, 80, 22, { Font = BLACK, TextSize = 15, TextColor3 = ink, TextXAlignment = RIGHT })
 	end
@@ -1029,7 +1028,7 @@ function TowerUi:_event(page: Instance, run: any)
 			self:Send({ Op = "Choose", Choice = { Kind = "Option", Index = index } })
 		end else nil, { Name = "Option" .. index })
 		text(row, option.Text, 20, 0, 380, 66, { Font = BOLD, TextSize = 18, TextColor3 = if can then BONE else MUTED })
-		text(row, TowerEvents.Describe(option), 400, 0, W - 420, 66, { TextSize = 15, TextColor3 = if can then BODY else MUTED, TextXAlignment = RIGHT, TextWrapped = true })
+		text(row, TowerEvents.Describe(option, TowerRun.CoinScale(run)), 400, 0, W - 420, 66, { TextSize = 15, TextColor3 = if can then BODY else MUTED, TextXAlignment = RIGHT, TextWrapped = true })
 		self:_slideIn(row, index, 26, 0)
 	end
 end
@@ -1064,7 +1063,7 @@ function TowerUi:_battle(page: Instance, run: any)
 			y += 56
 		end
 	end
-	button(page, "이어서 싸우기", X, y + 22, 260, 60, function()
+	button(page, "이어서 전투 진행.", X, y + 22, 260, 60, function()
 		self.entering = true
 		self:Send({ Op = "Fight" })
 	end, { Name = "Fight", TextSize = 22, TextColor3 = RED })
@@ -1087,8 +1086,8 @@ function TowerUi:_deck(page: Instance, run: any)
 		self.info = self.deck
 		self:_render()
 	end, { Name = "DeckInfo", TextSize = 14 })
-	if #cards == 0 then
-		text(page, if self.deck == PartyDefinitions.PROTAGONIST_ID then "주인공은 카드를 얻지 않음" else "아직 얻은 카드가 없음", X, TOP_Y + 50, W, 30, { TextColor3 = MUTED, TextSize = 16 })
+	if #cards == 0 and self.deck ~= PartyDefinitions.PROTAGONIST_ID then
+		text(page, "아직 얻은 카드가 없음.", X, TOP_Y + 50, W, 30, { TextColor3 = MUTED, TextSize = 16 })
 	end
 	local views = {}
 	for _, entry in cards do
@@ -1115,7 +1114,7 @@ function TowerUi:_tower(page: Instance)
 		if seen and highest <= last then
 			local at = y + 62 - 62 * (highest - first + 1) / (last - first + 1)
 			InkUi.Line(page, 34, at, 312, 2, GOLD, 0)
-			text(page, string.format("최고 %d층", highest), 350, at - 10, 66, 20, { TextSize = 13, TextColor3 = GOLD, Font = BOLD })
+			text(page, string.format("최고 층 수: %d", highest), 350, at - 10, 116, 20, { TextSize = 13, TextColor3 = GOLD, Font = BOLD })
 		end
 	end
 end
@@ -1145,10 +1144,10 @@ function TowerUi:_result(page: Instance)
 		end, { TextSize = 18 })
 		x += 216
 	else
-		text(page, string.format("%d층에서 멈췄다", math.max(1, ended.Floor)), X, TOP_Y + 60, W, 60, { Font = BLACK, TextSize = 46, TextColor3 = BONE })
+		text(page, string.format("등반 종료. (%d층)", math.max(1, ended.Floor)), X, TOP_Y + 60, W, 60, { Font = BLACK, TextSize = 46, TextColor3 = BONE })
 		text(page, "탑에서 얻은 카드와 유물은 탑에 남습니다.", X, TOP_Y + 128, W, 28, { TextSize = 18 })
 	end
-	button(page, "파티 짜기", x, y, 200, 54, function()
+	button(page, "파티 구성하기", x, y, 200, 54, function()
 		self.ended = nil
 		self:_render()
 	end, { TextSize = 18 })
@@ -1275,7 +1274,7 @@ function TowerUi:_start(page: Instance)
 			open(class.Id, x, y, cw)
 		end, { Name = "Class_" .. class.Id, BackgroundColor3 = if on then BONE else PLATE })
 		text(box, class.Name, 4, 10, cw - 8, 24, { Font = BLACK, TextSize = 15, TextColor3 = if on then INK elseif free then BONE else MUTED, TextXAlignment = CENTER })
-		text(box, if free then role else "얻지 못함", 4, 36, cw - 8, 18, { TextSize = 13, TextColor3 = if on then InkUi.PAPER_INK else MUTED, TextXAlignment = CENTER })
+		text(box, if free then role else "보유하고 있지 않음.", 4, 36, cw - 8, 18, { TextSize = 13, TextColor3 = if on then InkUi.PAPER_INK else MUTED, TextXAlignment = CENTER })
 	end
 
 	-- 자리: 왼쪽이 뒤, 오른쪽이 적 쪽(전투 화면과 같은 방향)
@@ -1314,7 +1313,7 @@ function TowerUi:_start(page: Instance)
 		end, { Name = "StopPlacing" })
 	else
 		local ok, why = PartyDefinitions.Validate(self.units)
-		button(page, "오르기", sx, gy + 24, sw, 88, if ok then function()
+		button(page, "등반 시작", sx, gy + 24, sw, 88, if ok then function()
 			self:Send({ Op = "Start", Units = self.units })
 		end else nil, { Name = "Start", Font = BLACK, TextSize = 30, TextColor3 = if ok then RED else MUTED })
 		if not ok then

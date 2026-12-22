@@ -18,18 +18,18 @@ export type Trial = {
 }
 
 local LIST: { Trial } = {
-	{ Id = "ThickHide", Name = "두꺼운 가죽", Description = "모든 적의 최대 체력 +25%", Stars = 1, Final = true, Values = { Health = 0.25 } },
-	{ Id = "SharpTeeth", Name = "벼린 이빨", Description = "모든 적의 공격력 +25%", Stars = 1, Final = true, Values = { Power = 0.25 } },
-	{ Id = "HeavyCrown", Name = "무거운 왕관", Description = "보스의 최대 체력 +40%, 공격력 +20%", Stars = 2, Final = true, Values = { BossHealth = 0.4, BossPower = 0.2 } },
-	{ Id = "OneMore", Name = "하나 더", Description = "보스가 아닌 싸움마다 적이 하나 더 나옴", Stars = 2, Values = { Extra = 1 } },
-	{ Id = "Overlap", Name = "덧입은 껍질", Description = "모든 적이 최대 체력 20%의 보호막을 두르고 나옴", Stars = 1, Final = true, Values = { Shield = 0.2 } },
-	{ Id = "Simmer", Name = "끓는점", Description = "모든 적이 턴이 끝날 때마다 [가하는 피해량] +10%", Stars = 2, Final = true, Values = { Anger = 0.1 } },
-	{ Id = "Chosen", Name = "뽑힌 자들", Description = "정예의 최대 체력 +40%, 공격력 +20%", Stars = 1, Values = { EliteHealth = 0.4, ElitePower = 0.2 } },
-	{ Id = "LongStairs", Name = "긴 계단", Description = "층을 오를 때마다 모두 체력 3%를 잃음(이걸로 쓰러지지는 않음)", Stars = 2, Values = { Climb = 0.03 } },
-	{ Id = "ColdHearth", Name = "식은 화로", Description = "쉼터와 상점의 회복량 절반", Stars = 1, Values = { Heal = 0.5 } },
-	{ Id = "ThinPurse", Name = "얇은 지갑", Description = "싸움에서 얻는 프론 절반", Stars = 1, Values = { Coin = 0.5 } },
-	{ Id = "ShallowSleep", Name = "얕은 잠", Description = "쓰러진 유닛이 체력 10%로 일어나고, 보스를 잡아도 체력이 차지 않음", Stars = 1, Values = { Sleep = 1 } },
-	{ Id = "BlindMirror", Name = "눈먼 거울", Description = "보상을 다시 뽑을 수 없음", Stars = 1, Values = { NoReroll = 1 } },
+	{ Id = "ThickHide", Name = "맷집", Description = "모든 적의 최대 체력 +25%.", Stars = 1, Final = true, Values = { Health = 0.25 } },
+	{ Id = "SharpTeeth", Name = "벼려진 이빨", Description = "모든 적의 공격력 +25%.", Stars = 1, Final = true, Values = { Power = 0.25 } },
+	{ Id = "HeavyCrown", Name = "왕관의 무게", Description = "보스의 최대 체력 +40%, 공격력 +20%.", Stars = 2, Final = true, Values = { BossHealth = 0.4, BossPower = 0.2 } },
+	{ Id = "OneMore", Name = "무리", Description = "일반, 정예 전투에서 나오는 적의 수 +3.", Stars = 2, Values = { Extra = 3 } },
+	{ Id = "Overlap", Name = "껍질", Description = "모든 적이 최대 체력의 20% 만큼 보호막을 얻음.", Stars = 1, Final = true, Values = { Shield = 0.2 } },
+	{ Id = "Simmer", Name = "가속되는 분노", Description = "모든 적이 턴이 끝날 때마다 [가하는 피해량] +10%.", Stars = 2, Final = true, Values = { Anger = 0.1 } },
+	{ Id = "Chosen", Name = "소수 정예", Description = "정예 적의 최대 체력 +40%, 공격력 +20%", Stars = 1, Values = { EliteHealth = 0.4, ElitePower = 0.2 } },
+	{ Id = "LongStairs", Name = "너무 높은 계단", Description = "층을 오를 때마다 모든 유닛이 최대 체력의 3%만큼 피해를 받음.", Stars = 2, Values = { Climb = 0.03 } },
+	{ Id = "ColdHearth", Name = "식은 화툿불", Description = "쉼터와 상점의 회복량 절반으로 감소함.", Stars = 1, Values = { Heal = 0.5 } },
+	{ Id = "ThinPurse", Name = "얇은 지갑", Description = "프론 획득량 -50%.", Stars = 1, Values = { Coin = 0.5 } },
+	{ Id = "ShallowSleep", Name = "얕은 잠", Description = "부활하는 유닛의 체력 회복량이 10%가 되고, 보스 처치시 얻는 체력 회복이 사라짐.", Stars = 1, Values = { Sleep = 1 } },
+	{ Id = "BlindMirror", Name = "눈먼 거울", Description = "보상 리롤 불가.", Stars = 1, Values = { NoReroll = 1 } },
 }
 
 local byId: { [string]: Trial } = {}

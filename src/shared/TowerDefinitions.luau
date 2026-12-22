@@ -43,7 +43,7 @@ local THEMES: { Theme } = {
 		Affinity = { Physical = 0.33, Dark = 0.33, Holy = -0.33 },
 		Battles = { { "Slime", "Slime" }, { "Slime", "Slime", "Slime" }, { "SlimeAngry", "Slime" } },
 		Elites = { { "SlimeAngry", "SlimeAngry" }, { "SlimeHard", "Slime", "Slime" } },
-		Boss = { Name = "왕 슬라임", Enemies = { "SlimeKing" } },
+		Boss = { Name = "킹 슬라임", Enemies = { "SlimeKing" } },
 	},
 	{
 		Id = "Forest",
@@ -52,7 +52,7 @@ local THEMES: { Theme } = {
 		Affinity = { Fire = 0.33, Curse = 0.33, Nature = -0.33, Water = -0.33 },
 		Battles = { { "Freshroom", "Freshroom", "Freshroom" }, { "VineWolf", "Freshroom" }, { "SlimePoison", "Freshroom", "Freshroom" } },
 		Elites = { { "VineWolf", "VineWolf" }, { "VineWolf", "Freshroom", "Freshroom", "SlimeHealer" } },
-		Boss = { Name = "이끼 왕", Enemies = { "KingMoss" } },
+		Boss = { Name = "엘더우드", Enemies = { "KingMoss" } },
 	},
 	{
 		Id = "Desert",
@@ -61,7 +61,7 @@ local THEMES: { Theme } = {
 		Affinity = { Water = 0.33, Nature = 0.33, Fire = -0.33, Holy = -0.33 },
 		Battles = { { "SlimeHard", "SlimeHard" }, { "SlimeHard", "SlimeFire" }, { "SlimeAngry", "SlimeFire", "Slime" } },
 		Elites = { { "SlimeHard", "SlimeHard", "SlimeAngry" }, { "SlimeFire", "SlimeFire", "SlimeHard" } },
-		Boss = { Name = "모래 왕", Enemies = { "KingSand" } },
+		Boss = { Name = "샌드웜", Enemies = { "KingSand" } },
 	},
 	{
 		Id = "Swamp",
@@ -70,7 +70,7 @@ local THEMES: { Theme } = {
 		Affinity = { Holy = 0.33, Arcane = 0.33, Nature = -0.33, Dark = -0.33 },
 		Battles = { { "FacelessFrog", "SlimePoison" }, { "FacelessFrog", "FacelessFrog" }, { "SlimePoison", "SlimeHealer", "SlimePoison" } },
 		Elites = { { "FacelessFrog", "FacelessFrog", "SlimeHealer" }, { "FacelessFrog", "SlimePoison", "SlimePoison", "SlimeHard" } },
-		Boss = { Name = "늪의 왕", Enemies = { "KingBog" } },
+		Boss = { Name = "거스트 더 몬순", Enemies = { "KingBog" } },
 	},
 	{
 		Id = "Mine",
@@ -79,7 +79,7 @@ local THEMES: { Theme } = {
 		Affinity = { Arcane = 0.33, Nature = 0.33, Physical = -0.33, Curse = -0.33 },
 		Battles = { { "SlimeHard", "SlimeHard", "SlimeHealer" }, { "SlimeHard", "SlimeAngry", "SlimeAngry" }, { "SlimeHard", "SlimeHard", "SlimeHard" } },
 		Elites = { { "SlimeHard", "SlimeHard", "SlimeHealer", "SlimeHealer" }, { "SlimeHard", "SlimeHard", "SlimeAngry", "SlimeAngry" } },
-		Boss = { Name = "광석 왕", Enemies = { "KingOre" } },
+		Boss = { Name = "그리디", Enemies = { "KingOre" } },
 	},
 	{
 		Id = "Snow",
@@ -88,7 +88,7 @@ local THEMES: { Theme } = {
 		Affinity = { Fire = 0.33, Physical = 0.33, Water = -0.33, Arcane = -0.33 },
 		Battles = { { "SlimeFrost", "SlimeFrost", "Slime" }, { "SlimeFrost", "SlimeHard", "SlimeHealer" }, { "SlimeFrost", "SlimeFrost", "SlimeAngry" } },
 		Elites = { { "SlimeFrost", "SlimeFrost", "SlimeHealer", "SlimeAngry" }, { "SlimeFrost", "SlimeFrost", "SlimeHard", "SlimeHard" } },
-		Boss = { Name = "서리 왕", Enemies = { "KingFrost" } },
+		Boss = { Name = "그로세 게비터", Enemies = { "KingFrost" } },
 	},
 	{
 		Id = "Volcano",
@@ -99,7 +99,7 @@ local THEMES: { Theme } = {
 			{ "SlimeAshen", "SlimeFire", "SlimeAshen" }, { "SlimeClinker", "SlimeMourner", "SlimeFire" } },
 		Elites = { { "SlimeFire", "SlimeFire", "SlimeAngry", "SlimeAngry" }, { "SlimeFire", "SlimeFire", "SlimeHard", "SlimeHealer" },
 			{ "SlimeClinker", "SlimeAshen", "SlimeAshen", "SlimeMourner" } },
-		Boss = { Name = "용암 왕", Enemies = { "KingLava" } },
+		Boss = { Name = "히드라", Enemies = { "KingLava" } },
 	},
 	{
 		Id = "Sanctuary",
@@ -109,7 +109,7 @@ local THEMES: { Theme } = {
 		Battles = {},
 		Elites = {},
 		-- 탑 관리인이 정해질 때까지 디버그가 대신 선다
-		Boss = { Name = "디버그", Enemies = { "Debug" } },
+		Boss = { Name = "피날레", Enemies = { "Debug" } },
 	},
 }
 
@@ -167,7 +167,7 @@ function TowerDefinitions.Encounter(floor: number, kind: string, roll: number): 
 	local elite = kind == "Elite"
 	local list = if elite then theme.Elites else theme.Battles
 	return {
-		Name = string.format("%d층 %s %s", floor, theme.Name, if elite then "정예" else "전투"),
+		Name = string.format("%d층 %s %s", floor, theme.Name, if elite then "정예전투" else "전투"),
 		Enemies = table.clone(list[math.clamp(math.floor(roll * #list) + 1, 1, #list)]),
 		HealthScale = health * (if elite then D.ELITE_HEALTH else 1),
 		PowerScale = power * (if elite then D.ELITE_POWER else 1),

@@ -64,7 +64,7 @@ function TowerService:_fight(player: Player, profile: PlayerProfile.Profile): (b
 	local run = profile.TowerRun
 	local encounter = run and TowerRun.Encounter(run)
 	if not run or not encounter then
-		return false, "싸울 상대가 없습니다."
+		return false, "전투할 대상이 없습니다."
 	end
 	return self.Battles:StartBattle(player, TowerRun.Members(run), {
 		Arena = "Sky",
@@ -113,7 +113,7 @@ function TowerService:Handle(player: Player, request: any)
 		self:Publish(player)
 		return
 	elseif fighting then
-		self:Publish(player, "싸우는 중입니다.")
+		self:Publish(player, "전투중입니다.")
 		return
 	end
 	local before = profile.TowerRun

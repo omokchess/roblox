@@ -67,11 +67,11 @@ function Gear.Equip(items: { Owned }, uid: number, classId: string?): (boolean, 
 	end
 	local item = target and ItemCatalog.Get(target.Id)
 	if not target or not item then
-		return false, "그런 물건이 없습니다."
+		return false, "존재하지 않습니다."
 	end
 	if classId then
 		if not PartyBalance.STATS[classId] then
-			return false, "알 수 없는 직업입니다."
+			return false, "알 수 없는 유닛입니다."
 		end
 		for _, owned in items do
 			local other = ItemCatalog.Get(owned.Id)
