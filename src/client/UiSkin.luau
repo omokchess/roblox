@@ -10,6 +10,7 @@
 ]]
 
 local BossIcons = require(script.Parent.BossIcons)
+local CardArtSheets = require(game:GetService("ReplicatedStorage").Shared.CardArtSheets)
 local RelicDefinitions = require(game:GetService("ReplicatedStorage").Shared.RelicDefinitions)
 
 local UiSkin = {}
@@ -30,15 +31,77 @@ UiSkin.Images = {
 	TurnStart = "rbxassetid://137701092881195", -- 턴 시작 도장 240×72
 	Brush = "rbxassetid://101779869946492", -- 고른 낱말 밑 붓줄(흰색 — 게임에서 물들인다)
 	-- 스킬 카드 양피지 512×830(tools/card_art/out/CardPaper_<등급>.png) — 번호는 총괄이 올린다. 비어 있으면 카드 대신 지금 버튼 모양
-	SkillPaper_Bronze = "",
-	SkillPaper_Silver = "",
-	SkillPaper_Gold = "",
-	SkillPaper_Platinum = "", -- 특수 스킬 카드(강화·연계)
-	TowerIcons = "", -- 탑 방·주화·유물 아이콘 한 장(tools/ui/out/TowerIcons.png, 128px 8칸 줄)
+	SkillPaper_Bronze = "rbxassetid://136517143768675",
+	SkillPaper_Silver = "rbxassetid://100347298350399",
+	SkillPaper_Gold = "rbxassetid://109603251215696",
+	SkillPaper_Platinum = "rbxassetid://79312697617945", -- 특수 스킬 카드(강화·연계)
+	TowerIcons = "rbxassetid://135406567889194", -- 탑 방·주화·유물 아이콘 한 장(tools/ui/out/TowerIcons.png, 128px 8칸 줄)
 } :: { [string]: string }
 
 -- 스킬 카드 그림 512×360(tools/card_art/out/art/<스킬 Id>.png): 스킬 Id = "rbxassetid://번호". 없으면 그림 칸을 비워 둔다
-UiSkin.SkillArt = {} :: { [string]: string }
+UiSkin.SkillArt = {
+	Alioth = "rbxassetid://119933500798620",
+	BloodCrash = "rbxassetid://92821203904103",
+	BreakBackWall = "rbxassetid://108159017213668",
+	Brillante = "rbxassetid://128631118111538",
+	BringDown = "rbxassetid://99783323718380",
+	Burst = "rbxassetid://139082706772282",
+	ChiselWork = "rbxassetid://102250798462180",
+	Chorale = "rbxassetid://136213622372853",
+	Cleave = "rbxassetid://74679591308781",
+	Collapse = "rbxassetid://86726834560886",
+	Consecrate = "rbxassetid://118011893205615",
+	Constrict = "rbxassetid://78728538107409",
+	Converge = "rbxassetid://72340680377044",
+	Crescendo = "rbxassetid://76716850370715",
+	Daphne = "rbxassetid://133582093385024",
+	DeepBreath = "rbxassetid://137283734536370",
+	DoubleSlash = "rbxassetid://134288827297263",
+	DuelChallenge = "rbxassetid://111712038700237",
+	Flare = "rbxassetid://86361578306911",
+	Floresco = "rbxassetid://98950407205734",
+	FocusCut = "rbxassetid://122425396478630",
+	ForcedDuel = "rbxassetid://134352264640073",
+	FrontBackPierce = "rbxassetid://129096391208532",
+	Grind = "rbxassetid://81192450489179",
+	Infall = "rbxassetid://121092261794130",
+	Iris = "rbxassetid://115182356571441",
+	Lythrum = "rbxassetid://82835963116712",
+	Magnetosphere = "rbxassetid://116835777057128",
+	Megrez = "rbxassetid://82129018670429",
+	Merak = "rbxassetid://106847749703130",
+	Mimic = "rbxassetid://104426086412860",
+	Mix = "rbxassetid://95190047723844",
+	Provoke = "rbxassetid://92696909776109",
+	RevelDance = "rbxassetid://102878876277130",
+	SelfCarve = "rbxassetid://92085786796972",
+	Septentriones = "rbxassetid://86417625265840",
+	Singularity = "rbxassetid://115220512786296",
+	SpaceCut = "rbxassetid://89249759114074",
+	TearDown = "rbxassetid://88950110137816",
+	Throw = "rbxassetid://134761799818679",
+	TripleThrust = "rbxassetid://120679940658796",
+	Unbind = "rbxassetid://91750170235827",
+	Veloce = "rbxassetid://139638737196689",
+} :: { [string]: string }
+
+-- 탑 능력 카드 그림 시트(1024, 칸 자리는 CardArtSheets — tools/card_art/pack_sheets.py). 시트가 없는 카드는 CardArt 도형으로 나온다
+UiSkin.CardSheets = {
+	Pilot_1 = "rbxassetid://133482780292330",
+} :: { [string]: string }
+
+function UiSkin.CardPicture(image: ImageLabel, cardId: string): boolean
+	local cell = CardArtSheets[cardId]
+	local sheet = cell and UiSkin.CardSheets[cell.Sheet]
+	if not sheet then
+		return false
+	end
+	image.Image = sheet
+	image.ImageRectOffset = Vector2.new(cell.X, cell.Y)
+	image.ImageRectSize = Vector2.new(340, 256)
+	image.ScaleType = Enum.ScaleType.Crop
+	return true
+end
 
 -- 9칸 늘리기: { 늘어날 가운데 네모(그림 픽셀), 그림 1픽셀이 화면에서 차지하는 크기 }
 UiSkin.Slice = {

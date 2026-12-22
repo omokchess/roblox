@@ -625,7 +625,12 @@ function InkUi.Card(parent: Instance, card: any, x: number, y: number, w: number
 		InkUi.Line(paper, 0.06 * w, 0.47 * h, 0.88 * w, 1, InkUi.PAPER_INK, 0.3)
 	end
 	local art = make("Frame", { Position = UDim2.fromScale(0.16, 0.04), Size = UDim2.fromScale(0.68, layout.ArtH), ClipsDescendants = true }, paper)
-	local stamp = CardView.PaintArt(art, card)
+	local picture = make("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, art)
+	local stamp: Instance = picture
+	if not UiSkin.CardPicture(picture, card.Id) then
+		picture:Destroy()
+		stamp = CardView.PaintArt(art, card)
+	end
 	art.BackgroundTransparency = 1
 	-- 목판으로 찍은 듯 먹과 뼈 두 색으로: 어두운 도형은 먹, 밝을수록 뼈색. 액자 원판(3)과 보석 속(21)은 등급·태그 색이라 늘 먹(층 번호는 CardArt.For)
 	for _, shape in stamp:GetDescendants() do

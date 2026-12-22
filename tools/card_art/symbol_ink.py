@@ -9,6 +9,7 @@ symbol_ink.py — 스킬 카드 그림(상징 정물)을 옛 책 동판화처럼
   python tools/card_art/symbol_ink.py <Id> [<Id> ...]    # 렌더 + 잉크(블렌더는 한 번에 셋까지)
   python tools/card_art/symbol_ink.py --ink <Id> ...     # 렌더는 두고 잉크만 다시
   python tools/card_art/symbol_ink.py --sheet <파일 이름> <Id> ...   # 종이에 얹은 미리보기 한 장
+  python tools/card_art/symbol_ink.py --ability <카드 Id> ...    # 탑 능력 카드: ability/<Id>.py → out/ability/<Id>.png (340x256 투명)
 렌더 중간 결과는 임시 폴더(%TEMP%/depro_symbols)에 두고 저장소에는 넣지 않는다.
 """
 import json
@@ -243,11 +244,13 @@ def contours(z, N, ob, ma, obj, lineW, crease_ok, D, opt):
     return ink, inner
 
 
-def ink(sid, seed=11):
+def ink(sid, seed=11, ability=False):
     f = dict(np.load(os.path.join(TMP, sid + ".npz")))
     meta = json.loads(str(f.pop("meta")))
     mats, opt = meta["mats"], meta["opt"]
     ob, ma, z = f["ob"], f["ma"], f["z"].astype(np.float32)
+    RH, RW = ob.shape            # 찍은 크기 그대로(스킬 1536x1080, 능력 카드 1434x1080)
+    TH, TW = RH // SS, RW // SS
     N = f["N"].astype(np.float32)
     lum = np.maximum(f["lum"].astype(np.float32), 0)
     rng = random.Random(seed)
@@ -338,21 +341,27 @@ def ink(sid, seed=11):
     al = pre[..., 3] / 255
     edge = max(al[0].max(), al[-1].max(), al[:, 0].max(), al[:, -1].max())
     acc = (m * red).sum() / (m.sum() + 1e-6)
-    for bad, why in ((edge > 0.3, "그림이 칸 가장자리에서 잘림"), (not 0.08 < al.mean() < 0.5, "잉크 양 %.2f" % al.mean()), (acc > 0.12, "강조색 %.0f%%" % (acc * 100))):
+    side = max(al[:, :TW // 8].max(), al[:, -(TW // 8):].max()) if ability else 0   # 정사각 썸네일·탑 카드 Crop 에 잘리는 양옆 1/8
+    for bad, why in ((edge > 0.3, "그림이 칸 가장자리에서 잘림"), (not 0.08 < al.mean() < 0.5, "잉크 양 %.2f" % al.mean()), (acc > 0.12, "강조색 %.0f%%" % (acc * 100)),
+                     (side > 0.3, "양옆 1/8 에 그림(Crop 에 잘림)")):
         if bad:
             print("  주의 %s: %s" % (sid, why), flush=True)
-    os.makedirs(os.path.join(OUT, "art"), exist_ok=True)
-    img.save(os.path.join(OUT, "art", sid + ".png"))
+    sub = "ability" if ability else "art"
+    os.makedirs(os.path.join(OUT, sub), exist_ok=True)
+    if ability:
+        img = img.resize((340, 256), Image.LANCZOS)
+    img.save(os.path.join(OUT, sub, sid + ".png"))
     return sid
 
 
-def shoot(sid):
+def shoot(sid, ability=False):
     t = time.time()
     os.makedirs(TMP, exist_ok=True)
     out = os.path.join(TMP, sid + ".npz").replace("\\", "/")
     if os.path.exists(out):
         os.remove(out)
-    p = subprocess.run([BLENDER, "-b", "-P", os.path.join(HERE, "symbols", "lib.py"), "--", sid, out],
+    entry = os.path.join(HERE, "ability", "run.py") if ability else os.path.join(HERE, "symbols", "lib.py")
+    p = subprocess.run([BLENDER, "-b", "-P", entry, "--", sid, out],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if not os.path.exists(out):
         print("렌더 실패 %s\n%s\n%s" % (sid, p.stdout[-800:], p.stderr[-2000:]), flush=True)
@@ -389,16 +398,17 @@ def main():
     if a and a[0] == "--sheet":
         return sheet(a[1], a[2:])
     only = "--ink" in a
+    ab = "--ability" in a
     ids = [s for s in a if not s.startswith("--")]
     asked = len(ids)
     if not only:
         with ThreadPoolExecutor(3) as ex:
-            ids = [s for s in ex.map(shoot, ids) if s]
+            ids = [s for s in ex.map(shoot, ids, [ab] * len(ids)) if s]
     if not ids:
         sys.exit("그린 것이 없습니다")
     t = time.time()
     with ProcessPoolExecutor(min(6, len(ids))) as ex:
-        for s in ex.map(ink, ids):
+        for s in ex.map(ink, ids, [11] * len(ids), [ab] * len(ids)):
             print("잉크 %s %.0f초" % (s, time.time() - t), flush=True)
     if len(ids) < asked:
         sys.exit(1)
