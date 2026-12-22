@@ -285,7 +285,7 @@ def frame(cam, sc):
     q = pts @ M[:3, :3].T + M[:3, 3]
     x, y = q[:, 0] / -q[:, 2], q[:, 1] / -q[:, 2]
     # 화면 폭 = 36/lens(탄젠트), 세로 = 그 RH/RW
-    k = max((x.max() - x.min()), (y.max() - y.min()) * RW / RH) / OPT["fill"]
+    k = max((x.max() - x.min()) / OPT.get("side", OPT["fill"]), (y.max() - y.min()) * RW / RH / OPT["fill"])   # side = 폭만 따로 묶기(능력 카드 양옆 1/8)
     cam.data.lens = 36 / k
     cam.data.shift_x = (x.max() + x.min()) / 2 / k
     cam.data.shift_y = (y.max() + y.min()) / 2 / k
@@ -412,7 +412,8 @@ def render(out):
 def main():
     sid, out = sys.argv[sys.argv.index("--") + 1:][:2]
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    here = os.path.dirname(os.path.abspath(__file__))
+    sys.path[:0] = [here, os.path.join(here, "..", "ability")]   # 능력 카드의 props.py 도 같이 쓴다
     sys.modules["lib"] = sys.modules["__main__"]   # 장면 파일의 import lib 이 이 파일을 다시 읽지 않게
     f = importlib.import_module(sid).build() or render(out)
     f = {k: (v.astype(np.float32 if k in ("z", "lum") else np.float16) if v.dtype.kind == "f" else v) for k, v in f.items()}

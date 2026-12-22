@@ -24,6 +24,7 @@ local TowerDefinitions = require(script.Parent.TowerDefinitions)
 local TowerEvents = require(script.Parent.TowerEvents)
 local TowerMap = require(script.Parent.TowerMap)
 local TowerRewardDefinitions = require(script.Parent.TowerRewardDefinitions)
+local TrialDefinitions = require(script.Parent.TrialDefinitions)
 
 type Profile = PlayerProfile.Profile
 type Run = PlayerProfile.TowerRun
@@ -66,6 +67,16 @@ end
 
 local function relicValue(run: Run, id: string, slot: number?): number
 	return if TowerRun.HasRelic(run, id) then (RelicDefinitions.Get(id) :: any).Values[slot or 1] else 0
+end
+
+local function trialValue(run: Run, key: string): number
+	return TrialDefinitions.Sum(run.Trials, key)
+end
+
+-- 전리품 운(정예 + 시련 별)과 상자 수. extra = 별이 이만큼 더 있다면(시련 고르는 화면)
+function TowerRun.LootLuck(run: Run, extra: number?): (number, number)
+	local stars = TrialDefinitions.Stars(run.Trials) + (extra or 0)
+	return run.Elites + stars * R.STAR_LUCK, R.Chests(stars)
 end
 
 local function unitOf(run: Run, classId: string?): Unit?
@@ -180,11 +191,12 @@ local function offer(run: Run, kind: string, gradeOrTier: any)
 end
 
 local function offerLoot(run: Run)
-	for chest = 1, R.CHESTS do
+	local luck, chests = TowerRun.LootLuck(run)
+	for chest = 1, chests do
 		local random = dice(run)
 		local picks, seen = {}, {}
 		while #picks < R.CHEST_SIZE do
-			local items = ItemCatalog.OfRarity(R.LootRarity(random:NextNumber(), run.Elites + chest - 1))
+			local items = ItemCatalog.OfRarity(R.LootRarity(random:NextNumber(), luck + chest - 1))
 			local id = items[random:NextInteger(1, #items)].Id
 			if not seen[id] then
 				seen[id] = true
@@ -192,6 +204,22 @@ local function offerLoot(run: Run)
 			end
 		end
 		table.insert(run.Offers, { Kind = "Loot", Picks = picks } :: any)
+	end
+end
+
+-- 테마 보스를 잡으면 맨 나중에: 시련 셋 중 하나(안 골라도 된다). 이미 든 것은 빼고, 다음이 마지막 층이면 거기서도 듣는 것만
+local function offerTrial(run: Run)
+	local random, pool, picks = dice(run), {}, {}
+	for _, trial in TrialDefinitions.All() do
+		if not table.find(run.Trials or {}, trial.Id) and (trial.Final or run.Floor < TowerMap.FLOORS - 1) then
+			table.insert(pool, trial.Id)
+		end
+	end
+	while #picks < 3 and #pool > 0 do
+		table.insert(picks, { Id = table.remove(pool, random:NextInteger(1, #pool)) })
+	end
+	if #picks > 0 then
+		table.insert(run.Offers, { Kind = "Trial", Picks = picks } :: any)
 	end
 end
 
@@ -355,12 +383,19 @@ function TowerRun.Repair(profile: Profile)
 			table.remove(run.Relics, index)
 		end
 	end
+	local trials = run.Trials or {}
+	for index = #trials, 1, -1 do
+		if not TrialDefinitions.Get(trials[index]) then
+			table.remove(trials, index)
+		end
+	end
 	local broken = not PartyDefinitions.Validate(run.Units)
 	for _, made in run.Offers do
 		for _, pick in made.Picks do
 			broken = broken
 				or (pick.CardId ~= nil and maxLevel(pick.CardId) == 0)
 				or (made.Kind == "Relic" and not RelicDefinitions.Get(pick.Id :: string))
+				or (made.Kind == "Trial" and not TrialDefinitions.Get(pick.Id :: string))
 				or (made.Kind == "Loot" and not ItemCatalog.Get(pick.Id :: string))
 		end
 	end
@@ -411,6 +446,7 @@ function TowerRun.Enter(profile: Profile, lane: number): (boolean, string?)
 	run.Lane = lane
 	run.RerollCount = 0
 	run.Note = nil
+	shiftHp(run, -trialValue(run, "Climb")) -- 긴 계단
 	profile.Account.HighestFloor = math.max(profile.Account.HighestFloor, run.Floor)
 	if room.Kind == "Treasure" then
 		offer(run, "Card", "Essential")
@@ -443,7 +479,19 @@ end
 --=== 싸움 ===--
 
 function TowerRun.Encounter(run: Run): TowerDefinitions.Encounter?
-	return if run.Fight then TowerDefinitions.Encounter(run.Floor, run.Fight, roomDice(run)) else nil
+	local fight = run.Fight
+	if not fight then
+		return nil
+	end
+	local made = TowerDefinitions.Encounter(run.Floor, fight, roomDice(run))
+	local boss = fight == "Boss"
+	made.HealthScale *= 1 + trialValue(run, "Health") + (if boss then trialValue(run, "BossHealth") elseif fight == "Elite" then trialValue(run, "EliteHealth") else 0)
+	made.PowerScale *= 1 + trialValue(run, "Power") + (if boss then trialValue(run, "BossPower") elseif fight == "Elite" then trialValue(run, "ElitePower") else 0)
+	if not boss and trialValue(run, "Extra") > 0 then
+		table.insert(made.Enemies, made.Enemies[1])
+	end
+	made.Shield, made.Anger = trialValue(run, "Shield"), trialValue(run, "Anger")
+	return made
 end
 
 -- 다음 층 방에 들어가면 만날 적(갈 길을 고를 때 미리 본다). 싸우는 방이 아니면 nil
@@ -451,7 +499,7 @@ function TowerRun.Peek(run: Run, room: TowerMap.Room): TowerDefinitions.Encounte
 	if not table.find({ "Battle", "Elite", "Boss" }, room.Kind) then
 		return nil
 	end
-	return TowerRun.Encounter({ Seed = run.Seed, Floor = run.Floor + 1, Lane = room.Lane, Fight = room.Kind } :: any)
+	return TowerRun.Encounter({ Seed = run.Seed, Floor = run.Floor + 1, Lane = room.Lane, Fight = room.Kind, Trials = run.Trials } :: any)
 end
 
 -- 전투 엔진에 넘길 파티(GridBattle.PartyMember). 탑 안이라 장비는 안 넣는다. 유물은 카드처럼 모두에게 끼운다
@@ -492,18 +540,19 @@ function TowerRun.Won(profile: Profile, health: { [string]: number }): (boolean,
 		return false, NOT_NOW
 	end
 	run.Fight = nil
-	local revive = if TowerRun.HasRelic(run, "OpenDoor") then relicValue(run, "OpenDoor") / 100 else R.REVIVE
+	local shallow = trialValue(run, "Sleep") > 0 -- 얕은 잠
+	local revive = if shallow then 0.1 elseif TowerRun.HasRelic(run, "OpenDoor") then relicValue(run, "OpenDoor") / 100 else R.REVIVE
 	for _, unit in run.Units do
 		local left = health[unit.ClassId] or 0
 		unit.Hp = if left > 0 then math.clamp(left, 0.01, 1) else revive
-		if fight == "Boss" then
+		if fight == "Boss" and not shallow then
 			unit.Hp = math.max(unit.Hp, R.BOSS_FLOOR_HP)
 		end
 	end
 	if TowerRun.HasRelic(run, "Bandage") then
 		shiftHp(run, relicValue(run, "Bandage") / 100)
 	end
-	local coin = if TowerRun.HasRelic(run, "BrokenCrown") then 0 else R.COIN[fight] + relicValue(run, "ThickPurse")
+	local coin = if TowerRun.HasRelic(run, "BrokenCrown") then 0 else math.floor((R.COIN[fight] + relicValue(run, "ThickPurse")) * (1 - trialValue(run, "Coin")))
 	run.Coin += coin
 	run.Note = if coin > 0 then string.format("프론 +%d", coin) else nil
 	if run.Floor >= TowerMap.FLOORS then
@@ -512,6 +561,7 @@ function TowerRun.Won(profile: Profile, health: { [string]: number }): (boolean,
 		offerSwap(profile, run)
 		offer(run, "Card", "Rare")
 		offer(run, "Relic", 2)
+		offerTrial(run)
 	elseif fight == "Elite" then
 		run.Elites += 1
 		offer(run, "Card", "Rare")
@@ -565,6 +615,9 @@ function TowerRun.Pick(profile: Profile, index: number, out: any?): (boolean, st
 		learn(unitOf(run, pick.ClassId) :: Unit, pick.CardId :: string, if TowerRun.HasRelic(run, "BrokenCrown") then 2 else 1)
 	elseif now.Kind == "Relic" then
 		table.insert(run.Relics, pick.Id :: string)
+	elseif now.Kind == "Trial" then
+		run.Trials = run.Trials or {}
+		table.insert(run.Trials :: { string }, pick.Id :: string)
 	else
 		Gear.Add(PlayerProfile.ActiveSlot(profile).Items, pick.Id :: string)
 		run.Loot = run.Loot or {}
@@ -592,8 +645,10 @@ end
 function TowerRun.Reroll(profile: Profile): (boolean, string?)
 	local run = profile.TowerRun
 	local now = run and run.Phase == "Reward" and run.Offers[1]
-	if not run or not now or now.Kind == "Loot" or now.Kind == "Swap" or now.Kind == "Trade" then
+	if not run or not now or now.Kind == "Loot" or now.Kind == "Swap" or now.Kind == "Trade" or now.Kind == "Trial" then
 		return false, NOT_NOW
+	elseif trialValue(run, "NoReroll") > 0 then
+		return false, "눈먼 거울 때문에 다시 뽑을 수 없습니다."
 	end
 	local price = TowerRun.RerollPrice(run)
 	if run.Coin < price then
@@ -607,6 +662,15 @@ function TowerRun.Reroll(profile: Profile): (boolean, string?)
 end
 
 --=== 방 ===--
+
+-- 쉼터 · 상점에서 실제로 차는 체력 비율
+function TowerRun.RestHeal(run: Run): number
+	return (R.REST_HEAL + relicValue(run, "WarmBlanket") / 100) * (1 - trialValue(run, "Heal"))
+end
+
+function TowerRun.ShopHeal(run: Run): number
+	return R.SHOP_HEAL * (1 - trialValue(run, "Heal"))
+end
 
 -- 상점 물건의 지금 값(행상의 명함)
 function TowerRun.Price(run: Run, entry: any): number
@@ -731,7 +795,7 @@ function TowerRun.Choose(profile: Profile, choice: any): (boolean, string?)
 		elseif entry.Kind == "Relic" then
 			table.insert(run.Relics, entry.Id :: string)
 		else
-			shiftHp(run, R.SHOP_HEAL)
+			shiftHp(run, TowerRun.ShopHeal(run))
 		end
 		return true, nil
 	end
@@ -740,7 +804,7 @@ function TowerRun.Choose(profile: Profile, choice: any): (boolean, string?)
 		if TowerRun.HasRelic(run, "BlackHeart") then
 			return false, "검은 숯 때문에 회복할 수 없습니다."
 		end
-		local amount = R.REST_HEAL + relicValue(run, "WarmBlanket") / 100
+		local amount = TowerRun.RestHeal(run)
 		shiftHp(run, amount)
 		run.Note = string.format("모두 체력 %d%% 회복", amount * 100 + 0.5)
 	elseif kind == "Train" then

@@ -60,7 +60,7 @@ def info(cid):
     body = src[src.index('Id = "%s"' % cid):]
     get = lambda k: re.search(r'\b%s = "((?:[^"\\]|\\.)*)"' % k, body).group(1)
     text = re.sub(r"~~(.*?)~~", r"\1", get("Description").replace('\\"', '"').replace("\\n", "\n"))
-    return get("Name"), get("Grade"), re.sub(r"[`{}\[\]]", "", text)
+    return get("Name"), get("Grade"), re.sub(r"[`{}\[\]]", "", text).replace("−", "-")   # 맑은 고딕에 없는 빼기표
 
 
 def wrap(text, font, width):
@@ -106,15 +106,17 @@ def tower_card(cid, w):
 
 
 def preview(name, ids):
+    """위: 실제 크기(폭 230), 아래: 2배. 많으면 줄을 바꾼다"""
     g, w = 16, 230
-    h = w * 830 // 512
-    cols = (len(ids) + 1) // 2
-    W = max(len(ids) * (w + g), cols * (2 * w + g)) + g
-    im = Image.new("RGB", (W, h + 2 * (2 * w * 830 // 512 + g) + 2 * g), (34, 28, 24))
+    h, H = w * 830 // 512, 2 * w * 830 // 512
+    cols = min(9, (len(ids) + 1) // 2)
+    n = max(min(len(ids), 9), (cols * (2 * w + g)) // (w + g))
+    rows = -(-len(ids) // n)
+    im = Image.new("RGB", (max(n * (w + g), cols * (2 * w + g)) + g, rows * (h + g) + -(-len(ids) // cols) * (H + g) + g), (34, 28, 24))
     for i, cid in enumerate(ids):
         a, b = tower_card(cid, w), tower_card(cid, 2 * w)
-        im.paste(a, (g + i * (w + g), g), a)
-        im.paste(b, (g + i % cols * (2 * w + g), h + 2 * g + i // cols * (b.height + g)), b)
+        im.paste(a, (g + i % n * (w + g), g + i // n * (h + g)), a)
+        im.paste(b, (g + i % cols * (2 * w + g), g + rows * (h + g) + i // cols * (H + g)), b)
     im.save(os.path.join(OUT, name))
     print("미리보기", name, im.size)
 

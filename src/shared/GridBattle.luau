@@ -291,6 +291,8 @@ export type State = {
 	Floor: number,
 	-- 탑 테마 상성: 스킬 속성 → 적이 더(+) 덜(−) 받는 비율(Encounter.Affinity)
 	Affinity: { [string]: number }?,
+	-- 탑 시련: 적 모두가 턴마다 세지는 비율(Encounter.Anger)
+	FoeAnger: number?,
 	Grid: BattleGrid.Grid,
 	Units: { [string]: Unit },
 	AllyId: string,
@@ -421,6 +423,7 @@ export type DebugFlags = {
 	  Enemies     적 정의 Id 목록(EnemyDefinitions)
 	  HealthScale / PowerScale  체력·공격력 배율
 	  Cells       적마다 설 칸 {x, y}(적 진영 좌표). 비었거나 겹치면 기본 배치(라인 돌려 세우기)
+	  Shield / Anger  적 모두에게 덧붙는 보호막(최대 체력 비율) · 턴마다 세지는 비율(탑 시련)
 	  Affinity    적 모두가 스킬 속성마다 더(+) 덜(−) 받는 피해(탑 테마 상성). 싸움 중에 나온 적도 같다
 ]]
 export type Encounter = {
@@ -430,6 +433,8 @@ export type Encounter = {
 	PowerScale: number?,
 	Cells: { { number } }?,
 	Affinity: { [string]: number }?,
+	Shield: number?,
+	Anger: number?,
 }
 
 local ALLY_ID = "player"
@@ -1978,6 +1983,9 @@ function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter:
 	end
 	if bossDef then
 		spawnBoss(state, bossDef, healthScale, powerScale)
+		for _, part in if encounter and encounter.Shield then GridBattle.AliveEnemies(state) else {} do
+			part.Status.Shield = math.floor(part.MaxHealth * (encounter :: any).Shield)
+		end
 	end
 	-- 혼자 서는 보스(칼리스토)가 편성에 있으면 그것 하나만
 	for _, enemyId in enemyIds do
@@ -2012,8 +2020,9 @@ function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter:
 		-- 칼리스토는 공격력 0(스킬 피해 = 사양 숫자 × 배율 — callistoBase)
 		local unit = newEnemyUnit(id, enemy, health, if callistoDef then 0 else math.max(1, math.floor(enemy.Power * powerScale)))
 		state.Units[id] = unit
-		if enemy.Traits and enemy.Traits.Shield then
-			BattleStatus.AddShield(unit.Status, health * enemy.Traits.Shield)
+		local shield = (enemy.Traits and enemy.Traits.Shield or 0) + (encounter and encounter.Shield or 0)
+		if shield > 0 then
+			unit.Status.Shield = math.floor(health * shield) -- 두르고 나오는 껍질은 상한(SHIELD_CAP 50, 전투 중에 얻는 보호막)을 안 받는다
 		end
 		-- 라인을 돌려가며 세운다. 1번 적은 가운데, 그다음은 위/아래.
 		-- (예전 식은 1번을 맨 위 줄에 세워 주석과 달랐다 — 적이 한 마리면 아군 줄과 어긋났다)
@@ -2051,6 +2060,7 @@ function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter:
 	end
 
 	state.Affinity = encounter and encounter.Affinity
+	state.FoeAnger = encounter and encounter.Anger
 	if bossDef then
 		pushLog(state, string.format("%s — 보스 %s", encounter and encounter.Name or "시험 전투", bossDef.Name))
 	else
@@ -7769,8 +7779,9 @@ function GridBattle.EndTurn(state: State)
 	-- 잡몹의 버릇: 성난 슬라임은 세지고, 치유 슬라임은 적 모두를 고친다
 	for _, unit in GridBattle.AliveEnemies(state) do
 		local traits = traitsOf(unit)
-		if traits and traits.Anger then
-			BattleStatus.AddModifier(unit.Status, "DamageDealt", traits.Anger, -1, "버릇")
+		local anger = (traits and traits.Anger or 0) + (state.FoeAnger or 0)
+		if anger > 0 then
+			BattleStatus.AddModifier(unit.Status, "DamageDealt", anger, -1, "버릇")
 		end
 		if traits and traits.Mend then
 			local healed = 0

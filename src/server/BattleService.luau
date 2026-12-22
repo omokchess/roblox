@@ -50,6 +50,7 @@ local PartyPresetStore = require(script.Parent.PartyPresetStore)
 local SlimeMotions = require(ReplicatedStorage.Shared.Combat.Motions.Slime)
 local PlayerProfile = require(ReplicatedStorage.Shared.PlayerProfile)
 local SkyArena = require(ReplicatedStorage.Shared.SkyArena)
+local TowerDefinitions = require(ReplicatedStorage.Shared.TowerDefinitions)
 
 local VALID_GRADES: { [string]: boolean } = { Success = true, Partial = true, Fail = true }
 local AUTO_QTE: { [string]: boolean } = { Off = true, Success = true, Partial = true, Fail = true }
@@ -103,6 +104,7 @@ export type Spec = {
 	Arena: string?,
 	Theme: string?,
 	Enemies: { string }?,
+	Mob: boolean?, -- 들판 몹 자리(배율은 TowerDefinitions.FIELD_*)
 	Encounter: { Name: string, Enemies: { string }, HealthScale: number, PowerScale: number }?, -- 통째로 정한 편성(탑). F2 시험 설정(무적 등)도 안 먹인다
 	Floor: number?,
 	OnEnd: ((outcome: string, battle: GridBattle.State) -> ())?, -- 이기거나 지면 한 번. 그만두거나 나가면 안 부른다
@@ -611,10 +613,10 @@ function BattleService:StartBattle(player: Player, members: { GridBattle.PartyMe
 
 	local encounter: any = spec.Encounter
 		or {
-			Name = if spec.Enemies then "들판 보스" elseif fieldAt then "필드 만남" else "시험 전투",
+			Name = if spec.Enemies then (if spec.Mob then "들판 몹" else "들판 보스") elseif fieldAt then "필드 만남" else "시험 전투",
 			Enemies = table.clone(spec.Enemies or config.Enemies),
-			HealthScale = config.HealthScale,
-			PowerScale = config.PowerScale,
+			HealthScale = if spec.Mob then TowerDefinitions.FIELD_HEALTH else config.HealthScale,
+			PowerScale = if spec.Mob then TowerDefinitions.FIELD_POWER else config.PowerScale,
 			Cells = table.clone(config.Cells),
 		}
 	local built, result = pcall(GridBattle.NewParty, spec.Floor or 1, members, encounter, { Draw = true })
@@ -847,12 +849,13 @@ function BattleService:StartParty(player: Player, request: any): (boolean, strin
 end
 
 -- 필드 몹 접촉·보스 자리가 여는 싸움: 마지막 편성(없으면 기본 편성), 카드 없이 장비만
-function BattleService:StartFieldBattle(player: Player, fieldAt: CFrame?, enemyIds: { string }?): (boolean, string?)
+-- mob = 들판 몹 자리: 시험 설정(F2) 배율 대신 TowerDefinitions.FIELD_* 를 쓴다
+function BattleService:StartFieldBattle(player: Player, fieldAt: CFrame?, enemyIds: { string }?, mob: boolean?): (boolean, string?)
 	local members, why = self:_buildParty(player, PartyDefinitions.FieldParty(self:_session(player).LastParty), false)
 	if not members then
 		return false, why
 	end
-	return self:StartBattle(player, members, { FieldAt = fieldAt, Enemies = enemyIds })
+	return self:StartBattle(player, members, { FieldAt = fieldAt, Enemies = enemyIds, Mob = mob })
 end
 
 -- 준비 화면 미리보기: 살아 있는 아군마다 이번에 쓸 스킬(고른 것 → 기본 공격)이 칠할 칸(유도 반영)
@@ -1485,7 +1488,7 @@ function BattleService:_checkEncounters()
 			local at = CFrame.lookAt(marker.Position, marker.Position + toMob)
 			marker:Destroy()
 			local enemies = if spot then GeoRules.ParseEnemies(spot:GetAttribute("Enemies"), EnemyDefinitions.IsValid) else nil
-			local ok, reason = self:StartFieldBattle(owner, at, enemies)
+			local ok, reason = self:StartFieldBattle(owner, at, enemies, spot ~= nil)
 			if not ok then
 				self:_publish(owner, reason)
 			end

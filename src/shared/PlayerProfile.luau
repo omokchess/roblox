@@ -54,7 +54,7 @@ export type TowerUnit = {
 export type TowerOffer = {
 	-- Swap = 테마 보스를 잡으면 유닛 하나와 교대(Picks 의 ClassId = 들어올 수 있는 직업)
 	-- Trade = 교대로 들어온 유닛(ClassId)이 나간 유닛의 카드 몫(Slots, 몫마다 등급·레벨)만큼 카드를 고른다(TowerRun fillTrade)
-	Kind: "Card" | "Relic" | "Loot" | "Swap" | "Trade",
+	Kind: "Card" | "Relic" | "Loot" | "Swap" | "Trade" | "Trial",
 	-- 카드 등급("Mixed" = 장마다 따로 굴림) / 유물 티어
 	Grade: string?,
 	Tier: number?,
@@ -79,6 +79,8 @@ export type TowerRun = {
 	Elites: number,
 	Units: { TowerUnit },
 	Relics: { string },
+	-- 고른 시련 Id(TrialDefinitions)
+	Trials: { string }?,
 	-- 겪은 사건 Id
 	Seen: { string },
 	Offers: { TowerOffer },

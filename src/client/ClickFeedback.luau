@@ -45,6 +45,10 @@ function ClickFeedback.Start()
 		-- 누른 단추: 같은 자리에 밝은 판을 덮었다가 거둔다(단추 안 배치를 건드리지 않게 따로 그린다)
 		for _, object in (playerGui :: PlayerGui):GetGuiObjectsAtPosition(x, y) do
 			if object:IsA("GuiButton") then
+				-- 화면을 다 덮는 단추(탑 화면 바탕 · 메뉴 가림막)는 빈 곳이다 — 번쩍이지도 소리 내지도 않는다
+				if object.AbsoluteSize.X >= gui.AbsoluteSize.X * 0.95 and object.AbsoluteSize.Y >= gui.AbsoluteSize.Y * 0.9 then
+					return
+				end
 				local flash = Instance.new("Frame")
 				flash.Position = UDim2.fromOffset(object.AbsolutePosition.X, object.AbsolutePosition.Y)
 				flash.Size = UDim2.fromOffset(object.AbsoluteSize.X, object.AbsoluteSize.Y)

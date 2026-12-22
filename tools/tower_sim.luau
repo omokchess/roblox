@@ -22,8 +22,13 @@ local climbs = tonumber(process.args[1]) or 10
 local dodge = tonumber(process.args[2]) or 0.65
 local seed = (tonumber(process.args[3]) or 1) * 7907 + 13
 local party = tonumber(process.args[4]) or 0
+local trials = false -- TRIALS=1 이면 테마마다 시련을 하나씩 고른다
 for index = 5, #process.args do
 	local key, value = string.match(process.args[index], "^([%w_]+)=([%d%.]+)$")
+	if key == "TRIALS" then
+		trials = value ~= "0"
+		continue
+	end
 	assert(key and TowerDefinitions[key], "없는 상수: " .. process.args[index])
 	TowerDefinitions[key] = tonumber(value)
 end
@@ -38,13 +43,29 @@ local MAX_TURNS = 30
 -- 아군 체력이 어디서 깎이나: 내 행동 · 적 공격 · 턴 끝(지속 피해·회복)
 local loss = { Act = 0, Foe = 0, End = 0 }
 
+local tense = { Fights = 0, Hurt = 0, Down = 0, Low = 0 } -- 잡몹전 긴장: 적이 깎은 체력(파티 최대 체력 비율) · 쓰러진 유닛 · 누군가 30% 밑으로 끝난 싸움
 local function fight(run: any): (boolean, { [string]: number }, number)
 	local state = GridBattle.NewParty(run.Floor, TowerRun.Members(run), TowerRun.Encounter(run), { Draw = true })
+	local foeBefore, max = loss.Foe, 0
+	for _, unit in GridBattle.Allies(state) do
+		max += unit.MaxHealth
+	end
 	local turns = Bot.Fight(state, rng, dodge, MAX_TURNS, loss)
 	local health = {}
 	for index, unit in run.Units do
 		local at = state.Units[if index == 1 then "player" else "ally" .. index]
 		health[unit.ClassId] = if at.Alive then at.Health / at.MaxHealth else 0
+	end
+	if run.Fight ~= "Boss" then
+		local low, down = false, 0
+		for _, ratio in health do
+			low = low or ratio < 0.3
+			down += if ratio <= 0 then 1 else 0
+		end
+		tense.Fights += 1
+		tense.Hurt += (loss.Foe - foeBefore) / max
+		tense.Down += down
+		tense.Low += if low then 1 else 0
 	end
 	return state.Outcome == "Victory", health, turns
 end
@@ -120,6 +141,9 @@ for climb = 1, climbs do
 			local now, best, bestScore = run.Offers[1], 1, -1
 			if now.Kind == "Swap" then
 				handle(profile, { Op = "Skip" }) -- 봇은 교대하지 않는다(편성 그대로의 힘을 잰다)
+				continue
+			elseif now.Kind == "Trial" then
+				handle(profile, if trials then { Op = "Pick", Index = 1 } else { Op = "Skip" })
 				continue
 			end
 			for index, pick in now.Picks do
@@ -197,4 +221,5 @@ for _, stat in themes do
 		))
 	end
 end
+print(string.format("  잡몹전 긴장: 적이 깎은 체력 %.0f%% · 쓰러짐 %.2f명 · 누군가 30%% 밑 %.0f%%", 100 * tense.Hurt / tense.Fights, tense.Down / tense.Fights, 100 * tense.Low / tense.Fights))
 print(string.format("  아군 체력 변화(한 등반): 내 행동 %+.0f · 적 공격 %+.0f · 턴 끝 %+.0f", -loss.Act / climbs, -loss.Foe / climbs, -loss.End / climbs))

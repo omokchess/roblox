@@ -6,7 +6,7 @@ symbol_ink.py — 스킬 카드 그림(상징 정물)을 옛 책 동판화처럼
   → 렌더(명암·법선·빗금 방향) → 물체 결을 따라 휘는 빗금 + 굵기가 변하는 윤곽 → out/art/<Id>.png (512x360 투명)
 
 돌리는 법(시스템 파이썬, PIL+numpy):
-  python tools/card_art/symbol_ink.py <Id> [<Id> ...]    # 렌더 + 잉크(블렌더는 한 번에 셋까지)
+  python tools/card_art/symbol_ink.py <Id> [<Id> ...]    # 렌더 + 잉크(블렌더는 한 번에 둘까지 — GPU 메모리)
   python tools/card_art/symbol_ink.py --ink <Id> ...     # 렌더는 두고 잉크만 다시
   python tools/card_art/symbol_ink.py --sheet <파일 이름> <Id> ...   # 종이에 얹은 미리보기 한 장
   python tools/card_art/symbol_ink.py --ability <카드 Id> ...    # 탑 능력 카드: ability/<Id>.py → out/ability/<Id>.png (340x256 투명)
@@ -402,7 +402,7 @@ def main():
     ids = [s for s in a if not s.startswith("--")]
     asked = len(ids)
     if not only:
-        with ThreadPoolExecutor(3) as ex:
+        with ThreadPoolExecutor(2) as ex:
             ids = [s for s in ex.map(shoot, ids, [ab] * len(ids)) if s]
     if not ids:
         sys.exit("그린 것이 없습니다")

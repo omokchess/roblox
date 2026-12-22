@@ -3,15 +3,25 @@
 ability/props.py — 탑 능력 카드 정물이 여러 장에 걸쳐 쓸 물건. (2026-12-22)
 장면 규칙은 symbols/lib.py 와 같다(z 위, 카메라는 -Y 쪽, 빛은 왼쪽 위 앞). 그릴 것은 회사/능력카드그림_상징표.md.
 
-  rapier(...)   결투사 레이피어(게임 무기 그대로, 날만 굵게)        odachi(...)  청의 검사 대태도(칼집 없이)
+  true_rapier(...) 결투사 레이피어(gear 것)                       true_odachi(...) 청의 검사 대태도(칼집 없이) — 둘 다 게임 무기 1:1
   seal(...)     봉랍(문양·쪼개짐) — '피' 주제 카드의 대체물. 쪼개질 때는 붉은 재질을 쓰지 않는다     envelope(...) 네 귀를 접은 봉투
   hoop(...)     둥근 고리(쇠고리·테·사슬 고리)                      brass/wood/paper 재질
   shaft(...)    돌려 깎은 기둥(손 좌표 단면을 위로 돌린다)
+  look(...)     능력 카드 기본 카메라·빛(폭은 가운데 74%)          cutout(...)  손으로 찍은 윤곽을 두께로 민 판(오목해도 된다)
+  board(...)    나뭇결 판자·각재                                   strip(...)   납작한 끈·띠
+  칼은 늘이거나 굵히지 않는다(2026-12-22 사용자: 무기 비율 그대로) — 작으면 화면 대각선으로 놓는다
 """
 import numpy as np
-from carve import sdf
-from gear import A, basis, weapon
-from lib import fbm3, lathe, mat, noise3, rot, sstep, tube, unit
+from carve import box, sdf
+from gear import A, basis, true_rapier, whole
+from lib import OPT, fbm3, grid, lathe, mat, noise3, rot, sstep, spline, tube, unit
+
+STAND = np.array([(1.0, 0, 0), (0, 0, -1), (0, 1, 0)])   # 국소 xy 판을 세운다: x 오른쪽, y 위, z 앞(카메라 쪽)
+FLAT = np.eye(3)
+
+
+def look(**kw):
+    OPT.update(dict(dict(el=20, az=0, lens=75, sep=11.5, fill=0.93, side=0.74, gamma=1.1, sky=0.8, amb=0.5, zj=0.02, crease=0.12), **kw))
 
 
 # ── 재질 ──────────────────────────────────────────
@@ -32,52 +42,17 @@ def paper(name="Paper", tone=0.93, axis=(0.3, 1, 0), **kw):
 # ── 칼 ────────────────────────────────────────────
 
 
-def rapier(R, at, cut=None, short=0.7, wide=2.3, grip_red=True, name="Rp"):
-    """레이피어: 국소 z = 자루 끝(-0.69) → 날 끝, x = 날밑이 뻗는 쪽. short 날 길이 배(0.78 위만), wide 날 굵기 배.
-    cut = 국소 z 이 값보다 위(날 끝 쪽)를 버린다. 돌려주는 값: 국소 → 장면"""
+def true_odachi(R, at, wrap_red=False, name="Od"):
+    """대태도 1:1(칼집 없이). z -1.45(자루 끝) → 5.78(칼끝), 날은 -y, 휨은 -y 쪽"""
     R = np.asarray(R, np.float64)
     ax = R[:, 2]
-    steel = mat(name + "Steel", 0.85, 0.22, 0.9, axis=R @ A(0, 0.35, 1), sep=0.9)
-    blued = mat(name + "Blued", 0.16, 0.3, 0.8, axis=ax, sep=0.8)
-    gold = mat(name + "Gold", 0.62, 0.28, 0.8, axis=ax, sep=0.75, line=0.85)
-    grip = mat(name + "Grip", 0.30, 0.6, red=grip_red, axis=ax, sep=0.75)
-    wire = mat(name + "Wire", 0.9, 0.3, 0.6, axis=ax, sep=0.7, line=0.6)
-
-    def warp(V, key):
-        if key in ("RapierSteel", "RapierBlued"):
-            V[:, :2] *= wide
-            V[:, 2] = np.where(V[:, 2] > 0.78, 0.78 + (V[:, 2] - 0.78) * short, V[:, 2])
-        else:
-            V[:, :2] *= 1.15
-        return V
-    keep = (lambda V, k: V[:, 2] < cut) if cut is not None else None
-    weapon("Rapier_Main", dict(RapierSteel=steel, RapierBlued=blued, RapierGold=gold, RapierGrip=grip, RapierWire=wire, RapierRuby=gold), R, at=at, warp=warp,
-           keep=keep, name=name)
-    return lambda p: np.asarray(p, np.float64) @ R.T + np.asarray(at)
-
-
-def odachi(R, at, short=0.62, wide=1.55, cut=None, wrap_red=False, name="Od"):
-    """대태도(칼집 없음): 국소 z = 자루 끝(-1.45) → 날 끝, 휨은 -y 쪽. short 날 길이 배(0.55 위만)"""
-    R = np.asarray(R, np.float64)
-    ax = R[:, 2]
-    steel = mat(name + "Steel", 0.92, 0.25, 0.9, axis=R @ A(0, 1, 0.25), sep=0.9)
-    iron = mat(name + "Iron", 0.20, 0.35, 0.8, axis=R @ A(0.3, 1, 0.1), sep=0.85)
-    fit = mat(name + "Fit", 0.75, 0.28, 0.8, axis=ax, sep=0.8)
-    wrap = mat(name + "Wrap", 0.24, 0.7, axis=ax, sep=0.8, red=wrap_red)
-    same = mat(name + "Same", 0.92, 0.7, axis=ax, sep=0.8)
-
-    def warp(V, key):
-        V[:, 0] *= wide * 1.1
-        V[:, 1] *= wide
-        V[:, 2] = np.where(V[:, 2] > 0.55, 0.55 + (V[:, 2] - 0.55) * short, V[:, 2])
-        return V
-
-    def keep(V, k):
-        ok = V[:, 2] < 0.62 if k == "OdachiIron" else np.ones(len(V), bool)
-        return ok & (V[:, 2] < cut) if cut is not None else ok
-    weapon("Odachi_Main", dict(OdachiBlade=steel, OdachiEdge=steel, OdachiFittings=fit, OdachiIron=iron, OdachiSame=same, OdachiWrap=wrap), R, at=at, warp=warp,
-           keep=keep, name=name)
-    return lambda p: np.asarray(p, np.float64) @ R.T + np.asarray(at)
+    steel = mat(name + "Steel", 0.95, 0.28, 0.6, axis=R @ A(0, 1, 0.25), sep=0.85, crease=False)
+    iron = mat(name + "Iron", 0.20, 0.35, 0.8, axis=R @ A(0.3, 1, 0.1), sep=0.8)
+    fit = mat(name + "Fit", 0.75, 0.28, 0.8, axis=ax, sep=0.75)
+    wrap = mat(name + "Wrap", 0.24, 0.7, axis=ax, sep=0.75, red=wrap_red)
+    same = mat(name + "Same", 0.92, 0.7, axis=ax, sep=0.75)
+    return whole("Odachi_Main", dict(OdachiBlade=steel, OdachiEdge=steel, OdachiFittings=fit, OdachiIron=iron, OdachiSame=same, OdachiWrap=wrap), R, at=at, name=name,
+                 keep=lambda V, k: V[:, 2] < 0.75 if k == "OdachiIron" else np.ones(len(V), bool))   # 날등에 겹친 홈줄은 가는 선 덩어리가 되어 뺀다
 
 
 # ── 봉랍·봉투 ─────────────────────────────────────
@@ -172,4 +147,120 @@ def toward(z, x=(1, 0, 0)):
     return basis(np.asarray(z, np.float64), np.asarray(x, np.float64))
 
 
-__all__ = ["A", "brass", "wood", "paper", "rapier", "odachi", "seal", "envelope", "hoop", "shaft", "toward", "unit", "rot"]
+# ── 판·끈 ─────────────────────────────────────────
+
+
+def poly2(Q, poly):
+    """점 Q[N, 2] 에서 다각형까지 부호 거리(안쪽이 음수)"""
+    p = np.asarray(poly, np.float64)
+    d = np.full(len(Q), 1e9)
+    s = np.ones(len(Q))
+    for a, b in zip(p, np.roll(p, -1, 0)):
+        e, w = b - a, Q - a
+        k = np.clip((w @ e) / (e @ e + 1e-12), 0, 1)
+        d = np.minimum(d, ((w - k[:, None] * e) ** 2).sum(-1))
+        c = np.stack([Q[:, 1] >= a[1], Q[:, 1] < b[1], e[0] * w[:, 1] > e[1] * w[:, 0]])
+        s = np.where(c.all(0) | ~c.any(0), -s, s)
+    return s * np.sqrt(d)
+
+
+def cutout(name, poly, half, m, R=FLAT, at=(0, 0, 0), r=0.02, vox=None, holes=(), disp=None, extra=None):
+    """국소 xy 윤곽(손 좌표)을 z ±half 로 민 판. r 모서리 둥글기, holes 뚫을 윤곽들, extra(P, d)->d 로 더 깎기"""
+    p = np.asarray(poly, np.float64)
+
+    def f(P):
+        d = poly2(P[:, :2], p)
+        for h in holes:
+            d = np.maximum(d, -poly2(P[:, :2], h))
+        a, b = d + r, np.abs(P[:, 2]) - half + r
+        d = np.minimum(np.maximum(a, b), 0) + np.hypot(np.maximum(a, 0), np.maximum(b, 0)) - r
+        return extra(P, d) if extra else d
+    pad = 0.06
+    vox = vox or max(np.ptp(p, 0).max() / 170, 0.006)
+    return sdf(name, f, A(*(p.min(0) - pad), -half - pad), A(*(p.max(0) + pad), half + pad), vox, m, R=R, at=at, disp=disp)
+
+
+def oval(c, rx, ry=None, n=48, a0=0, a1=360):
+    a = np.radians(np.linspace(a0, a1, n, endpoint=(a1 - a0) % 360 != 0))
+    return np.stack([c[0] + rx * np.cos(a), c[1] + (ry or rx) * np.sin(a)], -1)
+
+
+def board(name, size, m, R=FLAT, at=(0, 0, 0), seed=0, r=0.02, grain=0.012):
+    """판자·각재: 나뭇결은 국소 x 를 따라간다. at 은 가운데"""
+    h = np.asarray(size, np.float64) / 2
+    g = lambda V: grain * (0.5 + 0.5 * np.sin(18 * V[:, 1] / max(h[1], 0.1) + 5 * noise3(V * A(0.7, 3, 3) / h.max(), 1, seed) + 9 * V[:, 2])) ** 6 + grain * 0.6 * fbm3(V * A(0.5, 4, 4), 1.5, seed + 1, 3)
+    return sdf(name, lambda P: box(P, h, r), -h - 0.04, h + 0.04, max(h.max() / 110, h.min() / 14, 0.007), m, disp=g, R=R, at=at)
+
+
+def beam(name, a, b, w, m, seed=0, face=(0, -1, 0), **kw):
+    """두 점을 잇는 각재. w = (face 에 수직인 폭, face 쪽 두께)"""
+    a, b = np.asarray(a, np.float64), np.asarray(b, np.float64)
+    x = unit(b - a)
+    z = unit(np.asarray(face, np.float64) - x * (np.asarray(face, np.float64) @ x))
+    return board(name, (np.linalg.norm(b - a), w[0], w[1]), m, R=np.stack([x, np.cross(z, x), z], 1), at=(a + b) / 2, seed=seed, **kw)
+
+
+def strip(name, pts, side, w, m, n=160, solid=0.02, fork=0.0):
+    """납작한 끈: 가운뎃줄 pts, 폭 방향 side(하나 또는 pts 마다), 반폭 w(하나 또는 여러 값), fork 제비꼬리 깊이"""
+    c = spline(pts, n)
+    T = unit(np.gradient(c, axis=0))
+    sd = np.asarray(side, np.float64)
+    sd = np.tile(sd, (n, 1)) if sd.ndim == 1 else np.stack([np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(sd)), sd[:, k]) for k in range(3)], -1)
+    B = unit(sd - T * (sd * T).sum(-1, keepdims=True))
+    ww = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(np.atleast_1d(w))), np.atleast_1d(w))
+    t = np.linspace(-1, 1, 15)
+    P = c[:, None] + (t[None] * ww[:, None])[..., None] * B[:, None]
+    if fork:
+        k = np.clip((np.linspace(0, 1, n) - 0.86) / 0.14, 0, 1)[:, None]
+        P -= ((1 - np.abs(t))[None] * k * fork)[..., None] * T[:, None]
+    return grid(name, P, m, hd="v", solid=solid)
+
+
+def bow(name, at, k, m, side=(0, -1, 0.35), seed=0, tails=((-0.55, -1.0), (0.62, -0.92))):
+    """나비매듭(세운 판): 고리 둘, 꼬리 둘, 가운데 매듭. k 배율"""
+    at = np.asarray(at, np.float64)
+    p = lambda *q: [at + k * A(x, y, z) for x, y, z in q]
+    for s in (-1, 1):
+        strip("%sL%d" % (name, s), p((0, 0, 0), (s * 0.30, -0.10, 0.26), (s * 0.68, -0.10, 0.34), (s * 0.80, -0.02, 0.10), (s * 0.55, 0.06, -0.04), (s * 0.24, 0.06, 0.0), (0, 0, 0)),
+              side, np.array([0.06, 0.14, 0.17, 0.15, 0.13, 0.10, 0.05]) * k, m, solid=0.02 * k)
+    for i, (x, z) in enumerate(tails):
+        strip("%sT%d" % (name, i), p((0, -0.02, 0), (x * 0.45, -0.10, z * 0.30), (x * 0.55, -0.02, z * 0.65), (x, -0.08, z)), (1, -0.25, 0.3 * np.sign(x)), np.array([0.05, 0.12, 0.12, 0.13]) * k, m,
+              solid=0.02 * k, fork=0.12 * k)
+    from lib import ball
+    ball(name + "K", at + k * A(0, -0.06, 0), 0.13 * k, m, sq=(1.0, 0.8, 1.15))
+
+
+def coil(R, at, r, z0, z1, turns, n=200):
+    """국소 z 축 둘레를 감는 줄(장면 자리)"""
+    t = np.linspace(0, 1, n)
+    a = 2 * np.pi * turns * t
+    return np.stack([r * np.cos(a), r * np.sin(a), z0 + (z1 - z0) * t], -1) @ np.asarray(R).T + np.asarray(at)
+
+
+def rope(name, pts, r, m, pitch=None, n=None, ends=True):
+    """세 가닥 꼰 밧줄"""
+    p = np.asarray(pts, np.float64)
+    L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+    pitch = pitch or r * 6.5
+    n = n or int(L[-1] / pitch * 18)
+    q = np.stack([np.interp(np.linspace(0, L[-1], n), L, p[:, k]) for k in range(3)], -1)
+    T = unit(np.gradient(q, axis=0))
+    N = [unit(np.cross(T[0], (0, 0, 1.0) if abs(T[0][2]) < 0.9 else (1.0, 0, 0)))]
+    for k in range(1, n):
+        N.append(unit(N[-1] - T[k] * (N[-1] @ T[k])))
+    N = np.array(N)
+    B = np.cross(T, N)
+    s = np.linspace(0, L[-1], n) / pitch * 2 * np.pi
+    for k in range(3):
+        a = (s + k * 2 * np.pi / 3)[:, None]
+        tube("%s%d" % (name, k), q + r * 0.48 * (np.cos(a) * N + np.sin(a) * B), r * 0.56, m, n=10)
+
+
+def tube_pegs(name, at, up, m, out=0.40, r=0.045):
+    """벽걸이 갈고리: 벽(+y)에서 나와 끝이 up 쪽으로 말린다"""
+    at, up = np.asarray(at, np.float64), unit(up)
+    p = [at + A(0, out, 0), at + A(0, 0.10, 0), at + A(0, -0.10, 0) , at + A(0, -0.17, 0) + up * 0.09, at + A(0, -0.17, 0) + up * 0.20]
+    return tube(name, spline(p, 40), r, m, n=14)
+
+
+__all__ = ["tube_pegs", "rope", "STAND", "FLAT", "look", "true_rapier", "true_odachi", "poly2", "cutout", "oval", "board", "beam", "strip", "bow", "coil", "basis", "A", "brass", "wood", "paper", "seal", "envelope", "hoop", "shaft", "toward", "unit", "rot"]

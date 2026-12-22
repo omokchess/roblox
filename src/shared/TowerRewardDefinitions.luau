@@ -36,6 +36,9 @@ T.RARE_CHANCE_PER_ACT = 0.04
 T.CHESTS = 3
 T.CHEST_SIZE = 3
 T.LOOT_STEP = 1.05
+-- 시련 별: 하나마다 운 +STAR_LUCK, STARS_PER_CHEST 개마다 상자 하나 더(2026-12-22)
+T.STAR_LUCK = 1.5
+T.STARS_PER_CHEST = 3
 T.LOOT = { { "Rare", 40 }, { "Epic", 32 }, { "Unique", 17 }, { "Supreme", 8 }, { "Legendary", 3 } } :: { { any } }
 
 function T.RawRerollCost(rerollCount: number): number
@@ -63,6 +66,21 @@ function T.LootRarity(roll: number, luck: number): string
 		end
 	end
 	return T.LOOT[1][1]
+end
+
+function T.Chests(stars: number): number
+	return T.CHESTS + stars // T.STARS_PER_CHEST
+end
+
+-- 그 등급이 나올 확률(화면 안내용)
+function T.LootChance(rarity: string, luck: number): number
+	local total, own = 0, 0
+	for index, entry in T.LOOT do
+		local weight = entry[2] * T.LOOT_STEP ^ ((index - 1) * luck)
+		total += weight
+		own += if entry[1] == rarity then weight else 0
+	end
+	return own / total
 end
 
 function T.PresetSlotPrice(ownedSlots: number): number

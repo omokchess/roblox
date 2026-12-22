@@ -31,6 +31,7 @@ local TowerEvents = require(Shared.TowerEvents)
 local TowerMap = require(Shared.TowerMap)
 local TowerRewardDefinitions = require(Shared.TowerRewardDefinitions)
 local TowerRun = require(Shared.TowerRun)
+local TrialDefinitions = require(Shared.TrialDefinitions)
 
 local BattleStore = require(script.Parent.BattleStore)
 local GearUi = require(script.Parent.GearUi)
@@ -109,7 +110,7 @@ function TowerUi.new(remotes: Folder)
 		Name = "Back",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = INK,
-		BackgroundTransparency = 0.03,
+		BackgroundTransparency = 0, -- 뒤가 비치면 안 된다(2026-12-22 사용자)
 		Text = "",
 		AutoButtonColor = false,
 		Modal = true,
@@ -498,7 +499,30 @@ function TowerUi:_head(page: Instance, run: any)
 	end
 	InkUi.Icon(page, "주화", X + 310, 32, 34, "●", { ImageColor3 = GOLD })
 	text(page, tostring(run.Coin), X + 350, 30, 120, 38, { Font = BLACK, TextSize = 26, TextColor3 = GOLD })
+	local trials = run.Trials or {}
+	if #trials > 0 then
+		local tag = text(page, string.format("시련 %d · 별 %d", #trials, TrialDefinitions.Stars(trials)), X + 430, 32, 126, 36, { Name = "Trials", Font = BOLD, TextSize = 16, TextColor3 = RED, Active = true })
+		self:_hover(tag, function()
+			return self:_trialTip(trials, X + 430, 74)
+		end)
+	end
 	text(page, message or run.Note or "", X, 80, W, 22, { TextSize = 15, TextColor3 = if message then RED else GOLD })
+end
+
+-- 지금까지 고른 시련의 이름·설명
+function TowerUi:_trialTip(ids: { string }, x: number, y: number): Frame
+	local w, tall = 380, 12
+	local tip = make("Frame", { Name = "Tip", Position = UDim2.fromOffset(x, y), BackgroundColor3 = INK, ZIndex = 60 }, self.page)
+	make("UIStroke", { Color = BONE, Thickness = 1.5 }, tip)
+	for _, id in ids do
+		local trial = TrialDefinitions.Get(id) :: any
+		text(tip, trial.Name, 14, tall, w - 90, 20, { Font = BOLD, TextSize = 15, TextColor3 = BONE, ZIndex = 61 })
+		text(tip, "별 " .. trial.Stars, w - 70, tall, 56, 20, { TextSize = 14, TextColor3 = GOLD, TextXAlignment = RIGHT, ZIndex = 61 })
+		text(tip, trial.Description, 14, tall + 20, w - 28, 36, { TextSize = 14, TextWrapped = true, TextYAlignment = TOP, ZIndex = 61 })
+		tall += 60
+	end
+	tip.Size = UDim2.fromOffset(w, tall)
+	return tip
 end
 
 --=== 왼쪽 지도 ===--
@@ -705,6 +729,10 @@ function TowerUi:_rooms(page: Instance, run: any)
 					left -= size + 6
 				end
 			end
+			-- 층이 오를수록 커지는 체력 배율(부위 보스는 따로 정한 값이라 안 적는다)
+			if run.Floor + 1 < TowerMap.FLOORS then
+				table.insert(names, string.format("체력 ×%.1f", encounter.HealthScale))
+			end
 			text(row, table.concat(names, " · "), W - 422, 60, 400, 22, { TextSize = 14, TextColor3 = MUTED, TextXAlignment = RIGHT })
 		end
 		self:_slideIn(row, index, 26, 0)
@@ -806,6 +834,35 @@ function TowerUi:_trade(page: Instance, run: any, offer: any)
 	end)
 end
 
+-- 시련: 셋 중 하나를 고르거나 그냥 간다. 고르면 끝까지 이어지고 50층 전리품이 좋아진다
+function TowerUi:_trial(page: Instance, run: any, offer: any)
+	self:_title(page, "시련")
+	local function loot(extra: number): string
+		local luck, chests = TowerRun.LootLuck(run, extra)
+		return string.format("상자 %d개 · 전설 %.0f%%", chests, TowerRewardDefinitions.LootChance("Legendary", luck) * 100)
+	end
+	text(page, "고르면 탑을 다 오를 때까지 이어지고, 50층 전리품이 좋아집니다. 고르지 않아도 됩니다.", X + 80, TOP_Y + 4, W - 80, 24, { TextSize = 15, TextColor3 = BODY })
+	text(page, string.format("지금 전리품   별 %d   %s", TrialDefinitions.Stars(run.Trials), loot(0)), X, TOP_Y + 36, W, 24, { TextSize = 16, TextColor3 = GOLD })
+	for index, pick in offer.Picks do
+		local trial = TrialDefinitions.Get(pick.Id) :: any
+		local row = plate(page, X, TOP_Y + 72 + (index - 1) * 104, W, 92, function()
+			if os.clock() - (self.takenAt or 0) < 0.4 then
+				return
+			end
+			self.takenAt = os.clock()
+			self:Send({ Op = "Pick", Index = index })
+		end, { Name = "Pick" .. index })
+		text(row, trial.Name, 22, 12, 420, 32, { Font = BLACK, TextSize = 24, TextColor3 = BONE })
+		text(row, trial.Description, 22, 48, 540, 32, { TextSize = 16, TextWrapped = true })
+		text(row, "별 +" .. trial.Stars, W - 242, 12, 220, 32, { Font = BLACK, TextSize = 22, TextColor3 = GOLD, TextXAlignment = RIGHT })
+		text(row, loot(trial.Stars), W - 242, 48, 220, 28, { TextSize = 15, TextColor3 = GOLD, TextXAlignment = RIGHT })
+		self:_slideIn(row, index, 26, 0)
+	end
+	button(page, "시련 없이 간다", X + W - 190, TOP_Y + 396, 190, 38, function()
+		self:Send({ Op = "Skip" })
+	end, { Name = "Skip", TextColor3 = MUTED })
+end
+
 function TowerUi:_reward(page: Instance, run: any)
 	local offer = run.Offers[1]
 	if offer.Kind == "Swap" then
@@ -814,13 +871,17 @@ function TowerUi:_reward(page: Instance, run: any)
 	elseif offer.Kind == "Trade" then
 		self:_trade(page, run, offer)
 		return
+	elseif offer.Kind == "Trial" then
+		self:_trial(page, run, offer)
+		return
 	end
+	local _, chests = TowerRun.LootLuck(run)
 	self:_title(
 		page,
 		if offer.Kind == "Card"
 			then (if offer.Grade == "Essential" then "필수 카드" elseif offer.Grade == "Rare" then "희귀 카드" else "카드")
 			elseif offer.Kind == "Relic" then (if (offer.Tier or 1) >= 2 then "보스 유물" else "유물")
-			else string.format("전리품 %d / %d", TowerRewardDefinitions.CHESTS - #run.Offers + 1, TowerRewardDefinitions.CHESTS)
+			else string.format("전리품 %d / %d", chests - #run.Offers + 1, chests)
 	)
 	-- 주인공 없이 네 명 + 네 번째 의자면 다섯 장
 	local count = #offer.Picks
@@ -861,7 +922,7 @@ function TowerUi:_reward(page: Instance, run: any)
 		return
 	end
 	local price = TowerRun.RerollPrice(run)
-	button(page, if price == 0 then "다시 뽑기 · 공짜" else string.format("다시 뽑기 · 프론 %d", price), X + W / 2 - 196, TOP_Y + 396, 190, 38, if run.Coin >= price then function()
+	button(page, if price == 0 then "다시 뽑기 · 공짜" else string.format("다시 뽑기 · 프론 %d", price), X + W / 2 - 196, TOP_Y + 396, 190, 38, if run.Coin >= price and TrialDefinitions.Sum(run.Trials, "NoReroll") == 0 then function()
 		self:Send({ Op = "Reroll" })
 	end else nil, { Name = "Reroll" })
 	button(page, "받지 않음", X + W / 2 + 6, TOP_Y + 396, 190, 38, function()
@@ -881,7 +942,7 @@ function TowerUi:_rest(page: Instance, run: any)
 	self:_title(page, "쉼터")
 	local y, left = TOP_Y + 40, 236
 	local blocked = TowerRun.HasRelic(run, "BlackHeart")
-	local heal = TowerRewardDefinitions.REST_HEAL * 100 + (if TowerRun.HasRelic(run, "WarmBlanket") then (RelicDefinitions.Get("WarmBlanket") :: any).Values[1] else 0)
+	local heal = TowerRun.RestHeal(run) * 100
 	local box = plate(page, X, y, left, 340, if blocked then nil else function()
 		self:Send({ Op = "Choose", Choice = { Kind = "Heal" } })
 	end, { Name = "Heal" })
@@ -946,7 +1007,7 @@ function TowerUi:_shop(page: Instance, run: any)
 			InkUi.Icon(box, "방_Rest", 10, 12, 52, "쉼", faded)
 			local ink2 = if entry.Sold then MUTED else BONE
 			text(box, "치료", 72, 9, w - 154, 22, { Font = BLACK, TextSize = 16, TextColor3 = ink2 })
-			text(box, string.format("모두 체력 %d%% 회복", TowerRewardDefinitions.SHOP_HEAL * 100), 72, 36, w - 84, 20, { TextSize = 14, TextColor3 = ink2 })
+			text(box, string.format("모두 체력 %d%% 회복", math.floor(TowerRun.ShopHeal(run) * 100 + 0.5)), 72, 36, w - 84, 20, { TextSize = 14, TextColor3 = ink2 })
 		end
 		text(box, tag, w - 92, 10, 80, 22, { Font = BLACK, TextSize = 15, TextColor3 = ink, TextXAlignment = RIGHT })
 	end
@@ -1064,13 +1125,15 @@ function TowerUi:_result(page: Instance)
 	local x, y = X, TOP_Y + 190
 	if ended.Cleared then
 		text(page, "클리어", X, TOP_Y - 8, W, 76, { Font = BLACK, TextSize = 64, TextColor3 = GOLD })
-		text(page, "전리품", X, TOP_Y + 76, 300, 26, { Font = BLACK, TextSize = 19, TextColor3 = BONE })
 		local loot, gap = ended.Loot or {}, 20
-		local w = math.min(260, (W - gap * (#loot - 1)) / math.max(1, #loot))
+		text(page, "전리품 " .. #loot, X, TOP_Y + 76, 300, 26, { Font = BLACK, TextSize = 19, TextColor3 = BONE })
+		-- 한 줄에 셋. 시련으로 상자가 더 나오면 굴려 본다
+		local w = (W - 24 - gap * 2) / 3
+		local list = InkUi.Scroller(page, X, TOP_Y + 108, W, 316, math.ceil(#loot / 3) * 312)
 		for index, id in loot do
 			local item = ItemCatalog.Get(id)
 			if item then
-				local box = plate(page, X + (index - 1) * (w + gap), TOP_Y + 112, w, 300, nil, { Name = "Loot" .. index })
+				local box = plate(list, 4 + (index - 1) % 3 * (w + gap), 4 + (index - 1) // 3 * 312, w, 300, nil, { Name = "Loot" .. index })
 				GearUi.Describe(box, item, 18, 18, w - 36)
 				self:_slideIn(box, index, 0, 30)
 			end

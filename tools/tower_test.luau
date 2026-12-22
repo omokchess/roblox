@@ -22,6 +22,7 @@ local TowerEvents = loadShared("TowerEvents")
 local TowerMap = loadShared("TowerMap")
 local TowerRewardDefinitions = loadShared("TowerRewardDefinitions")
 local TowerRun = loadShared("TowerRun")
+local TrialDefinitions = loadShared("TrialDefinitions")
 loadShared("AbilityCards/init").Register()
 
 local function check(ok: any, msg: string)
@@ -154,7 +155,7 @@ for climb = 1, 300 do
 		end
 	until (TowerRun.Start(profile, units, climb * 77))
 	check(not TowerRun.Start(profile, units, 1), "두 번 시작")
-	local steps, coin, relics = 0, 0, 0
+	local steps, coin, relics, chests = 0, 0, 0, 0
 	local function classIds(picks: { any }): { string }
 		local out = {}
 		for _, pick in picks do
@@ -231,14 +232,30 @@ for climb = 1, 300 do
 						check(leaving.ClassId == out and #leaving.Cards == cards, "못 바꾸면 그대로")
 					end
 				end
-			elseif now.Kind ~= "Loot" and roll(4) == 1 and run.Coin >= TowerRun.RerollPrice(run) then
+			elseif now.Kind == "Trial" then
+				check(run.Floor % 7 == 0 and run.Floor < 50 and #run.Offers == 1 and (#now.Picks == 3 or run.Floor == 49), "시련은 테마 보스 보상의 맨 끝에 셋")
+				check(not TowerRun.Handle(profile, { Op = "Reroll" }), "시련은 다시 못 뽑음")
+				local had, luck = #(run.Trials or {}), TowerRun.LootLuck(run)
+				for _, pick in now.Picks do
+					check(not table.find(run.Trials or {}, pick.Id), "이미 든 시련은 안 나온다")
+					check(run.Floor < 49 or TrialDefinitions.Get(pick.Id).Final, "49층은 마지막 싸움에 듣는 것만")
+				end
+				if climb % 3 == 0 then
+					check(TowerRun.Handle(profile, { Op = "Skip" }) and #(run.Trials or {}) == had and run.Phase == "Map", "시련 없이 가기")
+				else
+					check(TowerRun.Handle(profile, { Op = "Pick", Index = roll(#now.Picks) }) and #run.Trials == had + 1 and TowerRun.LootLuck(run) > luck, "시련을 고르면 운이 는다")
+				end
+			elseif now.Kind ~= "Loot" and roll(4) == 1 and TrialDefinitions.Sum(run.Trials, "NoReroll") == 0 and run.Coin >= TowerRun.RerollPrice(run) then
 				local before, price = run.Coin, TowerRun.RerollPrice(run)
 				check(TowerRun.Handle(profile, { Op = "Reroll" }) and run.Coin == before - price, "리롤 값")
 			elseif now.Kind ~= "Loot" and roll(12) == 1 then
 				check(TowerRun.Handle(profile, { Op = "Skip" }), "건너뛰기")
 			else
 				check(now.Kind ~= "Loot" or not TowerRun.Handle(profile, { Op = "Skip" }), "전리품은 못 건너뜀")
-				if now.Kind == "Loot" and #run.Offers == 3 then
+				if now.Kind == "Loot" and not run.Loot then
+					local _, count = TowerRun.LootLuck(run)
+					chests = count
+					check(#run.Offers == count and count == 3 + TrialDefinitions.Stars(run.Trials) // 3, "별 셋마다 상자 하나 더")
 					for _, unit in run.Units do
 						cardSum += #unit.Cards
 						for _, card in unit.Cards do
@@ -270,7 +287,7 @@ for climb = 1, 300 do
 	coinSum += coin
 	relicSum += relics
 	local items = PlayerProfile.ActiveSlot(profile).Items
-	check(#items == 3 and profile.Account.HighestFloor == 50, "클리어하면 물건 셋")
+	check(#items == chests and chests >= 3 and profile.Account.HighestFloor == 50, "클리어하면 상자마다 물건 하나")
 	cleared += 1
 	for _, item in items do
 		local def = ItemCatalog.Get(item.Id)
@@ -279,7 +296,7 @@ for climb = 1, 300 do
 	end
 	-- 저장본이 그대로 다시 읽힌다
 	local again = PlayerProfile.Migrate(profile)
-	check(#PlayerProfile.ActiveSlot(again).Items == 3, "물건 저장")
+	check(#PlayerProfile.ActiveSlot(again).Items == chests, "물건 저장")
 end
 check(swaps > 100, "교대가 실제로 일어난다")
 
@@ -310,6 +327,39 @@ do
 	check(math.abs(hit({ Physical = 0.33 }) / plain - 1.33) < 0.01, "약점 +33%")
 	check(math.abs(hit({ Physical = -0.33 }) / plain - 0.67) < 0.01, "내성 −33%")
 	check(hit({ Fire = 0.33 }) == plain, "다른 속성은 그대로")
+end
+
+--=== 시련이 실제로 듣는가 ===--
+do
+	local profile = unlocked()
+	TowerRun.Start(profile, PartyBalance.EXAMPLES[1].Units, 5)
+	local run = profile.TowerRun
+	run.Floor, run.Lane, run.Fight, run.Phase = 20, 1, "Battle", "Battle"
+	local plain = TowerRun.Encounter(run)
+	run.Trials = { "ThickHide", "SharpTeeth", "OneMore", "Overlap", "Simmer", "Chosen", "HeavyCrown" }
+	local hard = TowerRun.Encounter(run)
+	check(math.abs(hard.HealthScale / plain.HealthScale - 1.25) < 1e-6 and math.abs(hard.PowerScale / plain.PowerScale - 1.25) < 1e-6 and #hard.Enemies == #plain.Enemies + 1, "체력 · 공격력 · 하나 더")
+	run.Fight = "Boss"
+	local boss = TowerRun.Encounter(run)
+	run.Trials = nil
+	check(math.abs(boss.HealthScale / TowerRun.Encounter(run).HealthScale - 1.65) < 1e-6 and #boss.Enemies == 1, "무거운 왕관은 더해진다")
+	local state = GridBattle.NewParty(20, TowerRun.Members(run), { Name = "시련", Enemies = { "Slime" }, Shield = 0.2, Anger = 0.1 })
+	local foe = GridBattle.AliveEnemies(state)[1]
+	for _, part in GridBattle.AliveEnemies(GridBattle.NewParty(50, TowerRun.Members(run), { Name = "시련", Enemies = { "Debug" }, Shield = 0.2 })) do
+		check(math.abs(part.Status.Shield - part.MaxHealth * 0.2) < 1, "50층 보스 부위도 껍질을 두른다")
+	end
+	check(math.abs(foe.Status.Shield - foe.MaxHealth * 0.2) < 1, "덧입은 껍질")
+	GridBattle.EndTurn(state)
+	check(math.abs(loadShared("BattleStatus").Total(foe.Status, "DamageDealt") - 0.1) < 1e-6, "끓는점")
+	run.Fight, run.Phase, run.Trials = nil, "Map", { "LongStairs", "ColdHearth" }
+	check(math.abs(TowerRun.RestHeal(run) - 0.175) < 1e-6 and math.abs(TowerRun.ShopHeal(run) - 0.125) < 1e-6, "식은 화로")
+	TowerRun.Enter(profile, TowerRun.NextRooms(run)[1].Lane)
+	check(math.abs(run.Units[1].Hp - 0.97) < 1e-6, "긴 계단")
+	check(TowerDefinitions.Encounter(43, "Battle", 0).HealthScale > 7 * TowerDefinitions.Encounter(1, "Battle", 0).HealthScale, "층이 오를수록 체력 배율이 커진다")
+	-- 없어진 시련이 저장돼 있으면 뺀다
+	run.Trials = { "LongStairs", "NoSuchTrial" }
+	TowerRun.Repair(profile)
+	check(#run.Trials == 1, "없어진 시련은 뺀다")
 end
 
 --=== 지면 빈손 · 중간 저장 이어하기 ===--
@@ -372,7 +422,7 @@ do
 	GridBattle.EndTurn(state)
 	check(state.Units.enemy1.Health > 10, "치유 슬라임이 고친다")
 	local BattleStatus = loadShared("BattleStatus")
-	check(math.abs(BattleStatus.Total(state.Units.enemy2.Status, "DamageDealt") - 0.25) < 1e-6, "성난 슬라임이 세진다")
+	check(math.abs(BattleStatus.Total(state.Units.enemy2.Status, "DamageDealt") - 0.35) < 1e-6, "성난 슬라임이 세진다")
 	local hurt = party()
 	hurt[2].StartHealth = 4500
 	check(GridBattle.NewParty(1, hurt, { Name = "시험", Enemies = { "Slime" } }).Units.ally2.Health == 4500, "다친 채로 시작")

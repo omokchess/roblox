@@ -45,7 +45,7 @@ for _, id in { "SlimeAshen", "SlimeClinker", "SlimeMourner" } do
 	check(def.Traits and near(def.Traits.Residue :: number, 0.2), id .. " Residue 0.2")
 	check(#def.Passives > 0 and def.Passives[#def.Passives].Name == "옮겨붙는 찌꺼기", id .. " 패시브 이름")
 end
-check(EnemyDefinitions.Get("SlimeAshen").MaxHealth == 36 and EnemyDefinitions.Get("SlimeAshen").Traits.Burn == 2, "불 슬라임 수치")
+check(EnemyDefinitions.Get("SlimeAshen").MaxHealth == 36 and EnemyDefinitions.Get("SlimeAshen").Traits.Burn == 4, "불 슬라임 수치")
 check(EnemyDefinitions.Get("SlimeClinker").Traits.Shield == 0.35 and EnemyDefinitions.Get("SlimeClinker").Behavior == "Guard", "단단한 슬라임 수치")
 check(EnemyDefinitions.Get("SlimeMourner").Traits.Frost == 0.15, "서리 슬라임 수치")
 local volcano

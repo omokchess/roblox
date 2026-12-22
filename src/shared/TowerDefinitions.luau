@@ -8,8 +8,8 @@
 	            속성 하나가 약점인 테마가 하나나 둘, 내성인 테마도 하나나 둘이 되게 나눴다. 성역은 상성이 없다
 	테마마다 전투·정예 편성 목록이 있고 그중 하나가 나온다. 보스는 테마마다 정해져 있다.
 
-	배율은 tools/tower_sim.luau 로 잰 값이다 — 고치면 다시 잴 것. 2026-12-19: 봇(리롤·킵 안 씀) 완주율 24%(못 피함) ~ 52%(잘 피함),
-	보통 싸움 3~5턴, 보스 6~10턴, 한 등반 싸움 24번 안팎.
+	배율은 tools/tower_sim.luau 로 잰 값이다(들판은 boss_party_sim 에 적 이름을 쉼표로) — 고치면 다시 잴 것. 2026-12-22: 봇(리롤·킵·시련 안 씀) 완주율 4%(못 피함) ~ 16%(잘 피함),
+	잡몹전 5턴·한 판에 파티 체력 10~13%를 잃음, 보스 6~10턴.
 	스킬 자체의 피해(박치기 12·침 9)는 배율을 안 탄다. PowerScale 은 적 공격력(슬라임 6)에만 곱한다.
 ]]
 
@@ -20,6 +20,9 @@ export type Encounter = {
 	PowerScale: number,
 	Cells: { { number } }?,
 	Affinity: { [string]: number }?,
+	-- 시련(TrialDefinitions): 적 모두가 두르는 보호막(최대 체력 비율) · 턴마다 세지는 비율
+	Shield: number?,
+	Anger: number?,
 }
 
 export type Theme = {
@@ -115,9 +118,17 @@ local TowerDefinitions = {}
 TowerDefinitions.THEMES = THEMES
 TowerDefinitions.THEME_FLOORS = 7
 TowerDefinitions.HEALTH_BASE = 2.3
-TowerDefinitions.HEALTH_GROWTH = 1.04 -- 층마다 ×
+TowerDefinitions.HEALTH_GROWTH = 1.05 -- 층마다 × (2026-12-22 사용자 "층이 올라갈수록 체력 배율도 높아지게" — 전엔 1.04)
 TowerDefinitions.POWER_BASE = 3
 TowerDefinitions.POWER_PER_FLOOR = 0.24
+-- 잡몹전(전투·정예)만 더 세게(보스는 그대로): 체력 × · 공격력 배율 +
+-- 2026-12-22 사용자 "잡몹전에 긴장감이 없다 — 적들의 스펙을 대대적으로 높이자"
+-- 파티가 먼저 행동해 예고된 공격 셋 중 둘은 때리기 전에 죽어 사라졌다 → 공격력보다 체력을 크게 올린다(한 대는 이미 체력의 1/3)
+TowerDefinitions.BATTLE_HEALTH = 1.6
+TowerDefinitions.BATTLE_POWER = 1
+-- 들판 몹 자리(MobSpot)의 배율. 매번 가득 찬 체력으로 시작하고 이어지는 싸움이 없어 탑 1층보다 높다
+TowerDefinitions.FIELD_HEALTH = 9
+TowerDefinitions.FIELD_POWER = 4
 TowerDefinitions.ELITE_HEALTH = 1.35
 TowerDefinitions.ELITE_POWER = 1.15
 TowerDefinitions.BOSS_HEALTH = 1
@@ -151,6 +162,8 @@ function TowerDefinitions.Encounter(floor: number, kind: string, roll: number): 
 			Affinity = theme.Affinity,
 		}
 	end
+	health *= D.BATTLE_HEALTH
+	power += D.BATTLE_POWER
 	local elite = kind == "Elite"
 	local list = if elite then theme.Elites else theme.Battles
 	return {

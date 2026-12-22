@@ -298,6 +298,9 @@ while profile.TowerRun do
 			press("Card_" .. run.Offers[1].Picks[pick % #run.Offers[1].Picks + 1].CardId)
 		else
 			press("Pick" .. (pick % #offer.Picks + 1))
+			if offer.Kind == "Trial" then
+				once("trial_map")
+			end
 		end
 		assert(last.Op == "Pick", "고르기를 보내지 않음")
 	elseif run.EventId then
@@ -339,7 +342,7 @@ while profile.TowerRun do
 		end
 	end
 end
-assert(#items == 3, "전리품 셋을 얻어야 한다")
+assert(#items > 3 and find("Loot" .. #items), "시련을 골랐으니 상자가 셋보다 많고, 클리어 화면에 다 보여야 한다")
 assert(find("Loot1") and find("Loot2") and find("Loot3"), "클리어 화면에 전리품 셋")
 shot("cleared")
 ui.tab = "Gear"
