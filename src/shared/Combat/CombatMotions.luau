@@ -53,6 +53,44 @@ CombatMotions.Authored = {
 	Pulsar = require(Motions.Authored.Pulsar),
 	WallPilgrim = require(Motions.Authored.WallPilgrim),
 }
+--[[
+	후딜레이(2026-12-22 사용자: "대부분 공격 후에 딜레이가 없어서 남아있질 않는데, 후딜레이를 너가 넣어줘").
+	사용자 공격 모션은 친 자세에서 바로 끝난다 → 그 끝 자세로 아래 초만큼 더 버틴다: 앞 1/3 은 몸통이 앞으로 실리고(LEAN°) 나머지는 풀린다.
+	제자리로 돌아가는 돌진(Home)·구슬 거두기는 버틴 만큼 미루고, 대기로 돌아가는 섞기도 느리게(BLEND_OUT).
+	센 스킬일수록 길게. 모션을 다시 가져와도 그대로 붙는다. 표에 없는 공격(검 끝을 쏘아라·벨로체·수렴·못질)은 사용자 것에 이미 버팀이 있다.
+]]
+local RECOVER: { [string]: { [string]: number } } = {
+	Duelist = { TripleThrust = 0.4, FrontBackPierce = 0.55, ForcedDuel = 0.35 },
+	Musician = { Crescendo = 0.35, CrescendoAlForte = 0.5 },
+	Quasar = { Infall = 0.4, Collapse = 0.35, Singularity = 0.55 },
+	Pulsar = { Flare = 0.45 },
+	WallPilgrim = { SplitFlock = 0.35, Chorale = 0.45 },
+}
+local LEAN, BLEND_OUT = 5, 0.3
+for classId, skills in RECOVER do
+	for skillId, hold in skills do
+		local m = CombatMotions.Authored[classId].Skills[skillId]
+		local last = m.Keys[#m.Keys]
+		local lean = last.Torso or { 0, 0, 0 }
+		for _, k in { { 0, 0, "linear" }, { 0.35, LEAN, "sineOut" }, { 1, LEAN * 0.3, "sineInOut" } } do
+			local key = table.clone(last)
+			key.t, key.e = m.Duration + hold * k[1], k[3]
+			key.Torso = { lean[1] - k[2], lean[2], lean[3] }
+			table.insert(m.Keys, key)
+		end
+		local hit = 0
+		for _, ev in m.Events do
+			hit = if ev.k == "Hit" then math.max(hit, ev.t) else hit
+		end
+		for _, ev in m.Events do
+			if ev.t > hit and (ev.k == "Orbs" or (ev.k == "Dash" and ev.to == "Home")) then
+				ev.t += hold
+			end
+		end
+		m.Duration += hold
+		m.BlendOut = BLEND_OUT
+	end
+end
 -- 무기 종류별 묶음(직업과 다른 종류의 무기를 들었을 때)
 CombatMotions.ByType = {
 	-- 칼리스토 2·3페이즈 북두칠성 망치(대기·맞음·막음·피함·쓰러짐·버릇)
