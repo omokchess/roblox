@@ -243,6 +243,18 @@ def column(P, h):
         P.put("열주_도막", (5.4, 2.5, 2.5), (3.4, 1.1, 1.6), "stoneL", "Slate", (0, 38, 3), shape="Cylinder")
 
 
+def colonnade(P, L, cols, beams):
+    for x, z, h in cols:
+        P.push(x, L.at(x, z), z)
+        column(P, h)
+        P.pop()
+    for i, j in beams:
+        (ax, az, h), (bx, bz, _) = cols[i], cols[j]
+        y = L.at(ax, az) + h + 2.4
+        P.box("열주_들보", min(ax, bx) - 1.8, max(ax, bx) + 1.8, y, y + 1.9, min(az, bz) - 1.8, max(az, bz) + 1.8, "stone", "Slate")
+        P.box("열주_재", min(ax, bx) - 1.2, max(ax, bx) + .6, y + 1.9, y + 2.3, min(az, bz) - 1.2, max(az, bz) + .9, "cap", "Sand", hit=False)
+
+
 def tent(P, w, d, c):
     for x in (-w / 2, w / 2):
         for z, h in ((-d / 2, 7.4), (d / 2, 9.4)):
@@ -389,15 +401,7 @@ def build(P):
         gate(P, side)
         P.pop()
     P.group = "열주"
-    for x, z, h in COLS:
-        P.push(x, L.at(x, z), z)
-        column(P, h)
-        P.pop()
-    for i, j in BEAMS:
-        (ax, az, h), (bx, bz, _) = COLS[i], COLS[j]
-        y = L.at(ax, az) + h + 2.4
-        P.box("열주_들보", min(ax, bx) - 1.8, max(ax, bx) + 1.8, y, y + 1.9, min(az, bz) - 1.8, max(az, bz) + 1.8, "stone", "Slate")
-        P.box("열주_재", min(ax, bx) - 1.2, max(ax, bx) + .6, y + 1.9, y + 2.3, min(az, bz) - 1.2, max(az, bz) + .9, "cap", "Sand", hit=False)
+    colonnade(P, L, COLS, BEAMS)
     P.group = "살림"
     for table, fn in ((TENTS, tent), (PILES, pile), (SCAFF, scaffold)):
         for x, z, yaw, *a in table:

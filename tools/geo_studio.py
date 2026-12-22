@@ -5,6 +5,7 @@ geo_studio.py — 지열지대를 켜져 있는 Studio 에 바로 짓는다(2026
   python tools/geo_studio.py keep               옛 섬(World.G_화산 · Roman_칼로도르)을 ServerStorage.화산_옛것_20261223 으로 옮긴다(한 번만, 지우지 않음)
   python tools/geo_studio.py push [구역 …]       구역(안 적으면 전부)을 Surface.지열지대.<구역> 에 새로 짓는다. 자기 폴더만 비운다
   python tools/geo_studio.py shots <폴더> [번호,…]   geo_out/views.json 의 자리에서 Studio 사진
+  python tools/geo_studio.py play <폴더> [번호,…]    플레이로 들어가 몸을 그 자리에 세우고(안개·빛 그대로) 찍고 나온다
 
 부품 한 줄 = [구역/무리, 이름, 모양, 재질, rgb, 크기, cf12, 비침, 부딪힘, 딸린 것{light,fire,steam,tags,attr}]
 틀 한 줄(kits.json) = [구역, 틀 이름, x, y, z, 돌림, 배율]   (ServerStorage.RomanKit 복제)
@@ -125,9 +126,14 @@ def main():
             st.run(SPOTS % js([s for s in spots if s["zone"] in zones]))
             print("지음", zones, "부품", len(rows), "틀", n)
             print(st.run(HEAD + "local o = {} for _, z in top:GetChildren() do local n = 0 for _, d in z:GetDescendants() do n += d:IsA('BasePart') and 1 or 0 end table.insert(o, z.Name .. ' ' .. n) end return table.concat(o, ' · ')"))
-        elif cmd == "shots":
+        elif cmd in ("shots", "play"):
             import base64
             import math
+            import time
+            live = cmd == "play"
+            if live:
+                st.tool("start_stop_play", is_start=True)
+                time.sleep(14)
             want = {int(v) for v in rest[1].split(",")} if len(rest) > 1 else None
             os.makedirs(rest[0], exist_ok=True)
             for i, (name, x, z, y, tx, tz, ty, who) in enumerate(load("views.json"), 1):
@@ -136,10 +142,17 @@ def main():
                 d = math.hypot(tx - x, tz - z)
                 back, up = (12.5, 7) if who else (0, 4.5)
                 cam = [x - (tx - x) / d * back, y + up, z - (tz - z) / d * back]
-                for c in st.tool("screen_capture", capture_id="ScreenCapture_1", datamodel_type="Edit", camera_position=cam, look_at_position=[tx, ty, tz]):
+                if live:
+                    st.run("local p = game.Players:GetPlayers()[1] local c = p.Character or p.CharacterAdded:Wait() c:PivotTo(CFrame.lookAt(Vector3.new(%f, %f, %f), Vector3.new(%f, %f, %f)))" % (x, y + 4, z, tx, y + 4, tz), "Server")
+                    st.run("for _, g in game.Players.LocalPlayer.PlayerGui:GetChildren() do if g:IsA('ScreenGui') then g.Enabled = false end end", "Client")
+                    time.sleep(5 if live is True else 1.5)                      # 첫 장은 지역 분위기가 바뀌는 시간을 더 준다
+                    live = 1.0
+                for c in st.tool("screen_capture", capture_id="ScreenCapture_1", datamodel_type="Client" if live else "Edit", camera_position=cam, look_at_position=[tx, ty, tz]):
                     if c["type"] == "image":
                         open(os.path.join(rest[0], "%02d_%s.png" % (i, name)), "wb").write(base64.b64decode(c["data"]))
                 print(i, name)
+            if live:
+                st.tool("start_stop_play", is_start=False)
     finally:
         st.close()
 

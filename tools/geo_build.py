@@ -31,8 +31,8 @@ C = {
     "brick": (108, 73, 59), "brickD": (86, 57, 47), "brickL": (128, 90, 72), "tile": (122, 62, 44), "tileD": (98, 48, 36),
     "wood": (84, 62, 46), "woodD": (60, 44, 34), "woodL": (110, 84, 62), "char": (34, 30, 30), "charL": (52, 46, 44),
     "iron": (62, 60, 66), "bronze": (150, 120, 72), "bronzeD": (112, 86, 50), "rope": (134, 112, 80), "cloth": (124, 44, 34), "clothD": (92, 34, 28),
-    "obsid": (26, 24, 31), "lava": (255, 92, 20), "lavaH": (255, 132, 44), "lavaD": (150, 36, 10),
-    "sulfur": (178, 156, 84), "sulfurD": (138, 112, 62), "abyss": (126, 74, 214), "dregs": (24, 21, 27), "glass": (255, 190, 110), "sea": (40, 52, 60), "arena": (138, 126, 102), "herb": (86, 104, 58), "herbD": (62, 76, 44), "hot": (92, 142, 134), "hotL": (150, 184, 170), "rime": (176, 164, 140),
+    "obsid": (26, 24, 31), "lava": (226, 66, 12), "lavaH": (240, 112, 32), "lavaD": (150, 36, 10), "crust": (92, 62, 54),
+    "sulfur": (178, 156, 84), "sulfurD": (138, 112, 62), "abyss": (126, 74, 214), "dregs": (24, 21, 27), "glass": (222, 146, 72), "sea": (40, 52, 60), "arena": (138, 126, 102), "herb": (86, 104, 58), "herbD": (62, 76, 44), "hot": (92, 142, 134), "hotL": (150, 184, 170), "rime": (176, 164, 140),
 }
 
 
@@ -135,9 +135,12 @@ def island(P, skip, dress):
                 P.box("재", x0, x1, y, y + 1, z0, z1, "cap", "Sand")
     P.group = "용암"
     for n, x, z, top, low in G.FALLS:
+        if any(inside(b, x, z) for b in dress) and n in ("용암 폭포", "골 끝"):
+            continue
         wide = 70 if n == "용암 폭포" else 24
         P.box(n, *((x - 4, x + 4, low, top, z - 35, z + 35) if wide == 70 else (x - 12, x + 12, low, top, z - 4, z + 4)), "lava", "Neon", hit=False)
-    P.put("섬 불기둥", (14, 226, 14), (-1320, 187, -2870), "lavaH", "Neon", hit=False)
+    if not any(inside(b, -1320, -2870) for b in dress):
+        P.put("섬 불기둥", (14, 226, 14), (-1320, 187, -2870), "lavaH", "Neon", hit=False)
     P.group = "길"
     hh, _ = G.raster(False)
     for name, w, pts in G.PATHS:
