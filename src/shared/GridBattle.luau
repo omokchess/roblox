@@ -5242,7 +5242,7 @@ function GridBattle.KeepCard(state: State, key: number): (boolean, string?)
 	end
 	local card = findCard(state, key)
 	if not card or not card.Slot then
-		return false, "특수 스킬 카드는 킵하지 않아도 남습니다."
+		return false, "특수 스킬 카드는 고정하지 않아도 남습니다."
 	end
 	if not card.Keep then
 		local kept = 0
@@ -5250,7 +5250,7 @@ function GridBattle.KeepCard(state: State, key: number): (boolean, string?)
 			kept += if other.Keep then 1 else 0
 		end
 		if kept >= GridBattle.KEEP_MAX then
-			return false, string.format("카드는 %d장까지 킵할 수 있습니다.", GridBattle.KEEP_MAX)
+			return false, string.format("카드는 %d장까지 고정할 수 있습니다.", GridBattle.KEEP_MAX)
 		end
 	end
 	card.Keep = if card.Keep then nil else true

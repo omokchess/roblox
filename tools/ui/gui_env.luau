@@ -182,6 +182,12 @@ Env.Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 
 -- 아직 안 올린 그림은 파일에서(번호 자리에 file: 을 적으면 gui_shot.py 가 읽는다)
 local UiSkin = load(Env.Client.UiSkin)
+for name in UiSkin.Images do
+	local file = "tools/ui/out/" .. (({ Dock = "SignWood", SkillTip = "SignWood", GlossBox = "SignWood", BossTop = "SignWood", WordTip = "SignWood", OrderSign = "SignArrow", BossPage = "SignPage" } :: any)[name] or name) .. ".png"
+	if fs.isFile(file) then
+		UiSkin.Images[name] = "file:" .. file
+	end
+end
 for _, grade in { "Bronze", "Silver", "Gold", "Platinum" } do
 	local file = "tools/card_art/out/CardPaper_" .. grade .. ".png"
 	if fs.isFile(file) then
@@ -206,7 +212,7 @@ for dir, put in {
 end
 
 --=== 화면 나무 뜨기 ===--
-local KEYS = { "Position", "Size", "AnchorPoint", "Rotation", "ZIndex", "Visible", "BackgroundColor3", "BackgroundTransparency", "Image", "ImageColor3", "ImageTransparency", "GroupColor3", "Text", "TextSize", "TextScaled", "RichText", "TextColor3", "TextTransparency", "TextXAlignment", "TextYAlignment", "TextWrapped", "MaxTextSize", "MinTextSize", "ScaleType", "Scale", "AspectRatio", "Color", "Thickness", "Transparency", "CornerRadius" }
+local KEYS = { "Position", "Size", "AnchorPoint", "Rotation", "ZIndex", "Visible", "BackgroundColor3", "BackgroundTransparency", "Image", "ImageColor3", "ImageTransparency", "GroupColor3", "Text", "TextSize", "TextScaled", "RichText", "TextColor3", "TextTransparency", "TextXAlignment", "TextYAlignment", "TextWrapped", "MaxTextSize", "MinTextSize", "ScaleType", "TileSize", "SliceCenter", "SliceScale", "ImageRectOffset", "ImageRectSize", "Scale", "AspectRatio", "Color", "Thickness", "Transparency", "CornerRadius" }
 local function value(v): any
 	local kind = typeof(v)
 	if kind == "UDim2" then
@@ -215,6 +221,8 @@ local function value(v): any
 		return { v.Scale, v.Offset }
 	elseif kind == "Vector2" then
 		return { v.X, v.Y }
+	elseif kind == "Rect" then
+		return { v.Min.X, v.Min.Y, v.Max.X, v.Max.Y }
 	elseif kind == "Color3" then
 		return { v.R, v.G, v.B }
 	elseif kind == "EnumItem" then

@@ -134,7 +134,11 @@ def paint(canvas, node, box, scale, rot, center):
         d.rounded_rectangle(rect, radius, fill=fill) if radius else d.rectangle(rect, fill=fill)
     if image.startswith("file:"):
         im = picture(image)
-        tw, th = int(round(w)), int(round(h))
+        tw, th = max(1, int(round(w))), max(1, int(round(h)))
+        part = node.get("ImageRectSize")
+        if part and part[0] > 0:
+            ox, oy = node.get("ImageRectOffset") or (0, 0)
+            im = im.crop((int(ox), int(oy), int(ox + part[0]), int(oy + part[1])))
         if node.get("ScaleType") == "Fit":
             k = min(tw / im.width, th / im.height)
             im2 = im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.LANCZOS)
@@ -143,6 +147,23 @@ def paint(canvas, node, box, scale, rot, center):
             im2 = im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.LANCZOS)
             cx, cy = (im2.width - tw) // 2, (im2.height - th) // 2
             im2 = im2.crop((cx, cy, cx + tw, cy + th))
+        elif node.get("ScaleType") == "Tile" and node.get("TileSize"):
+            q = node["TileSize"]
+            one = im.resize((max(1, int(q[0] * w + q[1] * scale)), max(1, int(q[2] * h + q[3] * scale))), Image.LANCZOS)
+            im2 = Image.new("RGBA", (tw, th))
+            for ty in range(0, th, one.height):
+                for tx in range(0, tw, one.width):
+                    im2.paste(one, (tx, ty))
+        elif node.get("ScaleType") == "Slice" and node.get("SliceCenter"):
+            c, k = node["SliceCenter"], (node.get("SliceScale") or 1) * scale
+            im2 = Image.new("RGBA", (tw, th))
+            xs, ys = [0, c[0], c[2], im.width], [0, c[1], c[3], im.height]
+            dx = [0, min(tw // 2, round(c[0] * k)), max(tw // 2, tw - round((im.width - c[2]) * k)), tw]
+            dy = [0, min(th // 2, round(c[1] * k)), max(th // 2, th - round((im.height - c[3]) * k)), th]
+            for i in range(3):
+                for j in range(3):
+                    if dx[i + 1] > dx[i] and dy[j + 1] > dy[j]:
+                        im2.paste(im.crop((int(xs[i]), int(ys[j]), int(xs[i + 1]), int(ys[j + 1]))).resize((dx[i + 1] - dx[i], dy[j + 1] - dy[j]), Image.LANCZOS), (dx[i], dy[j]))
         else:
             im2 = im.resize((max(1, tw), max(1, th)), Image.LANCZOS)
         tint = node.get("ImageColor3")

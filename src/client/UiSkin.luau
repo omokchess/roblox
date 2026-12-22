@@ -35,6 +35,19 @@ UiSkin.Images = {
 	SkillPaper_Silver = "rbxassetid://100347298350399",
 	SkillPaper_Gold = "rbxassetid://109603251215696",
 	SkillPaper_Platinum = "rbxassetid://79312697617945", -- 특수 스킬 카드(강화·연계)
+	-- 전투 책상(2026-12-22, tools/ui/draw_desk.py)
+	DeskTop = "rbxassetid://121462877059866", -- 책상 바닥 1024×384(가로로 이어 붙는다)
+	CardGlow = "rbxassetid://134270275644045", -- 흰 카드 실루엣(가운데 128×208, 둘레 16 흐림): 그림자·빛남·잔상을 물들여 쓴다
+	SlotMark = "rbxassetid://124868056909542", -- 책상에 파낸 행동 칸
+	CardBack = "rbxassetid://138232953810067", -- 카드 더미 뒷면
+	KeepPin = "rbxassetid://114477358631362", -- 킵한 카드를 책상에 박은 압정
+	KeepStamp = "rbxassetid://128996689779577", -- '고정' 도장 192×128(흰색 — 게임에서 물들인다)
+	Plaque = "rbxassetid://122045129270453", -- 작은 나무 명패(단추·머리글)
+	Rope = "rbxassetid://95674684022704", -- 표지판을 매단 밧줄
+	PropCandle = "rbxassetid://80886680363868", -- 책상 소품
+	PropCompass = "rbxassetid://81839790365072",
+	DmgBrush = "rbxassetid://92149572643756", -- 총 피해 뒤 먹 붓질 768×256
+	DmgDigits = "rbxassetid://84331323893523", -- 총 피해 숫자 0~9(200×256 다섯 칸 두 줄)
 	TowerIcons = "rbxassetid://135406567889194", -- 탑 방·주화·유물 아이콘 한 장(tools/ui/out/TowerIcons.png, 128px 8칸 줄)
 } :: { [string]: string }
 
@@ -46,14 +59,15 @@ UiSkin.SkillArt = {
 	Brillante = "rbxassetid://128631118111538",
 	BringDown = "rbxassetid://99783323718380",
 	Burst = "rbxassetid://139082706772282",
-	ChiselWork = "rbxassetid://102250798462180",
+	ChiselWork = "rbxassetid://76781107138356",
 	Chorale = "rbxassetid://136213622372853",
-	Cleave = "rbxassetid://74679591308781",
+	Cleave = "rbxassetid://125531010567061",
 	Collapse = "rbxassetid://86726834560886",
 	Consecrate = "rbxassetid://118011893205615",
 	Constrict = "rbxassetid://78728538107409",
 	Converge = "rbxassetid://72340680377044",
 	Crescendo = "rbxassetid://76716850370715",
+	CrescendoAlForte = "rbxassetid://125857524656049",
 	Daphne = "rbxassetid://133582093385024",
 	DeepBreath = "rbxassetid://137283734536370",
 	DoubleSlash = "rbxassetid://134288827297263",
@@ -61,9 +75,10 @@ UiSkin.SkillArt = {
 	Flare = "rbxassetid://86361578306911",
 	Floresco = "rbxassetid://98950407205734",
 	FocusCut = "rbxassetid://122425396478630",
-	ForcedDuel = "rbxassetid://134352264640073",
-	FrontBackPierce = "rbxassetid://129096391208532",
+	ForcedDuel = "rbxassetid://99632984393217",
+	FrontBackPierce = "rbxassetid://130345809707153",
 	Grind = "rbxassetid://81192450489179",
+	IaidoPeak = "rbxassetid://109208354902870",
 	Infall = "rbxassetid://121092261794130",
 	Iris = "rbxassetid://115182356571441",
 	Lythrum = "rbxassetid://82835963116712",
@@ -72,15 +87,23 @@ UiSkin.SkillArt = {
 	Merak = "rbxassetid://106847749703130",
 	Mimic = "rbxassetid://104426086412860",
 	Mix = "rbxassetid://95190047723844",
+	Nailing = "rbxassetid://138430597848743",
+	PointBlank = "rbxassetid://79284225871383",
+	Poisoning = "rbxassetid://99299563090269",
+	ProtagonistStrike = "rbxassetid://98582004982748",
 	Provoke = "rbxassetid://92696909776109",
 	RevelDance = "rbxassetid://102878876277130",
+	ScabbardStrike = "rbxassetid://88914158348143",
 	SelfCarve = "rbxassetid://92085786796972",
 	Septentriones = "rbxassetid://86417625265840",
 	Singularity = "rbxassetid://115220512786296",
 	SpaceCut = "rbxassetid://89249759114074",
+	SplitFlock = "rbxassetid://133932498024525",
 	TearDown = "rbxassetid://88950110137816",
+	ThreadInstinct = "rbxassetid://93473286340929",
 	Throw = "rbxassetid://134761799818679",
 	TripleThrust = "rbxassetid://120679940658796",
+	TrueIaido = "rbxassetid://125929153494019",
 	Unbind = "rbxassetid://91750170235827",
 	Veloce = "rbxassetid://139638737196689",
 } :: { [string]: string }
@@ -107,6 +130,7 @@ end
 UiSkin.Slice = {
 	OrderSign = { Rect.new(60, 40, 380, 104), 1 / 3 },
 	SignRim = { Rect.new(48, 48, 240, 240), 1 / 3 },
+	Plaque = { Rect.new(18, 18, 270, 102), 1 / 5 },
 } :: { [string]: { any } }
 
 --[[

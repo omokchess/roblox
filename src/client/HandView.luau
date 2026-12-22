@@ -10,9 +10,9 @@
 	  · 쓰기    누르면(또는 칸 쪽으로 끌어 놓으면) 잔상을 끌며 행동 칸으로 날아가 앉는다
 	  · 합치기  두 장이 한 점으로 빨려 들어가 번쩍, 고리와 조각이 튀고 새 카드가 튀어나온다
 	  · 리롤    종류 = 카드가 뒤집힌다 / 등급 = 빛이 훑고 지나가며 종이가 바뀐다. 킵·특수 카드는 제자리에서 빛나 버틴다
-	  · 킵      금색 띠와 압정이 찍힌다
+	  · 킵      화면 이름은 '고정'(2026-12-22 사용자). 붉은 '고정' 도장이 찍히고 압정으로 책상에 박힌다. 도장·압정 자리는 카드 비율(겹쳐도 카드에서 안 움직인다)
 
-	좌표는 아래 판(PartyHud PANEL 1000×150) 기준 픽셀. 부모의 UIScale 이 화면 크기로 키운다.
+	좌표는 책상(PartyHud DESK 1000×180) 기준 픽셀. 부모의 UIScale 이 화면 크기로 키운다.
 ]]
 
 local BattleSkills = require(game:GetService("ReplicatedStorage").Shared.BattleSkills)
@@ -22,17 +22,18 @@ local HandView = {}
 HandView.__index = HandView
 
 -- 카드 종이는 512×830(tools/card_art) 전체를 이 크기로
-local CW, CH = 64, 104
+local CW, CH = 60, 97
 HandView.CW, HandView.CH = CW, CH
-HandView.X, HandView.Y, HandView.W = 212, 43, 622 -- 패 줄
+HandView.X, HandView.Y, HandView.W = 188, 81, 806 -- 패 줄(책상 바닥까지). W·DECK·PANEL_W 는 책상 폭에 따라 PartyHud:_rescale 이 고친다
+HandView.PANEL_W = 1000
 local GROUP_GAP = 8
-HandView.SLOT_X, HandView.SLOT_Y, HandView.SLOT_W, HandView.SLOT_H, HandView.SLOT_GAP = 212, -58, 46, 75, 5
+HandView.SLOT_X, HandView.SLOT_Y, HandView.SLOT_W, HandView.SLOT_H, HandView.SLOT_GAP = 188, 1, 36, 58.2, 5
 local SLOT_SCALE = HandView.SLOT_W / CW
-HandView.DECK = { 786, -22 } -- 더미 가운데
-local TAB = 14 -- 카드 맨 아래 킵 띠 높이
-local HOVER, HELD = 1.5, 1.3 -- 올렸을 때·끌 때 크기
+HandView.DECK = { 816, 31 } -- 더미 가운데
+local TAB = 19 -- 카드 맨 아래 킵 도장 자리 높이
+local HOVER, HELD = 1.6, 1.35 -- 올렸을 때·끌 때 크기
 local DRAG_START = 5 -- 판 기준 이만큼 움직이면 끌기
-local PLAY_Y = 18 -- 이보다 위에 놓으면 쓰기
+local PLAY_Y = 58 -- 이보다 위에 놓으면 쓰기
 
 local INK = Color3.fromRGB(40, 26, 17)
 local RED = Color3.fromRGB(150, 28, 22)
@@ -90,6 +91,12 @@ local function make(class: string, props: { [string]: any }, parent: Instance?):
 	return item
 end
 
+-- 찢긴 양피지 모양을 따르는 실루엣(그림자·빛남·잔상)
+local function silhouette(parent: Instance, name: string, color: Color3, fade: number, grow: number?): any
+	local g = grow or 1
+	return make("ImageLabel", { Name = name, Image = UiSkin.Images.CardGlow, ImageColor3 = color, ImageTransparency = fade, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.25 * g, 1.154 * g) }, parent)
+end
+
 --[[
 	유닛별 카드 수 → 유닛마다 { X = 왼쪽, W = 폭 } 와 카드 간격. 모든 유닛이 같은 간격을 쓴다(카드가 많을수록 더 겹친다)
 ]]
@@ -129,8 +136,8 @@ function HandView.new(parent: Instance, callbacks: Callbacks)
 	self.pending = nil :: number? -- 서버 답을 기다리는 카드
 	self.slotCount = 0
 	-- 끄는 동안 카드가 앉을 다음 빈 칸
-	self.dropGlow = make("Frame", { Name = "DropGlow", BackgroundColor3 = GOLD, BackgroundTransparency = 0.75, BorderSizePixel = 0, Visible = false, ZIndex = 2 }, self.root)
-	make("UIStroke", { Color = GOLD, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, self.dropGlow)
+	self.dropGlow = make("Frame", { Name = "DropGlow", BackgroundTransparency = 1, Visible = false, ZIndex = 2 }, self.root)
+	silhouette(self.dropGlow, "Glow", GOLD, 0.3)
 	-- 입력: 패 줄 전체를 덮는 투명 단추 하나. 어느 카드인지는 쉬는 자리로 센다(커진 카드 때문에 깜빡이지 않게)
 	self.area = make("TextButton", {
 		Name = "HandArea",
@@ -169,8 +176,13 @@ end
 
 function HandView:_local(position: Vector3): (number, number)
 	local origin = self.root.AbsolutePosition
-	local scale = math.max(self.root.AbsoluteSize.X / 1000, 0.01)
+	local scale = math.max(self.root.AbsoluteSize.X / HandView.PANEL_W, 0.01)
 	return (position.X - origin.X) / scale, (position.Y - origin.Y) / scale
+end
+
+-- 책상 폭이 바뀌었다(HandView.W)
+function HandView:Resize()
+	self.area.Size = UDim2.fromOffset(HandView.W, CH)
 end
 
 function HandView:Reset()
@@ -222,18 +234,12 @@ local function paint(face: any, card: Card)
 	if card.Why then
 		body.BackgroundColor3 = body.BackgroundColor3:Lerp(Color3.fromRGB(90, 84, 78), 0.5)
 	end
-	-- 등급 테두리 + 위 띠. 합칠 수 있는 짝이 있으면 Step 이 테두리를 밝힌다
-	local grade = GRADE_COLORS[card.Grade] or WHITE
-	face.edge = make("UIStroke", { Color = grade, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, body)
-	make("Frame", { Name = "GradeBand", Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = grade, BorderSizePixel = 0 }, body)
-	-- 그림도 보이는 폭에 맞춘다: 겹쳐 있으면 가운데를 크게 잘라 보이고(상징은 그림 가운데에 있다), 다 펴지면 통째로
+	-- 그림·글·도장은 모두 카드 비율 자리에 그린다(2026-12-22 사용자 "카드에 그림이랑 고정 도장이 들어가도록"). 겹치면 옆 카드가 덮을 뿐 움직이거나 잘리지 않는다
 	local art = UiSkin.SkillArt[tostring(card.SkillId)]
-	face.art = nil
 	if art and art ~= "" then
-		face.art = make("ImageLabel", { Name = "Art", Image = art, ImageTransparency = if card.Why then 0.45 else 0, BackgroundTransparency = 1, Position = UDim2.new(0, 2, 0.035, 0), Size = UDim2.new(0, face.seen - 4, 0.42, 0), ScaleType = Enum.ScaleType.Crop }, body)
+		make("ImageLabel", { Name = "Art", Image = art, ImageTransparency = if card.Why then 0.45 else 0, BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.035), Size = UDim2.fromScale(0.9, 0.42), ScaleType = Enum.ScaleType.Fit }, body)
 	end
-	-- 글: 겹쳐서 보이는 폭(face.seen) 안에 놓는다. 올리면 온 폭
-	local words = make("Frame", { Name = "Words", BackgroundTransparency = 1, Size = UDim2.fromOffset(face.seen, CH) }, body)
+	local words = make("Frame", { Name = "Words", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, body)
 	face.words = words
 	local function line(text: string, y: number, h: number, size: number, color: Color3)
 		local item = make("TextLabel", {
@@ -251,49 +257,37 @@ local function paint(face: any, card: Card)
 			item:SetAttribute("NoOutline", true)
 		end)
 	end
-	line(card.Name, 51, 19, 8, INK)
+	line(card.Name, 46, 17, 8, INK)
 	if card.Why then
-		line(card.Why, 70, 18, 7, RED)
+		line(card.Why, 63, 17, 7, RED)
 	else
 		if card.Damage > 0 then
-			line(BattleSkills.DamageText(card), 69, 12, 12, RED)
+			line(BattleSkills.DamageText(card), 62, 12, 12, RED)
 		end
-		line(if card.Stamina > 0 then "스테미나 " .. card.Stamina else "", 80, 9, 7, INK)
+		line(if card.Stamina > 0 then "스테미나 " .. card.Stamina else "", 72.5, 8, 7, INK)
 	end
-	-- 맨 아래 띠: 킵 · 킵 중(금색 + 압정) · 특수 카드는 늘 남는다
-	local strip = make("Frame", { Name = "Keep", Position = UDim2.new(0, 0, 1, -TAB), Size = UDim2.new(1, 0, 0, TAB), BackgroundColor3 = if card.Special then GRADE_COLORS.Platinum elseif card.Keep then GOLD else INK, BackgroundTransparency = if card.Keep or card.Special then 0 else 0.86, BorderSizePixel = 0 }, body)
-	local tab = make("TextLabel", { BackgroundTransparency = 1, Size = UDim2.new(0, face.seen, 1, 0), Text = if card.Special then "계속 남음" elseif card.Keep then "킵 중" else "킵", Font = Enum.Font.GothamBlack, TextSize = if card.Special then 7 else 8, TextColor3 = INK, TextTransparency = if card.Keep or card.Special then 0 else 0.15 }, strip)
-	pcall(function()
-		tab:SetAttribute("NoOutline", true)
-	end)
-	face.tab, face.strip = tab, strip
+	-- 맨 아래: 옅은 '고정' 도장 자국(누르면 고정) → 고정하면 붉게 찍히고 압정이 박힌다. 특수 카드는 늘 남는다
+	if card.Special then
+		line("계속 남음", 84, 9, 7, INK)
+		face.tab = nil
+	else
+		face.tab = make("ImageLabel", { Name = "Keep", Image = UiSkin.Images.KeepStamp, ImageColor3 = if card.Keep then Color3.fromRGB(172, 30, 22) else INK, ImageTransparency = if card.Keep then 0 else 0.5, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.985), Size = UDim2.fromScale(0.41, 0.17) }, body)
+	end
 	if card.Keep then
-		local pin = make("Frame", { Name = "Pin", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(CW / 2, 2), Size = UDim2.fromOffset(9, 9), BackgroundColor3 = RED, BorderSizePixel = 0 }, body)
-		make("UICorner", { CornerRadius = UDim.new(1, 0) }, pin)
-		make("UIStroke", { Color = GOLD, Thickness = 1.5 }, pin)
-	end
-end
-
--- 겹쳐서 보이는 폭이 바뀌면 글 자리만 고친다
-local function seen(face: any, width: number)
-	if math.abs(face.seen - width) < 0.5 then
-		return
-	end
-	face.seen = width
-	face.words.Size = UDim2.fromOffset(width, CH)
-	face.tab.Size = UDim2.new(0, width, 1, 0)
-	if face.art then
-		face.art.Size = UDim2.new(0, width - 4, 0.42, 0)
+		make("ImageLabel", { Name = "Pin", Image = UiSkin.Images.KeepPin, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.46, 0.44), Position = UDim2.fromScale(0.5, 0.04), Size = UDim2.fromScale(0.25, 0.154) }, body)
 	end
 end
 
 function HandView:_face(card: Card, x: number, y: number, scale: number): any
 	local gui = make("Frame", { Name = "Card" .. card.Key, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(CW, CH), BackgroundTransparency = 1 }, self.root)
+	silhouette(gui, "Shadow", Color3.fromRGB(14, 8, 4), 0.4).Position = UDim2.new(0.5, 2, 0.5, 3)
+	local halo = silhouette(gui, "Halo", GOLD, 0, 1.06)
+	halo.Visible = false
 	local face: any = {
 		gui = gui,
+		halo = halo,
 		body = make("ImageLabel", { Name = "Paper", Size = UDim2.fromScale(1, 1), BorderSizePixel = 0 }, gui),
 		scaler = make("UIScale", { Scale = scale }, gui),
-		seen = CW,
 		x = x, y = y, s = scale, r = 0, sx = 1,
 		tx = x, ty = y, ts = scale, tr = 0,
 		z = 10,
@@ -349,15 +343,17 @@ end
 
 -- 카드 위를 하얗게 덮었다 걷는다
 function HandView:_flash(face: any, color: Color3)
-	local glow = make("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = 9 }, face.gui)
+	local glow = silhouette(face.gui, "Flash", color, 0.1)
+	glow.ZIndex = 9
 	self:_play(glow, 0.28, function(p)
-		glow.BackgroundTransparency = 0.1 + 0.9 * p
+		glow.ImageTransparency = 0.1 + 0.9 * p
 	end)
 end
 
 -- 빛 한 줄기가 왼쪽에서 오른쪽으로 훑는다(등급 리롤)
 function HandView:_sweep(face: any, color: Color3)
-	local band = make("Frame", { Name = "Sweep", Size = UDim2.fromScale(1, 1), BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = 9 }, face.gui)
+	local band = silhouette(face.gui, "Sweep", color, 0)
+	band.ZIndex = 9
 	local gradient = make("UIGradient", { Rotation = 20, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(0.65, 1), NumberSequenceKeypoint.new(1, 1) }) }, band)
 	self:_play(band, 0.36, function(p)
 		gradient.Offset = Vector2.new(-0.8 + 1.6 * p, 0)
@@ -365,9 +361,11 @@ function HandView:_sweep(face: any, color: Color3)
 end
 
 function HandView:_ghost(face: any)
-	local ghost = make("Frame", { Name = "Ghost", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(face.x, face.y), Size = UDim2.fromOffset(CW * face.s, CH * face.s), Rotation = face.r, BackgroundColor3 = GRADE_COLORS[face.card.Grade] or WHITE, BorderSizePixel = 0, ZIndex = 4 }, self.root)
+	local ghost = silhouette(self.root, "Ghost", GRADE_COLORS[face.card.Grade] or WHITE, 0.6)
+	ghost.Position, ghost.Size = UDim2.fromOffset(face.x, face.y), UDim2.fromOffset(CW * face.s * 1.25, CH * face.s * 1.154)
+	ghost.Rotation, ghost.ZIndex = face.r, 4
 	self:_play(ghost, 0.22, function(p)
-		ghost.BackgroundTransparency = 0.6 + 0.4 * p
+		ghost.ImageTransparency = 0.6 + 0.4 * p
 	end)
 end
 
@@ -405,10 +403,8 @@ function HandView:_layout()
 		local mid = (#list + 1) / 2
 		for i, face in list do
 			face.z = 10 + i
-			seen(face, if i == #list or face == self.hover then CW else math.min(self.step, CW))
 			if drag and drag.Moving and drag.Face == face then
 				face.z = 70
-				seen(face, CW)
 				continue
 			end
 			local off = i - mid
@@ -622,7 +618,6 @@ function HandView:Sync(state: any)
 		face.z = 5
 		face.tx, face.ty = slotAt(i)
 		face.ts, face.tr = SLOT_SCALE, 0
-		seen(face, CW)
 	end
 	self.faces = live
 	if self.hover and (self.hover.place ~= "Hand" or not live[self.hover.card.Key]) then
@@ -847,17 +842,16 @@ function HandView:_move(face: any, dt: number)
 	gui.ZIndex = face.z
 	gui.Size = UDim2.fromOffset(CW * face.sx, CH)
 	face.words.Visible = face.sx > 0.7
-	face.strip.Visible = face.sx > 0.7 and face.place ~= "Slot"
+	if face.tab then
+		face.tab.Visible = face.sx > 0.7 and face.place ~= "Slot"
+	end
 	face.scaler.Scale = math.max(face.s, 0.01)
-	-- 합칠 수 있는 짝: 지금 들거나 올린 카드와 같은 유닛·같은 스킬·같은 등급이면 테두리가 뛴다
+	-- 합칠 수 있는 짝: 지금 들거나 올린 카드와 같은 유닛·같은 스킬·같은 등급이면 종이 둘레가 빛난다
 	local lead = if self.drag and self.drag.Moving then self.drag.Face else self.hover
 	local card = face.card
 	local pair = lead ~= nil and lead ~= face and face.place == "Hand" and lead.card.Unit == card.Unit and lead.card.SkillId == card.SkillId and lead.card.Grade == card.Grade and GRADE_RANK[card.Grade] < 3
-	if pair ~= face.pair then
-		face.pair = pair
-		face.edge.Color = if pair then WHITE else GRADE_COLORS[card.Grade] or WHITE
-	end
-	face.edge.Thickness = if pair then 2.6 + math.sin(self.clock * 9) * 1.1 else 2
+	face.halo.Visible = pair
+	face.halo.ImageTransparency = 0.25 + 0.25 * math.sin(self.clock * 9)
 end
 
 function HandView:Step(dt: number)

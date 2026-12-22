@@ -1149,6 +1149,7 @@ function BattleHud:_buildTip()
 	end)
 
 	local header = make("Frame", { Size = UDim2.new(1, 0, 0, 64), BackgroundTransparency = 1, LayoutOrder = 1 }, inner)
+	self.tipHeader = header
 	self.tipName = make("TextLabel", {
 		Position = UDim2.fromOffset(20, 14),
 		Size = UDim2.new(1, -130, 0, 28),
@@ -1215,6 +1216,18 @@ function BattleHud:_buildTip()
 		ScrollBarImageColor3 = BONE,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 	}, pad)
+	-- 왼쪽 위에 매단 표지판(파티 전투)에만: 밧줄 둘과 스킬 카드 쪽지
+	self.tipHang = {}
+	for _, at in { 40, TIP_W - 40 } do
+		local rope = make("ImageLabel", { Name = "Rope", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromOffset(at, 12), Size = UDim2.fromOffset(20, 100), BackgroundTransparency = 1 }, tip)
+		UiSkin.Set(rope, "Rope")
+		table.insert(self.tipHang, rope)
+	end
+	self.tipNote = make("ImageLabel", { Name = "SkillNote", Position = UDim2.fromOffset(18, 12), Size = UDim2.fromOffset(112, 82), Rotation = -3, BackgroundTransparency = 1, ZIndex = 3 }, tip)
+	self.tipArt = make("ImageLabel", { Name = "Art", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit }, self.tipNote)
+	local pin = make("ImageLabel", { Name = "Pin", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.04), Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 1 }, self.tipNote)
+	UiSkin.Set(pin, "KeepPin")
+	table.insert(self.tipHang, self.tipNote)
 	self.tipLayout = make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 3) }, self.tipBody)
 	self.tipLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
 		self:_fitTip()
@@ -1231,7 +1244,7 @@ function BattleHud:_buildTip()
 		ZIndex = 10,
 	}, self.gui)
 	self.glossScale = make("UIScale", {}, self.gloss)
-	make("UIListLayout", {
+	self.glossLayout = make("UIListLayout", {
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Padding = UDim.new(0, 6),
 		VerticalAlignment = Enum.VerticalAlignment.Bottom,
@@ -1239,10 +1252,31 @@ function BattleHud:_buildTip()
 end
 
 function BattleHud:_fitTip()
-	local content = self.tipLayout.AbsoluteContentSize.Y / math.max(self.scale, 0.01)
+	local s = self.tipScale.Scale
+	local content = self.tipLayout.AbsoluteContentSize.Y / math.max(s, 0.01)
+	local camera = workspace.CurrentCamera
+	local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+	if self.tipCorner then
+		-- 책상 위까지 다 들어가게: 글이 길면 표지판을 통째로 줄인다(마우스가 카드에 있어 스크롤할 수 없다)
+		local whole = 64 + self.tipHeader.Size.Y.Offset + 19
+		s = math.min(s, math.max(view.Y * 0.64 / (whole + content), self.tipBig * 0.66))
+		self.tipScale.Scale, self.glossScale.Scale = s, s
+		self.tip.Position = UDim2.fromOffset(12, math.floor(64 * s))
+		self.tipMax = math.max(120, view.Y * 0.64 / s - whole)
+	end
 	local height = math.min(content, self.tipMax or 400)
 	self.tipBody.Size = UDim2.new(1, 0, 0, height)
 	self.tipBody.CanvasSize = UDim2.fromOffset(0, content)
+	if self.tipCorner then
+		-- 풀이는 표지판 아래로 잇고, 책상에 닿을 만큼 길면 오른쪽으로 비킨다
+		local top = self.tip.Position.Y.Offset
+		local bottom = top + (self.tipHeader.Size.Y.Offset + 19 + height) * s + 8
+		if bottom + self.glossLayout.AbsoluteContentSize.Y > view.Y * 0.64 then
+			self.gloss.Position = UDim2.fromOffset(12 + TIP_W * s + 8, math.max(top, 102)) -- 순서 줄(48~96) 아래
+		else
+			self.gloss.Position = UDim2.fromOffset(12, bottom)
+		end
+	end
 end
 
 local function statPart(label: string, value: string, color: Color3?): string
@@ -1259,6 +1293,8 @@ end
 --[[
 	스킬 설명 말풍선을 anchor(스킬 칸) 위에 띄운다. 솔로 스킬 바와 파티 아래 창(PartyHud)이 같이 쓴다.
 	key = 어느 칸의 말풍선인지(솔로는 슬롯 번호) — _hideTipSoon(key) 가 같은 칸일 때만 닫는다.
+	key 가 "party" 면 카드 위가 아니라 화면 왼쪽 위 구석에 밧줄로 매단 큰 표지판으로 띄운다
+	(2026-12-22 사용자 "화면 왼쪽 위 구석에 큰 글씨로 테마에 맞는 UI배경과 함께").
 ]]
 function BattleHud:ShowSkillTip(skill: any, anchor: GuiObject, key: any)
 	if not skill or not anchor then
@@ -1364,10 +1400,54 @@ function BattleHud:ShowSkillTip(skill: any, anchor: GuiObject, key: any)
 		}, box)
 	end
 
-	-- 자리: 슬롯 위 가운데, 화면 안으로. 풀이는 오른쪽(자리가 없으면 왼쪽)
 	local camera = workspace.CurrentCamera
 	local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+	local corner = key == "party"
+	self.tipCorner = corner
+	self.tipBig = math.clamp(math.min(view.X / 1480, view.Y / 640), 0.6, 2)
+	for _, item in self.tipHang do
+		item.Visible = corner
+	end
+	local art = UiSkin.SkillArt[tostring(skill.Id)]
+	local noted = corner and art ~= nil and art ~= ""
+	self.tipNote.Visible = noted
+	if noted then
+		self.tipArt.Image = art
+		UiSkin.Set(self.tipNote, "SkillPaper_" .. (skill.CardGrade or "Silver"))
+		self.tipNote.ImageRectSize = Vector2.new(512, 375)
+	end
+	local left = if noted then 142 else 20
+	self.tipHeader.Size = UDim2.new(1, 0, 0, if noted then 104 elseif corner then 76 else 64)
+	-- 매단 표지판은 갈래를 이름 위로 올리고 이름이 온 폭을 쓴다(긴 이름은 글자를 줄인다)
+	local nameW = TIP_W - left - (if noted then 16 else 110)
+	self.tipName.Position = UDim2.fromOffset(left, if noted then 28 else 14)
+	self.tipName.Size = UDim2.fromOffset(nameW, 30)
+	self.tipName.TextSize = if corner then math.clamp(math.floor(nameW / math.max(utf8.len(skill.Name) or 1, 1) * 1.08), 15, 27) else 24
+	self.tipKind.Position = UDim2.new(1, -16, 0, if noted then 10 else 16)
+	self.tipStats.Position = UDim2.fromOffset(left, if noted then 62 else 44)
+	self.tipStats.Size = UDim2.new(1, -left - 12, 0, if noted then 34 else 18)
+	self.tipStats.TextWrapped = noted
+	self.tipStats.TextYAlignment = if noted then Enum.TextYAlignment.Top else Enum.TextYAlignment.Center
+	self.gloss.Visible = shown > 0
+	self.tip.Visible = true
+	self.tipBody.CanvasPosition = Vector2.zero
+	if corner then
+		self.tipScale.Scale = self.tipBig
+		self.tip.AnchorPoint, self.gloss.AnchorPoint = Vector2.zero, Vector2.zero
+		self.glossLayout.VerticalAlignment = Enum.VerticalAlignment.Top
+		self:_fitTip()
+		task.defer(function() -- 풀이 높이는 한 박자 뒤에 정해진다
+			if self.tipFor == key and self.tip.Visible then
+				self:_fitTip()
+			end
+		end)
+		return
+	end
+	-- 자리: 슬롯 위 가운데, 화면 안으로. 풀이는 오른쪽(자리가 없으면 왼쪽)
 	local s = self.scale
+	self.tipScale.Scale, self.glossScale.Scale = s, s
+	self.tip.AnchorPoint, self.gloss.AnchorPoint = Vector2.new(0, 1), Vector2.new(0, 1)
+	self.glossLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 	local slotTop = anchor.AbsolutePosition.Y
 	local bottom = view.Y - slotTop + 14
 	local x = anchor.AbsolutePosition.X + anchor.AbsoluteSize.X / 2 - TIP_W * s / 2
@@ -1379,9 +1459,6 @@ function BattleHud:ShowSkillTip(skill: any, anchor: GuiObject, key: any)
 		gx = x - 8 - GLOSS_W * s
 	end
 	self.gloss.Position = UDim2.new(0, gx, 1, -bottom)
-	self.gloss.Visible = shown > 0
-	self.tip.Visible = true
-	self.tipBody.CanvasPosition = Vector2.zero
 	self:_fitTip()
 end
 

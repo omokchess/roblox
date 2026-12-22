@@ -94,6 +94,7 @@ def sync(st, dry, only=(), force=False):
     if only:  # sync Combat/Motions/Authored ... — 다른 작업이 고치는 중인 파일을 빼고 일부만 올릴 때(2026-12-22)
         items = [i for i in items if any(o in i["file"] for o in only)]
     items.append({"file": "tools/studio_only/PlayerService.luau", "path": ["ServerScriptService", "PlayerService"], "class": "Script", "chain": [], "base": 1})
+    items.append({"file": "tools/studio_only/PlayerClient.luau", "path": ["StarterPlayer", "StarterPlayerScripts", "PlayerClient"], "class": "LocalScript", "chain": [], "base": 2})
     remove = json.load(open(os.path.join(ROOT, "tools/sync_remove.json"), encoding="utf-8"))
     now = json.loads(st.run(AT + """local HS, ES = game:GetService("HttpService"), game:GetService("EncodingService")
 local function hash(s) return (ES:ComputeStringHash((s:gsub("\\r\\n", "\\n")), Enum.HashAlgorithm.Sha1):gsub(".", function(c) return string.format("%%02x", c:byte()) end)) end

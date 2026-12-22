@@ -59,7 +59,7 @@ local open = make("TextButton", {
 	TextColor3 = INK,
 	Font = Enum.Font.GothamMedium,
 	TextSize = 15,
-}, gui)
+}, make("ScreenGui", { Name = "IslandMenuButton", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = -1 }, gui.Parent)) -- 전투 책상(DisplayOrder 0) 밑에 깔리게
 make("UICorner", {}, open)
 
 -- 화면을 덮는 어둠. 누르면 닫힌다. Modal = 1인칭에서도 마우스가 풀린다

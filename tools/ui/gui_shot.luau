@@ -78,21 +78,21 @@ do
 	local view = hud.hand
 	local group = view.groups[2]
 	local x = group.X + 10
-	view:Press(x, 80)
+	view:Press(x, 120)
 	view:PointerUp()
 	assert(played == group.Faces[1].card.Key, "누름이 쓰기로 안 감")
 	run(1.2)
 	assert(view.pending == nil, "답이 없으면 도로 내려놓아야 한다")
-	view:Press(x, 140)
+	view:Press(x, 172)
 	view:PointerUp()
 	assert(keptKey == group.Faces[1].card.Key, "아래 띠 누름이 킵으로 안 감")
 	local key = group.Faces[1].card.Key
-	view:Press(x, 80)
-	view:Drag(group.X + 32 + view.step, 80) -- 카드 가운데가 마우스를 따른다
+	view:Press(x, 120)
+	view:Drag(group.X + 32 + view.step, 120) -- 카드 가운데가 마우스를 따른다
 	view:PointerUp()
 	assert(moved and moved[1] == key and moved[2] == 2, "끌어 놓기가 옮기기로 안 감")
 	played = nil
-	view:Press(x, 80)
+	view:Press(x, 120)
 	view:Drag(x, -20)
 	view:PointerUp()
 	assert(played ~= nil, "칸 쪽으로 끌어 놓으면 쓰기")
@@ -107,10 +107,10 @@ hud.hand:_setHover(first)
 run(0.4)
 shot("hover")
 -- 끌기
-hud.hand:Press(hud.hand.groups[2].X + 10, 80)
-hud.hand:Drag(hud.hand.groups[2].X + 70, 70)
+hud.hand:Press(hud.hand.groups[2].X + 10, 120)
+hud.hand:Drag(hud.hand.groups[2].X + 70, 110)
 run(0.05)
-hud.hand:Drag(hud.hand.groups[2].X + 110, 66)
+hud.hand:Drag(hud.hand.groups[2].X + 110, 106)
 run(0.1)
 shot("drag")
 hud.hand.drag = nil
