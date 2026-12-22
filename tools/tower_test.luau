@@ -300,7 +300,7 @@ do
 		local state = GridBattle.NewParty(1, { { ClassId = "Berserker", X = 1, Y = 2, Cards = {}, Stats = sheet.Stats, Health = sheet.Health, Power = 5000, Faith = 1 } },
 			{ Name = "상성", Enemies = { "Slime" }, Cells = { { 1, 2 } }, HealthScale = 1e6, Affinity = affinity })
 		local foe = GridBattle.AliveEnemies(state)[1]
-		check(GridBattle.SetUnitSkill(state, "player", "BloodCrash"), "물리 스킬")
+		check(GridBattle.SetUnitSkill(state, "player", "Tajo"), "물리 스킬")
 		GridBattle.BeginTurn(state)
 		local before = foe.Health
 		GridBattle.ResolveUnitSkill(state, "player", function() return 0.999 end)

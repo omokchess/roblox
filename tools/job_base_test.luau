@@ -467,7 +467,7 @@ do
 	check(state.Outcome == "Victory", "승리")
 	check(#state.Zones == 0 and #GridBattle.Summons(state) == 0, "승리하면 장판·소환 유닛이 사라진다")
 	-- 다음 전투는 새 상태(상태 보정·자원은 전투 상태에만 있다)
-	local next = party({ member("Berserker", 3, 1) })
+	local next = party({ member("WallBreaker", 3, 1) }) -- 전쟁광은 질서를 들고 시작한다(2026-12-21)
 	local fresh = GridBattle.Ally(next)
 	check(#fresh.Status.Modifiers == 0 and fresh.Status.Burn == 0 and #next.Zones == 0 and next.Units.enemy1.Status.Burn == 0, "다음 전투는 상태이상 없이 시작")
 	print("5 전투 끝 정리 OK")

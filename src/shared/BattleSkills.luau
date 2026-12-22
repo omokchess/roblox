@@ -1257,49 +1257,53 @@ local classSkills: { [string]: { Skill } } = {
 		},
 	},
 	--[[
-		광전사는 md에 항목이 없다(이전 로스터에서 남은 직업이다).
-		`CharacterDefinitions`의 핏빛 분쇄를 축으로 예전 표에서 셋을 골라 맞춰 둔다.
+		전쟁광(옛 광전사, Id Berserker 그대로) — 2026-12-21 사용자 원안 + 총괄 설계(회사/전쟁광_사양.md).
+		기본 셋 = 질서(츠바이핸더). [폭동]이면 BattleSkillEffects.SwapFor 가 같은 자리를 폭동 셋(riotSkills)으로 바꾼다.
+		4번 `종막 - 참살` 은 늘 열려 있다(UpgradeFor) — [규율]·[혼돈] 둘 다 10 이면 Carnage, 아니면 약식 CarnageSwap.
+		Cells 의 X = 깊이(적 진영 안쪽 +), Y = 행.
 	]]
 	Berserker = {
 		{
-			Id = "BloodCrash",
-			Name = "분쇄",
-			Description = "- [분노]를 소모하지 않음.\n"
-				.. "- 가진 [분노] 1당 3턴 동안 대상의 [받는 피해량] +10%\n"
-				.. "- 적중 시 [출혈] 1 부여, [분노] 1 획득\n"
-				.. "- 적중 시 체력 3 소모(이 소모로는 죽지 않음)\n"
-				.. "- [분노]가 4 이상이면 범위가 대상 둘레 3×3으로 넓어짐.",
-			Damage = 23,
+			Id = "Tajo",
+			Name = "탈류",
+			Description = "- [규율] +1.\n"
+				.. "- 대상에게 [출혈]이 있으면 [규율] +1.\n"
+				.. "- 다음에 쓰는 `헤베스`와 연계됨.",
+			Damage = 20,
 			Range = "Melee",
-			-- 2026-10-03: 단계 범위(Stages)는 편집기에 있었는데 켤 자원이 비어 있어 한 번도 안 켜졌다 → 분노 4마다 한 단계
-			GrowResource = ClassResources.RAGE,
-			GrowDivisor = 4,
-			Shape = { Kind = "Line", Radius = 2 , Cells = { { X = 0, Y = 0 } } , Stages = { { { X = 0, Y = -1 }, { X = 0, Y = 0 }, { X = 0, Y = 1 }, { X = 1, Y = -1 }, { X = 1, Y = 0 }, { X = 1, Y = 1 }, { X = -1, Y = -1 }, { X = -1, Y = 0 }, { X = -1, Y = 1 } } } },
+			Cooldown = 0,
+			Stamina = 10,
+			-- 오른쪽 위에서 내려 긋는 사선 베기: 대상과 그 옆 행
+			Shape = { Kind = "Line", Radius = 1, Cells = { { X = 0, Y = 0 }, { X = 0, Y = 1 } } },
 		},
 		{
-			Id = "DoubleSlash", Cooldown = 3,
-			Name = "횡베기",
-			Description = "- [분노]를 가진 수의 절반(반올림)만큼 소모\n"
-				.. "- 소모한 [분노] 1당 [가하는 피해량] +20%\n"
-				.. "- 적중 시 [출혈] 2 부여\n"
-				.. "- 적중한 적 1기당 체력 3 소모(개별 피해, 이 소모로는 죽지 않음)",
+			Id = "Reves",
+			Name = "헤베스",
+			Description = "- [규율] +1.\n"
+				.. "- 직전에 쓴 스킬이 `탈류`면 연계.\n"
+				.. "  - [규율] +1.\n"
+				.. "  - [질서] 동안 [가하는 피해량] +5%(최대 30%).\n"
+				.. "- 적 2명 이상 적중 시 [규율] +1.",
+			Damage = 27,
+			Range = "Melee",
+			Cooldown = 1,
+			Stamina = 15,
+			-- 되돌려 긋는 역베기: 대상과 반대쪽 옆 행
+			Shape = { Kind = "Line", Radius = 1, Cells = { { X = 0, Y = -1 }, { X = 0, Y = 0 } } },
+		},
+		{
+			Id = "Estocada",
+			Name = "에스토카다",
+			Description = "- [규율] +2.\n"
+				.. "- 연계로 얻은 [가하는 피해량]이 있으면 모두 지우고 이 스킬 [가하는 피해량] +40%.\n"
+				.. "- [규율] 1당 이 스킬 [치명타 확률] +3%.\n"
+				.. "- 치명타 시 [분노] +2.",
 			Damage = 30,
 			Range = "Melee",
-			Shape = { Kind = "Line", Radius = 2 , Cells = { { X = 0, Y = 1 }, { X = 0, Y = 0 }, { X = 0, Y = -1 } } },
-		},
-		{
-			Id = "Burst", Cooldown = 8,
-			Name = "종베기",
-			Description = "- 가진 [분노]를 전부 소모\n"
-				.. "- 소모한 [분노] 1당 [가하는 피해량] +40%\n"
-				.. "- 적중 시 [출혈] 3 부여\n"
-				.. "- (적중한 적 ÷ 2)만큼 [분노]를 돌려받음.\n"
-				.. "- 체력 소모(이 소모로는 죽지 않음)\n"
-				.. "  - 적중한 적 1기당 5\n"
-				.. "  - 이 스킬의 최종 피해량 ÷ 5",
-			Damage = 50,
-			Range = "Melee",
-			Shape = { Kind = "Square", Radius = 1 , Cells = { { X = 5, Y = 0 }, { X = 4, Y = 0 }, { X = 3, Y = 0 }, { X = 2, Y = 0 }, { X = 1, Y = 0 }, { X = 0, Y = 0 } } },
+			Cooldown = 3,
+			Stamina = 20,
+			-- 찌르기: 대상과 그 뒤 칸 관통
+			Shape = { Kind = "Line", Radius = 2, Cells = { { X = 0, Y = 0 }, { X = 1, Y = 0 } } },
 		},
 	},
 	--[[
@@ -1507,6 +1511,54 @@ local classSkills: { [string]: { Skill } } = {
 	[집중력] 변형 스킬(청의 검사). 1·3번 자리를 **갈아 끼운다** — 강화 스킬처럼 옆에 버튼이 생기는 것이 아니라
 	원안이 "몇몇 스킬을 변형시킴"이라 같은 자리에서 바뀐다. 재사용 대기는 Id 가 달라 따로 센다.
 ]]
+--[[
+	전쟁광 [폭동] 셋(버스터 소드). BattleSkillEffects.SwapFor 가 질서 셋 자리를 이것으로 바꾼다(탈류→내려찍기, 헤베스→올려치기, 에스토카다→천지개벽).
+]]
+local riotSkills: { Skill } = {
+	{
+		Id = "Slam",
+		Name = "내려찍기",
+		Description = "- [혼돈] +1.\n"
+			.. "- 사용 시 체력 5 소모(이 소모로는 죽지 않음).\n"
+			.. "- 대상에게 [출혈]이 있으면 [혼돈] +1.",
+		Damage = 24,
+		Range = "Melee",
+		Cooldown = 0,
+		Stamina = 10,
+		ClassId = "Berserker",
+		-- 내려찍은 충격이 뒤 칸까지
+		Shape = { Kind = "Line", Radius = 2, Cells = { { X = 0, Y = 0 }, { X = 1, Y = 0 } } },
+	},
+	{
+		Id = "Upswing",
+		Name = "올려치기",
+		Description = "- [혼돈] +2.\n"
+			.. "- 적중 시 [출혈] +2.",
+		Damage = 28,
+		Range = "Melee",
+		Cooldown = 1,
+		Stamina = 15,
+		ClassId = "Berserker",
+		-- 대상 열을 아래에서 위로 쓸어 올림(세 행)
+		Shape = { Kind = "Line", Radius = 1, Cells = { { X = 0, Y = -1 }, { X = 0, Y = 0 }, { X = 0, Y = 1 } } },
+	},
+	{
+		Id = "Kaibyaku",
+		Name = "천지개벽",
+		Description = "- [혼돈] +3.\n"
+			.. "- 가진 [분노]의 절반(올림)을 소모.\n"
+			.. "  - 소모 1당 이 스킬 [가하는 피해량] +10%.\n"
+			.. "- 사용 시 최대 체력의 10% 소모(이 소모로는 죽지 않음).",
+		Damage = 38,
+		Range = "Melee",
+		Cooldown = 4,
+		Stamina = 25,
+		ClassId = "Berserker",
+		-- 대상 둘레 3×3
+		Shape = { Kind = "Square", Radius = 1, Cells = { { X = -1, Y = -1 }, { X = -1, Y = 0 }, { X = -1, Y = 1 }, { X = 0, Y = -1 }, { X = 0, Y = 0 }, { X = 0, Y = 1 }, { X = 1, Y = -1 }, { X = 1, Y = 0 }, { X = 1, Y = 1 } } },
+	},
+}
+
 local focusSkills: { Skill } = {
 	{
 		Id = "FocusCut",
@@ -1549,6 +1601,33 @@ local focusSkills: { Skill } = {
 	건지도 헷갈렸다.
 ]]
 local upgradeSkills: { Skill } = {
+	-- 전쟁광 `종막 - 참살`(늘 열림). [규율]·[혼돈] 둘 다 10 이면 진짜, 아니면 약식(사용자: "그 전에 사용하면 단순히 소량의 피해만 가하고 상태를 변경해")
+	{
+		Id = "Carnage", Cooldown = 2,
+		Name = "종막 - 참살",
+		Description = "- 조건: [규율]·[혼돈] 둘 다 10\n"
+			.. "- [규율]·[혼돈]을 모두 소모.\n"
+			.. "- 가진 [분노]를 모두 소모.\n"
+			.. "  - 소모 1당 이 스킬 [가하는 피해량] +10%.\n"
+			.. "- 사용 후 상태 변경([질서]↔[폭동]).",
+		Damage = 50,
+		Range = "Melee",
+		Stamina = 30,
+		ClassId = "Berserker",
+		Shape = { Kind = "All" },
+	},
+	{
+		Id = "CarnageSwap", Cooldown = 2,
+		Name = "종막 - 참살",
+		Description = "- [규율]·[혼돈]이 둘 다 10이 아니면 약하게 나감.\n"
+			.. "- 사용 후 상태 변경([질서]↔[폭동]).\n"
+			.. "- [분노] +1.",
+		Damage = 10,
+		Range = "Melee",
+		Stamina = 10,
+		ClassId = "Berserker",
+		Shape = { Kind = "Line", Radius = 1, Cells = { { X = 0, Y = 0 } } },
+	},
 	-- 결투사. 준비 자세를 잡은 다음 턴에 열린다.
 	{
 		Id = "PointBlank",
@@ -1828,7 +1907,8 @@ local ATTR_BY_ID: { [string]: string } = {
 	-- 연금술사(던지기는 병 따라 — 병 없으면 물리)
 	Grind = "Nature", Mix = "Water", Throw = "Physical", Poisoning = "Nature",
 	-- 광전사
-	BloodCrash = "Physical", DoubleSlash = "Physical", Burst = "Physical",
+	Tajo = "Physical", Reves = "Physical", Estocada = "Physical", Slam = "Physical", Upswing = "Physical", Kaibyaku = "Physical",
+	Carnage = "Physical", CarnageSwap = "Physical",
 	-- 조율자
 	Megrez = "Fire", Merak = "Fire", Alioth = "Fire", Septentriones = "Fire",
 	-- 플로리스트
@@ -2040,7 +2120,7 @@ function BattleSkills.ById(id: string): Skill?
 			end
 		end
 	end
-	for _, list in { upgradeSkills, focusSkills, duelDefenseSkills, commonSkills, enemySkills, mobSkills, bossSkills } do
+	for _, list in { upgradeSkills, focusSkills, riotSkills, duelDefenseSkills, commonSkills, enemySkills, mobSkills, bossSkills } do
 		for _, skill in list do
 			if skill.Id == id then
 				return skill

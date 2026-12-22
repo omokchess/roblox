@@ -31,6 +31,8 @@ local READY: { [string]: (has: (string) -> number) -> number } = {
 	Magnetosphere = function(has) return if has(R.RESONATE) == 0 or has(R.FIELD) > 0 and has(R.RESONATE) >= 3 then 0.3 else 1 end,
 	Converge = function(has) return if has(R.RESONATE) >= 3 then 1 else 0.1 + 0.15 * has(R.RESONATE) end,
 	Flare = function(has) return if has(R.RESONATE) >= 3 then 0.6 else 1.2 end,
+	-- 전쟁광: 지금 상태의 증표가 8 넘게 찼을 때만 칼을 바꿔 쥔다
+	CarnageSwap = function(has) return if (if has(R.ORDER) > 0 then has(R.DISCIPLINE) else has(R.CHAOS)) >= 8 then 4 else 0.02 end,
 }
 
 -- 지금 쓰면 맞는 적 수(3 까지만 센다)

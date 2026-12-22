@@ -37,6 +37,8 @@ local BattleStage = require(script.Parent.BattleStage)
 local RegionAtmosphere = require(script.Parent.RegionAtmosphere)
 -- 스킬 슬롯·공격 버튼·설명 말풍선·QTE 판(그리기만)
 local BattleHud = require(script.Parent.BattleHud)
+local DamageTotal = require(script.Parent.DamageTotal)
+local GimmickAura = require(script.Parent.GimmickAura)
 local UiSkin = require(script.Parent.UiSkin)
 -- 내가 싸우는 동안 남의 전투 판은 감춘다
 local BattleSpectator = require(script.Parent.BattleSpectator)
@@ -644,7 +646,38 @@ function BattleClient:_hpView(snapshot: any): any
 	return view
 end
 
--- 적 머리 위 이름표: 이름 · 보이는 체력 · 그로기
+--[[
+	적에게 걸린 상태이상을 이름표 아래 칩으로, 특수 상태이상은 몸에 윤곽선으로(2026-12-22 사용자:
+	"융해같이 특수 상태이상을 적용시키면 눈에 보이도록"). 윤곽선은 GLOW 순서로 가장 앞의 하나.
+]]
+local DOT_KEYS = { "Bleed", "Poison", "Burn", "Oil" }
+local GLOW = { "Melt", "Opening", "Pull", "Depolar", "Marionette", "Strung", "Brand", "Tetanus", "Shock", "Zeal", "Bind" }
+
+local function enemyMarks(unit: any): { { Name: string, Count: number, Color: Color3, Id: string } }
+	local out = {}
+	local function add(kid: string, count: number)
+		local kw = count > 0 and Keywords.Get(kid)
+		if kw then
+			table.insert(out, { Id = kid, Name = kw.Name, Count = count, Color = if kw.Color then Color3.fromHex(kw.Color) else Color3.new(1, 1, 1) })
+		end
+	end
+	for _, kid in DOT_KEYS do
+		add(kid, unit[kid] or 0)
+	end
+	local ids = {}
+	for kid, count in unit.Stacks or {} do
+		if count > 0 then
+			table.insert(ids, kid)
+		end
+	end
+	table.sort(ids)
+	for _, kid in ids do
+		add(kid, unit.Stacks[kid])
+	end
+	return out
+end
+
+-- 적 머리 위 이름표: 이름 · 보이는 체력 · 그로기 · 상태이상 칩
 function BattleClient:_setEnemyInfo(id: string, unit: any)
 	local model = self.director and self.director:Model(id)
 	local label = model and model.PrimaryPart and model.PrimaryPart:FindFirstChild("Info")
@@ -652,6 +685,61 @@ function BattleClient:_setEnemyInfo(id: string, unit: any)
 	if info and info:IsA("TextLabel") then
 		local hp = (self.hpShown and self.hpShown[id]) or unit.Health
 		info.Text = string.format("%s  %d/%d%s%s", unit.Name, hp, unit.MaxHealth, if unit.GrowLeft then string.format("  [성장 %d]", unit.GrowLeft) else "", if unit.Stunned then "  ★그로기" else "")
+	end
+	local row = label and label:FindFirstChild("Marks")
+	if not row or not model then
+		return
+	end
+	local marks = enemyMarks(unit)
+	local key = ""
+	for _, m in marks do
+		key ..= m.Id .. m.Count .. ","
+	end
+	if row:GetAttribute("Key") == key then
+		return
+	end
+	row:SetAttribute("Key", key)
+	for _, child in row:GetChildren() do
+		if child:IsA("TextLabel") then
+			child:Destroy()
+		end
+	end
+	local glow: Color3? = nil
+	for order, m in marks do
+		make("TextLabel", {
+			Name = m.Id,
+			LayoutOrder = order,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, 16),
+			BackgroundColor3 = Color3.fromRGB(21, 17, 15),
+			BackgroundTransparency = 0.25,
+			BorderSizePixel = 0,
+			Text = string.format(" %s %d ", m.Name, m.Count),
+			TextColor3 = m.Color,
+			Font = Enum.Font.GothamBold,
+			TextSize = 11,
+		}, row)
+	end
+	for _, gid in GLOW do
+		for _, m in marks do
+			if m.Id == gid then
+				glow = m.Color
+				break
+			end
+		end
+		if glow then
+			break
+		end
+	end
+	local outline = model:FindFirstChild("StatusGlow") :: Highlight?
+	if glow then
+		if not outline then
+			outline = make("Highlight", { Name = "StatusGlow", FillTransparency = 0.82, OutlineTransparency = 0.1, DepthMode = Enum.HighlightDepthMode.Occluded }, model)
+		end
+		(outline :: Highlight).OutlineColor = glow;
+		(outline :: Highlight).FillColor = glow
+	elseif outline then
+		outline:Destroy()
 	end
 end
 
@@ -1399,6 +1487,11 @@ function BattleClient:_setupBattle()
 	end
 
 	self.director = CombatDirector.new()
+	-- 아군 스킬 하나의 총 피해(화면 오른쪽 가운데, 2026-12-22)
+	self.damageTotal = self.damageTotal or DamageTotal.new(self.Gui)
+	self.director.OnTotal = function(play: any, dmg: number, crit: boolean)
+		self.damageTotal:Add(play, play.SkillName, dmg, crit)
+	end
 	-- 피해 숫자가 뜨는 순간 그 적의 보이는 체력을 깎는다(체력바·이름표)
 	self.hpShown = {}
 	self.director.OnDamage = function(id: string, dmg: number)
@@ -1589,7 +1682,7 @@ function BattleClient:_ensureEnemyModel(id: string, name: string, home: CFrame, 
 	model:SetAttribute("DefId", defId)
 	local billboard = make("BillboardGui", {
 		Name = "Info",
-		Size = UDim2.fromOffset(if part then 200 else 160, 34),
+		Size = UDim2.fromOffset(if part then 200 else 160, 34 + 18),
 		-- 칼리스토는 주교관이 높다(머리 위 1.9)
 		StudsOffset = Vector3.new(0, if part then BOSS_LABEL[part] or 8 elseif defId == "Callisto" then 5.4 else model:GetAttribute("LabelY") or 4.2, 0),
 		AlwaysOnTop = true,
@@ -1597,7 +1690,7 @@ function BattleClient:_ensureEnemyModel(id: string, name: string, home: CFrame, 
 	model:SetAttribute("Label", name)
 	make("TextLabel", {
 		Name = "Info",
-		Size = UDim2.fromScale(1, 1),
+		Size = UDim2.new(1, 0, 0, 34),
 		BackgroundTransparency = 1,
 		Text = name,
 		TextColor3 = Color3.fromRGB(220, 255, 210),
@@ -1605,6 +1698,9 @@ function BattleClient:_ensureEnemyModel(id: string, name: string, home: CFrame, 
 		Font = Enum.Font.GothamBold,
 		TextSize = 12,
 	}, billboard)
+	-- 상태이상 칩 줄(_setEnemyInfo 가 채운다)
+	local marks = make("Frame", { Name = "Marks", Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1 }, billboard)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, marks)
 	UiSkin.Outline(billboard)
 	return model
 end
@@ -1645,6 +1741,12 @@ function BattleClient:_renderUnits()
 	-- 파티 전투: 직업 인형 아군을 세운다(첫 유닛은 위의 아바타)
 	if self.partyMode then
 		self:_renderPartyAllies()
+	end
+	-- 기믹이 켜진 아군은 윤곽선·불티(2026-12-22)
+	for id, unit in snapshot.Units do
+		if unit.Side == "Ally" and unit.Alive then
+			GimmickAura.Apply(director:Model(id), unit.ClassId or (id == "player" and snapshot.AllyClassId or nil), unit.Stacks)
+		end
 	end
 
 	local seen: { [string]: boolean } = {}
@@ -3775,6 +3877,10 @@ function BattleClient:_playPartyItem(item: any)
 		end
 		local play = director:PlaySkill(ev.Actor, ev.SkillId, groups)
 		if play then
+			if sideOf(ev.Actor) == "Ally" then
+				local skill = BattleSkills.ById(ev.SkillId)
+				play.SkillName = if skill then skill.Name else ev.SkillId
+			end
 			play:SetResult(ev)
 		end
 		self.partyActing = ev.Actor

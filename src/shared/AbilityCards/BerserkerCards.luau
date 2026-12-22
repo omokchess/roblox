@@ -1,14 +1,14 @@
 --!strict
 --[[
-	BerserkerCards — 광전사(Berserker) 능력 카드 34종.
+	BerserkerCards — 전쟁광(옛 광전사, Id Berserker 그대로) 능력 카드 34종.
 
-	기본 정체성: Role 폭딜 / `BloodCrash`(핏빛 분쇄) — 40 피해, 자기 체력 10 소모
+	기본 정체성: [질서](`탈류`·`헤베스`·`에스토카다`) ↔ [폭동](`내려찍기`·`올려치기`·`천지개벽`), 4번 `종막 - 참살`.
+	2026-12-22 글을 새 스킬로 옮김(분쇄→내려찍기, 종베기→천지개벽). 효과 코드는 CardEffects/Berserker, 사양은 회사/전쟁광_사양.md.
 
 	이 직업의 핵심은 **체력이 곧 자원**이라는 것입니다.
 	따라서 카드도 "체력을 얼마나, 어떻게 태울지"를 고르게 만듭니다.
 
-	수치 기준은 `AbilityCardDefinitions` 위쪽 주석을 따릅니다.
-	핏빛 분쇄의 피해 40 · 체력 소모 10, [분노] 최대 8스택을 앵커로 삼았습니다.
+	수치 기준은 `AbilityCardDefinitions` 위쪽 주석을 따릅니다. [분노] 최대 8스택을 앵커로 삼았습니다.
 
 	--------------------------------------------------------------------------
 	덱 빌딩 축 네 가지
@@ -45,7 +45,7 @@ local cards: { Card } = {
 		Id = "Berserker_E_BloodPrice",
 		Art = "광전사가_광광",
 		Name = "피의 대가",
-		Description = "- `종베기`: 체력 소모 ~~{5}~~ → 10.\n  - 소모한 체력 {2}당 기본 피해 +{3}.\n  - 소모량은 {10}~{30} 사이에서 직접 정할 수 있음.\n  - 체력이 {1}에 도달해도 소모될 체력만큼 버프를 받음.",
+		Description = "- `천지개벽`: 적 1명당 체력 소모 ~~{5}~~ → 10.\n- 사용 전 바친 체력 {2}당 기본 피해 +{3}.\n  - 바칠 양 {10}~{30}, 체력 {1}이 돼도 다 받음.",
 		Levels = { { 5, 5 }, { 2, 1 }, { 3, 3 }, { 10, 5 }, { 30, 40 }, { 1, 1 } },
 		Excludes = { "Berserker_E_Vampire" },
 		Grade = "Essential",
@@ -78,7 +78,7 @@ local cards: { Card } = {
 		Id = "Berserker_E_Undying",
 		Art = "Berserker_E_Undying",
 		Name = "불굴",
-		Description = "- 전투당 1회, 피격 시 HP가 {1} 이하가 되면 HP {1}로 버팀.\n  - 다음 턴부터 전투 끝까지 [가하는 피해량] +(100% − 현재 체력 비율).\n  - 예: 최대 체력 100에 현재 체력 1이면 +99%.",
+		Description = "- 전투당 1회, 피격으로 체력 {1} 이하가 될 때 체력 {1}로 버팀.\n  - 다음 턴부터 [가하는 피해량] +잃은 체력 비율.",
 		-- 2026-10-04 리워크: 고정 30%·최대 체력 10당 3% → 잃은 체력 비율(사용자)
 		Levels = { { 1, 10 }, { 1, 10 } },
 		Grade = "Essential",
@@ -92,7 +92,7 @@ local cards: { Card } = {
 		MaxLevel = 1,
 		Art = "Berserker_R_Frenzy",
 		Name = "광란",
-		Description = "- 처치 시 `횡베기`로 무작위 적을 공격함.",
+		Description = "- 처치 시 무작위 적을 한 번 더 벰.\n  - 기본 피해 {30}, [출혈] +{2}, 턴당 {3}회.",
 		Grade = "Rare",
 		ClassId = CLASS_ID,
 		Tags = { "Frenzy" },
@@ -143,7 +143,7 @@ local cards: { Card } = {
 		Id = "Berserker_R_Sweep",
 		Art = "Berserker_R_Sweep",
 		Name = "휩쓸기",
-		Description = "- [분노]가 최대치일 때 `분쇄`의 범위가 3 x 3이 됨.\n  - 주 대상이 아닌 적에게는 최종 피해량의 {50}%.",
+		Description = "- [분노] 최대일 때 `내려찍기`가 주 대상 둘레 3 x 3으로 번짐.\n  - 번진 적에게는 주 대상 최종 피해량의 {50}%.",
 		Levels = { { 50, 60, 70, 80, 90, 100 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
@@ -217,7 +217,7 @@ local cards: { Card } = {
 		Id = "Berserker_C_Ram",
 		Art = "Berserker_C_Ram",
 		Name = "들이받기",
-		Description = "- 공격 적중 시 대상의 [출혈]이 {8} 이상이면 [분노] +1.\n  - 턴당 1회.",
+		Description = "- [출혈] {8} 이상인 적에게 공격 적중 시 [분노] +1.\n  - 턴당 1회.",
 		Levels = { { 8, 7, 6, 5, 4, 3 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -258,7 +258,7 @@ local cards: { Card } = {
 		Id = "Berserker_C_Swing",
 		Art = "Berserker_C_Swing",
 		Name = "휘두르기",
-		Description = "- `종베기`의 피해량 +{15}%.",
+		Description = "- `천지개벽`의 피해량 +{15}%.",
 		Levels = { { 15, 18, 21, 24, 27, 30 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -299,7 +299,7 @@ local cards: { Card } = {
 		Id = "Berserker_C_Headbutt",
 		Art = "Berserker_C_Headbutt",
 		Name = "박치기",
-		Description = "- `분쇄` 적중 시 {15}% 확률로 적을 {1}턴 기절시킴.",
+		Description = "- `내려찍기` 적중 시 {15}% 확률로 적을 {1}턴 기절시킴.",
 		Levels = { { 15, 20, 25, 30, 35, 40 }, { 1, 1, 1, 1, 1, 1 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
@@ -310,7 +310,7 @@ local cards: { Card } = {
 		MaxLevel = 1,
 		Art = "Berserker_C_RageFuel",
 		Name = "화풀이",
-		Description = "- 스킬 사용 시 [분노] −{1}.\n- 대신 피격 시 얻는 [분노] +{1}.",
+		Description = "- 스킬 사용 시 [분노] −{1}.\n- 대신 `다혈질`로 얻는 [분노] +{1}.",
 		Grade = "Common",
 		ClassId = CLASS_ID,
 		Tags = { "Blood", "Rage" },

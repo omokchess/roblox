@@ -412,11 +412,66 @@ local LIST: { Keyword } = {
 		Id = "Rage",
 		Name = "분노",
 		Kind = "Resource",
-		Description = "- 최대 8스택.\n"
-			.. "- 스택 1당 [가하는 피해량] +10%(더하기).",
+		Description = "- 최대 8스택. 턴이 지나도 사라지지 않음.\n"
+			.. "- 스택 1당 [가하는 피해량] +5%.",
 		Scalable = true,
 		Unit = "",
 		Color = "#ff5f5f",
+	},
+	-- 전쟁광(2026-12-21 사용자 원안, 2판 2026-12-22)
+	{
+		Id = "Order",
+		Name = "질서",
+		Kind = "Buff",
+		Description = "- 최대 1스택. [폭동]으로 바뀌기 전까지 사라지지 않음.\n"
+			.. "- `츠바이핸더`를 쥐고, 스킬이 `탈류`·`헤베스`·`에스토카다`로 바뀜.\n"
+			.. "- [받는 피해량] −10%, [가하는 피해량] +20%.",
+		Scalable = false,
+		Unit = "",
+		Color = "#c9d4e8",
+	},
+	{
+		Id = "Riot",
+		Name = "폭동",
+		Kind = "Buff",
+		Description = "- 최대 1스택. [질서]로 바뀌기 전까지 사라지지 않음.\n"
+			.. "- `버스터 소드`를 쥐고, 스킬이 `내려찍기`·`올려치기`·`천지개벽`으로 바뀜.\n"
+			.. "- [받는 피해량] +30%, [가하는 피해량] +40%.",
+		Scalable = false,
+		Unit = "",
+		Color = "#e0603a",
+	},
+	{
+		Id = "Discipline",
+		Name = "규율",
+		Kind = "Resource",
+		Description = "- 최대 10스택. 턴이 지나도 사라지지 않음.\n"
+			.. "- [질서]일 때만 효과: 스택 1당 [가하는 피해량] +2%.\n"
+			.. "- 10에서 더 얻는 만큼은 [분노]가 됨.",
+		Scalable = true,
+		Unit = "",
+		Color = "#9fb6d8",
+	},
+	{
+		Id = "Chaos",
+		Name = "혼돈",
+		Kind = "Resource",
+		Description = "- 최대 10스택. 턴이 지나도 사라지지 않음.\n"
+			.. "- [폭동]일 때만 효과: 스택 1당 [가하는 피해량] +3%, [받는 피해량] +2%.\n"
+			.. "- 10에서 더 얻는 만큼은 [분노]가 됨.",
+		Scalable = true,
+		Unit = "",
+		Color = "#d8573f",
+	},
+	{
+		Id = "Opening",
+		Name = "빈틈",
+		Kind = "Debuff",
+		Description = "- 최대 3스택. 턴이 지나도 사라지지 않음.\n"
+			.. "- 스택 1당 [받는 피해량] +5%.",
+		Scalable = true,
+		Unit = "",
+		Color = "#e8c66a",
 	},
 	{
 		Id = "Mass",

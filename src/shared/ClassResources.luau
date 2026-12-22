@@ -70,6 +70,12 @@ ClassResources.OVERHEAL = "Overheal" -- 과다 회복
 	카드 효과를 붙이려면 자원이 실재해야 하므로 카드 쪽 수치를 따라 여기 둔다.
 ]]
 ClassResources.RAGE = "Rage"
+-- 전쟁광(옛 광전사, 2026-12-21 사용자 원안). 질서·폭동은 둘 중 하나만(스킬 1~3 이 그 셋으로 바뀐다)
+ClassResources.ORDER = "Order" -- 질서(최대 1, 츠바이핸더)
+ClassResources.RIOT = "Riot" -- 폭동(최대 1, 버스터 소드)
+ClassResources.DISCIPLINE = "Discipline" -- 규율(최대 10, 질서일 때만 효과)
+ClassResources.CHAOS = "Chaos" -- 혼돈(최대 10, 폭동일 때만 효과)
+ClassResources.OPENING = "Opening" -- 빈틈(적에게, 최대 3 — 에스토카다 연계가 걸고 폭동 스킬이 거둔다)
 
 -- 조율자(조건부 획득, 2026-10-25 `유저 아이디어(직업).md`)
 ClassResources.STAR = "Star" -- 칠성(최대 7, 턴이 지나도 남음)
@@ -136,6 +142,11 @@ local CAPS: { [string]: number } = {
 	[ClassResources.METER] = 3, -- 박자표는 1에서 3까지
 	[ClassResources.FOCUS] = 8, -- 2026-11-07 결투사 리메이크: 최대 8
 	[ClassResources.RAGE] = 8,
+	[ClassResources.ORDER] = 1,
+	[ClassResources.RIOT] = 1,
+	[ClassResources.DISCIPLINE] = 10,
+	[ClassResources.CHAOS] = 10,
+	[ClassResources.OPENING] = 3,
 	[ClassResources.MASS] = 1000, -- 2026-12-21 퀘이사 리워크: 20 → 1000
 	[ClassResources.GRAVITY] = 10,
 	[ClassResources.PULL] = 1,
@@ -219,6 +230,11 @@ local LABELS: { [string]: string } = {
 	[ClassResources.BRILLANTE] = "브릴란테",
 	[ClassResources.FOCUS] = "집중",
 	[ClassResources.RAGE] = "분노",
+	[ClassResources.ORDER] = "질서",
+	[ClassResources.RIOT] = "폭동",
+	[ClassResources.DISCIPLINE] = "규율",
+	[ClassResources.CHAOS] = "혼돈",
+	[ClassResources.OPENING] = "빈틈",
 	[ClassResources.STANCE_ATTACK] = "공격 태세",
 	[ClassResources.READY] = "준비 자세",
 	[ClassResources.LAST_STAND] = "마지막 버팀",
@@ -301,7 +317,7 @@ local BY_CLASS: { [string]: { string } } = {
 		ClassResources.HEAL_BOTTLE,
 		ClassResources.OVERHEAL,
 	},
-	Berserker = { ClassResources.RAGE },
+	Berserker = { ClassResources.RAGE, ClassResources.ORDER, ClassResources.RIOT, ClassResources.DISCIPLINE, ClassResources.CHAOS },
 	Attuner = { ClassResources.STAR, ClassResources.FUSION },
 	AzureBlade = { ClassResources.CONCENTRATION },
 	Florist = { ClassResources.FLOS, ClassResources.BLOOM },
@@ -323,6 +339,9 @@ function ClassResources.StartingStacks(classId: string): { [string]: number }
 		return { [ClassResources.METER] = 1, [ClassResources.QUARTER] = 2 }
 	elseif classId == "Alchemist" then
 		return { [ClassResources.HERB] = 3, [ClassResources.EMPTY_BOTTLE] = 5 }
+	elseif classId == "Berserker" then
+		-- 전쟁광: 전투 시작 = 질서(츠바이핸더)
+		return { [ClassResources.ORDER] = 1 }
 	elseif classId == "Florist" then
 		-- 봉오리: 전투 시작 시 flos 0 (0 이어도 상태는 남는다)
 		return { [ClassResources.FLOS] = 0 }

@@ -114,7 +114,7 @@ local CHECK = { Root = { 0, -0.66, -1, 0, -36, 0 }, Torso = { -30, -24, 0 }, Hea
 -- 회피 3: 들이받은 무게가 앞발에 실려 멎는다 — 숙임 -8° (한 손, 날 최저 -2.98)
 local CHECK_SET = { Root = { 0, -0.74, -0.92, 0, -32, 0 }, Torso = { -34, -18, 0 }, Head = { 22, 46, 0 }, RArm = { 12, 0, 24 }, LArm = { 54, 24, 4 }, RLeg = { 50, 0, 12 }, LLeg = { -50, 0, -12 }, W = { 0, 0, 0, 50.9, 5.7, -140.2 } }
 
-return {
+local set = {
 	Stance = CALM,
 
 	-- 대기: 차분한 전투광 — 힘 빼고 서서 느리고 깊게 숨 쉰다(Kit.Breath, Smooth). 가슴이 오르내려도 날 끝은 땅에 얹힌 자리 그대로(In·Mid 의 W)
@@ -355,3 +355,18 @@ return {
 		},
 	},
 }
+
+--[[
+	전쟁광(2026-12-21) 새 스킬은 사용자가 모션을 짤 때까지 옛 모션에 잇는다(자세 값은 그대로 — 이름만 연결).
+	탈류·헤베스·에스토카다·내려찍기 → 분쇄, 올려치기 → 횡베기, 천지개벽·참살 → 종베기
+]]
+local skills = set.Skills
+for _, id in { "Tajo", "Reves", "Estocada", "Slam" } do
+	skills[id] = skills.BloodCrash
+end
+skills.Upswing = skills.DoubleSlash
+for _, id in { "Kaibyaku", "Carnage", "CarnageSwap" } do
+	skills[id] = skills.Burst
+end
+
+return set

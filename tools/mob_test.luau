@@ -27,7 +27,7 @@ local function rng(): number
 end
 
 local function member(x: number, y: number): any
-	return { ClassId = "Berserker", X = x, Y = y, Cards = {}, Name = "시험", Health = 5000, Power = 10, Stamina = 999 }
+	return { ClassId = "WallMason", X = x, Y = y, Cards = {}, Name = "시험", Health = 5000, Power = 10, Stamina = 999 }
 end
 
 -- members = 아군 칸 목록, cells = 적 칸 목록. 적 치명타는 꺼 둔다(피해를 딱 떨어지게 센다)

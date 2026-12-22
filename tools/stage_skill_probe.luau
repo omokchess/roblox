@@ -18,7 +18,7 @@ end
 for _, case in {
 	{ "Quasar", "Singularity", ClassResources.MASS, { 0, 8, 15 } },
 	{ "Quasar", "Collapse", ClassResources.CHARGE, { 1, 2 } },
-	{ "Berserker", "BloodCrash", ClassResources.RAGE, { 0, 4, 8 } },
+	{ "Berserker", "Tajo", ClassResources.DISCIPLINE, { 0, 4, 8 } },
 } do
 	local classId, skillId, res, stacks = case[1], case[2], case[3], case[4]
 	local skill = BattleSkills.ById(skillId)

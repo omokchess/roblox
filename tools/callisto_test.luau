@@ -25,7 +25,7 @@ end
 
 -- 규칙 숫자(한 방에 안 죽고 몇 턴을 버티는 체력)로 본다: 2026-12-19 낮춘 체력 × 25 · 피해 × 2 = 옛 세기. 진짜 값은 1번 절에서 따로 확인
 local function battle(scale: number?)
-	return GridBattle.New(1, "시험", 5000, 20, "Berserker", 20, 999, {}, { Name = "칼리스토 시험", Enemies = { "Callisto", "Callisto", "Slime" }, HealthScale = (scale or 1) * 25, PowerScale = 2 })
+	return GridBattle.New(1, "시험", 5000, 20, "WallMason", 20, 999, {}, { Name = "칼리스토 시험", Enemies = { "Callisto", "Callisto", "Slime" }, HealthScale = (scale or 1) * 25, PowerScale = 2 })
 end
 
 local function boss(s): any
@@ -56,7 +56,7 @@ do
 	check(#enemies == 1, "칼리스토는 편성에 있으면 혼자 선다 — " .. #enemies)
 	local b = boss(s)
 	check(b.DefId == "Callisto" and b.Power == 0, "DefId·공격력 0")
-	local raw = GridBattle.New(1, "시험", 5000, 20, "Berserker", 20, 999, {}, { Name = "진짜 값", Enemies = { "Callisto" } })
+	local raw = GridBattle.New(1, "시험", 5000, 20, "WallMason", 20, 999, {}, { Name = "진짜 값", Enemies = { "Callisto" } })
 	check(boss(raw).MaxHealth == 2000 and raw.Callisto.PowerScale == 1, "편성 배율이 없으면 체력 2000 · 피해 1배")
 	check(b.MaxHealth == 50000, "1페이즈 체력 50000 — " .. b.MaxHealth)
 	local snap = GridBattle.Snapshot(s)

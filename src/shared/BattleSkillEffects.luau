@@ -1353,66 +1353,157 @@ local function selfHarm(ctx: Context, amount: number)
 	end
 end
 
+--[[
+	전쟁광 증표 [규율]·[혼돈]. 10 을 넘겨 얻는 만큼은 [분노]로 바뀐다(2026-12-22 2판 — 넘친 증표가 참살 피해로).
+	`gain` 은 ctx.Gain 이나 카드 H.Gain — 직업 규칙(상한·카드 배율)을 탄다.
+]]
+function BattleSkillEffects.GainMark(gain: (string, number) -> number, id: string, amount: number): number
+	if amount <= 0 then
+		return 0
+	end
+	local got = gain(id, amount)
+	if amount > got then
+		gain(R.RAGE, amount - got)
+	end
+	return got
+end
+
+-- 질서 ↔ 폭동. 연계 피해는 질서 동안만이라 지운다. 폭동으로 갔으면 true
+function BattleSkillEffects.WarSwap(status: BattleStatus.State): boolean
+	local toRiot = BattleStatus.Stack(status, R.ORDER) > 0
+	BattleStatus.SpendAll(status, if toRiot then R.ORDER else R.RIOT)
+	BattleStatus.AddStack(status, if toRiot then R.RIOT else R.ORDER, 1, 1)
+	BattleStatus.RemoveBySource(status, "연계")
+	return toRiot
+end
+
+-- [빈틈]: 적에게, 최대 3. 1당 받는 피해 +5%
+function BattleSkillEffects.SetOpening(status: BattleStatus.State, amount: number)
+	local n = math.clamp(math.floor(amount), 0, ClassResources.Cap(R.OPENING) or 3)
+	status.Stacks[R.OPENING] = n
+	BattleStatus.RemoveBySource(status, "빈틈")
+	if n > 0 then
+		BattleStatus.AddModifier(status, "DamageTaken", 0.05 * n, -1, "빈틈")
+	end
+end
+
+BattleSkillEffects.WAR_ORDER = { Tajo = true, Reves = true, Estocada = true }
+BattleSkillEffects.WAR_RIOT = { Slam = true, Upswing = true, Kaibyaku = true }
+BattleSkillEffects.COOLDOWN_TWIN = { Carnage = "CarnageSwap", CarnageSwap = "Carnage" }
+
+-- 탈류→헤베스 연계로 쌓인 [가하는 피해량](보정값 출처 "연계")
+local function chainBonus(status: BattleStatus.State): number
+	local total = 0
+	for _, modifier in status.Modifiers do
+		if modifier.Source == "연계" then
+			total += modifier.Value
+		end
+	end
+	return total
+end
+
+local function mark(ctx: Context, id: string, amount: number)
+	BattleSkillEffects.GainMark(ctx.Gain, id, amount)
+end
+
 local berserkerEffects: { [string]: Effect } = {
-	--[[
-		분쇄: [분노]를 쓰지 않는다. 분노 1당 3턴 간 대상 받는 피해 +10%. 적중 시 출혈 1, 자신 체력 3, 분노 +1.
-	]]
-	BloodCrash = {
+	-- 탈류: [규율] +1. 다음 헤베스와 연계된다
+	Tajo = {
 		After = function(ctx)
-			local rage = BattleStatus.Stack(ctx.Status, R.RAGE)
-			local hit = 0
-			for _, target in ctx.Targets do
-				local status = ctx.StatusOf(target)
-				BattleStatus.RemoveBySource(status, "분쇄")
-				if rage > 0 then
-					BattleStatus.AddModifier(status, "DamageTaken", 0.1 * rage, 3, "분쇄")
-				end
-				BattleStatus.AddBleed(status, 1)
-				hit += 1
+			mark(ctx, R.DISCIPLINE, 1)
+		end,
+	},
+	-- 헤베스: [규율] +1, 적 둘 이상 맞히면 +1. 바로 앞이 탈류면 연계 — [규율] +1, 질서 동안 [가하는 피해량] +5%(최대 30%, 사용자 원안)
+	Reves = {
+		After = function(ctx)
+			local gain = 1 + (if #ctx.Targets >= 2 then 1 else 0)
+			if ctx.Ally.PrevSkillId == "Tajo" then
+				gain += 1
+				local chain = math.min(0.3, chainBonus(ctx.Status) + 0.05)
+				BattleStatus.RemoveBySource(ctx.Status, "연계")
+				BattleStatus.AddModifier(ctx.Status, "DamageDealt", chain, -1, "연계")
+				ctx.Log(string.format("연계 — 가하는 피해량 +%d%%", math.floor(chain * 100 + 0.5)))
 			end
-			if hit > 0 then
-				selfHarm(ctx, 3)
-				ctx.Gain(R.RAGE, 1)
-				ctx.Log(string.format("분쇄 — 대상 받는 피해 +%d%% (3턴)", rage * 10))
+			mark(ctx, R.DISCIPLINE, gain)
+		end,
+	},
+	-- 에스토카다: [규율] +2. 연계 피해를 지우고 이 스킬 +40%(원안), 지웠으면 맞힌 적에게 [빈틈] 2
+	Estocada = {
+		Before = function(ctx)
+			local chain = chainBonus(ctx.Status)
+			ctx.Ally.WarChainSpent = chain > 0
+			if chain > 0 then
+				BattleStatus.RemoveBySource(ctx.Status, "연계")
+				return 1.4
+			end
+			return 1
+		end,
+		After = function(ctx)
+			mark(ctx, R.DISCIPLINE, 2)
+			if ctx.Ally.WarChainSpent then
+				ctx.Ally.WarChainSpent = nil
+				for _, target in ctx.Targets do
+					local status = ctx.StatusOf(target)
+					BattleSkillEffects.SetOpening(status, BattleStatus.Stack(status, R.OPENING) + 2)
+				end
+				ctx.Log("연계 마무리 — 빈틈 2")
 			end
 		end,
 	},
-
-	-- 횡베기: 분노를 (보유/2, 반올림) 소모, 소모 1당 피해 +20%. 적중 시 출혈 2, 맞힌 적마다 자신 체력 3.
-	DoubleSlash = {
-		Before = function(ctx)
-			local rage = BattleStatus.Stack(ctx.Status, R.RAGE)
-			local spend = math.floor(rage / 2 + 0.5)
-			BattleStatus.SpendStack(ctx.Status, R.RAGE, spend)
-			return 1 + 0.2 * spend
+	-- 내려찍기: [혼돈] +1, 바로 앞도 내려찍기면 +1. 체력 3
+	Slam = {
+		After = function(ctx)
+			mark(ctx, R.CHAOS, 1 + (if ctx.Ally.PrevSkillId == "Slam" then 1 else 0))
+			selfHarm(ctx, 3)
 		end,
+	},
+	-- 올려치기: [혼돈] +2, 적중 시 [출혈] 2
+	Upswing = {
 		After = function(ctx)
 			for _, target in ctx.Targets do
 				BattleStatus.AddBleed(ctx.StatusOf(target), 2)
-				selfHarm(ctx, 3)
+			end
+			mark(ctx, R.CHAOS, 2)
+		end,
+	},
+	-- 천지개벽: [분노] 절반(올림) 소모 1당 +10%. [혼돈] +3, 최대 체력 10%(카드: 맞힌 적마다 더)
+	Kaibyaku = {
+		Before = function(ctx)
+			local spend = math.ceil(BattleStatus.Stack(ctx.Status, R.RAGE) / 2)
+			BattleStatus.SpendStack(ctx.Status, R.RAGE, spend)
+			if spend > 0 then
+				ctx.Log(string.format("천지개벽 — 분노 %d 소모 (피해 +%d%%)", spend, spend * 10))
+			end
+			return 1 + 0.1 * spend
+		end,
+		After = function(ctx)
+			mark(ctx, R.CHAOS, 3)
+			selfHarm(ctx, math.floor(ctx.Ally.MaxHealth * 0.1))
+			local perHit = ctx.Query("KaibyakuSelfPerHit", 0)
+			for _ in ctx.Targets do
+				selfHarm(ctx, perHit)
 			end
 		end,
 	},
-
-	--[[
-		종베기: 분노 전부 소모, 1당 피해 +40%(2026-10-03, 예전 20%). 적중 시 출혈 3. (맞힌 적 / 2)만큼 분노를 돌려받는다.
-		맞힌 적마다 자신 체력 5(피의 대가 10), 그리고 (최종 피해 / 5)만큼 체력.
-	]]
-	Burst = {
+	-- 종막 - 참살: [분노] 전부 소모 1당 +10%. 규율·혼돈을 비우고 상태 변경
+	Carnage = {
 		Before = function(ctx)
 			local spent = BattleStatus.SpendAll(ctx.Status, R.RAGE)
-			-- 2026-10-03 사용자: 2스킬(횡베기)과 딜이 비슷 → 소모 분노 1당 +20% → +40%
-			ctx.Log(string.format("종베기 — 분노 %d 소모 (피해 +%d%%)", spent, spent * 40))
-			return 1 + 0.4 * spent
+			ctx.Log(string.format("종막 - 참살 — 분노 %d 소모 (피해 +%d%%)", spent, spent * 10))
+			return 1 + 0.1 * spent
 		end,
 		After = function(ctx)
-			local perHit = ctx.Query("BurstSelfPerHit", 5)
-			for _, target in ctx.Targets do
-				BattleStatus.AddBleed(ctx.StatusOf(target), 3)
-				selfHarm(ctx, perHit)
-			end
-			ctx.Gain(R.RAGE, math.floor(#ctx.Targets / 2))
-			selfHarm(ctx, math.floor((ctx.TotalDealt or 0) / 5))
+			BattleStatus.SpendAll(ctx.Status, R.DISCIPLINE)
+			BattleStatus.SpendAll(ctx.Status, R.CHAOS)
+			BattleSkillEffects.WarSwap(ctx.Status)
+		end,
+	},
+	-- 약식 참살: 칼을 바꿔 쥔다. [분노] +1
+	CarnageSwap = {
+		After = function(ctx)
+			local toRiot = BattleSkillEffects.WarSwap(ctx.Status)
+			ctx.Gain(R.RAGE, 1)
+			ctx.Log(if toRiot then "폭동 — 버스터 소드" else "질서 — 츠바이핸더")
 		end,
 	},
 }
@@ -2209,6 +2300,10 @@ function BattleSkillEffects.UpgradeFor(classId: string, status: BattleStatus.Sta
 			+ BattleStatus.Stack(status, R.FIRE_BOTTLE)
 			+ BattleStatus.Stack(status, R.OIL_BOTTLE)
 		return if bottles >= 3 then "Poisoning" else nil
+	elseif classId == "Berserker" then
+		-- 종막 - 참살: 늘 열려 있다. 규율·혼돈 둘 다 10 이면 진짜, 아니면 약식(상태만 바꿈)
+		local full = BattleStatus.Stack(status, R.DISCIPLINE) >= 10 and BattleStatus.Stack(status, R.CHAOS) >= 10
+		return if full then "Carnage" else "CarnageSwap"
 	elseif classId == "WallBreaker" then
 		--[[
 			제 살 깎기는 조건이 없다. md가 조건을 적지 않았고, 이것이 이 직업이
@@ -2234,11 +2329,16 @@ local FOCUS_SWAPS: { [string]: string } = { ScabbardStrike = "FocusCut", IaidoPe
 -- 결투사 방어 태세: 1·2번이 결투 신청·강제 결투 응수로 바뀐다
 local DUEL_DEFENSE_SWAPS: { [string]: string } = { FrontBackPierce = "DuelChallenge", TripleThrust = "ForcedDuel" }
 
+-- 전쟁광 폭동: 질서 셋 자리가 폭동 셋으로
+local RIOT_SWAPS: { [string]: string } = { Tajo = "Slam", Reves = "Upswing", Estocada = "Kaibyaku" }
+
 function BattleSkillEffects.SwapFor(classId: string, status: BattleStatus.State, skillId: string): string?
 	if classId == "AzureBlade" and BattleStatus.Stack(status, R.CONCENTRATION) > 0 then
 		return FOCUS_SWAPS[skillId]
 	elseif classId == "Duelist" and BattleStatus.Stack(status, R.STANCE_ATTACK) <= 0 then
 		return DUEL_DEFENSE_SWAPS[skillId]
+	elseif classId == "Berserker" and BattleStatus.Stack(status, R.RIOT) > 0 then
+		return RIOT_SWAPS[skillId]
 	end
 	return nil
 end

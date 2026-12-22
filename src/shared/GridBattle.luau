@@ -45,6 +45,7 @@ local GroggyGauge = require(script.Parent.GroggyGauge)
 local PartyDefinitions = require(script.Parent.PartyDefinitions)
 local ProgressionDefinitions = require(script.Parent.ProgressionDefinitions)
 local QteDefinitions = require(script.Parent.QteDefinitions)
+local GimmickState = require(script.Parent.GimmickState)
 
 export type Outcome = "Ongoing" | "Victory" | "Defeat"
 
@@ -135,7 +136,8 @@ export type Unit = {
 	Main: Unit?,
 	FlosOrder: { string }?,
 	NoActTurns: number?,
-	ChargeBroke: string?, -- 퀘이사: 이번 스킬이 붕괴 차징을 끊었으면 그 스킬 Id(특이점 차징 중 보너스)
+	ChargeBroke: string?,
+	PrevSkillId: string?, -- 퀘이사: 이번 스킬이 붕괴 차징을 끊었으면 그 스킬 Id(특이점 차징 중 보너스)
 	--[[
 		퍼펫티어(2026-11-29): 실에 묶인 마리오네트의 기록(Owner = 퍼펫티어 Id · Origin = 묶이기 전 칸 · Prior = 묶이기 전 체력 · PriorMax = 묶이기 전 최대 체력)
 		· 숙달 목록(퍼펫티어) · 퍼펫이 불러진 순서 · 퍼펫 페널티(쿨 +1 …)를 받는가
@@ -3228,6 +3230,8 @@ function GridBattle.ResolveSkill(
 	local watch = watchBegin(state)
 	if not free then
 		-- 펄서 [공명]은 자기권·섬광이 쌓고 수렴이 쓴다. 턴마다 줄어드는 것은 펄서 키트(CardEffects/Pulsar)가 한다.
+		-- 전쟁광 연계(탈류→헤베스, 내려찍기 되풀이)는 바로 앞 스킬을 본다
+		ally.PrevSkillId = state.LastSkillId
 		state.LastSkillId = skill.Id
 		-- 스킬을 썼다. `행동하지 않고 턴을 마치면` 카드가 이번 턴에는 발동하지 않는다.
 		state.Acted = true
@@ -3256,6 +3260,11 @@ function GridBattle.ResolveSkill(
 		end
 		if cooldown > 0 and not noCost then
 			ally.Cooldowns[skill.Id] = cooldown
+			-- 전쟁광 참살: 진짜·약식이 쿨을 함께 쓴다
+			local twin = BattleSkillEffects.COOLDOWN_TWIN[skill.Id]
+			if twin then
+				ally.Cooldowns[twin] = cooldown
+			end
 		end
 	end
 
@@ -3452,6 +3461,10 @@ function GridBattle.ResolveSkill(
 	local faithOnly = query(state, "FaithOnlyDamage", 0) >= 1
 	if faithOnly then
 		info.Bonus = 0
+	end
+	-- 기믹이 켜진 동안(화면 윤곽선·불티와 같은 조건) 스킬 피해 +(GimmickState, 2026-12-22)
+	if not free and not counter then
+		info.Bonus += GimmickState.Bonus(state.AllyClassId, ally.Status.Stacks)
 	end
 	-- 검수: 테스터(검은 칸에서 버틴 다음 턴) · 검수 준비중 칸 위
 	if state.Boss and (state.Boss.Tester or 0) > 0 then

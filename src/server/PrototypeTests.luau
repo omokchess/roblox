@@ -1036,7 +1036,7 @@ local function runStatusAndSkillEffects()
 
 	--=== 가드 / 명상 (모든 직업 공용) ===--
 
-	local commonBattle = GridBattle.New(1, "공용", 200, 10, "Berserker")
+	local commonBattle = GridBattle.New(1, "공용", 200, 10, "WallMason") -- 전쟁광은 질서 받는 피해 −10%(2026-12-21)
 	local commonAlly = GridBattle.Ally(commonBattle)
 	local commonList = GridBattle.SkillList(commonBattle)
 	expect(commonList[#commonList - 1].Id == "Guard", "guard must always be available")
@@ -1652,7 +1652,9 @@ local function runPartyKillCredit()
 			member("Berserker", 6, 1),
 			member("Alchemist", 5, 1, { { CardId = "Alchemist_C_Killherb", Level = 1 } }),
 		}, { Name = "처치 귀속", Enemies = { "Slime" }, Cells = { { 1, 1 } }, HealthScale = 1000, PowerScale = 1 })
-		GridBattle.SetUnitSkill(state, "player", "Burst")
+		-- 전쟁광 폭동의 올려치기가 출혈을 건다(2026-12-21 리워크 — 옛 종베기)
+		require(ReplicatedStorage.Shared.BattleSkillEffects).WarSwap(state.Units.player.Status)
+		GridBattle.SetUnitSkill(state, "player", "Upswing")
 		GridBattle.BeginTurn(state)
 		GridBattle.ResolveUnitSkill(state, "player", rng)
 		GridBattle.ResolveUnitSkill(state, "ally2", rng)
@@ -1721,7 +1723,7 @@ local function runSkillDraw()
 		return { ClassId = classId, X = x, Y = y, Cards = {}, Name = classId, Health = 500, Power = 10, Stamina = 200 }
 	end
 	local function build(seed: number): (any, () -> number)
-		local state = GridBattle.NewParty(1, { member("Protagonist", 6, 2), member("Berserker", 6, 1) }, { Name = "카드", Enemies = { "Slime" }, Cells = { { 1, 1 } }, HealthScale = 1000, PowerScale = 1 }, { Draw = true })
+		local state = GridBattle.NewParty(1, { member("Protagonist", 6, 2), member("WallMason", 6, 1) }, { Name = "카드", Enemies = { "Slime" }, Cells = { { 1, 1 } }, HealthScale = 1000, PowerScale = 1 }, { Draw = true })
 		local rng = rngFrom(seed)
 		GridBattle.EnemyPlan(state, rng)
 		return state, rng
@@ -1771,9 +1773,10 @@ local function runSkillDraw()
 		return n
 	end
 	local state = build(11)
-	local hero, axe = idOf(state, "Protagonist"), idOf(state, "Berserker")
+	local hero, axe = idOf(state, "Protagonist"), idOf(state, "WallMason")
 	local per = GridBattle.HAND_PER_UNIT
-	expect(count(state, hero) == per and count(state, axe) == per and #state.Hand == 2 * per, "every unit gets its own hand")
+	-- 늘 열린 4번(전쟁광 참살)은 특수 카드로 따로 든다
+	expect(count(state, hero) == per and count(state, axe) == per and #state.Hand == 2 * per + count(state, hero, true) + count(state, axe, true), "every unit gets its own hand")
 	expect(GridBattle.ActionMax(state) == 4, "always four action slots (user C1)")
 	for i = 1, #state.Hand - 1 do
 		local l, r = state.Hand[i], state.Hand[i + 1]
@@ -1946,10 +1949,10 @@ local function runSkillDraw()
 	expect(grades(a1) == grades(a2), "the same seed must deal the same first hand")
 
 	-- 카드 전투를 안 켠 전투는 예전 그대로(패 없음, 고르기 됨)
-	local plain = GridBattle.NewParty(1, { member("Protagonist", 6, 2), member("Berserker", 6, 1) }, { Name = "예전", Enemies = { "Slime" }, Cells = { { 1, 1 } }, HealthScale = 1000, PowerScale = 1 })
+	local plain = GridBattle.NewParty(1, { member("Protagonist", 6, 2), member("WallMason", 6, 1) }, { Name = "예전", Enemies = { "Slime" }, Cells = { { 1, 1 } }, HealthScale = 1000, PowerScale = 1 })
 	GridBattle.EnemyPlan(plain, rngFrom(3))
 	expect(#plain.Hand == 0 and GridBattle.Snapshot(plain).Party.Cards == nil, "no hand without the draw option")
-	expect((GridBattle.SetUnitSkill(plain, idOf(plain, "Berserker"), "Guard")), "old choice still works without cards")
+	expect((GridBattle.SetUnitSkill(plain, idOf(plain, "WallMason"), "Guard")), "old choice still works without cards")
 end
 
 local function runCombatChangeStage01()

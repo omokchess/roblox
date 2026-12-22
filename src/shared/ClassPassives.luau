@@ -100,23 +100,38 @@ local KITS: { [string]: ClassKit } = {
 
 	Berserker = {
 		ClassId = "Berserker",
-		StatusKeywords = { "Rage" },
+		StatusKeywords = { "Rage", "Order", "Riot", "Discipline", "Chaos", "Opening" },
+		-- 2026-12-22 2판(사용자: "패시브랑 액티브랑 잘 엮여서 예열 속도를 … 유저들이 고안할 수 있게"). 예열 길 다섯 — 회사/전쟁광_사양.md
 		Passives = {
 			{
 				Id = "Berserker_Fury",
 				Name = "다혈질",
-				Description = "체력이 조금이라도 줄어들면 이유를 가리지 않고 [분노] 1을 얻음.",
+				Description = "- 체력이 조금이라도 줄어들면 이유를 가리지 않고 [분노] +1.",
 			},
 			{
 				Id = "Berserker_Thickening",
 				Name = "광기",
-				Description = "- 잃은 체력 10%당 [가하는 피해량] +5%(최대 +45%)\n"
-					.. "- 현재 체력이 1% 이하면 대신 [가하는 피해량] +50%",
+				Description = "- 잃은 체력 10%당 [가하는 피해량] +5%(최대 +45%).\n"
+					.. "- 현재 체력이 1% 이하면 대신 [가하는 피해량] +50%.\n"
+					.. "- 체력이 50% 이하일 때 [폭동] 스킬을 쓰면 [혼돈] +1.",
 			},
 			{
 				Id = "Berserker_Bloodlust",
 				Name = "격분",
-				Description = "[분노]가 8스택이면 [치명타 확률] +15%",
+				Description = "- [분노]가 8 이상이면 [치명타 확률] +15%.\n"
+					.. "- [질서] 스킬이 치명타면 [규율] +1(턴당 1번).",
+			},
+			{
+				Id = "Berserker_Law",
+				Name = "전장의 법도",
+				Description = "- [질서] 스킬이 [출혈]이 있는 적을 맞히면 [규율] +1.\n"
+					.. "- [폭동] 스킬이 [빈틈]이 있는 적을 맞히면 그 [빈틈] 1을 지우고 [혼돈] +1.\n"
+					.. "- 스킬마다 1번.",
+			},
+			{
+				Id = "Berserker_Momentum",
+				Name = "여세",
+				Description = "- 상태가 바뀌면, 떠난 상태의 증표([규율]·[혼돈]) 5당 새 상태의 증표 +1.",
 			},
 		},
 	},

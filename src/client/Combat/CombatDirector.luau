@@ -938,6 +938,10 @@ function CombatDirector:_showNumbers(play: any)
 				if self.OnDamage and dmg > 0 then
 					self.OnDamage(h.Id, dmg)
 				end
+				-- 스킬 하나가 적에게 준 피해를 더해 화면 오른쪽에 띄운다(BattleClient 가 SkillName 을 붙인 재생만)
+				if self.OnTotal and play.SkillName and enemy and dmg > 0 then
+					self.OnTotal(play, dmg, h.Crit == true)
+				end
 			end
 		end
 	end
