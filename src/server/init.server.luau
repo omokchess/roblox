@@ -61,7 +61,7 @@ end
 require(script.MineCartService).Start(remoteFolder:FindFirstChild(Constants.REMOTES.MineCart) :: RemoteEvent)
 
 -- 설원 계류탑 비행선·승강기(Snow_Town3 가 지은 태그 SnowAirship / SnowMastLift 모델)
-for _, name in { "AirshipService", "MastLiftService" } do
+for _, name in { "AirshipService", "MastLiftService", "GeoService" } do
 	task.spawn(function()
 		local ok, err = pcall(function()
 			require(script[name]).Start()

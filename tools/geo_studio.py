@@ -7,7 +7,7 @@ geo_studio.py — 지열지대를 켜져 있는 Studio 에 바로 짓는다(2026
   python tools/geo_studio.py shots <폴더> [번호,…]   geo_out/views.json 의 자리에서 Studio 사진
   python tools/geo_studio.py play <폴더> [번호,…]    플레이로 들어가 몸을 그 자리에 세우고(안개·빛 그대로) 찍고 나온다
 
-부품 한 줄 = [구역/무리, 이름, 모양, 재질, rgb, 크기, cf12, 비침, 부딪힘, 딸린 것{light,fire,steam,tags,attr}]
+부품 한 줄 = [구역/무리, 이름, 모양, 재질, rgb, 크기, cf12, 비침, 부딪힘, 딸린 것{light,fire,steam,tags,attr,prompt[글, 이름]}]
 틀 한 줄(kits.json) = [구역, 틀 이름, x, y, z, 돌림, 배율]   (ServerStorage.RomanKit 복제)
 """
 import json
@@ -18,14 +18,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from studio_run import Studio, quote  # noqa: E402
 
-OUT = os.path.join(HERE, "geo_out")
+OUT = os.environ.get("GEO_DATA") or os.path.join(HERE, "geo_out")
 STEP = 2500
 
 HEAD = """local HS, SS = game:GetService("HttpService"), game:GetService("ServerStorage")
 local top = workspace.Surface:FindFirstChild("지열지대") or Instance.new("Folder")
 top.Name = "지열지대" top.Parent = workspace.Surface
 local function zone(n) local f = top:FindFirstChild(n) or Instance.new("Folder") f.Name = n f.Parent = top return f end
-local function group(z, n) local f = zone(z) local m = f:FindFirstChild(n) or Instance.new("Model") m.Name = n m.Parent = f return m end
+local function group(z, n) local f = zone(z) for w in n:gmatch("[^/]+") do local m = f:FindFirstChild(w) or Instance.new("Model") m.Name = w m.Parent = f f = m end return f end
 """
 
 PARTS = HEAD + """local V, C = Vector3.new, Color3.fromRGB
@@ -60,6 +60,11 @@ for _, r in data do
 			s.Size, s.RiseVelocity, s.Opacity, s.Color = 3 * e.steam, 5, 0.12, C(222, 214, 206)
 			s.Parent = p
 		end
+		if e.prompt then
+			local q = Instance.new("ProximityPrompt")
+			q.ActionText, q.ObjectText, q.MaxActivationDistance, q.HoldDuration, q.RequiresLineOfSight = e.prompt[1], e.prompt[2], 10, 0.3, false
+			q.Parent = p
+		end
 		for _, tag in e.tags or {} do
 			p:AddTag(tag)
 			if tag == "Lava" then p.CanTouch = true end
@@ -88,6 +93,12 @@ SPOTS = HEAD + """for _, s in HS:JSONDecode(%s) do
 	p:AddTag(s.tag)
 	for k, v in s.attributes do p:SetAttribute(k, v) end
 	p.Parent = group(s.zone, "자리")
+end"""
+
+MODELS = HEAD + """for _, m in HS:JSONDecode(%s) do
+	local g = group(m[1], m[2])
+	for k, v in m[4] do g:SetAttribute(k, if type(v) == "table" then Vector3.new(v[1], v[2], v[3]) else v) end
+	for _, t in m[3] do g:AddTag(t) end
 end"""
 
 KEEP = """local SS = game:GetService("ServerStorage")
@@ -124,6 +135,7 @@ def main():
                 st.run(PARTS % js(rows[i:i + STEP]))
             n = st.run(KITS % js([k for k in kits if k[0] in zones])).strip()
             st.run(SPOTS % js([s for s in spots if s["zone"] in zones]))
+            st.run(MODELS % js([m for m in load("models.json") if m[0] in zones]))
             print("지음", zones, "부품", len(rows), "틀", n)
             print(st.run(HEAD + "local o = {} for _, z in top:GetChildren() do local n = 0 for _, d in z:GetDescendants() do n += d:IsA('BasePart') and 1 or 0 end table.insert(o, z.Name .. ' ' .. n) end return table.concat(o, ' · ')"))
         elif cmd in ("shots", "play"):

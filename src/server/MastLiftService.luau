@@ -5,6 +5,7 @@
 	  Sn3_MastLift   승강기 칸(1층 자리에 놓여 있음)
 	  Call_Bottom / Call_Top   1층·승강장 문 옆 ProximityPrompt 자리(고정, 보이지 않는 파트)
 	  속성 Rise = 올라가는 높이(스터드, 48)
+	  속성 StartTop = 칸이 위에 놓여 있음. 아래에서 처음 부를 때까지 위에서는 못 탄다(지름길은 안쪽에서 연다)
 	탄 사람은 칸 안 서 있기 → 칸을 비고정 한 몸으로 풀어 서버가 끄므로 같이 실려 간다(RigidMover).
 ]]
 
@@ -65,7 +66,8 @@ local function setup(holder: Model)
 		end
 	end
 	local mover = RigidMover.new(root, parts)
-	local bottomCF = root.CFrame
+	local sealed = holder:GetAttribute("StartTop") == true
+	local bottomCF = if sealed then root.CFrame - Vector3.new(0, rise, 0) else root.CFrame
 	local topCF = bottomCF + Vector3.new(0, rise, 0)
 
 	local function newPrompt(parent: Instance): ProximityPrompt
@@ -79,14 +81,14 @@ local function setup(holder: Model)
 	end
 	local pCab, pBottom, pTop = newPrompt(inside), newPrompt(callBottom), newPrompt(callTop)
 
-	local at = "bottom"
+	local at = if sealed then "top" else "bottom"
 	local moving = false
 	local function refresh()
 		pCab.ActionText = if at == "bottom" then "올라가기" else "내려가기"
 		pBottom.ActionText = if at == "bottom" then "올라가기" else "승강기 부르기"
 		pTop.ActionText = if at == "top" then "내려가기" else "승강기 부르기"
 		for _, p in { pCab, pBottom, pTop } do
-			p.Enabled = not moving
+			p.Enabled = not moving and (not sealed or p == pBottom)
 		end
 	end
 	refresh()
@@ -96,6 +98,7 @@ local function setup(holder: Model)
 			return
 		end
 		moving = true
+		sealed = false
 		refresh()
 		local from, to = if target == "top" then bottomCF else topCF, if target == "top" then topCF else bottomCF
 		local duration = rise / SPEED

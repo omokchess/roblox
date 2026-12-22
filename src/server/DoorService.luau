@@ -65,7 +65,7 @@ local function pull(player: Player, lever: BasePart)
 	if not (deps and doors and root and root:IsA("BasePart")) or not knownDoor(doorId) then
 		return
 	end
-	if (root.Position - lever.Position).Magnitude > PULL_RANGE or doors[doorId :: string] then
+	if lever:GetAttribute("Locked") or (root.Position - lever.Position).Magnitude > PULL_RANGE or doors[doorId :: string] then
 		return
 	end
 	doors[doorId :: string] = true
@@ -89,6 +89,12 @@ local function setup(lever: Instance)
 	prompt.Triggered:Connect(function(player)
 		pull(player, lever)
 	end)
+	-- 속성 Locked 인 동안은 못 당긴다(GeoService 가 조건이 차면 푼다)
+	local function lock()
+		prompt.Enabled = not lever:GetAttribute("Locked")
+	end
+	lever:GetAttributeChangedSignal("Locked"):Connect(lock)
+	lock()
 	prompt.Parent = lever
 end
 

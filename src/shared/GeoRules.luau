@@ -37,6 +37,11 @@ function GeoRules.IsSafe(grounded: boolean, onHazard: boolean, lavaDistance: num
 	return grounded and not onHazard and lavaDistance >= 3
 end
 
+-- 뿜는 중인가: on 초 뿜고 off 초 쉬기를 되풀이한다(phase 초 앞당김). 증기·간헐천·굳는 판이 함께 쓰는 시간표
+function GeoRules.Blowing(now: number, on: number, off: number, phase: number): boolean
+	return (now + phase) % (on + off) < on
+end
+
 -- 쉬는 시간이 끝났나(restUntil 이 없으면 쉬는 중이 아님)
 function GeoRules.Ready(now: number, restUntil: number?): boolean
 	return restUntil == nil or now >= restUntil

@@ -182,6 +182,9 @@ check(near(GeoRules.LavaHealth(11, 100, 0.1), 1), "정확히 1 까지")
 check(GeoRules.IsSafe(true, false, 3) and not GeoRules.IsSafe(true, false, 2.9), "용암에서 3 이상")
 check(not GeoRules.IsSafe(false, false, 50) and not GeoRules.IsSafe(true, true, 50), "공중·용암·판 위는 아님")
 check(GeoRules.IsSafe(true, false, math.huge), "용암이 없으면 안전")
+-- 뿜기(간헐천·증기): 3초 켜짐, 5초 꺼짐
+check(GeoRules.Blowing(0, 3, 5, 0) and GeoRules.Blowing(2.9, 3, 5, 0) and not GeoRules.Blowing(3, 3, 5, 0), "뿜는 동안")
+check(not GeoRules.Blowing(7.9, 3, 5, 0) and GeoRules.Blowing(8, 3, 5, 0) and GeoRules.Blowing(5, 3, 5, 3), "한 바퀴·어긋남")
 -- 쉬는 시간
 check(GeoRules.Ready(5, nil) and not GeoRules.Ready(5, 6.5) and GeoRules.Ready(6.5, 6.5), "쉬는 시간")
 -- 몹 자리

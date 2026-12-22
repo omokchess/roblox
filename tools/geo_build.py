@@ -31,7 +31,7 @@ C = {
     "brick": (108, 73, 59), "brickD": (86, 57, 47), "brickL": (128, 90, 72), "tile": (122, 62, 44), "tileD": (98, 48, 36),
     "wood": (84, 62, 46), "woodD": (60, 44, 34), "woodL": (110, 84, 62), "char": (34, 30, 30), "charL": (52, 46, 44),
     "iron": (62, 60, 66), "bronze": (150, 120, 72), "bronzeD": (112, 86, 50), "rope": (134, 112, 80), "cloth": (124, 44, 34), "clothD": (92, 34, 28),
-    "obsid": (26, 24, 31), "lava": (226, 66, 12), "lavaH": (240, 112, 32), "lavaD": (150, 36, 10), "crust": (92, 62, 54),
+    "obsid": (26, 24, 31), "lava": (226, 66, 12), "lavaH": (236, 98, 24), "lavaD": (150, 36, 10), "crust": (92, 62, 54),
     "sulfur": (178, 156, 84), "sulfurD": (138, 112, 62), "abyss": (126, 74, 214), "dregs": (24, 21, 27), "glass": (222, 146, 72), "sea": (40, 52, 60), "arena": (138, 126, 102), "herb": (86, 104, 58), "herbD": (62, 76, 44), "hot": (78, 160, 148), "hotL": (150, 184, 170), "rime": (176, 164, 140),
 }
 
@@ -49,7 +49,7 @@ class Parts:
     """부품 모으는 곳. group 은 지금 무리 이름"""
 
     def __init__(self):
-        self.rows, self.group, self.zone, self.kits = [], "땅", "섬", []
+        self.rows, self.group, self.zone, self.kits, self.models = [], "땅", "섬", [], []
         self.frames = [(np.eye(3), np.zeros(3))]
 
     # 자리 하나를 기준으로 짓기: with 없이 push/pop
@@ -70,6 +70,11 @@ class Parts:
         s = [max(0.05, v - (0.02 + 0.08 * ((n * g) % 1.0) if v > 0.6 else 0.0)) for v, g in zip(size, (0.6180, 0.7549, 0.5698))]
         self.rows.append([self.zone + "/" + self.group, name, shape, mat, list(C[color]), [round(float(v), 3) for v in s],
                           [round(float(v), 3) for v in c] + [round(float(v), 6) for v in M.reshape(9)], t, hit, extra or None])
+
+    def model(self, name, tags=(), **attr):
+        """무리 하나를 꼬리표·속성 달린 모델로(승강기·광차·문). name 은 '/' 로 겹칠 수 있다. 이 뒤 부품이 여기 들어간다"""
+        self.group = name
+        self.models.append([self.zone, name, list(tags), attr])
 
     def kit(self, name, x, y, z, yaw=0, s=1):
         """로마 틀(ServerStorage.RomanKit) 하나"""
@@ -110,9 +115,9 @@ def ground_color(y, kind):
     return {8: "sand", 16: "ashD", 26: "ash", 36: "ashL", 44: "ashD", 50: "ashL", 60: "stoneD", 64: "ashL", 78: "stoneD", 74: "ash", 184: "basaltL"}.get(y, "ash")
 
 
-def island(P, skip, dress):
+def island(P, skip, dress, voids=()):
     """섬 전체 회색 상자: 땅·큰 덩어리·용암·길·건물 자리. skip = 땅까지 새로 까는 네모, dress = 길·건물 자리를 빼는 네모"""
-    edge = lambda i: sorted({v for t in (G.GROUND, G.MASS, G.HOLES, G.MASS_IN, G.LAVA, G.ISLANDS, G.CUTS, skip) for b in t for v in (b[i], b[i + 1])})
+    edge = lambda i: sorted({v for t in (G.GROUND, G.MASS, G.HOLES, G.MASS_IN, G.LAVA, G.ISLANDS, G.CUTS, skip, voids) for b in t for v in (b[i], b[i + 1])})
     bx, bz = edge(0), edge(2)
     xs, zs = [(a + b) / 2 for a, b in zip(bx, bx[1:])], [(a + b) / 2 for a, b in zip(bz, bz[1:])]
     h, k = G.raster(False, np.array(xs), np.array(zs))
@@ -121,7 +126,17 @@ def island(P, skip, dress):
         for q, x in enumerate(xs):
             if any(inside(b, x, z) for b in skip):
                 ok[r, q] = False
+    # 지하: 땅을 파낸 상자(x0, x1, z0, z1, 아래, 위). 칸마다 걸리는 상자 묶음 번호를 종류에 더해 따로 묶는다
+    sets = [()]
+    for r, z in enumerate(zs):
+        for q, x in enumerate(xs):
+            t = tuple(i for i, b in enumerate(voids) if inside(b, x, z)) if ok[r, q] else ()
+            if t:
+                if t not in sets:
+                    sets.append(t)
+                k[r, q] += 10 * sets.index(t)
     for q0, q1, r0, r1, y, kind in rects(h, k, ok):
+        cut, kind = [voids[i][4:6] for i in sets[kind // 10]], kind % 10
         x0, x1, z0, z1 = bx[q0], bx[q1], bz[r0], bz[r1]
         if kind == 3:
             P.group = "용암"
@@ -130,8 +145,12 @@ def island(P, skip, dress):
             P.box("용암바닥", x0, x1, BED, y - 5.5, z0, z1, "lavaD")
         else:
             P.group = "바위" if kind == 2 else "땅"
-            P.box("바위" if kind == 2 else "땅", x0, x1, BED, y, z0, z1, ground_color(y, kind))
-            if kind == 2:
+            low = BED
+            for a, b in sorted(cut) + [(y, y)]:
+                if min(a, y) - low > .3:
+                    P.box("바위" if kind == 2 else "땅", x0, x1, low, min(a, y), z0, z1, ground_color(y, kind))
+                low = max(low, b)
+            if kind == 2 and low <= y:
                 P.box("재", x0, x1, y, y + 1, z0, z1, "cap", "Sand")
     P.group = "용암"
     for n, x, z, top, low in G.FALLS:
@@ -257,7 +276,7 @@ def main():
     only = [a for a in sys.argv[1:] if a.startswith("geo_")]
     zones = [importlib.import_module(m) for m in ZONES if not only or m in only]
     P = Parts()
-    island(P, [b for z in zones for b in z.SKIP], [b for z in zones for b in z.SKIP + z.DRESS])
+    island(P, [b for z in zones for b in z.SKIP], [b for z in zones for b in z.SKIP + z.DRESS], [b for z in zones for b in getattr(z, "VOIDS", [])])
     grey, spots, views = len(P.rows), [], []
     for z in zones:
         P.zone, at = z.NAME, len(P.rows)
@@ -280,14 +299,16 @@ def main():
             spots.append(dict(zone=z.NAME, tag="TeleportSpot", name=n, at=[x, ground(x, zz, *y) + 3, zz], yaw=0,
                               attributes=dict(Region="지열지대", SpotName=n, Order=order, **(dict(Arrival=True) if order == 1 else {}))))
     os.makedirs(OUT, exist_ok=True)
-    for name, v in (("parts", P.rows), ("kits", P.kits), ("spots", spots), ("views", views)):
+    for name, v in (("parts", P.rows), ("kits", P.kits), ("spots", spots), ("views", views), ("models", P.models)):
         with open(os.path.join(OUT, name + ".json"), "w", encoding="utf-8") as f:
             json.dump(v, f, ensure_ascii=False, separators=(",", ":"))
     print("부품 %d (섬 회색 상자 %d) · 틀 %d · 자리 %d" % (len(P.rows), grey, len(P.kits), len(spots)))
     bad = ["반짝임 %s(%d) ↔ %s(%d) %s" % (P.rows[a][1], a, P.rows[b][1], b, P.rows[a][6][:3]) for a, b, _, _ in flicker(P.rows)]
+    gates = {"%s/%s" % (m[0], m[1]) for m in P.models if {"OwnDoor", "MineCart"} & set(m[2])}   # 열리는 문과 세워 둔 광차는 뺀다
+    shut = [r for r in P.rows if r[0] not in gates]
     for z in zones:
         for name, pts in z.WALKS:
-            bad += ["길 %s %s" % (name, v) for v in walk_check(P.rows, pts)]
+            bad += ["길 %s %s" % (name, v) for v in walk_check(shut, pts)]
     for b in bad[:120]:
         print("  !", b)
     print("문제 %d" % len(bad))

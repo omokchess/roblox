@@ -18,6 +18,8 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local DIFFUSE = Lighting.EnvironmentDiffuseScale
+
 local RegionAtmosphere = {}
 
 local RGB = Color3.fromRGB
@@ -35,7 +37,7 @@ local REGIONS: { { any } } = {
 	{ "늪지대", 2360, 1080, 1000 },
 	{ "사막", 2680, -800, 1000 },
 	{ "탑의성역", 400, -1480, 820 },
-	{ "화산", -1260, -2880, 880 },
+	{ "화산", -1260, -2890, 1200 }, -- 섬 네 모서리까지
 	{ "광산", 1260, -3120, 800 },
 	-- 설원 땅은 아래 SNOW_BOX 상자로 판정(옛 원 둘은 섬을 옮기기 전 자리라 마을이 '바다'로 잡혔다)
 	-- 설원 안쪽 방(공중 방 모음)
@@ -75,6 +77,7 @@ export type Mood = {
 	Brightness: number,
 	Ambient: Color3,
 	Outdoor: Color3,
+	Diffuse: number?, -- 하늘빛이 주변광을 얼마나 대신하나(없으면 맵에 저장된 값). 실내는 0 에 가까워야 Ambient 가 산다
 	Density: number,
 	Offset: number,
 	Fog: Color3,
@@ -141,18 +144,18 @@ local MOOD: { [string]: Mood } = {
 	},
 	-- 화산(지열): 붉은 재 안개, 내리는 재와 오르는 불똥
 	["화산"] = {
-		Brightness = 2.7, Ambient = RGB(96, 80, 76), Outdoor = RGB(140, 126, 124),
+		Brightness = 2.7, Ambient = RGB(128, 110, 104), Outdoor = RGB(158, 142, 138),
 		Density = 0.3, Offset = 0.05, Fog = RGB(196, 152, 126), Decay = RGB(104, 60, 46), Haze = 2.6, Glare = 0.4,
 		Tint = RGB(255, 236, 220), Saturation = 0.06, Contrast = 0.18, Bloom = 1.1, Rays = 0.14, RaySpread = 0.9,
 		Particles = {
-			{ Where = "Air", Texture = SMOKE, Color = RGB(90, 84, 82), Size = { 0.6, 0.4 }, Alpha = { 0.4, 0.8 }, Life = { 6, 9 }, Rate = 26, Speed = { 1, 3 }, Accel = Vector3.new(0.4, -1.2, 0), Spread = 40, Dir = Enum.NormalId.Bottom, Rot = { -60, 60 } },
+			{ Where = "Air", Texture = SPARK, Color = RGB(90, 84, 82), Size = { 0.34, 0.24 }, Alpha = { 0.4, 0.8 }, Life = { 6, 9 }, Rate = 26, Speed = { 1, 3 }, Accel = Vector3.new(0.4, -1.2, 0), Spread = 40, Dir = Enum.NormalId.Bottom, Rot = { -60, 60 } },
 			{ Where = "Ground", Texture = SPARK, Color = RGB(255, 132, 40), Size = { 0.35, 0.1 }, Alpha = { 0, 1 }, Life = { 3, 6 }, Rate = 16, Speed = { 3, 7 }, Accel = Vector3.new(0.3, 1.5, 0), Spread = 25, Dir = Enum.NormalId.Top, Light = 1 },
 		},
 	},
 	-- 지열지대 지하(2026-12-23): 바깥 안개·재 없이 어둡고 더운 공기, 천천히 오르는 불똥
 	["지열지하"] = {
-		Brightness = 0.6, Ambient = RGB(74, 62, 60), Outdoor = RGB(74, 62, 60),
-		Density = 0.2, Offset = 0, Fog = RGB(58, 40, 36), Decay = RGB(40, 24, 22), Haze = 0, Glare = 0,
+		Brightness = 1, Ambient = RGB(138, 116, 108), Outdoor = RGB(138, 116, 108), Diffuse = 0,
+		Density = 0.16, Offset = 0, Fog = RGB(58, 40, 36), Decay = RGB(40, 24, 22), Haze = 0, Glare = 0,
 		Tint = RGB(255, 236, 222), Saturation = 0.05, Contrast = 0.14, Bloom = 1.3, Rays = 0, RaySpread = 0.5,
 		Particles = {
 			{ Where = "Ground", Texture = SPARK, Color = RGB(255, 132, 40), Size = { 0.25, 0.08 }, Alpha = { 0.1, 1 }, Life = { 3, 6 }, Rate = 8, Speed = { 1, 3 }, Accel = Vector3.new(0, 0.8, 0), Spread = 40, Dir = Enum.NormalId.Top, Light = 1 },
@@ -416,7 +419,7 @@ function RegionAtmosphere.Start()
 			end
 			m = mixed
 		end
-		TweenService:Create(Lighting, info, { Brightness = m.Brightness, Ambient = m.Ambient, OutdoorAmbient = m.Outdoor }):Play()
+		TweenService:Create(Lighting, info, { Brightness = m.Brightness, Ambient = m.Ambient, OutdoorAmbient = m.Outdoor, EnvironmentDiffuseScale = m.Diffuse or DIFFUSE }):Play()
 		TweenService:Create(atmo, info, { Density = m.Density, Offset = m.Offset, Color = m.Fog, Decay = m.Decay, Haze = m.Haze, Glare = m.Glare }):Play()
 		if grade and grade:IsA("ColorCorrectionEffect") then
 			TweenService:Create(grade, info, { TintColor = m.Tint, Saturation = m.Saturation, Contrast = m.Contrast }):Play()
