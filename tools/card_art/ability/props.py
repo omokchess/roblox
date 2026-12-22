@@ -9,12 +9,15 @@ ability/props.py — 탑 능력 카드 정물이 여러 장에 걸쳐 쓸 물건
   shaft(...)    돌려 깎은 기둥(손 좌표 단면을 위로 돌린다)
   look(...)     능력 카드 기본 카메라·빛(폭은 가운데 74%)          cutout(...)  손으로 찍은 윤곽을 두께로 민 판(오목해도 된다)
   board(...)    나뭇결 판자·각재                                   strip(...)   납작한 끈·띠
+  plate(...)    가운뎃줄을 따라 폭이 변하는 판                      saya_odachi(...) 칼집에 든 대태도 1:1
+  marks/pen/arcs 찍은 뒤 장면 좌표로 긋는 펜 획                     red/iron   붉은 끈·쇠 재질
   칼은 늘이거나 굵히지 않는다(2026-12-22 사용자: 무기 비율 그대로) — 작으면 화면 대각선으로 놓는다
 """
 import numpy as np
 from carve import box, sdf
-from gear import A, basis, true_rapier, whole
-from lib import OPT, fbm3, grid, lathe, mat, noise3, rot, sstep, spline, tube, unit
+import lib
+from gear import A, back, basis, px, shot, stroke, true_rapier, whole
+from lib import OPT, fbm3, grid, lathe, mat, mesh, noise3, rot, seg_dist, sstep, spline, tube, unit
 
 STAND = np.array([(1.0, 0, 0), (0, 0, -1), (0, 1, 0)])   # 국소 xy 판을 세운다: x 오른쪽, y 위, z 앞(카메라 쪽)
 FLAT = np.eye(3)
@@ -263,4 +266,73 @@ def tube_pegs(name, at, up, m, out=0.40, r=0.045):
     return tube(name, spline(p, 40), r, m, n=14)
 
 
-__all__ = ["tube_pegs", "rope", "STAND", "FLAT", "look", "true_rapier", "true_odachi", "poly2", "cutout", "oval", "board", "beam", "strip", "bow", "coil", "basis", "A", "brass", "wood", "paper", "seal", "envelope", "hoop", "shaft", "toward", "unit", "rot"]
+def plate(name, line, wd, half, m, R=STAND, at=(0, 0, 0), r=0.03, vox=None, extra=None, n=70, **kw):
+    """국소 xy 가운뎃줄을 따라 폭(반폭 wd)이 변하는 납작한 판을 z ±half 로(부메랑·갈고리·채)"""
+    c = spline([(x, y, 0) for x, y in line], n)[:, :2]
+    k = np.linspace(0, 1, len(np.atleast_1d(wd)))
+
+    def f(P):
+        d, t = seg_dist(P[:, :2], c)
+        a, b = d - np.interp(t, k, np.atleast_1d(wd)) + r, np.abs(P[:, 2]) - half + r
+        d = np.minimum(np.maximum(a, b), 0) + np.hypot(np.maximum(a, 0), np.maximum(b, 0)) - r
+        return extra(P, d) if extra else d
+    g = np.max(wd) + 0.08
+    lo, hi = c.min(0) - g, c.max(0) + g
+    return sdf(name, f, A(*lo, -half - 0.08), A(*hi, half + 0.08), vox or max((hi - lo).max() / 180, 0.007), m, R=R, at=at, **kw)
+
+
+def saya_odachi(R, at, name="Os"):
+    """칼집에 든 대태도 1:1. z -1.45(자루 끝) → 5.93(칼집 끝)"""
+    ax = np.asarray(R)[:, 2]
+    fit = mat(name + "Fit", 0.75, 0.28, 0.8, axis=ax, sep=0.75)
+    lacq = mat(name + "Lacquer", 0.22, 0.2, 0.75, axis=ax, sep=0.85, crease=False)
+    cord = mat(name + "Cord", 0.30, 0.6, axis=ax, red=True, sep=0.75)
+    iron = mat(name + "Iron", 0.20, 0.35, 0.8, axis=np.asarray(R) @ A(0.3, 1, 0.1), sep=0.8)
+    wrap = mat(name + "Wrap", 0.24, 0.7, axis=ax, sep=0.75)
+    same = mat(name + "Same", 0.92, 0.7, axis=ax, sep=0.75)
+    whole("Odachi_Main", dict(OdachiFittings=fit, OdachiIron=iron, OdachiSame=same, OdachiWrap=wrap), R, at=at, name=name + "M", keep=lambda V, k: V[:, 2] < 0.75)
+    return whole("Odachi_Off", dict(OdachiFittings=fit, OdachiSaya=lacq, OdachiSageo=cord), R, at=np.asarray(at) + np.asarray(R) @ A(0, 0, 0.99), name=name + "O")
+
+
+# ── 찍은 뒤 긋는 획(장면 좌표로) ──────────────────
+
+
+def pen(B, pts, w=(1, 7, 1), n=60):
+    """장면 점 몇 개를 지나는 펜 획. 굵기 w 는 픽셀(처음 → 끝)"""
+    stroke(B, px(spline(pts, n)), w)
+
+
+def marks(draw, over=None):
+    """찍고 나서 획을 얹는다. draw(B) 는 물건 뒤 바탕에만, over(B) 는 물건 위에도"""
+    f = shot()
+    B, O = np.zeros((lib.RH, lib.RW)), np.zeros((lib.RH, lib.RW))
+    draw(B)
+    if over:
+        over(O)
+    f["black"] = np.maximum(B * back(f), O)
+    return f
+
+
+def room(*pts):
+    """찍은 뒤 그을 획(연기·바람)의 자리를 칸 맞추기에 넣는다 — 보이지 않는 점들"""
+    o = mesh("Room", np.array([pts[i % len(pts)] for i in range(max(3, len(pts)))], np.float64), [tuple(range(max(3, len(pts))))], mat("Room"))
+    o.hide_render = True
+
+
+def arcs(B, c, u, v, spec):
+    """둥근 획들: 장면 자리 c 에서 u·v 두 방향 판 위로. spec = [(반지름, 시작각, 끝각, 굵기)]"""
+    for r, a0, a1, w in spec:
+        a = np.radians(np.linspace(a0, a1, 40))[:, None]
+        stroke(B, px(np.asarray(c) + r * (np.cos(a) * np.asarray(u) + np.sin(a) * np.asarray(v))), [1, w, w, 1])
+
+
+def red(name="Red", tone=0.36, **kw):
+    """붉은 끈·띠(결은 메시 흐름)"""
+    return mat(name, tone, 0.7, **dict(dict(hd=True, red=True, sep=0.75, crease=False), **kw))
+
+
+def iron(name="Iron", tone=0.32, axis=(0, 0, 1), **kw):
+    return mat(name, tone, 0.35, 0.8, axis=axis, **dict(dict(sep=0.8), **kw))
+
+
+__all__ = ["plate", "saya_odachi", "pen", "marks", "room", "arcs", "red", "iron", "tube_pegs", "rope", "STAND", "FLAT", "look", "true_rapier", "true_odachi", "poly2", "cutout", "oval", "board", "beam", "strip", "bow", "coil", "basis", "A", "brass", "wood", "paper", "seal", "envelope", "hoop", "shaft", "toward", "unit", "rot"]

@@ -120,14 +120,19 @@ UiSkin.SkillArt = {
 UiSkin.CardSheets = {
 	Alchemist_1 = "rbxassetid://90800580333639",
 	Attuner_1 = "rbxassetid://73646818510560",
-	AzureBlade_1 = "rbxassetid://86083601359557",
-	Duelist_1 = "rbxassetid://100654602386819",
-	Duelist_2 = "rbxassetid://132919346059905",
+	AzureBlade_1 = "rbxassetid://83694570664841",
+	AzureBlade_2 = "rbxassetid://102743110691211",
+	AzureBlade_3 = "rbxassetid://120385281216725",
+	Duelist_1 = "rbxassetid://118368680469570",
+	Duelist_2 = "rbxassetid://104161932953025",
 	Duelist_3 = "rbxassetid://130598621839883",
 	Florist_1 = "rbxassetid://101598435344090",
 	Musician_1 = "rbxassetid://72518603354378",
 	Pulsar_1 = "rbxassetid://132979055210061",
 	Puppeteer_1 = "rbxassetid://89299562710451",
+	Quasar_1 = "rbxassetid://92371597104088",
+	Quasar_2 = "rbxassetid://80625524924369",
+	Quasar_3 = "rbxassetid://95448468758758",
 	WallMason_1 = "rbxassetid://137327986132815",
 } :: { [string]: string }
 

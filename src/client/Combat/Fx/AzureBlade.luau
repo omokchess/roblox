@@ -408,7 +408,7 @@ end
 function Fx.Vanish(ctx: any)
 	local s = st(ctx)
 	s.peakFrom = ctx.Root.Position
-	local g = Common.Ghost(ctx, pose("DRAW2"), ctx.Root, { Transparency = 0.6, FadeIn = 0.01 })
+	local g = Common.Ghost(ctx, pose("PROWL"), ctx.Root, { Transparency = 0.6, FadeIn = 0.01 })
 	if g then
 		task.delay(0.35, function()
 			g.Vanish(0.4)
@@ -486,7 +486,7 @@ end
 -- 돌진으로 빠지는 순간: 선 자리에 그 자세(ev.p)의 잔상을 남긴다(출발 자리를 적어 둔다 — 작은 검흔이 여기서 시작)
 function Fx.Slip(ctx: any, ev: any)
 	st(ctx).slipFrom = ctx.Root.Position
-	local g = Common.Ghost(ctx, pose((ev and ev.p) or "DRAW1"), ctx.Root, { Transparency = 0.55, FadeIn = 0.01 })
+	local g = Common.Ghost(ctx, pose((ev and ev.p) or "CHEEK"), ctx.Root, { Transparency = 0.55, FadeIn = 0.01 })
 	if g then
 		task.delay(0.15, function()
 			g.Vanish(0.3)
@@ -566,13 +566,13 @@ local function dragOut(x: number): number
 	return 1 - (1 - x) ^ 4 * (1 + 4 * x)
 end
 
--- 들머리: 내딛는 오른발을 무릎 높이에서 내려다보며 확대(조금씩 다가간다 — 든 발 자리(앞 1.1)에서 내디딘 자리(앞 2.5) 사이가 화면 가운데.
+-- 들머리: 내딛는 오른발을 무릎 높이에서 내려다보며 확대(조금씩 다가간다 — 든 발 자리(앞 1.4)에서 내디딘 자리(앞 2.4) 사이가 화면 가운데.
 -- 2026-10-30 발이 미끄러지지 않게 크게 내딛도록 바꾸며 보는 곳도 앞으로 옮김)
 function Fx.CamFoot(ctx: any)
 	local s = st(ctx)
 	local home = ctx.Actor.Home
 	local g = ctx.Ground - home.Y
-	local look = home * Vector3.new(0.1, g + 0.25, -1.9)
+	local look = home * Vector3.new(0.5, g + 0.25, -2)
 	local a0, a1 = home * Vector3.new(2.3, g + 1.6, -4.8), home * Vector3.new(1.7, g + 1.25, -4)
 	-- 어깨 너머 샷(0.45초)이 시작할 때 딱 멈추도록 0.45초에 감속해 닿는다
 	ctx.Shot(0.45, function(u)
@@ -725,21 +725,21 @@ end
 
 --[[
 	잔상 자세마다 그 베기가 지나간 곧은 검로(시작 → 끝, 몸 공간 — 오른쪽 x · 위 y · 앞 −z, 뿌리 기준. 땅은 y −3).
-	베고 난 끝 자세만 쓴다 — 2026-10-30 사용자: "매 동작은 항상 베는 동작이어야 해. 검을 들고서 있는 동작은 없애"(OUT·ZAN 뺌),
+	베고 난 끝 자세만 쓴다 — 2026-10-30 사용자: "매 동작은 항상 베는 동작이어야 해. 검을 들고서 있는 동작은 없애"(칼을 들고만 있는 자세는 뺌),
 	"검로들은 다 직선으로".
 ]]
-local PHANTOM_CUTS = {
-	DRAWCUT = { Vector3.new(-4, 0.5, -2.5), Vector3.new(4.5, 0.3, -1.5) }, -- 뽑으며 수평으로 오른쪽까지
-	SWEEP = { Vector3.new(4.5, 0.2, -2), Vector3.new(-4.5, 0.4, -2.5) }, -- 오른쪽 → 왼쪽 크게
-	CUTDOWN = { Vector3.new(0.3, 4.5, -2.5), Vector3.new(0.2, -2.8, -3.2) }, -- 위 → 앞 아래
-	KESA = { Vector3.new(3, 4, -2), Vector3.new(-3, -2.8, -2.8) }, -- 오른 어깨 위 → 왼 아래
-	RISE = { Vector3.new(-2.5, -2.6, -2.5), Vector3.new(3, 4.5, -1.5) }, -- 왼 아래 → 오른 위
-	SLASHR = { Vector3.new(-4.5, 0.8, -2.5), Vector3.new(4.5, -0.3, -2) }, -- 오른쪽 아래로 조금 기운 가로베기
-	SKYRISE = { Vector3.new(-2, -2, -2), Vector3.new(2.5, 5.5, -1.5) }, -- 뛰어올라 오른 위로
-	SIDEKESA = { Vector3.new(3.5, 2.5, -1), Vector3.new(-3, -2.8, -2.5) }, -- 틀어 낮게 왼 아래로
-	BACKSWEEP = { Vector3.new(-4, 0.5, -1.5), Vector3.new(4, 0.2, 2.5) }, -- 뒤돌며 휩쓸기
+local PHANTOM_CUTS = { -- 2026-12-22 3판 자세의 손·칼끝 자리에 맞춤(끝 = 벤 자세의 날 가운데쯤)
+	PASS = { Vector3.new(-1.5, -0.6, -5), Vector3.new(4.2, 2.4, 3) }, -- 지나가며 앞 → 오른쪽 뒤로 가로베기
+	SWEEP = { Vector3.new(4.5, -0.2, -2), Vector3.new(-4.8, -0.6, -6) }, -- 오른쪽 → 왼 앞으로 크게
+	CLEAVE = { Vector3.new(0.3, 5, -2.5), Vector3.new(0.2, -2.2, -7) }, -- 위 → 앞 아래
+	KESA = { Vector3.new(3, 4, -2), Vector3.new(-3.2, -2.4, -6.4) }, -- 오른 어깨 위 → 왼 앞 아래
+	RISE = { Vector3.new(-2.5, -2.6, -3), Vector3.new(3.4, 5.4, -1.8) }, -- 왼 아래 → 오른 위
+	EMERGE = { Vector3.new(4.5, -1.2, -1), Vector3.new(-0.6, 2.4, -8.5) }, -- 오른쪽 낮은 곳 → 왼 앞 위(나타나며 베는 자세)
+	SKYRISE = { Vector3.new(-2, -2, -2), Vector3.new(3.4, 6.6, -1.8) }, -- 뛰어올라 오른 위로
+	SIDEKESA = { Vector3.new(-1.2, 4, -3.4), Vector3.new(5.4, -2.4, -4.6) }, -- 오른쪽으로 틀어 사선베기
+	BACKSWEEP = { Vector3.new(-3.8, -0.2, 3.1), Vector3.new(3.1, -0.6, 7) }, -- 뒤돌아 휩쓸기
 }
-local PHANTOM_POSES = { "DRAWCUT", "SWEEP", "CUTDOWN", "KESA", "RISE", "SLASHR", "SKYRISE", "SIDEKESA", "BACKSWEEP" }
+local PHANTOM_POSES = { "PASS", "SWEEP", "CLEAVE", "KESA", "RISE", "EMERGE", "SKYRISE", "SIDEKESA", "BACKSWEEP" }
 -- 검로 크기: 2026-10-30 사용자 "검로 크기를 더 키워주고(발도술의 절정 급)" — 길이 1.6배, 굵기는 절정의 PeakPath 와 같은 범위(× MARK)
 -- → 같은 날 "굵기를 60%정도로 줄이고, 길이를 40% 더 늘리자" — 길이 1.6 × 1.4, 굵기 × 0.6
 local CUT_LENGTH = 1.6 * 1.4
@@ -827,7 +827,7 @@ function Fx.Phantom(ctx: any)
 	fb(ctx.Vfx, at + Vector3.new(0, 1.2, 0), { Texture = TEX.Slash, Size = 6, Color = AZURE, Life = 0.2, LightEmission = 1, Transparency = 0.35, Rotation = rng:NextNumber(-60, 60) })
 end
 
--- 마지막 잔상에서 제자리로 이어지는 선을 그으며, 제자리를 가로로 베며 나타난다(SLASHR 의 곧은 검로가 한 번 번쩍)
+-- 마지막 잔상에서 제자리로 이어지는 선을 그으며, 제자리를 베며 나타난다(EMERGE 의 곧은 검로 — 오른쪽 → 왼 앞 위 — 가 한 번 번쩍)
 function Fx.Return(ctx: any)
 	local s = st(ctx)
 	s.hidden = false
@@ -836,7 +836,7 @@ function Fx.Return(ctx: any)
 		stroke(s.lastAt, ctx.Actor.Home.Position, { Width = 0.1, Color = AZURE, Grow = 0.04, Life = 0.35 })
 		s.lastAt = nil
 	end
-	local a, b = cutLine(ctx, Random.new(), "SLASHR", ctx.Actor.Home, CUT_LENGTH)
+	local a, b = cutLine(ctx, Random.new(), "EMERGE", ctx.Actor.Home, CUT_LENGTH)
 	stroke(a, b, { Width = CUT_WIDTH[2], Color = ICE, Grow = 0.04, Life = 0.35 })
 	ctx.Vfx.Flash(ctx.Root.Position, { Color = WHITE, Size = 6, Life = 0.2, Brightness = 6 })
 	fb(ctx.Vfx, ctx.Root.Position, { Texture = TEX.Slash, Size = 9, Color = ICE, Life = 0.25, LightEmission = 1, Transparency = 0.3 })
