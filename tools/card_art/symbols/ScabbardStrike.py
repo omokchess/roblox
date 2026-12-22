@@ -1,18 +1,19 @@
 # -*- coding: utf-8 -*-
-"""검집 타격 — 빈 칼집 끝이 돌판을 찍어 낸 거미줄 금"""
+"""검집 타격 — 대태도의 빈 칼집(게임 비율 그대로) 끝이 돌판을 찍어 낸 거미줄 금"""
+import bpy
 import numpy as np
-from lib import OPT, fbm3, grid, mat, noise3, rock, spline, sstep, tube, unit
+from gear import aim, verts, whole
+from lib import OPT, fbm3, grid, mat, noise3, rock, sstep, unit
 
 
 def build():
     OPT.update(el=41, az=6, lens=62, sep=13)
     stone = mat("Stone", 0.72, 0.9, axis=(0.25, 1, 0.5), line=1.0)
     side_m = mat("StoneSide", 0.42, 0.95, hd=True, sep=1.0)
-    lacq = mat("Lacquer", 0.20, 0.24, 0.85, hd=True, crease=False, sep=0.9)
-    horn = mat("Horn", 0.62, 0.35, hd=True)
-    metal = mat("Metal", 0.9, 0.25, 1.0, hd=True)
-    hole = mat("Hole", 0.0, 1.0, hd=True)
-    cord = mat("Cord", 0.35, 0.7, hd=True, red=True, sep=0.8)
+    ax = unit(np.array([-0.88, -0.16, 0.50]))
+    lacq = mat("Lacquer", 0.22, 0.24, 0.6, axis=ax, crease=False, sep=0.85)
+    metal = mat("Metal", 0.9, 0.25, 0.8, axis=ax, sep=0.8)
+    cord = mat("Cord", 0.35, 0.7, axis=ax, red=True, sep=0.75)
     top = 1.25
     rng = np.random.default_rng(5)
 
@@ -76,53 +77,15 @@ def build():
     zz = z[-1] * (1 - tt) + 0 * gr
     grid("Side", np.dstack([X[-1] * gr, Y[-1] * gr, zz]), side_m, cu=True, hd="v")
 
-    # 칼집: 끝이 (0,0)에 꽂히고 왼쪽 위·앞으로 기운다
-    L = 9.4
-    up = unit(np.array([-0.80, -0.30, 0.62]))
-    side = unit(np.cross(up, [0, 0, 1.0]))           # 넓은 면 쪽
-    thin = np.cross(side, up)
-    s = lambda v: np.asarray(v, np.float64)
-
-    WD, TH = 0.56, 0.31                              # 납작한 타원 단면(관처럼 보이지 않게)
-
-    def at(v):
-        v = s(v)[..., None]
-        bow = -0.36 * (1 - (2 * v / L - 1) ** 2)      # 칼집 휨(sori)
-        return np.array([0, 0, top - 0.22]) + up * v - thin * bow
-
-    def skin(name, rows, m, n=72, hd="u"):
-        a = np.linspace(0, 2 * np.pi, n, endpoint=False)
-        c, d = np.cos(a), np.sin(a)
-        c, d = np.sign(c) * np.abs(c) ** 0.9, np.sign(d) * np.abs(d) ** 0.9
-        rows = np.asarray(rows, np.float64)
-        p = at(rows[:, 0])[:, None] + rows[:, 1, None, None] * (WD * c[None, :, None] * thin + TH * d[None, :, None] * side)
-        return grid(name, p, m, cu=True, hd=hd)
-
-    v = np.linspace(1.05, L - 0.62, 60)
-    skin("Body", np.stack([v, 0.94 + 0.10 * v / L], -1), lacq)
-    skin("Cap", [(0.0, 0.001), (0.0, 0.35), (0.04, 0.6), (0.14, 0.8), (0.32, 0.95), (0.55, 1.03), (0.95, 1.04), (0.98, 1.14), (1.12, 1.14), (1.15, 1.04), (1.15, 0.9)], metal)
-    skin("Band", [(5.35, 0.9), (5.35, 1.12), (5.40, 1.16), (5.55, 1.16), (5.6, 1.12), (5.6, 0.9)], metal)
-    skin("Mouth", [(L - 0.66, 0.9), (L - 0.66, 1.14), (L - 0.58, 1.2), (L - 0.08, 1.2), (L, 1.12), (L + 0.01, 0.9), (L + 0.012, 0.001)], horn)
-    # 빈 칼 구멍: 등은 넓고 날 쪽은 뾰족한 칼 단면 그대로
-    e = np.array([(-0.50, 0), (-0.42, 0.10), (-0.1, 0.155), (0.25, 0.15), (0.42, 0.10), (0.45, 0), (0.42, -0.10), (0.25, -0.15), (-0.1, -0.155), (-0.42, -0.10)])
-    e = spline(e, 60, closed=True)
-    c0 = at([L + 0.03])[0]
-    rows = [c0 + k_ * 0.86 * (e[:, :1] * thin + e[:, 1:] * side) for k_ in (1.0, 0.5, 0.01)]
-    grid("Hole", np.array(rows), hole, cu=True)
-
-    # 고리(쿠리카타)와 끈: 감고 매듭지어 늘어뜨림
-    kn = 6.55
-    for j, off_ in enumerate((-0.14, 0.0, 0.14)):
-        a = np.linspace(0, 2 * np.pi, 48, endpoint=False)
-        p = at(np.full(48, kn + off_)) + 1.12 * (WD * np.cos(a)[:, None] * thin + (TH + 0.02) * np.sin(a)[:, None] * side)
-        tube("Wrap%d" % j, p, 0.085, cord, closed=True, n=10)
-    base = at(kn) - 0.38 * side + 0.02 * thin
-    down = np.array([0, 0, -1.0])
-    for j, (dx, ln) in enumerate(((0.10, 1.75), (-0.32, 1.35))):
-        pts = [base, base - side * 0.22 + down * 0.25, base - side * 0.25 + down * 0.8 + np.array([dx * 0.6, 0, 0]),
-               base - side * 0.2 + down * ln + np.array([dx, 0, 0])]
-        q = spline(pts, 40)
-        tube("Tail%d" % j, q, np.where(np.arange(40) > 34, 0.12, 0.075), cord, n=10)
+    # 칼집: 대태도의 것 그대로(통째로만 키움). 끝이 (0,0)에 꽂히고 왼쪽 위로 기운다
+    K = 1.72
+    up = unit(np.array([-0.88, -0.16, 0.50]))
+    R = aim(-up, (0.45, 0.10, 0.85))
+    v = verts(whole("Odachi_Off", dict(OdachiSaya=lacq), R, k=K)[0]) @ R                    # 무기 자리(배율 K)의 점들
+    tip = v[v[:, 2] > 4.80 * K].mean(0)
+    at = np.array([0, 0, top - 0.25]) - R @ (tip + np.array([0, 0, 0.12 * K]))
+    bpy.data.objects.remove(bpy.data.objects["OdachiSaya"])
+    whole("Odachi_Off", dict(OdachiSaya=lacq, OdachiFittings=metal, OdachiSageo=cord), R, at, k=K)
 
     # 튀는 돌조각(손 좌표)
     chip = mat("Chip", 0.7, 0.9, axis=(0.3, 0.4, 1), sep=0.85)

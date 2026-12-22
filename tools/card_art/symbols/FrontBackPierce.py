@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""앞뒤관통 — 낡은 주화 두 닢을 한 번에 꿴 레이피어 칼끝"""
+"""앞뒤관통 — 낡은 주화 두 닢을 한 번에 꿴 레이피어(게임 비율 그대로, 칼끝이 앞으로 나오는 원근)"""
 import numpy as np
-from gear import A, basis, weapon
-from lib import OPT, grid, mat, noise3, seg_dist, sstep, tube
+from gear import A, basis, true_rapier
+from lib import OPT, grid, mat, noise3, seg_dist, sstep
 
 
 def coin(name, c, R, rad, m, seed, spin, cracks):
@@ -19,7 +19,7 @@ def coin(name, c, R, rad, m, seed, spin, cracks):
     u, v = X * np.cos(s) + Y * np.sin(s), -X * np.sin(s) + Y * np.cos(s)
     step = lambda d, w: 1 - sstep(w - 0.02, w + 0.02, d)
     h = 0.9 * step(np.abs(r - 0.645), 0.022)                                                         # 안쪽 원
-    h = np.maximum(h, np.clip(0.3 + 1.3 * np.cos(a * 30), 0, 1) * step(np.abs(r - 0.83), 0.055))    # 구슬 테
+    h = np.maximum(h, np.clip(0.3 + 1.3 * np.cos(a * 20), 0, 1) * step(np.abs(r - 0.83), 0.085))    # 구슬 테
     for p, q in ((u, v), (v, u)):
         arm = np.abs(p) - (0.065 + 0.10 * sstep(0.36, 0.56, np.abs(q)))
         h = np.maximum(h, step(arm, 0.0) * (np.abs(q) < 0.57))
@@ -49,28 +49,15 @@ def coin(name, c, R, rad, m, seed, spin, cracks):
 
 
 def build():
-    OPT.update(el=12, az=0, lens=70, sep=11.5, ground=False, fill=0.95, gamma=1.3, sky=0.8, amb=0.5, zj=0.02)
-    d = A(0.66, -0.66, 0.36)
-    R = basis(d, A(0.30, 0.85, 0.35))
-    steel = mat("Steel", 0.85, 0.22, 0.9, axis=R @ A(0, 0.35, 1), sep=0.9)
-    blued = mat("Blued", 0.16, 0.3, 0.8, axis=R[:, 2], sep=0.8)
-    gold = mat("Gold", 0.62, 0.28, 0.8, axis=R[:, 2], sep=0.75, line=0.85)
-    grip = mat("Grip", 0.30, 0.6, red=True, axis=R[:, 2], sep=0.75)
-    wire = mat("Wire", 0.9, 0.3, 0.6, axis=R[:, 2], sep=0.7, line=0.6)
-    silver = mat("Silver", 0.92, 0.7, 0.0, axis=R @ A(1, 0.4, 0.25), sep=0.95, line=0.95)
-    silver2 = mat("Silver2", 0.60, 0.7, 0.0, axis=R @ A(0.4, 1, 0.25), sep=0.95, line=0.95)
-
-    def warp(V, key):
-        if key in ("RapierSteel", "RapierBlued"):
-            V[:, :2] *= 2.3
-            V[:, 2] = np.where(V[:, 2] > 0.78, 0.78 + (V[:, 2] - 0.78) * 0.56, V[:, 2])
-        else:
-            V[:, :2] *= 1.15
-        return V
-    weapon("Rapier_Main", dict(RapierSteel=steel, RapierBlued=blued, RapierGold=gold, RapierGrip=grip, RapierWire=wire, RapierRuby=grip), R, warp=warp)
+    # 가까운 카메라: 칼끝 쪽이 크게 보인다. 칼은 늘이거나 굵히지 않는다
+    OPT.update(el=10, az=0, lens=27, sep=11.0, ground=False, fill=0.95, gamma=1.2, sky=0.8, amb=0.5, zj=0.02)
+    d = A(0.66, -0.56, 0.50)
+    R = basis(d, A(0.40, 0.25, -0.75))
+    true_rapier(R)
+    silver = mat("Silver", 0.92, 0.7, 0.0, axis=R @ A(1, 0.4, 0.25), sep=0.85, line=0.8, crease=False)
+    silver2 = mat("Silver2", 0.60, 0.7, 0.0, axis=R @ A(0.4, 1, 0.25), sep=0.85, line=0.8, crease=False)
     ax = R[:, 2]
-    R1 = basis(ax + A(0.10, 0, 0.16), A(1, 0, 0))
-    R2 = basis(ax + A(-0.16, 0.0, -0.10), A(1, 0, 0))
-    coin("Front", ax * 2.02, R1, 0.78, silver, 3, 14, [([(0.05, 0.02), (0.22, 0.10), (0.30, 0.04), (0.52, 0.16)], 0.045), ([(-0.03, -0.05), (-0.10, -0.20), (-0.02, -0.34), (-0.10, -0.50)], 0.04),
-                                                         ([(-0.05, 0.03), (-0.16, 0.14), (-0.22, 0.12), (-0.33, 0.26)], 0.035)])
-    coin("Back", ax * 1.52 + A(-0.06, 0, 0.05), R2, 0.80, silver2, 11, 40, [])
+    R1 = basis(ax + A(-0.05, -0.25, 0.10), A(1, 0, 0))
+    R2 = basis(ax + A(-0.30, -0.20, -0.12), A(1, 0, 0))
+    coin("Front", ax * 3.50, R1, 0.42, silver, 3, 14, [([(0.05, 0.02), (0.22, 0.10), (0.30, 0.04), (0.52, 0.16)], 0.05), ([(-0.03, -0.05), (-0.10, -0.20), (-0.02, -0.34), (-0.10, -0.50)], 0.045)])
+    coin("Back", ax * 2.75, R2, 0.44, silver2, 11, 40, [])

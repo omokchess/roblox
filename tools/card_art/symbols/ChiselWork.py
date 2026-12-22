@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
-"""정 다듬기 — 반쯤 다듬은 돌덩이에 세워 댄 정, 흩어진 돌조각"""
+"""정 다듬기 — 반쯤 다듬은 큰 돌덩이에 세워 댄 석공 정(게임 비율 그대로), 흩어진 돌조각"""
 import numpy as np
-from carve import A, box, chisel, chisel_mats, planes, scoops, sdf, shard, stone_mats
-from lib import OPT, fbm3, noise3, sstep, unit
+from carve import A, box, planes, scoops, sdf, shard, stone_mats
+from gear import aim, whole
+from lib import OPT, fbm3, mat, noise3, sstep, unit
 
 
 def build():
-    OPT.update(el=24, az=-24, lens=75, sep=12, fill=0.97, gamma=1.0, sky=0.75, amb=0.42, crease=0.11)
+    OPT.update(el=19, az=-24, lens=85, sep=11.5, fill=0.97, gamma=1.0, sky=0.75, amb=0.42, crease=0.11)
     stone, broken, black = stone_mats()
-    irons = chisel_mats()
     half = A(1.75, 1.25, 1.02)
     C = A(0, 0, half[2])
     # 다듬은 왼쪽은 곧은 육면체, 오른쪽은 캐낸 그대로의 울퉁불퉁한 덩어리
@@ -28,9 +28,15 @@ def build():
         return rawness(V - C) * (scoops(V, 0.40, 0.13, 5) + scoops(V, 0.17, 0.03, 6))
 
     sdf("Block", f, (-2.0, -1.8, -0.1), (2.4, 1.8, 2.7), 0.019, stone, disp=disp)
-    # 정: 다듬은 자리와 거친 자리의 경계에 날을 대고 섰다
-    chisel(A(-0.10, -0.28, 2.06), unit([-0.36, 0.05, 1]), 3.0, irons, w=0.205, side=(0.75, -0.65, 0), wrap=(0.50, 0.68))
-    for k, (x, y, z, r, q) in enumerate(((0.45, -0.75, 2.34, 0.17, 0.7), (0.85, -0.20, 2.80, 0.15, 0.6), (1.25, -0.6, 3.30, 0.12, 0.7), (0.62, -0.5, 3.25, 0.09, 0.7),
+    # 정: 다듬은 자리와 거친 자리의 경계에 날을 대고 섰다. 돌의 절반 키
+    d = unit([0.36, -0.20, -1])
+    R = aim(-d, (0.6, 0.8, 0))
+    ax = R[:, 2]
+    K = 1.18
+    whole("MasonHammer_Off", dict(MasonSteel=mat("Steel", 0.62, 0.3, 0.6, axis=ax, sep=0.8), MasonIron=mat("Iron", 0.24, 0.35, 0.7, axis=ax, sep=0.8), MasonEdge=mat("Edge", 0.95, 0.3, 0.4, axis=ax, sep=0.8),
+                                  MasonLeather=mat("Leather", 0.34, 0.75, axis=ax, sep=0.75, red=True), MasonBrass=mat("Brass", 0.8, 0.3, 0.6, axis=ax, sep=0.7, line=0.6)),
+          R, at=A(-0.10, -0.28, 2.00) - R @ A(0, 0, -1.02 * K), k=K)
+    for k, (x, y, z, r, q) in enumerate(((0.42, -0.75, 2.42, 0.13, 0.7), (0.85, -0.20, 2.75, 0.13, 0.6), (1.20, -0.6, 3.10, 0.10, 0.7), (0.60, -0.5, 3.12, 0.07, 0.7),
                                          (0.35, -2.05, 0.14, 0.26, 0.6), (1.10, -2.30, 0.12, 0.20, 0.6), (-0.65, -2.25, 0.10, 0.17, 0.6), (2.75, -1.15, 0.14, 0.24, 0.6),
                                          (-1.45, -2.0, 0.07, 0.11, 0.6), (1.9, -2.1, 0.08, 0.13, 0.6))):
         shard("Chip%d" % k, (x, y, z), r, stone, 20 + k, sq=(1, 0.9, q))

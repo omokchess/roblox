@@ -1,79 +1,63 @@
 # -*- coding: utf-8 -*-
-"""갈라진 신도 — 한가운데로 쩍 갈라진 양 머리 석상"""
+"""갈라진 신도 — 마주 선 목자의 지팡이 둘과 후광을 새긴 돌판이 한가운데로 갈라진 모습(짐승 머리는 그리지 않는다)"""
 import numpy as np
-from carve import A, box, cap, cells, chain, ell, scoops, sdf, shard, smax, smin, stone_mats
-from Chorale import ribbon
-from lib import OPT, fbm3, mat, noise3, rot, spline, tube
+from carve import A, box, scoops, sdf, shard, stone_mats
+from lib import OPT, fbm3, mat, noise3, rot, seg_dist, spline, sstep
+
+W, T, H0, B = 1.75, 0.30, 1.95, 1.20      # 반폭, 반두께, 어깨 높이, 아치 높이
+HC = A(0, 2.18)                           # 후광 가운데(x, z)
+CROOK = spline([(1.02, 0.30, 0), (1.00, 0.90, 0), (1.02, 1.42, 0), (0.98, 1.76, 0), (0.77, 1.92, 0), (0.54, 1.78, 0), (0.50, 1.52, 0), (0.68, 1.42, 0)], 90)[:, :2]
 
 
-def ram(P):
-    """양 머리(앞 = -y, 좌우 대칭): 이마에서 주둥이로 좁아지는 긴 얼굴, 처진 귀"""
-    Q = np.stack([np.abs(P[:, 0]), P[:, 1], P[:, 2]], -1)
-    f = ell(Q, (0, 0.15, 2.62), (0.78, 0.82, 0.80))                                                # 뒤통수·이마
-    f = smin(f, chain(P, [A(0, -0.35, 2.72), A(0, -0.95, 1.95), A(0, -1.22, 1.34)], (0.84, 0.64, 0.50), 0.1), 0.20)
-    f = smin(f, cap(P, (0, -0.80, 2.80), (0, -1.52, 1.62), 0.20, 0.19), 0.12)                       # 콧등
-    f = smin(f, ell(Q, (0.27, -1.42, 1.34), (0.24, 0.26, 0.20)), 0.08)                              # 콧방울
-    f = smin(f, ell(P, (0, -1.22, 0.90), (0.30, 0.30, 0.16)), 0.06)                                 # 아랫입술
-    f = smax(f, -cap(Q, (0.20, -1.72, 1.30), (0.40, -1.56, 1.46), 0.085, 0.05), 0.03)              # 콧구멍
-    f = smax(f, -chain(Q, [A(0, -1.66, 1.02), A(0.28, -1.50, 1.03), A(0.50, -1.02, 1.20)], (0.055, 0.05, 0.03)), 0.03)
-    f = smin(f, cap(Q, (0.34, -1.10, 2.70), (0.90, -0.46, 2.66), 0.15, 0.13), 0.07)                 # 눈두덩
-    f = smax(f, -ell(Q, (0.68, -1.00, 2.34), (0.32, 0.30, 0.22)), 0.05)
-    eye = np.maximum(ell(Q, (0.66, -0.80, 2.36), (0.25, 0.22, 0.17)), -cap(Q, (0.56, -1.04, 2.36), (0.82, -0.90, 2.36), 0.065, 0.065))
-    f = np.minimum(f, eye)                                                                           # 가로로 긴 눈동자가 파인 눈알
-    return smin(f, ell((Q - A(1.06, -0.20, 2.02)) @ rot((0, 1, 0), 38) @ rot((1, 0, 0), 10), (0, 0, 0), (0.46, 0.11, 0.20)), 0.06)   # 귀
+def outline(x, z):
+    """아치 돌판의 앞 윤곽까지 거리(안쪽 음수)"""
+    up = (np.hypot(x / W, np.maximum(z - H0, 0) / B) - 1) * B
+    return np.where(z > H0, np.maximum(up, np.abs(x) - W), np.abs(x) - W)
 
 
-def stand(P):
-    """머리 뒤를 받친 가는 기둥과 이마 위 곱슬 털"""
-    d = cells(P, 3.6, 3)[0]
-    curl = ell(P, (0, -0.10, 3.06), (0.52, 0.52, 0.34)) - 0.16 * np.sqrt(np.clip(1 - (d / 0.80) ** 2, 0, 1))
-    return np.minimum(curl, chain(P, [A(0, 0.55, 2.3), A(0, 0.55, 1.0), A(0, 0.45, 0.35)], (0.46, 0.34, 0.60), 0.1))
+def relief(x, z):
+    """돋을새김 높이"""
+    o = outline(x, z)
+    h = 0.055 * sstep(-0.20, -0.17, o)                                                       # 테두리
+    r, a = np.hypot(x - HC[0], z - HC[1]), np.arctan2(z - HC[1], x - HC[0])
+    ray = np.abs((a / (2 * np.pi) * 16 + 0.5) % 1 - 0.5) * 2 * np.pi / 16 * r                    # 후광 살 열여섯
+    h = np.maximum(h, 0.05 * (1 - sstep(0.030, 0.055, ray)) * (r > 0.44) * (r < 0.72) * (o < -0.22))
+    d, t = seg_dist(np.stack([np.abs(x), z], -1), CROOK)
+    return np.maximum(h, 0.15 * (1 - sstep(0.072, 0.098, d)))
 
 
-def jag(P):
-    """깨진 금의 좌우 자리"""
-    y, z, o = P[:, 1], P[:, 2], P[:, 1] * 0
-    return 0.09 * noise3(np.stack([o, y, z * 1.9], -1), 1, 5) + 0.07 * noise3(np.stack([o, y * 2.2, z * 5.2], -1), 1, 8) + 0.16 * (np.abs((z * 1.35 + 0.2) % 1 - 0.5) - 0.25)
-
-
-HORN = spline([(0.34, 0.10, 3.14), (0.72, 0.26, 3.44), (1.22, 0.32, 3.36), (1.60, 0.24, 2.90), (1.66, 0.02, 2.28), (1.38, -0.26, 1.82), (1.02, -0.42, 1.86), (0.92, -0.52, 2.20), (1.10, -0.60, 2.46)], 420)
+def jag(y, z):
+    """갈라진 금의 좌우 자리"""
+    o = 0 * z
+    return 0.10 * noise3(np.stack([o, y, z * 1.7], -1), 1, 5) + 0.06 * noise3(np.stack([o, y * 2.2, z * 5.2], -1), 1, 8) + 0.20 * (np.abs((z * 1.15 + 0.2) % 1 - 0.5) - 0.25)
 
 
 def build():
-    OPT.update(el=8, az=0, lens=80, sep=11.5, fill=0.97, gamma=0.8, sky=0.6, amb=0.42, light=(-0.40, -0.45, 0.85), crease=0.12)
-    stone, broken, black = stone_mats()
-    hornm = mat("Horn", 0.60, 0.8, hd=True, sep=0.9)
-    band = mat("Band", 0.34, 0.8, hd=True, red=True, sep=0.8, crease=False)
-    t = np.linspace(0, 1, 420)
-    hr = np.interp(t, [0, 0.25, 0.6, 0.85, 1], [0.36, 0.37, 0.27, 0.15, 0.05]) * (0.95 + 0.10 * np.abs(np.sin(t * np.pi * 17)) ** 0.6)   # 마디진 뿔
+    OPT.update(el=12, az=0, lens=85, sep=11.5, fill=0.96, gamma=0.9, sky=0.65, amb=0.45, light=(-0.60, -0.40, 0.75), crease=0.12)
+    stone, broken, _ = stone_mats()
+    red = mat("Halo", 0.36, 0.7, axis=(0, 1, 0.2), sep=0.75, red=True, crease=False)      # 붉게 칠한 후광 고리
 
-    def pick(V):
-        return np.abs(V[:, 0] - jag(V)) < 0.03
+    def slab(P):
+        x, y, z = P.T
+        return np.maximum(np.maximum(outline(x, z), np.abs(y) - T - np.where(y < 0, relief(x, z), 0)) * 0.7, -z)
 
-    def disp(V):
-        return np.where(pick(V), scoops(V, 0.34, 0.07, 4), scoops(V, 0.30, 0.014, 2)) + 0.008 * fbm3(V, 5, 3, 3)
+    def halo(P):
+        q = np.hypot(P[:, 0] - HC[0], P[:, 2] - HC[1]) - 0.36
+        return np.hypot(q, P[:, 1] + T + 0.01) - 0.062
 
-    place = {}
-    for s, nm, tilt, dx in ((-1, "L", -2.6, -0.045), (1, "R", 3.6, 0.06)):
-        def f(P):
-            b = np.minimum(np.minimum(ram(P), stand(P)), box(P, (1.02, 0.95, 0.22), 0.04, at=(0, 0.25, 0.14)))
-            return np.maximum(b, -s * (P[:, 0] - jag(P)))
-
+    pick = lambda V: np.abs(V[:, 0] - jag(V[:, 1], V[:, 2])) < 0.03
+    disp = lambda V: np.where(pick(V), scoops(V, 0.30, 0.06, 4), scoops(V, 0.32, 0.010, 2)) + 0.006 * fbm3(V, 5, 3, 3)
+    for s, tilt, dx in ((-1, -5.0, -0.06), (1, 8.0, 0.10)):
+        cut = lambda P: -s * (P[:, 0] - jag(P[:, 1], P[:, 2]))
         R = rot((0, 1, 0), tilt)
-        piv = A(s * 0.95, 0, 0)                                                # 바깥 아래 모서리를 딛고 벌어진다
-        at = piv - R @ piv + A(dx, 0, 0)
-        place[s] = R, at
-        lo, hi = ((-1.75, -1.9, -0.15), (0.45, 1.6, 3.7)) if s < 0 else ((-0.45, -1.9, -0.15), (1.75, 1.6, 3.7))
-        sdf("Half" + nm, f, lo, hi, 0.019, stone, disp=disp, m2=broken, pick=pick, R=R, at=at)
-        k = 420 if s < 0 else 335                                             # 오른 뿔은 끝이 부러졌다
-        tube("Horn" + nm, (HORN * A(s, 1, 1))[:k] @ R.T + at, hr[:k], hornm, n=48)
-    # 한쪽 뿔에만 맨 붉은 띠
-    R, at = place[-1]
-    k0, k1 = 205, 232
-    tube("Band", (HORN * A(-1, 1, 1))[k0:k1] @ R.T + at, hr[k0:k1] + 0.05, band, n=40)
-    e = (HORN * A(-1, 1, 1))[218] @ R.T + at + A(0.02, -0.30, -0.10)
-    for k, p in enumerate((((-0.16, -0.10, -0.40), (-0.02, -0.12, -0.80), (-0.20, -0.10, -1.18)), ((0.20, -0.12, -0.34), (0.16, -0.14, -0.66), (0.34, -0.12, -0.92)))):
-        ribbon("Tail%d" % k, [e] + [e + A(*q) for q in p], 0.095, band, tw=0.9 - 1.9 * k)
-    for k, (x, y, z, r) in enumerate(((0.02, -1.15, 0.12, 0.20), (-0.28, -1.70, 0.09, 0.14), (0.42, -1.75, 0.08, 0.13), (1.45, -0.8, 0.12, 0.20), (1.80, -0.4, 0.08, 0.13),
-                                      (-1.55, -0.6, 0.10, 0.16), (0.10, -0.6, 3.75, 0.11), (-0.12, -0.6, 4.0, 0.07))):
+        piv = A(s * W, 0, 0)                                                   # 바깥 아래 모서리를 딛고 벌어진다
+        at = piv - R @ piv + A(dx, 0, 0.30)
+        lo, hi = ((-W - 0.1, -0.5, -0.05), (0.45, 0.4, 3.3)) if s < 0 else ((-0.45, -0.5, -0.05), (W + 0.1, 0.4, 3.3))
+        sdf("Half%d" % s, lambda P: np.maximum(slab(P), cut(P)), lo, hi, 0.016, stone, disp=disp, m2=broken, pick=pick, R=R, at=at)
+        sdf("Halo%d" % s, lambda P: np.maximum(halo(P), cut(P) + 0.02), A(-0.5, -0.45, 1.7), A(0.5, -0.2, 2.7), 0.010, red, R=R, at=at)
+        # 받침돌도 함께 갈라졌다
+        sdf("Base%d" % s, lambda P: np.maximum(box(P, (2.10, 0.62, 0.17), 0.04, at=(0, 0, 0.17)), -s * (P[:, 0] - 0.8 * jag(P[:, 1], P[:, 2]) - 0.05 * s)),
+            A(-2.2, -0.7, -0.05), A(2.2, 0.7, 0.42), 0.02, stone, disp=lambda V: scoops(V, 0.32, 0.018, 9), at=A(s * 0.05, 0, 0))
+    for k, (x, y, z, r) in enumerate(((0.04, -1.00, 0.10, 0.17), (-0.36, -1.25, 0.08, 0.12), (0.46, -1.30, 0.08, 0.13), (1.10, -1.15, 0.06, 0.09), (-1.20, -1.10, 0.06, 0.10),
+                                      (0.10, -0.3, 3.30, 0.10), (-0.10, -0.3, 3.52, 0.07), (0.30, -0.3, 3.60, 0.06))):
         shard("Chip%d" % k, (x, y, z), r, stone, 60 + k)

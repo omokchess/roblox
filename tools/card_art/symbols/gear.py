@@ -59,6 +59,33 @@ def weapon(prefix, mats, R=None, at=(0, 0, 0), warp=None, keep=None, name=""):
     return out
 
 
+# ── 게임 비율 그대로(1:1) ─────────────────────────
+# 2026-12-22 사용자: "무기의 비율을 생각해서 다시 그려줘" — 여기부터는 늘이고 줄이는 warp 를 받지 않는다(k 는 통째 배율).
+
+
+def aim(z, y):
+    """무기 z(손잡이 → 끝)를 z 로, 무기 y(날·부리·앞판 쪽)를 y 쪽으로"""
+    z = unit(z)
+    y = unit(np.asarray(y, np.float64) - z * (np.asarray(y, np.float64) @ z))
+    return np.stack([np.cross(y, z), y, z], 1)
+
+
+def whole(prefix, mats, R, at=(0, 0, 0), k=1.0, keep=None, name=""):
+    """게임 무기를 비율 그대로 놓는다"""
+    return weapon(prefix, mats, R, at=at, warp=lambda V, _: V * k, keep=keep, name=name)
+
+
+def true_rapier(R, at=(0, 0, 0), tag="", grip_red=True):
+    """레이피어 1:1. z -0.69(자루 끝) → 4.62(날 끝), 날 폭 0.10, 날밑은 x"""
+    ax = np.asarray(R)[:, 2]
+    steel = mat("Steel" + tag, 0.95, 0.3, 0.5, axis=ax, sep=0.8, line=0.72, crease=False)
+    blued = mat("Blued" + tag, 0.16, 0.3, 0.8, axis=ax, sep=0.75, line=0.8)
+    gold = mat("Gold" + tag, 0.72, 0.28, 0.75, axis=ax, sep=0.7, line=0.75)
+    grip = mat("Grip" + tag, 0.36, 0.6, axis=ax, sep=0.7, red=grip_red, line=0.8)
+    wire = mat("Wire" + tag, 0.9, 0.3, 0.6, axis=ax, sep=0.7, line=0.5)
+    return whole("Rapier_Main", dict(RapierSteel=steel, RapierBlued=blued, RapierGold=gold, RapierGrip=grip, RapierWire=wire, RapierRuby=gold), R, at, name="Rp" + tag)
+
+
 def basis(z, x):
     """국소 z 는 z 로, 국소 x 는 x 쪽으로(직교로 다듬음)"""
     z = unit(z)
