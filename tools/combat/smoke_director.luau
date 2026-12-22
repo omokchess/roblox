@@ -310,6 +310,20 @@ cache[client.Combat.SpaceLayer] = {
 local CombatDirector = fakeRequire(client.Combat.CombatDirector)
 local BattleSkills = fakeRequire(game:GetService("ReplicatedStorage").Shared.BattleSkills)
 local WeaponDefinitions = fakeRequire(game:GetService("ReplicatedStorage").Shared.Combat.WeaponDefinitions)
+local CombatMotions = fakeRequire(game:GetService("ReplicatedStorage").Shared.Combat.CombatMotions)
+-- 스킬 모션의 i번째 Hit 시각(사용자 Eclipse 모션은 길이·박자가 달라 고정 시각으로 보면 안 된다 — 2026-12-22)
+local function hitAt(classId: string, skillId: string, i: number): number
+	local n = 0
+	for _, ev in CombatMotions.Skill(classId, skillId).Events do
+		if ev.k == "Hit" then
+			n += 1
+			if n == i then
+				return ev.t
+			end
+		end
+	end
+	error(skillId .. " Hit " .. i .. " 없음")
+end
 
 local function step(seconds: number)
 	local frames = math.ceil(seconds * 60)
@@ -421,7 +435,7 @@ for _, classId in CLASSES do
 	try(classId .. " 내려놓기", function()
 		director:Drop("player", allyHome)
 	end)
-	settle(director, classId .. " Drop", 4)
+	settle(director, classId .. " Drop", 6) -- 사용자 모션 내려놓임은 4.2초까지 있다(퀘이사)
 	for _, grade in { "Fail", "Partial", "Success" } do
 		for _, attack in { "SlimeTackle", "SlimeSpit" } do
 			try(classId .. " 적 공격 " .. grade, function()
@@ -476,10 +490,11 @@ for _, classId in CLASSES do
 			if classId == "Duelist" and skillId == "FrontBackPierce" then
 				local a, foe = director.Actors.player, director.Actors.slime
 				local fwd = a.Home.LookVector
-				step(0.6)
+				local h1, h2 = hitAt(classId, skillId, 1), hitAt(classId, skillId, 2)
+				step(h1 + 0.2)
 				local first = (a.Pos.Position - foe.Pos.Position):Dot(fwd)
 				assert(first > 5, string.format("앞뒤관통 첫 찌르기가 대상을 충분히 못 지나감: %.2f", first))
-				step(1.05)
+				step(h2 + 0.03 - (h1 + 0.2))
 				local second = (a.Pos.Position - foe.Pos.Position):Dot(fwd)
 				assert(second < -3, string.format("앞뒤관통 둘째 찌르기가 대상을 꿰뚫고 앞으로 못 지나감: %.2f", second))
 			end
@@ -490,7 +505,7 @@ for _, classId in CLASSES do
 				local far = a.Home.Position + fwd * 30
 				director.FarEnd = far
 				-- 0.71 타격 정지(0.14초)가 돌진을 잠깐 멈추므로 넉넉히 지나서 본다(1.5 에 집으로)
-				step(1.0)
+				step(hitAt(classId, skillId, 1) + 0.02) -- 꿰뚫은 직후, 집으로 가는 돌진(사용자 모션은 Hit+0.08) 전
 				local past = (a.Pos.Position - far):Dot(fwd)
 				director.FarEnd = nil
 				assert(past > 2, string.format("검 끝을 쏘아라가 적 진영 끝을 못 넘음: 끝 줄에서 %.2f", past))

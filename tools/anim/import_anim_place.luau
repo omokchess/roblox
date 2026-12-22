@@ -43,6 +43,8 @@ local saves = rig:FindFirstChild("AnimSaves")
 assert(saves, "인형에 AnimSaves 가 없다 — Eclipse 로 저장한 게 없다")
 
 --=== 이름 → 자리 ===--
+-- 마커 한글 이름 → 이미 있는 효과(Fx 이름)
+local USER_FX = { ["사라지는 이펙트"] = "Blink", ["다시 생기는 이펙트"] = "Blink" }
 local BASE_NAMES = { "Idle", "GuardIdle", "Held", "Drop", "Hit", "Guard", "Dodge", "Death" }
 local skillIds, seenId = {}, {}
 local function addId(id)
@@ -208,7 +210,7 @@ end
 
 -- 코드 모션 사건을 새 길이로: 시작·Hit·끝을 닻으로 한 구간별 비율. Hit 닻은 비율로 옮긴 자리에서 가장 가까운 봉우리
 -- (그래서 Hit 앞 정지·포르테 같은 사건도 Hit 과의 간격을 비율대로 지킨다)
-local function retime(events: { any }, oldDur: number, newDur: number, peaks: { any }): ({ any }, { string })
+local function retime(events: { any }, oldDur: number, newDur: number, peaks: { any }, ordered: boolean?): ({ any }, { string })
 	local scale = newDur / math.max(1e-4, oldDur)
 	local anchors, notes, used = { { 0, 0 } }, {}, {}
 	local hits = {}
@@ -218,8 +220,19 @@ local function retime(events: { any }, oldDur: number, newDur: number, peaks: { 
 		end
 	end
 	table.sort(hits)
-	for _, old in hits do
+	if ordered and #hits ~= #peaks then
+		table.insert(notes, string.format("딜 표시 %d개 ↔ 코드 Hit %d개(남는 것은 비율로)", #peaks, #hits))
+	end
+	for i, old in hits do
 		local guess, last = old * scale, anchors[#anchors]
+		if ordered then
+			local p = peaks[i]
+			if p and p.t > last[2] and old > last[1] then
+				table.insert(anchors, { old, p.t })
+				table.insert(notes, string.format("Hit%d → 딜 %.2f", i, p.t))
+			end
+			continue
+		end
 		local best, bestD = nil, math.huge
 		for i, p in peaks do
 			if not used[i] and p.t > last[2] and old > last[1] and math.abs(p.t - guess) < bestD then
@@ -488,7 +501,42 @@ for _, id in ids do
 		m.Events, notes = retime(code.Events, code.Duration, m.Duration, speedPeaks(seq, m.Duration))
 		table.insert(notes, 1, "사건은 코드 모션에서 비율로")
 	elseif #m.Events > 0 then
-		table.insert(notes, "사건은 저장본 표시 그대로")
+		-- 사용자 표시(2026-12-22 결투사·퀘이사·펄서): Eclipse 마커에 한글로 뜻을 적는다. "딜" = 피해 순간 → 코드 Hit 을 차례로
+		-- 그 자리에 두고 나머지 코드 사건은 그 사이 비율로. USER_FX 는 이미 있는 효과로, 모르는 한글 표시는 Mark(게임은 무시)로 남긴다.
+		local deals, extra, user = {}, {}, false
+		for _, ev in m.Events do
+			if ev.k == "딜" then
+				user = true
+				table.insert(deals, { t = ev.t })
+			elseif string.find(ev.k, "[\128-\255]") then
+				user = true
+				table.insert(extra, if USER_FX[ev.k] then { t = ev.t, k = "Fx", n = USER_FX[ev.k] } else { t = ev.t, k = "Mark", n = ev.k })
+			end
+		end
+		if user and code and code.Events then
+			local replaced = {}
+			for _, ev in extra do
+				replaced[ev.n] = ev.k == "Fx" or nil
+			end
+			local kept = {}
+			for _, ev in code.Events do
+				if not (ev.k == "Fx" and replaced[ev.n]) then
+					table.insert(kept, ev)
+				end
+			end
+			local peaks = if #deals > 0 then deals else speedPeaks(seq, m.Duration)
+			m.Events, notes = retime(kept, code.Duration, m.Duration, peaks, #deals > 0)
+			for _, ev in extra do
+				table.insert(m.Events, ev)
+				table.insert(notes, string.format("'%s' %.2f → %s %s", ev.n, ev.t, ev.k, if ev.k == "Mark" then "(효과 없음 — 만들 것)" else ""))
+			end
+			table.sort(m.Events, function(x, y)
+				return x.t < y.t
+			end)
+			table.insert(notes, 1, "사건은 코드 모션을 딜 표시에 맞춰")
+		else
+			table.insert(notes, "사건은 저장본 표시 그대로")
+		end
 	end
 	local label = string.format(
 		"%s ← '%s'  길이 %.2f초(코드 %s)  키 %d(구운 %d, 어긋남 %.2f°·%.3f)%s",

@@ -48,6 +48,10 @@ CombatMotions.Sets = {
 ]]
 CombatMotions.Authored = {
 	Musician = require(Motions.Authored.Musician),
+	Duelist = require(Motions.Authored.Duelist),
+	Quasar = require(Motions.Authored.Quasar),
+	Pulsar = require(Motions.Authored.Pulsar),
+	WallPilgrim = require(Motions.Authored.WallPilgrim),
 }
 -- 무기 종류별 묶음(직업과 다른 종류의 무기를 들었을 때)
 CombatMotions.ByType = {

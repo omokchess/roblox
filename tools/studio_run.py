@@ -88,9 +88,11 @@ def lf(b):
     return b.replace(b"\r\n", b"\n")
 
 
-def sync(st, dry):
+def sync(st, dry, only=()):
     subprocess.run([sys.executable, "tools/studio_sync.py"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
     items = json.load(open(os.path.join(ROOT, "tools/sync.json"), encoding="utf-8"))
+    if only:  # sync Combat/Motions/Authored ... — 다른 작업이 고치는 중인 파일을 빼고 일부만 올릴 때(2026-12-22)
+        items = [i for i in items if any(o in i["file"] for o in only)]
     items.append({"file": "tools/studio_only/PlayerService.luau", "path": ["ServerScriptService", "PlayerService"], "class": "Script", "chain": [], "base": 1})
     remove = json.load(open(os.path.join(ROOT, "tools/sync_remove.json"), encoding="utf-8"))
     now = json.loads(st.run(AT + """local HS, ES = game:GetService("HttpService"), game:GetService("EncodingService")
@@ -169,7 +171,7 @@ if __name__ == "__main__":
         elif cmd in ("server", "client"):
             print(st.run(rest[0], cmd.capitalize()))
         elif cmd == "sync":
-            sync(st, "--dry" in rest)
+            sync(st, "--dry" in rest, [r for r in rest if r and not r.startswith("--")])
         elif cmd in ("play", "stop"):
             print(st.tool("start_stop_play", is_start=cmd == "play")[0].get("text"))
         elif cmd == "log":
