@@ -1,20 +1,19 @@
 --!strict
 --[[
-	광전사 — 직업 키트·패시브·카드 34장의 전투 효과. (CardEffects 2판, 2026-09-28)
+	전쟁광(옛 광전사, Id Berserker) — 직업 키트·패시브·카드 34장의 전투 효과. (CardEffects 2판, 2026-09-28 · 카드 2026-12-22 새로 짬)
 
-	축 네 갈래(CardAxes)
-	  피(Blood)    출혈·자해·흡혈 — 체력을 값으로 치른다
-	  벼랑(Brink)  낮은 체력에서 강해지고 버틴다(견딤·상흔·재기·불굴)
-	  분노(Rage)   맞아서 [분노]를 모으고 횡베기·종베기로 터뜨린다
-	  광란(Frenzy) 처치·연속 공격으로 굴러간다
+	축 네 갈래(CardAxes) — 설계 표는 회사/전쟁광_카드_설계.md
+	  질서(Precision) 연계·치명으로 [규율]
+	  폭동(Frenzy)    제 살·되풀이·[출혈]로 [혼돈]
+	  전환(Chain)     칼을 바꿔 쥐는 순간, [빈틈]·[출혈] 다리
+	  참살(Rage)      넘친 증표·[분노]를 참살 한 방에
 
-	[분노] 상한 8(피의 맹약 +5, 흡혈이면 0 — `RageCap` 질의). 자해는 `SelfHarmScale` 로 줄어든다.
-	자리: 무모는 전열(1~2열)에서만 켜진다 — 앞에 서면 더 세게 치고 더 아프게 맞는다.
+	[분노] 상한 8(`RageCap` 질의 — 피의 맹약 +3, 끝없는 전쟁 −4). 카드가 묻는 질의: RageCap·RageGain·FuryGain·SelfHarmScale,
+	그리고 BattleSkillEffects 에 더한 WarChainCap(헤베스 연계 최대치)·KaibyakuRageSpend(천지개벽 분노 소모 비율).
 ]]
 
 local BattleStatus = require(script.Parent.Parent.BattleStatus)
 local ClassResources = require(script.Parent.Parent.ClassResources)
-local GroggyGauge = require(script.Parent.Parent.GroggyGauge)
 local BattleSkillEffects = require(script.Parent.Parent.BattleSkillEffects)
 
 local R = ClassResources
@@ -45,19 +44,8 @@ local function isAttack(info: any): boolean
 	return info.Skill ~= nil and (info.Skill.Damage or 0) > 0
 end
 
--- 자기에게 걸린 한 종류 보정값 중 양수(증가)만 / 음수(감소)만의 합
-local function sumSign(status: any, kind: string, positive: boolean): number
-	local total = 0
-	for _, modifier in status.Modifiers do
-		if modifier.Kind == kind and (modifier.Value > 0) == positive and modifier.Value ~= 0 then
-			total += modifier.Value
-		end
-	end
-	return total
-end
-
 --[[
-	체력에 따라 켜지는 효과(광기·견딤·상흔·무모 같은 것)는 체력이 바뀔 때마다 다시 건다.
+	체력에 따라 켜지는 효과(광기 같은 것)는 체력이 바뀔 때마다 다시 건다.
 	`fn(c)` 가 자기 보정을 지우고 새로 건다.
 ]]
 local function onHealth(fn: (Card) -> ()): { [string]: any }
@@ -174,21 +162,28 @@ M.Berserker_Bloodlust = {
 }
 
 --[[
-	전장의 법도(2판): 두 상태가 서로의 준비물을 거둔다.
-	질서 스킬이 [출혈] 있는 적을 맞히면 [규율] +1 · 폭동 스킬이 [빈틈] 있는 적을 맞히면 그 [빈틈] 1을 지우고 [혼돈] +1. 스킬마다 1번.
-	(폭동 올려치기가 출혈을, 질서 에스토카다 연계가 빈틈을 건다)
+	전장의 법도(2판, 2026-12-22 사용자 문구): "`출혈` 상태이상을 보유중인 적을 `질서` 상태에서 공격시 [규율] +1."
+	폭동 쪽은 거울: [폭동] 상태에서 [빈틈] 있는 적을 공격하면 그 [빈틈] 1을 지우고 [혼돈] +1. 공격(스킬 한 번)마다 1번.
+	상태는 스킬 직전 것으로 본다(약식 참살은 치고 나서 상태를 바꾼다).
 ]]
 M.Berserker_Law = {
+	BeforeSkill = function(c: Card)
+		c.Mem.stance = if H.Stack(c, R.ORDER) > 0 then "Order" elseif inRiot(c) then "Riot" else nil
+	end,
 	AfterSkill = function(c: Card, info: any)
-		local id = info.Skill and info.Skill.Id
-		if BattleSkillEffects.WAR_ORDER[id] then
+		local stance = c.Mem.stance
+		c.Mem.stance = nil
+		if not info.Skill or (info.Skill.Damage or 0) <= 0 then
+			return false
+		end
+		if stance == "Order" then
 			for _, target in info.Targets or {} do
 				if target.Status.Bleed > 0 then
 					mark(c, R.DISCIPLINE, 1)
 					return true
 				end
 			end
-		elseif BattleSkillEffects.WAR_RIOT[id] then
+		elseif stance == "Riot" then
 			for _, target in info.Targets or {} do
 				local opening = BattleStatus.Stack(target.Status, R.OPENING)
 				if opening > 0 then
@@ -202,195 +197,257 @@ M.Berserker_Law = {
 	end,
 }
 
--- 여세(2판): 상태가 바뀌면 떠난 상태의 증표 5당 새 상태의 증표 +1 (진짜 참살은 다 비운 뒤라 0)
+--[[
+	여세(2판, 2026-12-22 사용자 문구): "`폭동 / 질서` 상태가 변할 때, 변하기 전 상태의 `혼돈 / 질서`가 5 이상이면 모든 상태의 `혼돈 / 질서` +1."
+	→ 바뀌기 전 상태의 증표(질서면 [규율], 폭동이면 [혼돈])가 5 이상이면 [규율]·[혼돈] 둘 다 +1. (진짜 참살은 다 비운 뒤라 안 걸린다)
+]]
 M.Berserker_Momentum = {
 	Gain = function(c: Card, id: string)
-		if id == R.RIOT then
-			mark(c, R.CHAOS, math.floor(H.Stack(c, R.DISCIPLINE) / 5))
-		elseif id == R.ORDER then
-			mark(c, R.DISCIPLINE, math.floor(H.Stack(c, R.CHAOS) / 5))
-		else
+		local left = if id == R.RIOT then R.DISCIPLINE elseif id == R.ORDER then R.CHAOS else nil
+		if not left or H.Stack(c, left) < 5 then
 			return false
 		end
+		mark(c, R.DISCIPLINE, 1)
+		mark(c, R.CHAOS, 1)
 		return true
 	end,
 }
+
+--=== 카드 (2026-12-22 새로 짬 — 회사/전쟁광_카드_설계.md) ===--
+
+local function inOrder(c: Card): boolean
+	return H.Stack(c, R.ORDER) > 0
+end
+
+-- 스킬 직전 상태. 약식 참살·자동 전환이 스킬 **뒤에** 상태를 바꾸므로 스킬 앞에서 적어 둔다
+local function stanceNow(c: Card): string?
+	return if inOrder(c) then "Order" elseif inRiot(c) then "Riot" else nil
+end
+
+local function skillId(info: any): string
+	return if info.Skill then info.Skill.Id else ""
+end
+
+local function prevSkill(c: Card): string?
+	return H.Ally(c).PrevSkillId
+end
+
+-- 탈류→헤베스 연계로 쌓인 [가하는 피해량](보정값 출처 "연계" — BattleSkillEffects 와 같은 이름)
+local function chainBonus(c: Card): number
+	local total = 0
+	for _, modifier in H.Status(c).Modifiers do
+		if modifier.Source == "연계" then
+			total += modifier.Value
+		end
+	end
+	return total
+end
+
+local function addOpening(target: any, amount: number)
+	BattleSkillEffects.SetOpening(target.Status, BattleStatus.Stack(target.Status, R.OPENING) + amount)
+end
 
 --=== 필수 ===--
 
 --[[
-	피의 대가: 종베기가 맞힌 적마다 체력 {1}→10 을 치르고, 스킬 전에 체력 {4}~{5} 를 **미리** 바쳐
-	바친 {2} 당 기본 피해 +{3}. 체력이 1 에 닿아도 바치려던 만큼 받는다.
-	ponytail: 바칠 양을 고르는 UI 가 없어 늘 최대치({5})를 바친다 — 고르게 하려면 BattleClient 에 슬라이더.
+	데스트레사(질서 극): 탈류도 바로 앞이 헤베스면 연계(헤베스 연계와 같다: [규율] +1, 연계 +5%) — 탈류↔헤베스를 번갈아 매 턴 연계가 자란다.
+	연계 최대치 +{1}%(`WarChainCap`, 헤베스가 묻는다). 에스토카다가 지운 연계 10%당 [규율] +1. 대신 [폭동] 중 가하는 −{2}%.
 ]]
-M.Berserker_E_BloodPrice = {
+local function destrezaRefresh(c: Card)
+	H.Clear(c)
+	if inRiot(c) then
+		H.Mod(c, "DamageDealt", -c.P(2), -1)
+	end
+end
+
+M.Berserker_E_Vampire = {
 	Rules = {
-		KaibyakuSelfPerHit = function(_c: Card, _value: number): number
-			return 10
+		WarChainCap = function(c: Card, value: number): number
+			return value + c.P(1)
 		end,
 	},
+	BattleStart = destrezaRefresh,
+	TurnStart = destrezaRefresh,
+	Gain = destrezaRefresh,
+	Spend = destrezaRefresh,
+	-- 에스토카다의 Before 가 연계를 지우기 전에 잰다
 	BeforeSkill = function(c: Card, info: any)
-		if not isSkill(info, "Kaibyaku") then
-			return false
+		c.Mem.chain = if isSkill(info, "Estocada") then chainBonus(c) else 0
+	end,
+	AfterSkill = function(c: Card, info: any)
+		local spent = c.Mem.chain or 0
+		c.Mem.chain = 0
+		if isSkill(info, "Tajo") and prevSkill(c) == "Reves" then
+			local status = H.Status(c)
+			local chain = math.min(Q(c.Rt, "WarChainCap", 0.3), chainBonus(c) + 0.05)
+			BattleStatus.RemoveBySource(status, "연계")
+			BattleStatus.AddModifier(status, "DamageDealt", chain, -1, "연계")
+			mark(c, R.DISCIPLINE, 1)
+			H.Log(c, string.format("탈류 연계 — 가하는 피해량 +%d%%", math.floor(chain * 100 + 0.5)))
+			return true
 		end
-		local pay = c.V(5)
-		H.LoseHealth(c, pay * Q(c.Rt, "SelfHarmScale", 1))
-		info.Flat += math.floor(pay / c.V(2)) * c.V(3)
-		H.Log(c, string.format("체력 %d 를 바쳐 기본 피해 +%d", pay, math.floor(pay / c.V(2)) * c.V(3)))
-		return true
-	end,
-}
-
---[[
-	벼랑 끝: 받는 회복 −{1}%. 받는 피해 증가는 {2}% 를 넘지 않고, 받는 피해 **감소**는 사라지는 대신
-	그 {3}배가 주는 피해 증가가 된다.
-]]
-M.Berserker_E_Brink = {
-	BattleStart = function(c: Card)
-		H.Mod(c, "HealTaken", -c.P(1), -1)
-	end,
-	BeforeTaken = function(c: Card, info: any)
-		local status = H.Status(c)
-		local up = sumSign(status, "DamageTaken", true)
-		local total = BattleStatus.Total(status, "DamageTaken")
-		local want = 1 + math.min(up, c.P(2))
-		info.Mult *= want / math.max(0.05, 1 + total)
-	end,
-	BeforeSkill = function(c: Card, info: any)
-		local down = -sumSign(H.Status(c), "DamageTaken", false)
-		if down > 0 then
-			info.Bonus += down * c.V(3)
+		local gain = math.floor(spent * 10 + 1e-6)
+		if isSkill(info, "Estocada") and gain > 0 then
+			mark(c, R.DISCIPLINE, gain)
+			H.Log(c, string.format("연계 %d%% → 규율 +%d", math.floor(spent * 100 + 0.5), gain))
 			return true
 		end
 		return false
 	end,
 }
 
--- 흡혈: 최대 체력 +{1}%, 준 피해의 {2}% 회복. 대신 [분노]를 얻지 못한다.
-M.Berserker_E_Vampire = {
-	Rules = {
-		RageCap = function(_c: Card, _value: number): number
-			return 0
-		end,
-	},
+--[[
+	피의 대가(폭동 극): 폭동 스킬마다 최대 체력 {1}% 를 더 치르고(안 죽음), 폭동 중 체력이 깎일 때마다 [혼돈] +{2}(턴당 {3}번).
+	다혈질 [분노]·광기(50% 이하)와 맞물린다. 대신 받는 회복 −{4}%.
+]]
+M.Berserker_E_BloodPrice = {
 	BattleStart = function(c: Card)
-		local ally = H.Ally(c)
-		local extra = math.floor(ally.MaxHealth * c.P(1))
-		ally.MaxHealth += extra
-		ally.Health += extra
+		H.Mod(c, "HealTaken", -c.P(4), -1)
 	end,
-	Hit = function(c: Card, info: any)
-		if info.Damage > 0 then
-			H.HealFlat(c, info.Damage * c.P(2))
+	BeforeSkill = function(c: Card, info: any)
+		if info.Free or not (info.Skill and BattleSkillEffects.WAR_RIOT[info.Skill.Id]) then
+			return false
 		end
+		H.LoseHealth(c, H.Ally(c).MaxHealth * c.P(1) * Q(c.Rt, "SelfHarmScale", 1))
+		return true
+	end,
+	Damaged = function(c: Card)
+		if inRiot(c) and H.Ally(c).Alive and H.PerTurn(c, "chaos", c.V(3)) then
+			mark(c, R.CHAOS, c.V(2))
+			return true
+		end
+		return false
 	end,
 }
 
--- 불굴: 전투당 한 번, 쓰러질 공격을 체력 {2} 로 버티고 다음 턴부터 피해 +{3}%. (재기가 먼저)
--- 불굴 켜진 뒤: [가하는 피해량] +(1 − 지금 체력/최대 체력). 체력이 바뀔 때마다 다시 건다(2026-10-04 리워크)
-local function undyingRefresh(c: Card)
-	if not c.Mem.on then
-		return
-	end
-	local ally = H.Ally(c)
+--[[
+	두 자루의 검(자동 전환): 에스토카다를 쓰면 폭동으로, 천지개벽을 쓰면 질서로 — 약식 참살에 턴을 안 쓴다.
+	대신 상태의 기본 가하는 피해(+20%·+40%)가 +{1}%·+{2}% 로 준다(키트 보정은 그대로 두고 빼는 보정을 따로 건다).
+]]
+local function twinRefresh(c: Card)
 	H.Clear(c)
-	local missing = 1 - math.clamp(ally.Health / math.max(1, ally.MaxHealth), 0, 1)
-	if missing > 0 then
-		H.Mod(c, "DamageDealt", missing, -1)
+	if inOrder(c) then
+		H.Mod(c, "DamageDealt", c.P(1) - 0.2, -1)
+	elseif inRiot(c) then
+		H.Mod(c, "DamageDealt", c.P(2) - 0.4, -1)
 	end
 end
 
-M.Berserker_E_Undying = {
-	Lethal = function(c: Card, save: any)
-		if save.Cancel or c.Rt.Quiet then
+M.Berserker_E_Brink = {
+	BattleStart = twinRefresh,
+	TurnStart = twinRefresh,
+	Gain = twinRefresh,
+	Spend = twinRefresh,
+	AfterSkill = function(c: Card, info: any)
+		local toRiot = isSkill(info, "Estocada") and inOrder(c)
+		if not toRiot and not (isSkill(info, "Kaibyaku") and inRiot(c)) then
 			return false
 		end
-		local second = CardEffects.Has(c.Rt, "Berserker_R_SecondWind")
-		if second and (second.Mem["once:save"] or 0) == 0 then
-			return false -- 재기가 이 뒤에 먼저 받는다
-		end
-		if not H.PerBattle(c, "save", 1) then
-			return false
-		end
-		save.Cancel = true
-		save.Health = math.max(save.Health, c.V(2))
-		c.Mem.armed = H.State(c).Turn
-		H.Log(c, "쓰러지지 않는다")
+		BattleSkillEffects.WarSwap(H.Status(c))
+		H.Log(c, if toRiot then "폭동 — 버스터 소드" else "질서 — 츠바이핸더")
 		return true
 	end,
-	TurnStart = function(c: Card, turn: number)
-		if c.Mem.armed and turn > c.Mem.armed then
-			c.Mem.on = true
+}
+
+-- 끝없는 전쟁(연속 참살): 진짜 참살이 다 비운 뒤 [규율]·[혼돈] +{1}. [분노] 상한 −{2}
+M.Berserker_E_Undying = {
+	Rules = {
+		RageCap = function(c: Card, value: number): number
+			return if value > 0 then math.max(1, value - c.V(2)) else value
+		end,
+	},
+	AfterSkill = function(c: Card, info: any)
+		if not isSkill(info, "Carnage") then
+			return false
 		end
-		undyingRefresh(c)
-	end,
-	BeforeSkill = function(c: Card)
-		undyingRefresh(c)
-		return false
-	end,
-	Damaged = function(c: Card)
-		undyingRefresh(c)
-		return false
-	end,
-	Healed = function(c: Card)
-		undyingRefresh(c)
-		return false
+		H.Gain(c, R.DISCIPLINE, c.V(1))
+		H.Gain(c, R.CHAOS, c.V(1))
+		H.Log(c, string.format("규율·혼돈 %d 남김", c.V(1)))
+		return true
 	end,
 }
 
 --=== 희귀 ===--
 
--- 광란: 적을 처치하면 무작위 적에게 횡베기(기본 30 + 공격력, 출혈 2). 턴당 3번까지.
+-- 세 수의 원: 탈류 → 헤베스 → 에스토카다를 잇달아 쓰면 그 에스토카다는 치명타(+치명 피해 {1}%). 다른 스킬이 끼면 처음부터
 M.Berserker_R_Frenzy = {
-	Kill = function(c: Card)
-		local enemies = H.Enemies(c)
-		if #enemies == 0 or not H.PerTurn(c, "slash", 3) then
+	BeforeSkill = function(c: Card, info: any)
+		if isSkill(info, "Estocada") and c.Mem.seq == 2 then
+			info.Crit += 1
+			info.CritDamage += c.P(1)
+			H.Log(c, "세 수째 — 치명타")
+			return true
+		end
+		return false
+	end,
+	AfterSkill = function(c: Card, info: any)
+		local id = skillId(info)
+		c.Mem.seq = if id == "Tajo" then 1 elseif id == "Reves" and c.Mem.seq == 1 then 2 else 0
+	end,
+}
+
+-- 여세 몰아: 여세 조건 5 → {1}. 5 이상은 패시브 여세가 이미 받았으므로 {1}~4 만 여기서
+M.Berserker_R_Wrath = {
+	Gain = function(c: Card, id: string)
+		local left = if id == R.RIOT then R.DISCIPLINE elseif id == R.ORDER then R.CHAOS else nil
+		if not left then
 			return false
 		end
-		local target = enemies[math.floor(H.Rng(c) * #enemies) + 1] or enemies[1]
-		local ally = H.Ally(c)
-		local amount = BattleStatus.OutgoingDamage(ally.Status, ally.Power + 30)
-		local dealt = H.Hurt(c, target, amount, "Physical")
-		if target.Alive then
-			BattleStatus.AddBleed(target.Status, 2)
+		local n = H.Stack(c, left)
+		if n < c.V(1) or n >= 5 then
+			return false
 		end
-		H.Log(c, string.format("횡베기 — %s 에게 %d", target.Name, dealt))
+		mark(c, R.DISCIPLINE, 1)
+		mark(c, R.CHAOS, 1)
+		H.Log(c, "여세")
 		return true
 	end,
 }
 
--- 격노: 적에게 직접 맞으면 [분노] +{1}
-M.Berserker_R_Wrath = {
-	Taken = function(c: Card)
-		H.Gain(c, R.RAGE, c.V(1))
-	end,
-}
-
--- 처형: 체력 절반 이하인 적에게 피해 +{1}%
+-- 피 냄새: 폭동 중 **이미** [출혈]이 있던 적을 치면 [혼돈] +{1}(스킬마다 1번 — 법도의 거울)
 M.Berserker_R_ScentOfBlood = {
-	BeforeHit = function(c: Card, info: any)
-		local target = info.Target
-		if target.MaxHealth > 0 and target.Health / target.MaxHealth <= 0.5 then
-			info.Bonus += c.P(1)
+	BeforeSkill = function(c: Card, info: any)
+		c.Mem.bled = false
+		if inRiot(c) and isAttack(info) then
+			for _, target in info.Targets or {} do
+				if target.Status.Bleed > 0 then
+					c.Mem.bled = true
+					break
+				end
+			end
 		end
 	end,
+	AfterSkill = function(c: Card, info: any)
+		local bled = c.Mem.bled
+		c.Mem.bled = false
+		if not bled or #(info.Targets or {}) == 0 then
+			return false
+		end
+		mark(c, R.CHAOS, c.V(1))
+		return true
+	end,
 }
 
--- 무모: 전열(1~2열)이면 받는 피해 +{1}%, 주는 피해 +{2}%
-local function reckless(c: Card)
-	H.Clear(c)
-	if H.IsFront(c) then
-		H.Mod(c, "DamageTaken", c.P(1), -1)
-		H.Mod(c, "DamageDealt", c.P(2), -1)
-	end
-end
+-- 광기 어린 눈: 광기의 폭동 스킬 [혼돈] +1 을 체력 {1}% 이하부터(50% 이하는 패시브가 준다)
 M.Berserker_R_Reckless = {
-	BattleStart = reckless,
-	TurnStart = reckless,
-	Move = reckless,
+	AfterSkill = function(c: Card, info: any)
+		local ratio = H.HealthRatio(c)
+		if info.Skill and BattleSkillEffects.WAR_RIOT[info.Skill.Id] and ratio > 0.5 and ratio <= c.P(1) then
+			mark(c, R.CHAOS, 1)
+			return true
+		end
+		return false
+	end,
 }
 
--- 재기: 전투당 한 번, 체력이 {1}% 이하가 되면 최대 체력의 {2}% 회복. 쓰러질 공격도 먼저 받는다.
+-- 물러설 때: 전투당 한 번, 체력 {1}% 이하면 최대 체력 {2}% 회복하고 폭동이면 질서로. 쓰러질 공격도 받는다
+local function stepBack(c: Card)
+	if inRiot(c) then
+		BattleSkillEffects.WarSwap(H.Status(c))
+	end
+	H.Log(c, "물러선다")
+end
+
 M.Berserker_R_SecondWind = {
 	Damaged = function(c: Card)
 		if c.Rt.Quiet or not H.Ally(c).Alive or H.HealthRatio(c) > c.P(1) then
@@ -400,7 +457,7 @@ M.Berserker_R_SecondWind = {
 			return false
 		end
 		H.Heal(c, c.P(2))
-		H.Log(c, "다시 일어선다")
+		stepBack(c)
 		return true
 	end,
 	Lethal = function(c: Card, save: any)
@@ -409,105 +466,83 @@ M.Berserker_R_SecondWind = {
 		end
 		save.Cancel = true
 		save.Health = math.max(save.Health, math.floor(H.Ally(c).MaxHealth * c.P(2)))
-		H.Log(c, "다시 일어선다")
+		stepBack(c)
 		return true
 	end,
 }
 
---[[
-	휩쓸기: [분노]가 상한일 때 분쇄가 주 대상 둘레 3×3 까지 번진다. 곁의 적은 최종 피해의 {1}%.
-	(분쇄는 분노를 쓰지 않으니 스킬 직전의 분노로 판정)
-]]
+-- 종막의 메아리: 진짜 참살이 잡은 적 1명당 [규율]·[혼돈] +1(최대 {1}). 참살이 비운 **뒤에** 준다
 M.Berserker_R_Sweep = {
-	BeforeSkill = function(c: Card, info: any)
-		c.Mem.full = isSkill(info, "Slam") and rage(c) >= rageCap(c) and rageCap(c) > 0
-		c.Mem.center = nil
-	end,
-	-- 주 대상이 맞고 쓰러지면 칸이 비므로 맞기 전에 자리를 적어 둔다
-	BeforeHit = function(c: Card, info: any)
-		if c.Mem.full and not c.Mem.center then
-			c.Mem.center = H.Cell(c, info.Target)
-		end
-	end,
 	AfterSkill = function(c: Card, info: any)
-		local center = c.Mem.center
-		c.Mem.full = false
-		c.Mem.center = nil
-		local main = info.Hits[1] and info.Hits[1][1]
-		if not center or not main or main.Damage <= 0 then
+		if not isSkill(info, "Carnage") or (info.Kills or 0) <= 0 then
 			return false
 		end
-		local hitIds = {}
-		for _, list in info.Hits do
-			for _, hit in list do
-				hitIds[hit.Id] = true
-			end
-		end
-		local splash = main.Damage * c.P(1)
-		local count = 0
-		for _, enemy in H.Enemies(c) do
-			local cell = H.Cell(c, enemy)
-			if not hitIds[enemy.Id] and cell and math.abs(cell.X - center.X) <= 1 and math.abs(cell.Y - center.Y) <= 1 then
-				H.Hurt(c, enemy, splash, "Physical")
-				count += 1
-			end
-		end
-		if count > 0 then
-			H.Log(c, string.format("분쇄가 %d명에게 번졌다", count))
-		end
-		return count > 0
+		local n = math.min(info.Kills, c.V(1))
+		mark(c, R.DISCIPLINE, n)
+		mark(c, R.CHAOS, n)
+		H.Log(c, string.format("처치 %d — 규율·혼돈 +%d", info.Kills, n))
+		return true
 	end,
 }
 
--- 견딤: 체력 {1}% 이하면 받는 피해 −{2}%
-M.Berserker_R_PainTolerance = onHealth(function(c: Card)
-	H.Clear(c)
-	if H.Ally(c).Alive and H.HealthRatio(c) <= c.P(1) then
-		H.Mod(c, "DamageTaken", -c.P(2), -1)
-	end
-end)
+-- 급소: 질서 스킬(탈류·헤베스·에스토카다)이 치명타로 맞힌 적에게 [빈틈] +{1}
+M.Berserker_R_PainTolerance = {
+	Hit = function(c: Card, info: any)
+		if not info.Crit or not info.Target.Alive or not (info.Skill and BattleSkillEffects.WAR_ORDER[info.Skill.Id]) then
+			return false
+		end
+		addOpening(info.Target, c.V(1))
+		return true
+	end,
+}
 
--- 가속: 공격 스킬을 쓴 턴이 이어질 때마다 스테미나 소모 −{1}%. 가드·명상이면 처음부터.
+-- 칼 바꾸는 틈: 약식 참살이 맞힌 적에게 — 질서에서 쓰면 [빈틈] +{1}, 폭동에서 쓰면 [출혈] +{2}(다음 상태가 법도로 거둘 재료)
 M.Berserker_R_Momentum = {
-	Rules = {
-		StaminaCost = function(c: Card, value: number): number
-			return value * math.max(0, 1 - (c.Mem.streak or 0) * c.P(1))
-		end,
-	},
-	AfterSkill = function(c: Card, info: any)
-		if isSkill(info, "Guard") or isSkill(info, "Meditate") then
-			c.Mem.streak = 0
-		end
+	BeforeSkill = function(c: Card)
+		c.Mem.stance = stanceNow(c)
 	end,
-	TurnEnd = function(c: Card, info: any)
-		if info.Attacked then
-			c.Mem.streak = (c.Mem.streak or 0) + 1
-		elseif info.Acted then
-			c.Mem.streak = 0
+	AfterSkill = function(c: Card, info: any)
+		local stance = c.Mem.stance
+		c.Mem.stance = nil
+		if not isSkill(info, "CarnageSwap") then
+			return false
 		end
+		local any = false
+		for _, target in info.Targets or {} do
+			if target.Alive then
+				if stance == "Riot" then
+					BattleStatus.AddBleed(target.Status, c.V(2))
+				else
+					addOpening(target, c.V(1))
+				end
+				any = true
+			end
+		end
+		return any
 	end,
 }
 
--- 상흔: 잃은 체력 {1}% 마다 받는 피해 −{2}%, 최대 {3}%
-M.Berserker_R_Scars = onHealth(function(c: Card)
-	H.Clear(c)
-	local steps = math.floor(lostRatio(c) * 100 / c.V(1) + 1e-6)
-	local cut = math.min(steps * c.P(2), c.P(3))
-	if cut > 0 then
-		H.Mod(c, "DamageTaken", -cut, -1)
-	end
-end)
-
--- 히스테릭: 받는 피해 증가량만큼 주는 피해 증가
-M.Berserker_R_Roar = {
-	BeforeSkill = function(c: Card, info: any)
-		local up = sumSign(H.Status(c), "DamageTaken", true)
-		if up > 0 then
-			info.Bonus += up
+-- 엇박: 바로 앞이 올려치기인 내려찍기도 되풀이 [혼돈] +{1}(엔진은 바로 앞이 내려찍기일 때만 +1)
+M.Berserker_R_Scars = {
+	AfterSkill = function(c: Card, info: any)
+		if isSkill(info, "Slam") and prevSkill(c) == "Upswing" then
+			mark(c, R.CHAOS, c.V(1))
 			return true
 		end
 		return false
 	end,
+}
+
+-- 넘치는 분노: [규율]이나 [혼돈]이 {1} 이상이면 얻는 [분노] ×{2}(gainResource 가 `RageGain` 을 묻는다 — 정수 배만 먹는다)
+M.Berserker_R_Roar = {
+	Rules = {
+		RageGain = function(c: Card, value: number): number
+			if H.Stack(c, R.DISCIPLINE) >= c.V(1) or H.Stack(c, R.CHAOS) >= c.V(1) then
+				return value * c.V(2)
+			end
+			return value
+		end,
+	},
 }
 
 --=== 일반 ===--
@@ -519,156 +554,167 @@ M.Berserker_C_Ember = {
 	end,
 }
 
--- 물어뜯기: 공격 스킬이 맞힌 적마다 출혈 +{1}
+-- 물어뜯기: 올려치기가 맞힌 적마다 [출혈] +{1}(스킬의 2 에 더함 — 출혈이 한 턴 더 남아 법도·피 냄새가 거둔다)
 M.Berserker_C_Bite = {
 	Hit = function(c: Card, info: any)
-		if info.Target.Alive and isAttack(info) then
+		if isSkill(info, "Upswing") and info.Target.Alive then
 			BattleStatus.AddBleed(info.Target.Status, c.V(1))
-		end
-	end,
-}
-
--- 들이받기: 출혈 8 이상인 적을 맞히면 분노 1(턴당 1회)(2026-10-28 리메 — 옛 출혈 5당 피해 +1%)
-M.Berserker_C_Ram = {
-	Hit = function(c: Card, info: any)
-		if (info.Target.Status.Bleed or 0) >= c.V(1) and H.PerTurn(c, "ram", 1) then
-			H.Gain(c, R.RAGE, 1)
 			return true
 		end
 		return false
 	end,
 }
 
--- 앙심: 지난 턴에 나를 때린 적에게 피해 +{1}%
-M.Berserker_C_Grudge = {
-	Taken = function(c: Card, info: any)
-		c.Mem.hitBy = c.Mem.hitBy or {}
-		c.Mem.hitBy[info.Attacker.Id] = H.State(c).Turn
-	end,
-	BeforeHit = function(c: Card, info: any)
-		local turn = c.Mem.hitBy and c.Mem.hitBy[info.Target.Id]
-		if turn and turn == H.State(c).Turn - 1 then
-			info.Bonus += c.P(1)
+-- 들이받기: 내려찍기에 법도가 [빈틈]을 거두면 {1}% 확률로 되돌린다(혼돈은 그대로 얻음)
+M.Berserker_C_Ram = {
+	BeforeSkill = function(c: Card, info: any)
+		c.Mem.openings = nil
+		if isSkill(info, "Slam") then
+			local seen: { [any]: number } = {}
+			for _, target in info.Targets or {} do
+				seen[target] = BattleStatus.Stack(target.Status, R.OPENING)
+			end
+			c.Mem.openings = seen
 		end
+	end,
+	AfterSkill = function(c: Card)
+		local seen = c.Mem.openings
+		c.Mem.openings = nil
+		if not seen then
+			return false
+		end
+		for target, before in seen do
+			if target.Alive and BattleStatus.Stack(target.Status, R.OPENING) < before and H.Rng(c) < c.P(1) then
+				BattleSkillEffects.SetOpening(target.Status, before)
+				H.Log(c, "빈틈이 남았다")
+				return true
+			end
+		end
+		return false
 	end,
 }
 
--- 짙은 피: 자해 −{1}%
+-- 앙심: 질서 중 맞으면 [규율] +1(턴당 {1}번)
+M.Berserker_C_Grudge = {
+	Taken = function(c: Card)
+		if inOrder(c) and H.PerTurn(c, "grudge", c.V(1)) then
+			mark(c, R.DISCIPLINE, 1)
+			return true
+		end
+		return false
+	end,
+}
+
+-- 짙은 피: 체력 {1}% 이하면 다혈질이 주는 [분노] +1(다혈질이 `FuryGain` 을 묻는다)
 M.Berserker_C_ThickBlood = {
 	Rules = {
-		SelfHarmScale = function(c: Card, value: number): number
-			return value * (1 - c.P(1))
+		FuryGain = function(c: Card, value: number): number
+			return if H.HealthRatio(c) <= c.P(1) then value + 1 else value
 		end,
 	},
 }
 
--- 무아: 체력 {1}% 미만이면 받는 피해 증가(디버프)를 {2}% 덜 받는다(곱)
+-- 무아: 체력 {1}% 이하에서 질서 스킬을 쓰면 [규율] +1(광기의 거울)
 M.Berserker_C_Trance = {
-	BeforeTaken = function(c: Card, info: any)
-		if H.HealthRatio(c) >= c.P(1) then
-			return false
-		end
-		local status = H.Status(c)
-		local up = sumSign(status, "DamageTaken", true)
-		if up <= 0 then
-			return false
-		end
-		local total = BattleStatus.Total(status, "DamageTaken")
-		local eased = total - up * c.P(2)
-		info.Mult *= math.max(0, 1 + eased) / math.max(0.05, 1 + total)
-		return true
-	end,
-}
-
--- 휘두르기: 종베기 피해 +{1}%
-M.Berserker_C_Swing = {
-	BeforeSkill = function(c: Card, info: any)
-		if isSkill(info, "Kaibyaku") then
-			info.Bonus += c.P(1)
+	AfterSkill = function(c: Card, info: any)
+		if info.Skill and BattleSkillEffects.WAR_ORDER[info.Skill.Id] and H.HealthRatio(c) <= c.P(1) then
+			mark(c, R.DISCIPLINE, 1)
 			return true
 		end
 		return false
 	end,
 }
 
--- 끓어오름: 분노가 최대치가 되면 체력 6 회복(턴당 1회)(2026-10-28 리메 — 옛 분노 3당 치명 +1%)
+-- 휘두르기: 천지개벽이 적 3명 이상 맞히면 [혼돈] +{1}
+M.Berserker_C_Swing = {
+	AfterSkill = function(c: Card, info: any)
+		if isSkill(info, "Kaibyaku") and #(info.Targets or {}) >= 3 then
+			mark(c, R.CHAOS, c.V(1))
+			return true
+		end
+		return false
+	end,
+}
+
+-- 끓어오름: [분노]가 상한에 닿으면 [규율]·[혼돈] 중 낮은 쪽 +{1}(턴당 1회) — 넘침의 반대 방향
 M.Berserker_C_Boiling = {
 	Gain = function(c: Card, id: string)
-		if id == R.RAGE and rage(c) >= rageCap(c) and H.PerTurn(c, "boil", 1) then
-			H.HealFlat(c, c.V(1))
+		if id ~= R.RAGE or rage(c) < rageCap(c) or not H.PerTurn(c, "boil", 1) then
+			return false
+		end
+		mark(c, if H.Stack(c, R.DISCIPLINE) <= H.Stack(c, R.CHAOS) then R.DISCIPLINE else R.CHAOS, c.V(1))
+		return true
+	end,
+}
+
+-- 포식: 처치하면 지금 상태의 증표 +{1}(턴당 1회)
+M.Berserker_C_Devour = {
+	Kill = function(c: Card)
+		if not H.PerTurn(c, "devour", 1) then
+			return false
+		end
+		mark(c, if inRiot(c) then R.CHAOS else R.DISCIPLINE, c.V(1))
+		return true
+	end,
+}
+
+-- 무감각: 폭동 중 가드 없이(Fail) 맞으면 [혼돈] +{1}(턴당 1회)
+M.Berserker_C_Numb = {
+	Defend = function(c: Card, info: any)
+		c.Mem.fail = info.Grade == "Fail"
+	end,
+	Taken = function(c: Card)
+		local fail = c.Mem.fail
+		c.Mem.fail = false
+		if fail and inRiot(c) and H.PerTurn(c, "numb", 1) then
+			mark(c, R.CHAOS, c.V(1))
 			return true
 		end
 		return false
 	end,
 }
 
--- 포식: 처치하면 최대 체력 {1}% 회복
-M.Berserker_C_Devour = {
-	Kill = function(c: Card)
-		H.Heal(c, c.P(1))
-	end,
-}
-
--- 무감각(2026-10-09 그로기 삭제로 변경): 가드·패링 없이 맞을 때 받는 피해 −{1}%(2026-11-08 글만 '방어에 실패해' → '가드를 쓰지 않고')
-M.Berserker_C_Numb = {
-	BeforeTaken = function(c: Card, info: any)
-		if info.Grade == "Fail" then
-			info.Mult *= 1 - c.P(1)
-		end
-	end,
-}
-
--- 박치기: 분쇄가 {1}% 확률로 맞힌 적을 {2}턴 기절(이번 턴 예고한 공격이 취소된다)
+-- 손목 베기: 연계 헤베스(바로 앞이 탈류)가 맞힌 적에게 [출혈] +{1} — 다음 질서 공격이 법도로 [규율]을 거둔다
 M.Berserker_C_Headbutt = {
-	Hit = function(c: Card, info: any)
-		local target = info.Target
-		if not isSkill(info, "Slam") or not target.Alive or H.Rng(c) >= c.P(1) then
+	AfterSkill = function(c: Card, info: any)
+		if not isSkill(info, "Reves") or prevSkill(c) ~= "Tajo" then
 			return false
 		end
-		target.Groggy.Value = GroggyGauge.MAX
-		target.Groggy.StunTurns = math.max(target.Groggy.StunTurns, c.V(2))
-		local planned = H.State(c).Planned
-		local index = table.find(planned, target.Id)
-		if index then
-			table.remove(planned, index)
+		local any = false
+		for _, target in info.Targets or {} do
+			if target.Alive then
+				BattleStatus.AddBleed(target.Status, c.V(1))
+				any = true
+			end
 		end
-		H.Log(c, target.Name .. " 기절")
-		return true
+		return any
 	end,
 }
 
--- 화풀이: 스킬마다 [분노] 1 소모. 대신 피해를 받을 때 얻는 [분노] +1
+-- 앙금: 천지개벽이 [분노]를 쓰지 않는다(소모 비율 0 → 피해 증가도 없음). 참살까지 아낀다
 M.Berserker_C_RageFuel = {
 	Rules = {
-		FuryGain = function(_c: Card, value: number): number
-			return value + 1
+		KaibyakuRageSpend = function(_c: Card, _value: number): number
+			return 0
 		end,
 	},
-	BeforeSkill = function(c: Card)
-		H.Spend(c, R.RAGE, 1)
-	end,
 }
 
--- 집중: 체력 절반 이하에서 처치하면 모든 재사용 대기 −1 + 분노 1(2026-10-28 리메 — 옛 체력 75% 이하 치명 +5%)
+-- 칼끝 감각: 탈류·헤베스도 [규율] 1당 치명 +{1}%(에스토카다만 +3% 이던 것을 넓힘 — 격분·급소로 이어진다)
 M.Berserker_C_DeathWish = {
-	Kill = function(c: Card)
-		if H.HealthRatio(c) > 0.5 then
-			return false
+	BeforeSkill = function(c: Card, info: any)
+		if isSkill(info, "Tajo") or isSkill(info, "Reves") then
+			info.Crit += c.P(1) * H.Stack(c, R.DISCIPLINE)
+			return true
 		end
-		local cooldowns = H.Ally(c).Cooldowns
-		for id, left in cooldowns do
-			cooldowns[id] = math.max(0, left - 1)
-		end
-		H.Gain(c, R.RAGE, c.V(1))
-		return true
+		return false
 	end,
 }
 
 --[[
-	자랑: 스킬을 쓴 뒤 **같은 행이나 같은 열에 다른 아군이 있으면** 자해 {1}. 죽지 않고, 재기·불굴도 켜지지 않는다.
-	다혈질이 [분노]로 바꾼다 — 사실상 "구경꾼이 있으면 분노".
-	2026-11-08 사용자 Q13: "같은 행과 열에 다른 아군이 있으면 자해" — 해석: 자기 행 또는 자기 열 중 하나라도(Y 같음 또는 X 같음). 십자 범위라 구경꾼이 더 쉽게 생긴다.
-	2026-11-08 QTE 삭제 — 옛 '스킬·패링 QTE 성공 시 자해'(성공률 약 60%). 파티 전투 배치 조건으로 바꿨다: 같은 행(2판: 또는 열)에 아군이 서 있어야 폼이 난다.
+	자랑: 스킬을 쓴 뒤 **같은 행이나 같은 열에 다른 아군이 있으면** 자해 {1}. 죽지 않고, 물러설 때도 켜지지 않는다.
+	다혈질이 [분노]로 바꾸고, 폭동 중이면 [혼돈] +{2}(턴당 1회).
+	2026-11-08 사용자 Q13: "같은 행과 열에 다른 아군이 있으면 자해" — 해석: 자기 행 또는 자기 열 중 하나라도(Y 같음 또는 X 같음).
 	Party 카드(솔로는 같은 행·열 아군이 없어 켜지지 않는다). 자리는 스킬을 쓴 시점에 본다.
 ]]
 local function boast(c: Card)
@@ -696,11 +742,17 @@ end
 M.Berserker_C_UnstoppingArm = {
 	Party = true,
 	AfterSkill = function(c: Card, _info: any)
-		return boast(c)
+		if not boast(c) then
+			return false
+		end
+		if inRiot(c) and H.PerTurn(c, "boast", 1) then
+			mark(c, R.CHAOS, c.V(2))
+		end
+		return true
 	end,
 }
 
--- 피의 맹약: 최대 체력 −{1}%, [분노] 상한 +{2} (흡혈이면 상한이 0 이라 늘지 않는다)
+-- 피의 맹약: 최대 체력 −{1}%, [분노] 상한 +{2}
 M.Berserker_C_BloodPact = {
 	Rules = {
 		RageCap = function(c: Card, value: number): number
@@ -714,97 +766,63 @@ M.Berserker_C_BloodPact = {
 	end,
 }
 
--- 고집(2026-10-09 그로기 삭제로 변경): 전투당 {1}회, 맞아서 체력이 30% 아래로 떨어지면 분노 {2}.
--- 30% 위로 회복해야 다시 떨어진 것으로 친다
+-- 고집: [규율] 10 이상이면 질서 스킬 치명 +{1}% — 꽉 찬 규율이 치명(격분 넘침·에스토카다 [분노])으로
 M.Berserker_C_Stubborn = {
-	Taken = function(c: Card)
-		if H.HealthRatio(c) >= 0.3 or c.Mem.low then
+	BeforeSkill = function(c: Card, info: any)
+		if info.Skill and BattleSkillEffects.WAR_ORDER[info.Skill.Id] and H.Stack(c, R.DISCIPLINE) >= 10 then
+			info.Crit += c.P(1)
+			return true
+		end
+		return false
+	end,
+}
+
+-- 과잉 살상: 진짜 참살이 [분노] 1당 가하는 +{1}% 더(참살 Before 가 분노를 쓰기 전에 잰다)
+M.Berserker_C_Overkill = {
+	BeforeSkill = function(c: Card, info: any)
+		if isSkill(info, "Carnage") and rage(c) > 0 then
+			info.Bonus += c.P(1) * rage(c)
+			return true
+		end
+		return false
+	end,
+}
+
+-- 굳은살: 폭동 중 [분노] 1당 받는 피해 −{1}%
+M.Berserker_C_Callus = {
+	BeforeTaken = function(c: Card, info: any)
+		if inRiot(c) and rage(c) > 0 then
+			info.Mult *= math.max(0, 1 - c.P(1) * rage(c))
+			return true
+		end
+		return false
+	end,
+}
+
+-- 고쳐 쥔 칼: 상태가 바뀐 뒤 처음 쓰는 질서·폭동 스킬이 제 증표 +{1}
+M.Berserker_C_BloodVessel = {
+	Gain = function(c: Card, id: string)
+		if id == R.ORDER or id == R.RIOT then
+			c.Mem.fresh = true
+		end
+	end,
+	AfterSkill = function(c: Card, info: any)
+		local id = skillId(info)
+		local own = if BattleSkillEffects.WAR_ORDER[id] then R.DISCIPLINE elseif BattleSkillEffects.WAR_RIOT[id] then R.CHAOS else nil
+		if not c.Mem.fresh or not own then
 			return false
 		end
-		c.Mem.low = true
-		if H.PerBattle(c, "stubborn", c.V(1)) then
-			H.Gain(c, R.RAGE, c.V(2))
-			H.Log(c, "고집 — 분노")
-			return true
-		end
-		return false
-	end,
-	TurnStart = function(c: Card)
-		if H.HealthRatio(c) >= 0.3 then
-			c.Mem.low = nil
-		end
-		return false
+		c.Mem.fresh = false
+		mark(c, own, c.V(1))
+		return true
 	end,
 }
 
--- 과잉 살상: 적을 처치하고 남은 피해의 {1}% 가 다음 스킬의 첫 타에 더해진다
-M.Berserker_C_Overkill = {
-	BeforeHit = function(c: Card, info: any)
-		c.Mem.hp = c.Mem.hp or {}
-		c.Mem.hp[info.Target.Id] = info.Target.Health
-	end,
-	Hit = function(c: Card, info: any)
-		local target = info.Target
-		if c.Mem.ready and c.Mem.ready > 0 and target.Alive then
-			local extra = c.Mem.ready
-			c.Mem.ready = 0
-			H.Hurt(c, target, extra, "Physical")
-			H.Log(c, string.format("남은 기세 +%d", extra))
-		end
-		local before = c.Mem.hp and c.Mem.hp[target.Id]
-		if before and not target.Alive and info.Damage > before then
-			c.Mem.carry = (c.Mem.carry or 0) + (info.Damage - before) * c.P(1)
-		end
-	end,
-	AfterSkill = function(c: Card)
-		if c.Mem.carry and c.Mem.carry >= 1 then
-			c.Mem.ready = math.floor(c.Mem.carry)
-		end
-		c.Mem.carry = 0
-	end,
-}
-
--- 굳은살: 같은 적에게 연달아 맞으면 그 적의 공격은 이번 전투 내내 {1}% 덜 아프다(겹치지 않는다)
-M.Berserker_C_Callus = {
-	Taken = function(c: Card, info: any)
-		local id = info.Attacker.Id
-		if c.Mem.last == id then
-			c.Mem.hard = c.Mem.hard or {}
-			c.Mem.hard[id] = true
-		end
-		c.Mem.last = id
-	end,
-	BeforeTaken = function(c: Card, info: any)
-		if c.Mem.hard and c.Mem.hard[info.Attacker.Id] then
-			info.Mult *= 1 - c.P(1)
-			return true
-		end
-		return false
-	end,
-}
-
--- 자존심: 전투당 {1}회, 회복을 받으면 [분노] {2}
-M.Berserker_C_BloodVessel = {
-	Healed = function(c: Card)
-		if H.PerBattle(c, "heal", c.V(1)) then
-			H.Gain(c, R.RAGE, c.V(2))
-			return true
-		end
-		return false
-	end,
-}
-
--- 잠깐의 준비: 가드 바로 다음 공격 스킬의 피해 +{1}%
+-- 잠깐의 준비: 가드를 쓰면 [규율] +{1}(폭동 중에도 — 버티는 턴이 규율이 된다)
 M.Berserker_C_NoRetreat = {
 	AfterSkill = function(c: Card, info: any)
 		if isSkill(info, "Guard") then
-			c.Mem.primed = true
-		end
-	end,
-	BeforeSkill = function(c: Card, info: any)
-		if c.Mem.primed and isAttack(info) then
-			c.Mem.primed = false
-			info.Bonus += c.P(1)
+			mark(c, R.DISCIPLINE, c.V(1))
 			return true
 		end
 		return false

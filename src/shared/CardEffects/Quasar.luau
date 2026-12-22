@@ -10,8 +10,8 @@
 	  차징(붕괴): 스택 1 = 방금 시작, 턴마다 1씩(최대 4 = 3턴 차징 — ChargeCap). 이동하면 끊긴다(스킬은 GridBattle.ResolveSkill 이 끊는다).
 	  낙하: [질량]·[중력]을 모두 태워 전투 동안 질량 효율·가하는 피해량·기본 피해량을 더한다(Mem.fallMass·fallGravity, 합쳐짐).
 
-	축(CardAxes): 닻(Anchor, 질량) · 도발(Taunt, 버티기) · 차징(Charge) · 과부하(Overload, 특이점)
-	자리: 강착(인접한 적)·끌림 — 앞에서 적을 끌어안는 탱커.
+	축(CardAxes): 질량(Anchor, 특이점 단계) · 차징(Charge, 붕괴로 버티기) · 낙하(Burn, 태워 영구 강화) · 끌림(Chain, 한 줄에 모으기)
+	카드 34장은 2026-12-22 새로 짬 — 회사/퀘이사_카드_설계.md. 키트·패시브 셋은 그대로.
 ]]
 
 local BattleSkillEffects = require(script.Parent.Parent.BattleSkillEffects)
@@ -47,22 +47,6 @@ local function hasPull(unit: any): boolean
 	return unit ~= nil and BattleSkillEffects.HasPull(unit.Status)
 end
 
--- 붙어 선 적: 나와 적이 둘 다 중앙선 쪽(열 합 3 이하)이고 줄 차이 1 이하
-local function adjacentEnemies(c: Card): { any }
-	local mine = H.Cell(c)
-	local list = {}
-	if not mine then
-		return list
-	end
-	for _, enemy in H.Enemies(c) do
-		local cell = H.Cell(c, enemy)
-		if cell and mine.X + cell.X <= 3 and math.abs(cell.Y - mine.Y) <= 1 then
-			table.insert(list, enemy)
-		end
-	end
-	return list
-end
-
 local function gainMass(c: Card, amount: number): number
 	if amount <= 0 then
 		return 0
@@ -81,16 +65,9 @@ local function isLone(c: Card): boolean
 	return true
 end
 
--- 질량 구간으로 본 특이점 단계(범위·타수) — 카드가 올린다(SingularityTier)
-local function singularityTier(c: Card): number
-	local spent = c.Mem.massBefore or 0
-	local tier = if spent >= 900 then 3 elseif spent >= 600 then 2 else 1
-	return math.max(tier, math.floor(Q(c.Rt, "SingularityTier", 0)))
-end
-local function rememberMass(c: Card, info: any)
-	if isSkill(info, "Singularity") then
-		c.Mem.massBefore = mass(c)
-	end
+-- [질량] 구간 → 특이점 단계(300·600·900 = 1·2·3, 아래는 0) — BattleSkillEffects.Singularity 와 같은 문턱
+local function massTier(m: number): number
+	return if m >= 900 then 3 elseif m >= 600 then 2 elseif m >= 300 then 1 else 0
 end
 
 local M: { [string]: any } = {}
@@ -300,40 +277,136 @@ M.Quasar_LoneLight = {
 	end,
 }
 
+--=== 카드 공용 ===--
+
+-- 이 `붕괴`가 차징을 시작한다(광속 붕괴가 있으면 붕괴는 늘 바로 발동 — 차징 시작이 없다. 카드 순서와 상관없이 같게)
+local function startsCharge(c: Card, info: any): boolean
+	return isSkill(info, "Collapse") and charge(c) <= 0 and not CardEffects.Has(c.Rt, "Quasar_E_LightspeedCollapse")
+end
+
+-- 내 행(같은 Y)의 적
+local function laneFoes(c: Card): { any }
+	local mine = H.Cell(c)
+	local list = {}
+	if not mine then
+		return list
+	end
+	for _, enemy in H.Enemies(c) do
+		local cell = H.Cell(c, enemy)
+		if cell and cell.Y == mine.Y then
+			table.insert(list, enemy)
+		end
+	end
+	return list
+end
+
+-- 내 행에 다른 아군(주인공 제외)이 없다
+local function rowAlone(c: Card): boolean
+	local mine = H.Cell(c)
+	if not mine then
+		return false
+	end
+	local me = H.Ally(c)
+	for _, ally in H.Allies(c) do
+		local cell = H.Cell(c, ally)
+		if ally ~= me and ally.ClassId ~= PartyDefinitions.PROTAGONIST_ID and cell and cell.Y == mine.Y then
+			return false
+		end
+	end
+	return true
+end
+
+-- 거센 빛이 켠 `고독한 빛`의 세기(0 = 꺼짐). 진짜로 혼자면 패시브가 100% 를 주므로 카드는 겹쳐 주지 않는다
+local function fierceScale(c: Card): number
+	local card = CardEffects.Has(c.Rt, "Quasar_E_FierceLight")
+	if not card or isLone(c) or not rowAlone(c) then
+		return 0
+	end
+	return card.P(1)
+end
+
+-- `고독한 빛`이 켜져 있다(패시브 그대로든 거센 빛이든)
+local function lightOn(c: Card): boolean
+	return isLone(c) or fierceScale(c) > 0
+end
+
+local TAUNT_MAX = 20 -- GridBattle.TAUNT_MAX (CardEffects 는 GridBattle 을 부르지 못한다)
+
+local function addTaunt(c: Card, amount: number)
+	local me = H.Ally(c)
+	me.Taunt = math.min(TAUNT_MAX, (me.Taunt or 0) + amount)
+end
+
+local function pullTurns(c: Card, turns: number): number
+	return turns + math.floor(Q(c.Rt, "PullTurns", BattleSkillEffects.PULL_TURNS)) - BattleSkillEffects.PULL_TURNS
+end
+
 --=== 필수 ===--
 
--- 거센 빛: 질량 획득 효율 −50%, 상한 {1}→{2}
+-- 거센 빛(파티): 내 행에 다른 아군이 없으면 `고독한 빛`이 {1}% 세기로 켜진다. 대신 턴 시작마다 [도발] 0.
+local function refreshFierce(c: Card)
+	H.Clear(c)
+	local s = fierceScale(c)
+	if s > 0 then
+		H.Mod(c, "DamageDealt", 0.25 * s, -1)
+		H.Mod(c, "DamageTaken", -0.25 * s, -1)
+	end
+end
 M.Quasar_E_FierceLight = {
+	Party = true,
 	Rules = {
-		MassGain = function(_c: Card, value: number): number
-			return value * 0.5
-		end,
-		MassCap = function(c: Card, _value: number): number
-			return c.V(2)
+		MassGain = function(c: Card, value: number): number
+			return value * (1 + fierceScale(c))
 		end,
 	},
+	BattleStart = refreshFierce,
+	ActStart = refreshFierce,
+	Move = refreshFierce,
+	AllyFell = refreshFierce,
+	BeforeSkill = refreshFierce,
+	BeforeTaken = refreshFierce,
+	-- 키트가 먼저 [도발]을 ([중력] ÷ 2)로 올린다 → 여기서 0 (덩치와는 함께 들 수 없다)
+	TurnStart = function(c: Card)
+		refreshFierce(c)
+		H.Ally(c).Taunt = 0
+	end,
+	Hit = function(c: Card, info: any)
+		local s, g = fierceScale(c), gravity(c)
+		if s > 0 and g > 0 and info.IsSkill and info.Damage > 0 and info.Target.Alive then
+			c.Rt.Env.Damage(info.Target, math.floor(info.Damage * g * 2 * s / 100), "Physical", true, nil, info.Attr)
+		end
+	end,
 }
 
--- 블랙홀: 초대질량이 [끌림]·확률과 상관없이 늘 발동, 감소폭 {1}%, {2}% 확률로 완전 무효화
+-- 블랙홀: 턴 시작마다 [끌림]이 없는 적에게 1턴 [끌림](이미 걸린 3턴은 깎지 않는다). 대가로 [끌림] 적에게 받는 피해 +{1}%
 M.Quasar_E_BlackHole = {
-	Rules = {
-		SupermassiveAlways = function(_c: Card, _value: number): number
-			return 1
-		end,
-		SupermassiveCut = function(c: Card, _value: number): number
-			return c.P(1)
-		end,
-		SupermassiveNullify = function(c: Card, value: number): number
-			return value + c.P(2)
-		end,
-	},
+	TurnStart = function(c: Card)
+		local count = 0
+		for _, enemy in H.Enemies(c) do
+			if not hasPull(enemy) then
+				BattleSkillEffects.ApplyPull(enemy.Status, 1)
+				count += 1
+			end
+		end
+		return count > 0
+	end,
+	BeforeTaken = function(c: Card, info: any)
+		if hasPull(info.Attacker) then
+			info.Mult *= 1 + c.P(1)
+		end
+	end,
 }
 
 --[[
-	사건의 지평선: 붕괴 차징 중에는 아군이 받는 피해를 대신 받는다(파티) — 그 피해는 {1}% 줄고 [질량]으로 바뀐다.
-	솔로에서는 자기가 받는 피해에 그대로 걸린다: 차징 중 받는 피해 −{1}%, 받은 피해 1당 [질량] 1.
+	사건의 지평선: 차징 중 받는 피해 −{1}%, 차징 중 받은 피해를 모아 발동하는 `붕괴`의 기본 피해량에 {2}% 얹는다.
+	대가로 `붕괴`가 [질량]을 주지 않는다(CollapseMassScale 0). 모은 피해는 차징을 시작할 때·발동할 때 비운다.
 ]]
 M.Quasar_E_EventHorizon = {
+	Rules = {
+		CollapseMassScale = function(_c: Card, _value: number): number
+			return 0
+		end,
+	},
 	BeforeTaken = function(c: Card, info: any)
 		if charge(c) > 0 then
 			info.Mult *= 1 - c.P(1)
@@ -343,30 +416,50 @@ M.Quasar_E_EventHorizon = {
 	end,
 	Taken = function(c: Card, info: any)
 		if charge(c) > 0 then
-			gainMass(c, math.floor(info.Damage))
+			c.Mem.absorbed = (c.Mem.absorbed or 0) + info.Damage
 		end
+	end,
+	BeforeSkill = function(c: Card, info: any)
+		if startsCharge(c, info) then
+			c.Mem.absorbed = 0
+		elseif isSkill(info, "Collapse") and charge(c) > 0 then
+			local flat = math.floor((c.Mem.absorbed or 0) * c.P(2))
+			c.Mem.absorbed = 0
+			if flat > 0 then
+				info.Flat += flat
+				H.Log(c, string.format("받아 둔 피해 — 붕괴 기본 피해량 +%d", flat))
+				return true
+			end
+		end
+		return false
 	end,
 }
 
--- 광속 붕괴: 특이점이 늘 {1}단계로 나간다(범위·타수·보너스). 대신 쓴 뒤 [질량]을 전부 소모하고 {2}턴 동안 질량을 얻지 못한다.
+--[[
+	광속 붕괴: 차징이 없을 때 `붕괴`를 쓰면 차징 스택 2(= 1턴 차징)로 바로 발동한다. 스테미나는 1턴 단계 값(10).
+	범위·피해 단계는 스택 0·2 가 같은 크기(GrowOffset 2)라 미리보기와 판정이 어긋나지 않는다.
+	사용 후 [질량] ×{1}%, 적중하면 `낙하` 재사용 대기 −{2}턴.
+]]
 M.Quasar_E_LightspeedCollapse = {
 	Rules = {
-		SingularityGrow = function(_c: Card, _value: number): number
-			return 2 -- 3단계 범위·타수
+		CollapseMassScale = function(c: Card, value: number): number
+			return value * c.P(1)
 		end,
-		SingularityTier = function(c: Card, value: number): number
-			return math.max(value, c.V(1))
-		end,
-		MassGain = function(c: Card, value: number): number
-			local until_ = c.Mem.lock or 0
-			return if H.State(c).Turn <= until_ then 0 else value
+		CollapseStaminaCost = function(c: Card, value: number): number
+			return if charge(c) <= 0 then value + 10 else value -- BattleSkills Collapse StageStamina[1]
 		end,
 	},
+	BeforeSkill = function(c: Card, info: any)
+		if isSkill(info, "Collapse") and charge(c) <= 0 then
+			BattleStatus.AddStack(H.Status(c), R.CHARGE, 2, math.floor(Q(c.Rt, "ChargeCap", 4)))
+			return true
+		end
+		return false
+	end,
 	AfterSkill = function(c: Card, info: any)
-		if isSkill(info, "Singularity") then
-			H.Spend(c, R.MASS, mass(c))
-			c.Mem.lock = H.State(c).Turn + c.V(2)
-			H.Log(c, string.format("질량을 모두 소모 — %d턴 동안 질량을 얻지 못한다", c.V(2)))
+		local cooldowns = H.Ally(c).Cooldowns
+		if isSkill(info, "Collapse") and (info.Total or 0) > 0 and (cooldowns.Infall or 0) > 0 then
+			cooldowns.Infall = math.max(0, cooldowns.Infall - c.V(2))
 			return true
 		end
 		return false
@@ -375,20 +468,30 @@ M.Quasar_E_LightspeedCollapse = {
 
 --=== 희귀 ===--
 
--- 차징 방호: 붕괴 차징 중 받는 피해량 −{1}%
+-- 포획: 차징 중 피격 시 공격자에게 [끌림] {1}턴(붙잡기가 더한다). 이미 걸린 [끌림]은 그대로 둔다(줄이지 않게).
+-- Taken 은 반격(quasarStruck)보다 먼저라 3턴 차징 [방어관통] 조건도 이 [끌림]으로 채워진다.
 M.Quasar_R_ChargeGuard = {
-	BeforeTaken = function(c: Card, info: any)
-		if charge(c) > 0 then
-			info.Mult *= 1 - c.P(1)
+	Taken = function(c: Card, info: any)
+		local attacker = info.Attacker
+		if charge(c) <= 0 or not attacker or not attacker.Alive or hasPull(attacker) then
+			return false
 		end
+		BattleSkillEffects.ApplyPull(attacker.Status, pullTurns(c, c.V(1)))
+		return true
 	end,
 }
 
--- 대신 짊어지기(파티): 아군을 대신 맞으면 질량 +{1}. 솔로에는 대신 맞을 아군이 없다.
+-- 대신 짊어지기(파티): 다른 아군이 피해를 받을 시 [도발] +1, [질량] +{1}(턴당 3회). 엔진에 '대신 맞기' 훅이 없어 AllyHurt 로.
 M.Quasar_R_ShoulderIt = {
 	Party = true,
-	Guarded = function(c: Card)
+	AllyHurt = function(c: Card, info: any)
+		local me = H.Ally(c)
+		if info.Unit == me or not me.Alive or not H.PerTurn(c, "shoulder", 3) then
+			return false
+		end
+		addTaunt(c, 1)
 		gainMass(c, c.V(1))
+		return true
 	end,
 }
 
@@ -401,10 +504,10 @@ M.Quasar_R_TidalForce = {
 	},
 }
 
--- 강착: 턴 시작마다 붙어 선 적 하나당 질량 {1}
+-- 강착: 턴 시작 시 내 행의 적 하나당 [질량] +{1}
 M.Quasar_R_Accretion = {
 	TurnStart = function(c: Card)
-		local count = #adjacentEnemies(c)
+		local count = H.LaneEnemies(c)
 		if count > 0 then
 			gainMass(c, count * c.V(1))
 			return true
@@ -426,18 +529,35 @@ M.Quasar_R_Compression = {
 	end,
 }
 
--- 제트: 특이점이 {1}단계로 나가면 맞은 적에게 [끌림] {2}턴
+-- 제트: (반격이 아닌) `낙하` 뒤 내 행에서 맞지 않은 적에게 가장 큰 타격의 {1}% 물리 피해
 M.Quasar_R_Jet = {
-	BeforeSkill = rememberMass,
-	Hit = function(c: Card, info: any)
-		if isSkill(info, "Singularity") and info.Target.Alive and singularityTier(c) >= c.V(1) then
-			local extra = math.floor(Q(c.Rt, "PullTurns", BattleSkillEffects.PULL_TURNS)) - BattleSkillEffects.PULL_TURNS
-			BattleSkillEffects.ApplyPull(info.Target.Status, c.V(2) + extra)
+	AfterSkill = function(c: Card, info: any)
+		if not isSkill(info, "Infall") or info.Counter then
+			return false
 		end
+		local hitIds, top = {}, 0
+		for _, list in info.Hits do
+			for _, hit in list do
+				hitIds[hit.Id] = true
+				top = math.max(top, hit.Damage or 0)
+			end
+		end
+		local amount = math.floor(top * c.P(1))
+		if amount <= 0 then
+			return false
+		end
+		local count = 0
+		for _, enemy in laneFoes(c) do
+			if not hitIds[enemy.Id] then
+				H.Hurt(c, enemy, amount, "Physical")
+				count += 1
+			end
+		end
+		return count > 0
 	end,
 }
 
--- 적색편이: [끌림]이 있는 적이 주는 피해량 −{1}%
+-- 적색편이: [끌림]이 있는 적에게 받는 피해량 −{1}%
 M.Quasar_R_Redshift = {
 	BeforeTaken = function(c: Card, info: any)
 		if hasPull(info.Attacker) then
@@ -446,43 +566,61 @@ M.Quasar_R_Redshift = {
 	end,
 }
 
--- 고밀도: 질량 {1} 이상이면 받는 피해량 −{2}% 더
-local function highDensity(c: Card)
-	H.Clear(c)
-	if mass(c) >= c.V(1) then
-		H.Mod(c, "DamageTaken", -c.P(2), -1)
-	end
-end
+-- 고밀도: `아득한 빛` 추가 물리 피해를 [중력] {1}~9 에서도 낸다(10 이상은 패시브가 낸다)
 M.Quasar_R_HighDensity = {
-	BattleStart = highDensity,
-	TurnStart = highDensity,
-	Gain = highDensity,
-	Spend = highDensity,
-}
-
--- 반발(파티): 아군을 대신 맞은 뒤 다음 공격 +{1}%
-M.Quasar_R_Recoil = {
-	Party = true,
-	Guarded = function(c: Card)
-		c.Mem.primed = true
-	end,
-	BeforeSkill = function(c: Card, info: any)
-		if c.Mem.primed and info.Skill.Damage > 0 then
-			c.Mem.primed = false
-			info.Bonus += c.P(1)
+	Hit = function(c: Card, info: any)
+		local g = gravity(c)
+		if g >= c.V(1) and g < 10 and info.IsSkill and info.Damage > 0 and info.Target.Alive then
+			c.Rt.Env.Damage(info.Target, math.floor(info.Damage * g / 100), "Physical", true, nil, info.Attr)
+			return true
 		end
+		return false
 	end,
 }
 
--- 과충전: 붕괴를 3턴 차징하고 쓰면 사용 후 질량 +{1}
+-- 반발: 반격 `낙하`도 [질량] {1}을 태워 키트의 낙하 기록(질량 효율·가하는 피해량)에 더한다. [중력]은 태우지 않는다.
+M.Quasar_R_Recoil = {
+	AfterSkill = function(c: Card, info: any)
+		if not isSkill(info, "Infall") or not info.Counter then
+			return false
+		end
+		local kit = CardEffects.Has(c.Rt, "Quasar_Kit")
+		local burned = math.min(mass(c), c.V(1))
+		if not kit or burned <= 0 then
+			return false
+		end
+		H.Spend(c, R.MASS, burned)
+		kit.Mem.fallMass = (kit.Mem.fallMass or 0) + burned
+		refreshMass(kit)
+		refreshFall(kit)
+		H.Log(c, string.format("반격 낙하 — 질량 %d 소모", burned))
+		return true
+	end,
+}
+
+-- 과충전: `붕괴`를 3턴 차징하고 쓰면 다음 `특이점` 단계 +1(범위·타수·스테미나·보너스 — 미리보기도 SingularityGrow 로 같이)
+local function boostedTier(c: Card): number
+	return math.min(3, massTier(mass(c)) + 1)
+end
 M.Quasar_R_Overcharge = {
+	Rules = {
+		SingularityTier = function(c: Card, value: number): number
+			return if c.Mem.boost then math.max(value, boostedTier(c)) else value
+		end,
+		SingularityGrow = function(c: Card, value: number): number
+			return if c.Mem.boost then math.max(value, boostedTier(c) - 1) else value
+		end,
+	},
 	BeforeSkill = function(c: Card, info: any)
-		c.Mem.fullCharge = isSkill(info, "Collapse") and charge(c) - 1 >= 3
+		c.Mem.full = isSkill(info, "Collapse") and charge(c) - 1 >= 3
 	end,
 	AfterSkill = function(c: Card, info: any)
-		if isSkill(info, "Collapse") and c.Mem.fullCharge then
-			c.Mem.fullCharge = false
-			gainMass(c, c.V(1))
+		if isSkill(info, "Singularity") then
+			c.Mem.boost = false
+		elseif isSkill(info, "Collapse") and c.Mem.full then
+			c.Mem.full = false
+			c.Mem.boost = true
+			H.Log(c, "다음 특이점 단계 +1")
 			return true
 		end
 		return false
@@ -505,15 +643,21 @@ M.Quasar_C_FastCharge = {
 	end,
 }
 
--- 중력 압착: [끌림]이 있는 적을 맞히면 {1}% 확률로 1칸 더 끌어와 고정 피해 10
+-- 중력 압착: 턴 종료 시(키트가 끌어온 뒤) 내 행 맨 앞의 [끌림] 적에게 ([질량] ÷ {1}) 고정 피해
 M.Quasar_C_GravityCrush = {
-	Hit = function(c: Card, info: any)
-		local target = info.Target
-		if not target.Alive or not hasPull(target) or H.Rng(c) >= c.P(1) then
+	TurnEnd = function(c: Card)
+		local front, frontX = nil, math.huge
+		for _, enemy in laneFoes(c) do
+			local cell = H.Cell(c, enemy)
+			if cell and hasPull(enemy) and cell.X < frontX then
+				front, frontX = enemy, cell.X
+			end
+		end
+		local amount = math.floor(mass(c) / c.V(1))
+		if not front or amount <= 0 then
 			return false
 		end
-		c.Rt.Env.Pull(1, { [target.Id] = true })
-		H.Hurt(c, target, 10)
+		H.Hurt(c, front, amount)
 		return true
 	end,
 }
@@ -525,13 +669,18 @@ M.Quasar_C_SeedMass = {
 	end,
 }
 
--- 흡수 / 방출: 피격 시 / 스킬로 피해를 줄 때 질량 {1}
+-- 흡수: [끌림]이 있는 적에게 피격 시 [질량] +{1}(턴당 2회)
 M.Quasar_C_Absorb = {
-	Taken = function(c: Card)
-		gainMass(c, c.V(1))
-		return true
+	Taken = function(c: Card, info: any)
+		if hasPull(info.Attacker) and H.PerTurn(c, "absorb", 2) then
+			gainMass(c, c.V(1))
+			return true
+		end
+		return false
 	end,
 }
+
+-- 방출: 공격 적중 시 [질량] +{1}(스킬당 1회)
 M.Quasar_C_Emit = {
 	AfterSkill = function(c: Card, info: any)
 		if (info.Total or 0) > 0 then
@@ -542,39 +691,46 @@ M.Quasar_C_Emit = {
 	end,
 }
 
--- 덩치(파티): 붙어 선 적이 나를 노릴 확률 +{1}%. 솔로에서는 적이 늘 나를 노린다.
+-- 덩치(파티): 붕괴 차징 중 턴 시작 시 [도발] +{1}
 M.Quasar_C_Bulk = {
 	Party = true,
-}
-
--- 포식 질량: 처치하면 질량 {1}
-M.Quasar_C_FeedMass = {
-	Kill = function(c: Card)
-		gainMass(c, c.V(1))
-	end,
-}
-
--- 고정: 붕괴 차징 중 받는 피해 −{1}%, 턴 시작마다 질량 {2}
-M.Quasar_C_Planted = {
-	BeforeTaken = function(c: Card, info: any)
-		if charge(c) > 0 then
-			info.Mult *= 1 - c.P(1)
+	TurnStart = function(c: Card)
+		if charge(c) <= 0 then
+			return false
 		end
+		addTaunt(c, c.V(1))
+		return true
 	end,
+}
+
+-- 남겨진 별(파티): 다른 아군이 쓰러지면 [질량] +{1} — 혼자 남으면 `고독한 빛`(질량 효율 ×2)이 같이 켜진다
+M.Quasar_C_FeedMass = {
+	Party = true,
+	AllyFell = function(c: Card, info: any)
+		if info.Unit == H.Ally(c) then
+			return false
+		end
+		gainMass(c, c.V(1))
+		return true
+	end,
+}
+
+-- 고정: 붕괴 차징 중 턴 시작 시 [질량] +{1}
+M.Quasar_C_Planted = {
 	TurnStart = function(c: Card)
 		if charge(c) > 0 then
-			gainMass(c, c.V(2))
+			gainMass(c, c.V(1))
 			return true
 		end
 		return false
 	end,
 }
 
--- 광륜: 턴 시작 시 질량 250마다 보호막 {1}
+-- 광륜: `붕괴`로 차징을 시작할 때 [보호막] +([질량] ÷ {1})
 M.Quasar_C_Halo = {
-	TurnStart = function(c: Card)
-		local amount = math.floor(mass(c) / 250) * c.V(1)
-		if amount < 1 then
+	BeforeSkill = function(c: Card, info: any)
+		local amount = math.floor(mass(c) / c.V(1))
+		if not startsCharge(c, info) or amount < 1 then
 			return false
 		end
 		H.Shield(c, amount)
@@ -582,23 +738,24 @@ M.Quasar_C_Halo = {
 	end,
 }
 
--- 냉각: 질량 {1} 이상에서 특이점을 쓰면 재사용 대기 {2}턴 더 감소
+-- 부푼 별: `고독한 빛` 중 [질량] 상한 +{1}
 M.Quasar_C_Cooling = {
-	AfterSkill = function(c: Card, info: any)
-		if isSkill(info, "Singularity") and mass(c) >= c.V(1) then
-			local cooldowns = H.Ally(c).Cooldowns
-			cooldowns.Singularity = math.max(0, (cooldowns.Singularity or 0) - c.V(2))
-			return true
-		end
-		return false
-	end,
+	Rules = {
+		MassCap = function(c: Card, value: number): number
+			return if lightOn(c) then value + c.V(1) else value
+		end,
+	},
 }
 
--- 충격파: 특이점 {1}단계면 맞은 적 둘레 {2}칸의 다른 적에게 {3} 추가 피해
+-- 충격파: 특이점 {1}단계 이상이면 맞은 적 둘레 {2}칸의 다른 적에게 {3} 추가 피해
 M.Quasar_C_Shockwave = {
-	BeforeSkill = rememberMass,
+	BeforeSkill = function(c: Card, info: any)
+		if isSkill(info, "Singularity") then
+			c.Mem.tier = math.min(3, math.max(massTier(mass(c)), math.floor(Q(c.Rt, "SingularityTier", 0))))
+		end
+	end,
 	AfterSkill = function(c: Card, info: any)
-		if not isSkill(info, "Singularity") or singularityTier(c) < c.V(1) then
+		if not isSkill(info, "Singularity") or (c.Mem.tier or 0) < c.V(1) then
 			return false
 		end
 		local hitIds, centers = {}, {}
@@ -629,71 +786,91 @@ M.Quasar_C_Shockwave = {
 	end,
 }
 
--- 조수 간만: 붕괴를 3턴 차징 전에 발동하면, 그때까지의 차징 {1}턴당 질량 {2}
+-- 조수 간만: `붕괴`를 3턴 차징 전에 발동하면(광속 붕괴의 바로 발동 포함) 곧바로 다시 차징 스택 1
 M.Quasar_C_TidalSwing = {
 	BeforeSkill = function(c: Card, info: any)
-		c.Mem.early = 0
-		local turns = charge(c) - 1
-		if isSkill(info, "Collapse") and turns >= 1 and turns < 3 then
-			c.Mem.early = turns
-		end
+		local now = charge(c)
+		local instant = now <= 0 and CardEffects.Has(c.Rt, "Quasar_E_LightspeedCollapse") ~= nil
+		c.Mem.early = isSkill(info, "Collapse") and (instant or (now >= 1 and now - 1 < 3))
 	end,
-	AfterSkill = function(c: Card)
-		if (c.Mem.early or 0) > 0 then
-			gainMass(c, math.floor(c.Mem.early / c.V(1)) * c.V(2))
-			c.Mem.early = 0
-			return true
+	AfterSkill = function(c: Card, info: any)
+		if not c.Mem.early or not isSkill(info, "Collapse") or charge(c) > 0 then
+			return false
 		end
-		return false
+		c.Mem.early = false
+		BattleStatus.AddStack(H.Status(c), R.CHARGE, 1, math.floor(Q(c.Rt, "ChargeCap", 4)))
+		H.Log(c, "곧바로 다시 차징")
+		return true
 	end,
 }
 
--- 낙하 연습: 낙하로 처치하면 질량 {1}
+-- 낙하 연습: `낙하` 재사용 대기 −{1}턴(최소 1)
 M.Quasar_C_FallPractice = {
-	AfterSkill = function(c: Card, info: any)
-		if isSkill(info, "Infall") and (info.Kills or 0) > 0 then
-			gainMass(c, c.V(1))
-			return true
-		end
-		return false
-	end,
+	Rules = {
+		InfallCooldown = function(c: Card, value: number): number
+			return math.max(1, value - c.V(1))
+		end,
+	},
 }
 
--- 외피: 전투 시작 시 최대 체력 {1}% 보호막
+-- 외피: (반격이 아닌) `낙하`를 쓸 때 태우기 전 [중력] 1당 [보호막] +{1}
 M.Quasar_C_Hull = {
-	BattleStart = function(c: Card)
-		H.Shield(c, H.Ally(c).MaxHealth * c.P(1))
+	BeforeSkill = function(c: Card, info: any)
+		local g = gravity(c)
+		if not isSkill(info, "Infall") or info.Counter or g <= 0 then
+			return false
+		end
+		H.Shield(c, g * c.V(1))
+		return true
 	end,
 }
 
--- 견인: 차징을 시작한 턴에도 적이 {1}칸 끌려온다
+-- 견인: `붕괴`로 차징을 시작할 때 적 전체를 {1}칸 끌어온다(보스·여러 칸 적·묶인 적은 안 끌린다 — PullToward)
 M.Quasar_C_Tow = {
-	AfterSkill = function(c: Card, info: any)
-		if isSkill(info, "Collapse") and charge(c) > 0 then
-			c.Rt.Env.Pull(c.V(1))
-			return true
+	BeforeSkill = function(c: Card, info: any)
+		if not startsCharge(c, info) then
+			return false
 		end
-		return false
+		local me, moved = H.Ally(c), 0
+		for _, enemy in H.Enemies(c) do
+			for _ = 1, c.V(1) do
+				if not c.Rt.Env.PullToward(enemy, me) then
+					break
+				end
+				moved += 1
+			end
+		end
+		return moved > 0
 	end,
 }
 
--- 휘청임: 특이점을 맞은 적은 {1}턴 동안 주는 피해 −{2}%
+-- 무거운 낙하: `낙하`(반격 포함) 피해량 +([질량] 100당 {1}%)
 M.Quasar_C_Stagger = {
-	Hit = function(c: Card, info: any)
-		if isSkill(info, "Singularity") and info.Target.Alive then
-			H.ModOn(c, info.Target, "DamageDealt", -c.P(2), c.V(1))
+	BeforeSkill = function(c: Card, info: any)
+		local steps = math.floor(mass(c) / 100)
+		if not isSkill(info, "Infall") or steps <= 0 then
+			return false
 		end
+		info.Bonus += steps * c.P(1)
+		return true
 	end,
 }
 
--- 정지 질량: 이동하지 않은 턴에는 질량 {1}
+-- 정지 질량: (반격이 아닌) `낙하`로 태운 [질량]의 {1}% 가 되돌아온다(질량 효율을 받지 않는다 — 키트가 먼저 태운 뒤)
 M.Quasar_C_RestMass = {
-	TurnEnd = function(c: Card, info: any)
-		if not info.Moved then
-			gainMass(c, c.V(1))
-			return true
+	BeforeSkill = function(c: Card, info: any)
+		c.Mem.before = if isSkill(info, "Infall") and not info.Counter then mass(c) else 0
+	end,
+	AfterSkill = function(c: Card, info: any)
+		local back = math.floor((c.Mem.before or 0) * c.P(1))
+		c.Mem.before = 0
+		if not isSkill(info, "Infall") or info.Counter or back <= 0 then
+			return false
 		end
-		return false
+		local cap = math.floor(Q(c.Rt, "MassCap", ClassResources.Cap(R.MASS) or 1000))
+		BattleStatus.AddStack(H.Status(c), R.MASS, back, cap)
+		H.Log(c, string.format("질량 %d 되돌아옴", back))
+		return true
 	end,
 }
 

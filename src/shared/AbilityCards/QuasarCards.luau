@@ -1,31 +1,28 @@
 --!strict
 --[[
-	QuasarCards — 퀘이사(Quasar) 능력 카드 34종.
+	QuasarCards — 퀘이사(Quasar) 능력 카드 34종. (2026-12-22 리워크 엔진용으로 새로 짬 — 회사/퀘이사_카드_설계.md)
 
-	출처: `유저 아이디어(직업).md` — 아군이 맞을 것을 대신 받고 한 번에 되돌려주는 딜탱.
-	효과 코드: `CardEffects/Quasar.luau` (2026-12-21 리워크 — 회사/퀘이사_리워크_사양.md). 글의 `{n}` 순서 = 코드의 `c.V(n)` 번호.
+	효과 코드: `CardEffects/Quasar.luau`. 글의 `{n}` 순서 = 코드의 `c.V(n)` 번호.
+	Id 34개는 옛 카드 그대로(저장된 탑 런이 옛 Id 를 든다) — 이름·글·효과는 새것. `Art` 는 그대로 둔다(그림은 아트 부서).
 
-	수치 앵커 (2026-12-21 리워크)
-	  [질량] 최대 1000. 1당 가하는 피해 +0.1% / 받는 피해 −0.025%. 옛 카드의 질량 양·문턱은 ×50.
-	  [끌림] 적에게 3턴, 턴 종료 시 한 칸 끌려옴, [중력]을 가진 쪽에게 받는 피해 +15% (옛 적 [중력]을 이어받음)
-	  `붕괴` 차징 1~3턴 / `특이점` 단계 = [질량] 구간(600·900) / `낙하` = [질량]·[중력] 전부 소모
-	  패시브 초대질량 = [끌림] 공격자에게 ([질량] ÷ 100)% 확률로 받는 피해 −([질량] ÷ 50)%
+	엔진 앵커 (회사/퀘이사_리워크_사양.md)
+	  [질량] 0~1000. 1당 가하는 피해 +0.1% / 받는 피해 −0.025%. 100당 [중력] 상한 1.
+	  [중력] 자신. 도발 (중력 ÷ 2) · 다른 행 적의 가하는 피해 −(중력)% · 10 이상이면 `아득한 빛` 추가 물리 피해.
+	  [끌림] 적. 3턴, 턴 끝에 한 칸 끌려옴, [중력]을 가진 쪽에게 받는 피해 +15%.
+	  `붕괴` 차징 1~3턴(차징 중 피격 → 반격 `낙하`) · `특이점` 단계 = [질량] 300·600·900 · `낙하` = [질량]·[중력]을 태워 전투 동안 강화.
 
 	--------------------------------------------------------------------------
-	덱 빌딩 축 네 가지
+	덱 빌딩 축 네 가지 (CardAxes)
 
-	  Anchor    **보유량**. [질량]을 벌고, 갖고 있는 것 자체로 값을 낸다.
-	  Charge    **시간**. `붕괴`를 오래 당겨 [끌림]으로 끌어모은다.
-	  Overload  **방출**. `특이점` 한 방에 전부 몰아넣는다.
-	  Taunt     **대신 맞기**. 아군의 피해를 자기 앞으로 돌린다.
+	  Anchor  질량  [질량]을 쌓아 `특이점` 단계를 연다.
+	  Charge  차징  `붕괴`를 오래 당기며 버티고 받아친다.
+	  Burn    낙하  `낙하`로 태워 전투 내내 강해진다.
+	  Chain   끌림  [끌림]으로 끌어와 한 줄에 모은다.
+	  (+ 고독: 거센 빛·부푼 별·남겨진 별 — 축이 아니라 `고독한 빛`을 여는 갈래)
 
-	축끼리 수치를 더하지 않습니다. **자원이 한 방향으로 흐릅니다**:
-	  Taunt가 피격을 끌어오면   → Anchor가 그것을 [질량]으로 바꾼다.
-	  Anchor가 600·900을 넘기면 → Overload의 단계가 달라진다.
-	  Charge가 적을 끌어모으면  → Overload의 넓은 범위가 비로소 의미가 생긴다.
-	  `낙하`가 전부 태우면      → 다시 빈손이 되어 Taunt·Charge로 되돌아간다.
-
-	그래서 버티며 조금씩 모아도, 차징으로 판을 짜고 한 방을 노려도 각각 굴러갑니다.
+	자원이 돈다:
+	  차징이 버티는 동안 공격자를 끌고(포획) → 끌린 적이 내 행에 모이면(조석력·블랙홀) 줄이 [질량]이 되고(강착)
+	  → [질량]이 `특이점` 단계를 열거나(과충전·압축) `낙하`로 타서(무거운 낙하·정지 질량) 효율로 돌아온다.
 ]]
 
 local AbilityCardDefinitions = require(script.Parent.Parent.AbilityCardDefinitions)
@@ -40,67 +37,68 @@ local cards: { Card } = {
 		Id = "Quasar_E_FierceLight",
 		Art = "광속붕괴",
 		Name = "거센 빛",
-		Description = "- [질량] 획득량 −50%.\n- [질량] 상한: ~~{1000}~~ → {1300}.",
-		Levels = { { 1000, 1000 }, { 1300, 1500 } },
-		Excludes = { "Quasar_E_LightspeedCollapse" },
+		Description = "- `고독한 빛`: ~~살아 있는 아군 없음~~ → 내 행에 다른 아군 없음(효과 {70}%).\n- 턴 시작 시 [도발] 0.",
+		Levels = { { 70, 100 } },
+		Excludes = { "Quasar_C_Bulk" },
+		Party = true,
 		Grade = "Essential",
 		ClassId = CLASS_ID,
-		Tags = { "Anchor" },
+		Tags = { "Anchor", "Chain" },
 	},
 	{
 		Id = "Quasar_E_BlackHole",
 		Art = "블랙홀",
 		Name = "블랙홀",
-		Description = "- `초대질량`: ~~[끌림]·확률 조건~~ → 늘 발동.\n  - [받는 피해량] 감소: ~~([질량] ÷ 50)%~~ → {25}%.\n  - {5}% 확률로 피해 무효.",
-		Levels = { { 25, 30 }, { 5, 8 } },
+		Description = "- 턴 시작 시 [끌림]이 없는 적 전체에게 [끌림](1턴).\n- [끌림]이 있는 적에게 피격 시 [받는 피해량] +{20}%.",
+		Levels = { { 20, 10 } },
 		Grade = "Essential",
 		ClassId = CLASS_ID,
-		Tags = { "Taunt", "Anchor" },
+		Tags = { "Chain", "Charge" },
 	},
 	{
 		Id = "Quasar_E_EventHorizon",
 		Art = "블랙홀",
 		Name = "사건의 지평선",
-		Description = "- `붕괴` 차징 중 [받는 피해량] −{50}%.\n- `붕괴` 차징 중 받은 피해 1당 [질량] +1.",
-		Levels = { { 50, 60 } },
+		Description = "- `붕괴` 차징 중 [받는 피해량] −{30}%.\n- `붕괴`: ~~사용 후 [질량]~~ → 기본 피해량 +(차징 중 받은 피해 × {50}%).",
+		Levels = { { 30, 40 }, { 50, 80 } },
+		Excludes = { "Quasar_E_LightspeedCollapse" },
 		Grade = "Essential",
 		ClassId = CLASS_ID,
-		Tags = { "Taunt", "Charge" },
+		Tags = { "Charge" },
 	},
 	{
 		Id = "Quasar_E_LightspeedCollapse",
 		Art = "광속붕괴",
 		Name = "광속 붕괴",
-		Description = "- `특이점`: ~~[질량]에 따른 단계~~ → 늘 {3}단계.\n- `특이점` 사용 시 [질량]을 모두 소모함.\n  - 이후 {2}턴 동안 [질량]을 얻지 못함.",
-		Levels = { { 3, 3 }, { 2, 1 } },
-		Excludes = { "Quasar_E_FierceLight" },
+		Description = "- `붕괴`: ~~차징~~ → 늘 1턴 차징 단계로 바로 발동.\n  - 사용 후 [질량]: ~~+100~~ → +{50}.\n- `붕괴` 적중 시 `낙하` 재사용 대기 −{1}턴.",
+		Levels = { { 50, 70 }, { 1, 2 } },
+		Excludes = { "Quasar_E_EventHorizon" },
 		Grade = "Essential",
 		ClassId = CLASS_ID,
-		Tags = { "Overload" },
+		Tags = { "Burn", "Chain" },
 	},
 
 	--=== 희귀 (10) ===--
 	{
 		Id = "Quasar_R_ChargeGuard",
 		Art = "Quasar_R_ChargeGuard",
-		Name = "차징 방호",
-		Description = "- `붕괴` 차징 중 [받는 피해량] −{30}%.",
-		Levels = { { 30, 33, 36, 40, 44, 48 } },
+		Name = "포획",
+		Description = "- `붕괴` 차징 중 피격 시 공격자에게 [끌림]({2}턴).",
+		Levels = { { 2, 2, 3, 3, 4, 4 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
-		Tags = { "Charge", "Taunt" },
+		Tags = { "Charge", "Chain" },
 	},
 	{
 		Id = "Quasar_R_ShoulderIt",
-		MaxLevel = 3,
 		Art = "Quasar_R_ShoulderIt",
 		Name = "대신 짊어지기",
-		Description = "- 아군 대신 피격 시 [질량] +{100}.",
-		Levels = { { 100, 150, 200 } },
+		Description = "- 다른 아군이 피해를 받을 시 [도발] +1, [질량] +{30}(턴당 3회).",
+		Levels = { { 30, 35, 40, 45, 50, 60 } },
 		Party = true,
 		Grade = "Rare",
 		ClassId = CLASS_ID,
-		Tags = { "Taunt", "Anchor" },
+		Tags = { "Charge", "Anchor" },
 	},
 	{
 		Id = "Quasar_R_TidalForce",
@@ -111,18 +109,17 @@ local cards: { Card } = {
 		Levels = { { 1, 2 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
-		Tags = { "Charge" },
+		Tags = { "Chain" },
 	},
 	{
 		Id = "Quasar_R_Accretion",
-		MaxLevel = 3,
 		Art = "Quasar_R_Accretion",
 		Name = "강착",
-		Description = "- 턴 시작 시 인접한 적 하나당 [질량] +{50}.",
-		Levels = { { 50, 100, 150 } },
+		Description = "- 턴 시작 시 내 행의 적 하나당 [질량] +{40}.",
+		Levels = { { 40, 45, 50, 55, 60, 70 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
-		Tags = { "Anchor", "Taunt" },
+		Tags = { "Chain", "Anchor" },
 	},
 	{
 		Id = "Quasar_R_Compression",
@@ -132,18 +129,17 @@ local cards: { Card } = {
 		Levels = { { 150, 200, 250, 300, 350, 400 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
-		Tags = { "Overload", "Anchor" },
+		Tags = { "Anchor" },
 	},
 	{
 		Id = "Quasar_R_Jet",
-		MaxLevel = 2,
 		Art = "Quasar_R_Jet",
 		Name = "제트",
-		Description = "- `특이점` {3}단계 적중 시 [끌림] 부여({2}턴).",
-		Levels = { { 3, 3 }, { 2, 3 } },
+		Description = "- `낙하` 사용 시 내 행의 맞지 않은 적에게도 피해량의 {40}%.",
+		Levels = { { 40, 45, 50, 55, 60, 70 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
-		Tags = { "Overload", "Charge" },
+		Tags = { "Burn", "Chain" },
 	},
 	{
 		Id = "Quasar_R_Redshift",
@@ -153,14 +149,14 @@ local cards: { Card } = {
 		Levels = { { 15, 17, 19, 21, 23, 25 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
-		Tags = { "Charge", "Taunt" },
+		Tags = { "Chain", "Charge" },
 	},
 	{
 		Id = "Quasar_R_HighDensity",
 		Art = "Quasar_R_HighDensity",
 		Name = "고밀도",
-		Description = "- [질량] {750} 이상일 때 [받는 피해량] −{12}%.",
-		Levels = { { 750, 750, 700, 700, 650, 600 }, { 12, 13, 14, 15, 16, 18 } },
+		Description = "- `아득한 빛` 추가 물리 피해: [중력] ~~10~~ → {8} 이상.",
+		Levels = { { 8, 8, 7, 7, 6, 5 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
 		Tags = { "Anchor" },
@@ -169,23 +165,22 @@ local cards: { Card } = {
 		Id = "Quasar_R_Recoil",
 		Art = "Quasar_R_Recoil",
 		Name = "반발",
-		Description = "- 아군 대신 피격 시 다음 공격 스킬 피해량 +{25}%.",
-		Levels = { { 25, 28, 31, 34, 37, 40 } },
-		Party = true,
+		Description = "- 차징 중 반격 `낙하`가 [질량] {100}을 태움.\n  - 태운 만큼 `낙하`의 전투 동안 효과를 얻음.",
+		Levels = { { 100, 120, 140, 160, 180, 200 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
-		Tags = { "Taunt", "Overload" },
+		Tags = { "Burn", "Charge" },
 	},
 	{
 		Id = "Quasar_R_Overcharge",
 		MaxLevel = 1,
 		Art = "Quasar_R_Overcharge",
 		Name = "과충전",
-		-- 사다리 없음: c.V(1) = 글의 첫 {숫자}(질량). "3턴"은 코드 상수라 괄호 없이 둔다.
-		Description = "- `붕괴`를 3턴 차징 후 사용 시 [질량] +{150}.",
+		-- 사다리 없음: "3턴"·"+1" 은 코드 상수
+		Description = "- `붕괴`를 3턴 차징 후 사용 시 다음 `특이점` 단계 +1.",
 		Grade = "Rare",
 		ClassId = CLASS_ID,
-		Tags = { "Charge", "Overload" },
+		Tags = { "Charge", "Anchor" },
 	},
 
 	--=== 일반 (20) ===--
@@ -203,11 +198,11 @@ local cards: { Card } = {
 		Id = "Quasar_C_GravityCrush",
 		Art = "블랙홀",
 		Name = "중력 압착",
-		Description = "- [끌림]이 있는 적에게 공격 적중 시 {25}% 확률로 발동.\n  - 그 적을 1칸 더 끌어오고 고정 피해 10.",
-		Levels = { { 25, 30, 35, 40, 45, 52 } },
+		Description = "- 턴 종료 시 내 행 맨 앞의 [끌림] 적에게 ([질량] ÷ {20}) 고정 피해.",
+		Levels = { { 20, 18, 16, 14, 12, 10 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
-		Tags = { "Charge", "Overload" },
+		Tags = { "Chain", "Anchor" },
 	},
 	{
 		Id = "Quasar_C_SeedMass",
@@ -222,14 +217,14 @@ local cards: { Card } = {
 	},
 	{
 		Id = "Quasar_C_Absorb",
-		MaxLevel = 2,
+		MaxLevel = 3,
 		Art = "블랙홀",
 		Name = "흡수",
-		Description = "- 피격 시 [질량] +{50}.",
-		Levels = { { 50, 100 } },
+		Description = "- [끌림]이 있는 적에게 피격 시 [질량] +{40}(턴당 2회).",
+		Levels = { { 40, 60, 80 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
-		Tags = { "Anchor", "Taunt" },
+		Tags = { "Chain", "Anchor" },
 	},
 	{
 		Id = "Quasar_C_Emit",
@@ -240,37 +235,39 @@ local cards: { Card } = {
 		Levels = { { 50, 100 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
-		Tags = { "Anchor", "Overload" },
+		Tags = { "Anchor", "Burn" },
 	},
 	{
 		Id = "Quasar_C_Bulk",
 		Art = "블랙홀",
 		Name = "덩치",
-		Description = "- 인접한 적이 자신을 노릴 확률 +{20}%.",
-		Levels = { { 20, 24, 28, 32, 36, 40 } },
+		Description = "- `붕괴` 차징 중 턴 시작 시 [도발] +{3}.",
+		Levels = { { 3, 4, 5, 6, 7, 8 } },
+		Excludes = { "Quasar_E_FierceLight" },
 		Party = true,
 		Grade = "Common",
 		ClassId = CLASS_ID,
-		Tags = { "Taunt" },
+		Tags = { "Charge" },
 	},
 	{
 		Id = "Quasar_C_FeedMass",
 		MaxLevel = 3,
 		Art = "블랙홀",
-		Name = "포식 질량",
-		Description = "- 처치 시 [질량] +{150}.",
-		Levels = { { 150, 200, 250 } },
+		Name = "남겨진 별",
+		Description = "- 아군 쓰러짐 시 [질량] +{200}.",
+		Levels = { { 200, 300, 400 } },
+		Party = true,
 		Grade = "Common",
 		ClassId = CLASS_ID,
-		Tags = { "Anchor", "Overload" },
+		Tags = { "Anchor" },
 	},
 	{
 		Id = "Quasar_C_Planted",
-		MaxLevel = 2,
+		MaxLevel = 3,
 		Art = "Quasar_C_Planted",
 		Name = "고정",
-		Description = "- `붕괴` 차징 중 [받는 피해량] −{10}%.\n- `붕괴` 차징 중 턴 시작 시 [질량] +{50}.",
-		Levels = { { 10, 15 }, { 50, 100 } },
+		Description = "- `붕괴` 차징 중 턴 시작 시 [질량] +{60}.",
+		Levels = { { 60, 90, 120 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
 		Tags = { "Charge", "Anchor" },
@@ -279,22 +276,21 @@ local cards: { Card } = {
 		Id = "Quasar_C_Halo",
 		Art = "Quasar_C_Halo",
 		Name = "광륜",
-		Description = "- 턴 시작 시 [질량] 250마다 [보호막] +{2}.",
-		Levels = { { 2, 2.5, 3, 3.5, 4, 5 } },
+		Description = "- `붕괴` 차징 시작 시 [보호막] +([질량] ÷ {25}).",
+		Levels = { { 25, 22, 20, 18, 16, 14 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
-		Tags = { "Taunt" },
+		Tags = { "Charge", "Anchor" },
 	},
 	{
 		Id = "Quasar_C_Cooling",
-		MaxLevel = 4,
 		Art = "Quasar_C_Cooling",
-		Name = "냉각",
-		Description = "- [질량] {750} 이상일 때 `특이점` 사용 시 재사용 대기 −{1}턴.",
-		Levels = { { 750, 700, 650, 600 }, { 1, 1, 1, 1 } },
+		Name = "부푼 별",
+		Description = "- `고독한 빛` 중 [질량] 상한 +{200}.",
+		Levels = { { 200, 250, 300, 350, 400, 500 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
-		Tags = { "Overload", "Anchor" },
+		Tags = { "Anchor" },
 	},
 	{
 		Id = "Quasar_C_Shockwave",
@@ -305,39 +301,39 @@ local cards: { Card } = {
 		Levels = { { 2, 2, 2, 2, 2, 2 }, { 1, 1, 1, 1, 1, 1 }, { 10, 14, 18, 22, 26, 30 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
-		Tags = { "Overload" },
+		Tags = { "Anchor" },
 	},
 	{
 		Id = "Quasar_C_TidalSwing",
-		MaxLevel = 3,
+		MaxLevel = 1,
 		Art = "Quasar_C_TidalSwing",
 		Name = "조수 간만",
-		Description = "- `붕괴`를 3턴 차징 전에 사용 시 차징 {1}턴당 [질량] +{100}.",
-		Levels = { { 1, 1, 1 }, { 100, 150, 200 } },
+		-- 사다리 없음: "3턴" 은 코드 상수
+		Description = "- `붕괴`를 3턴 차징 전에 사용 시 곧바로 다시 차징을 시작함.",
 		Grade = "Common",
 		ClassId = CLASS_ID,
-		Tags = { "Charge", "Anchor" },
+		Tags = { "Charge" },
 	},
 	{
 		Id = "Quasar_C_FallPractice",
-		MaxLevel = 4,
+		MaxLevel = 2,
 		Art = "Quasar_C_FallPractice",
 		Name = "낙하 연습",
-		Description = "- `낙하`로 처치 시 [질량] +{100}.",
-		Levels = { { 100, 150, 200, 250 } },
+		Description = "- `낙하` 재사용 대기 −{1}턴.",
+		Levels = { { 1, 2 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
-		Tags = { "Anchor" },
+		Tags = { "Burn" },
 	},
 	{
 		Id = "Quasar_C_Hull",
 		Art = "Quasar_C_Hull",
 		Name = "외피",
-		Description = "- 전투 시작 시 [보호막] +(최대 체력의 {5}%).",
-		Levels = { { 5, 6, 7, 8, 9, 10 } },
+		Description = "- `낙하` 사용 시 [중력] 1당 [보호막] +{2}.",
+		Levels = { { 2, 2.5, 3, 3.5, 4, 5 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
-		Tags = { "Taunt" },
+		Tags = { "Burn" },
 	},
 	{
 		Id = "Quasar_C_Tow",
@@ -348,28 +344,27 @@ local cards: { Card } = {
 		Levels = { { 1, 2 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
-		Tags = { "Charge" },
+		Tags = { "Charge", "Chain" },
 	},
 	{
 		Id = "Quasar_C_Stagger",
 		Art = "Quasar_C_Stagger",
-		Name = "휘청임",
-		Description = "- `특이점` 적중 시 그 적은 {1}턴 동안 [가하는 피해량] −{20}%.",
-		Levels = { { 1, 1, 1, 1, 2, 2 }, { 20, 22, 24, 26, 28, 30 } },
+		Name = "무거운 낙하",
+		Description = "- `낙하`: [질량] 100당 피해량 +{3}%.",
+		Levels = { { 3, 4, 5, 6, 7, 8 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
-		Tags = { "Overload", "Charge" },
+		Tags = { "Burn", "Anchor" },
 	},
 	{
 		Id = "Quasar_C_RestMass",
-		MaxLevel = 2,
 		Art = "블랙홀",
 		Name = "정지 질량",
-		Description = "- 이동하지 않은 턴: 턴 종료 시 [질량] +{50}.",
-		Levels = { { 50, 100 } },
+		Description = "- `낙하`로 태운 [질량]의 {15}%가 되돌아옴.",
+		Levels = { { 15, 18, 21, 24, 27, 30 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
-		Tags = { "Anchor", "Charge" },
+		Tags = { "Burn", "Anchor" },
 	},
 	{
 		Id = "Quasar_C_MirrorFace",
@@ -379,7 +374,7 @@ local cards: { Card } = {
 		Levels = { { 10, 15, 20, 25, 30, 40 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
-		Tags = { "Taunt", "Overload" },
+		Tags = { "Chain" },
 	},
 	{
 		Id = "Quasar_C_Hold",
@@ -390,7 +385,7 @@ local cards: { Card } = {
 		Levels = { { 1, 2 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
-		Tags = { "Charge" },
+		Tags = { "Chain" },
 	},
 	{
 		Id = "Quasar_C_Afterglow",
@@ -401,7 +396,7 @@ local cards: { Card } = {
 		Levels = { { 50, 50, 50 }, { 1, 2, 3 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,
-		Tags = { "Anchor", "Taunt" },
+		Tags = { "Burn" },
 	},
 }
 

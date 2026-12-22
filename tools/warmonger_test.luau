@@ -90,7 +90,7 @@ do
 	cast(state, "CarnageSwap")
 	check(st(me, R.RIOT) == 1 and st(me, R.ORDER) == 0, "약식 참살이 폭동으로")
 	check(st(me, R.RAGE) == 1, "약식 참살 분노 +1, 실제 " .. st(me, R.RAGE))
-	check(st(me, R.CHAOS) == 1, "여세: 규율 5 → 혼돈 +1, 실제 " .. st(me, R.CHAOS))
+	check(st(me, R.CHAOS) == 1 and st(me, R.DISCIPLINE) == 6, "여세: 규율 5 이상 → 규율·혼돈 +1, 실제 " .. st(me, R.DISCIPLINE) .. "/" .. st(me, R.CHAOS))
 	check(string.find(ids(state), "^Slam,Upswing,Kaibyaku,CarnageSwap,") ~= nil, "폭동 스킬: " .. ids(state))
 	check((me.Cooldowns.Carnage or 0) > 0 and me.Cooldowns.Carnage == me.Cooldowns.CarnageSwap, "참살 진짜·약식 쿨 공유")
 	local dealt = BattleStatus.Total(me.Status, "DamageDealt")
@@ -117,10 +117,15 @@ do
 	cast(state, "Upswing")
 	check(st(me, R.CHAOS) == 10 and st(me, R.RAGE) == rage + 1, "혼돈 10 넘친 1 → 분노")
 	-- 다시 질서로: 출혈 있는 적에게 질서 스킬 → 규율 +1(법도), 여세 혼돈 10 → 규율 +2
+	-- 약식 참살도 공격: 폭동 상태에서 친 적에 빈틈이 없으니 법도는 안 걸린다
 	cast(state, "CarnageSwap")
-	check(st(me, R.ORDER) == 1 and st(me, R.DISCIPLINE) == 2, "여세 혼돈 10 → 규율 +2, 실제 " .. st(me, R.DISCIPLINE))
+	check(st(me, R.ORDER) == 1 and st(me, R.DISCIPLINE) == 1, "여세 혼돈 10 → 규율 +1, 실제 " .. st(me, R.DISCIPLINE))
 	cast(state, "Tajo")
-	check(st(me, R.DISCIPLINE) == 4, "출혈 적에게 탈류 +1·법도 +1, 실제 " .. st(me, R.DISCIPLINE))
+	check(st(me, R.DISCIPLINE) == 3, "출혈 적을 질서에서 공격 +1·탈류 +1, 실제 " .. st(me, R.DISCIPLINE))
+	me.Status.Stacks[R.DISCIPLINE] = 4
+	foe.Status.Bleed = 3
+	cast(state, "CarnageSwap")
+	check(st(me, R.RIOT) == 1 and st(me, R.DISCIPLINE) == 6 and st(me, R.CHAOS) == 10, "출혈 적을 질서에서 친 약식 참살: 법도 +1 → 규율 5 → 여세 규율·혼돈 +1, 실제 " .. st(me, R.DISCIPLINE) .. "/" .. st(me, R.CHAOS))
 end
 
 -- 광기: 체력 50% 이하에서 폭동 스킬 혼돈 +1 · 천지개벽 분노 절반·체력 10%(안 죽음)

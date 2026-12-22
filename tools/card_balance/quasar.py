@@ -9,6 +9,8 @@
 - 과충전: 값이 하나뿐(3턴) → 1레벨 카드.
 - 패시브 아득한 빛: 한 번에 최대 질량 2 (스킬 한 번에 20 이 다 차서 질량 카드가 무의미했다) → 흡수·방출은 +N 으로.
 """
+raise SystemExit("2026-12-22 퀘이사 카드를 새로 짰다(회사/퀘이사_카드_설계.md) — 이 옛 사다리 스크립트를 돌리면 새 값을 덮는다. 쓰지 말 것")
+
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from card_edit import apply

@@ -384,21 +384,22 @@ local function runCardEffects()
 	local bare = battleWith("Berserker", {})
 	expect(rage(bare) == 0, "a card-less battle must not hand out class resources")
 
-	-- 범위 미리보기 = 판정: 광속 붕괴는 질량이 없어도 특이점을 끝 단계(2)로 키운다. 스냅샷 스킬 목록이
-	-- 그 값(Grow)을 실어 보내야 클라이언트 빨간 칸이 실제로 맞는 칸과 같다
+	-- 미리보기 = 판정: 스냅샷 스킬 목록이 실제 값(Grow·StaminaCost)을 실어 보내야 클라이언트 표시가 실제와 같다.
+	-- 광속 붕괴(2026-12-22 새 카드)는 차징 없이 1턴 단계로 바로 나가므로 차징 시작(0)이 아니라 1턴 단계 스테미나(10)를 보인다
 	do
-		local function singularityGrow(state): number?
+		local function skillEntry(state, id: string): any
 			for _, entry in GridBattle.Snapshot(state).AllySkills do
-				if entry.Id == "Singularity" then
-					return entry.Grow
+				if entry.Id == id then
+					return entry
 				end
 			end
-			return nil
+			return {}
 		end
 		local plain = battleWith("Quasar", {})
-		local collapse = battleWith("Quasar", { { CardId = "Quasar_E_LightspeedCollapse", Level = 1 } })
-		expect(singularityGrow(plain) == 0, "특이점 without mass must not grow")
-		expect(singularityGrow(collapse) == 2, "광속 붕괴 must report the full-size singularity to the preview")
+		local lightspeed = battleWith("Quasar", { { CardId = "Quasar_E_LightspeedCollapse", Level = 1 } })
+		expect(skillEntry(plain, "Singularity").Grow == 0, "특이점 without mass must not grow")
+		expect(skillEntry(plain, "Collapse").StaminaCost == 0, "붕괴 must start charging for free")
+		expect(skillEntry(lightspeed, "Collapse").StaminaCost == 10, "광속 붕괴 must report the stage-1 stamina to the preview")
 	end
 
 	--=== 전투 시작 · 사다리 ===--
@@ -406,38 +407,44 @@ local function runCardEffects()
 	expect(rage(battleWith("Berserker", { { CardId = "Berserker_C_Ember", Level = 1 } })) == 1, "불씨 Lv1 must start with 1 rage")
 	expect(rage(battleWith("Berserker", { { CardId = "Berserker_C_Ember", Level = 3 } })) == 3, "불씨 Lv3 must follow its ladder (3)")
 
-	-- 외피: 최대 체력 5%(Lv1) → 10%(Lv6)
-	local hull1 = battleWith("Quasar", { { CardId = "Quasar_C_Hull", Level = 1 } })
-	local hull6 = battleWith("Quasar", { { CardId = "Quasar_C_Hull", Level = 6 } })
-	expect(GridBattle.Ally(hull1).Status.Shield == 10, "외피 Lv1 must open with a 5% shield")
-	expect(GridBattle.Ally(hull6).Status.Shield == 20, "외피 Lv6 must open with a 10% shield")
+	-- 외피(2026-12-22 새 카드): `낙하`를 쓸 때 [중력] 1당 보호막 2(Lv1) → 5(Lv6)
+	for _, case in { { 1, 8 }, { 6, 20 } } do
+		local hull = battleWith("Quasar", { { CardId = "Quasar_C_Hull", Level = case[1] } })
+		local hullAlly = GridBattle.Ally(hull)
+		expect(hullAlly.Status.Shield == 0, "외피 must not open with a shield")
+		BattleStatus.AddStack(hullAlly.Status, ClassResources.GRAVITY, 4)
+		GridBattle.ResolveSkill(hull, 3, "Success", nil, "Infall")
+		expect(hullAlly.Status.Shield == case[2], string.format("외피 Lv%d must shield %d for 4 gravity (%d)", case[1], case[2], hullAlly.Status.Shield))
+	end
 
 	--=== 규칙 질의 ===--
 
-	-- 피의 맹약: 최대 체력 −20%, 분노 상한 8 → 13
+	-- 피의 맹약: 최대 체력 −20%, 분노 상한 8 → 11
 	local pact = battleWith("Berserker", { { CardId = "Berserker_C_BloodPact", Level = 1 } })
 	expect(GridBattle.Ally(pact).MaxHealth == 160, "피의 맹약 must cut max health by 20%")
 	GridBattle.GainResource(pact, GridBattle.Ally(pact), ClassResources.RAGE, 99)
-	expect(rage(pact) == 13, "피의 맹약 must raise the rage cap to 13")
+	expect(rage(pact) == 11, "피의 맹약 must raise the rage cap to 11")
 
-	-- 흡혈: 분노 상한 0 (둘 다 들면 흡혈이 이긴다)
-	local vamp = battleWith("Berserker", {
-		{ CardId = "Berserker_E_Vampire", Level = 1 },
+	-- 끝없는 전쟁 −4 · 피의 맹약 +3: 둘 다 같은 `RageCap` 질의에 얹힌다(8 − 4 + 3 = 7)
+	local endless = battleWith("Berserker", {
+		{ CardId = "Berserker_E_Undying", Level = 1 },
 		{ CardId = "Berserker_C_BloodPact", Level = 1 },
 	})
-	GridBattle.GainResource(vamp, GridBattle.Ally(vamp), ClassResources.RAGE, 5)
-	expect(rage(vamp) == 0, "흡혈 must block rage even with 피의 맹약")
+	GridBattle.GainResource(endless, GridBattle.Ally(endless), ClassResources.RAGE, 99)
+	expect(rage(endless) == 7, "끝없는 전쟁 and 피의 맹약 must stack on the rage cap (7)")
 
 	--=== 치명상 직전(Lethal) · 회복 훅 ===--
 
-	local undying = battleWith("Berserker", { { CardId = "Berserker_E_Undying", Level = 1 } })
-	local undyingAlly = GridBattle.Ally(undying)
-	undyingAlly.Health = 1
-	local foe = GridBattle.AliveEnemies(undying)[1]
-	GridBattle.ResolveDodge(undying, foe.Id, "Fail")
-	expect(undyingAlly.Alive and undyingAlly.Health == 1, "불굴 must hold the ally at 1 health once")
-	GridBattle.ResolveDodge(undying, foe.Id, "Fail")
-	expect(not undyingAlly.Alive, "불굴 must work only once per battle")
+	-- 물러설 때: 쓰러질 공격을 한 번 버티고 최대 체력 20% 로
+	local stepBack = battleWith("Berserker", { { CardId = "Berserker_R_SecondWind", Level = 1 } })
+	local stepAlly = GridBattle.Ally(stepBack)
+	stepAlly.Health = 1
+	local foe = GridBattle.AliveEnemies(stepBack)[1]
+	GridBattle.ResolveDodge(stepBack, foe.Id, "Fail")
+	expect(stepAlly.Alive and stepAlly.Health == math.floor(stepAlly.MaxHealth * 0.2), "물러설 때 must hold the ally at 20% health once")
+	stepAlly.Health = 1
+	GridBattle.ResolveDodge(stepBack, foe.Id, "Fail")
+	expect(not stepAlly.Alive, "물러설 때 must work only once per battle")
 
 	--=== 조율자 칠성: 잘 피해도(디버그 무적 · QTE 성공) 페크다 · 두베 별이 켜진다(2026-10-31 — 전엔 칠성이 5 에서 멈췄다) ===--
 
@@ -488,20 +495,30 @@ local function runCardEffects()
 	expect(hits(100, 1000, 1), "두베 must count shield-absorbed damage in full")
 	expect(not hits(200, 0, 2), "두베 must not add up separate attacks")
 
-	--=== 피격 → 분노(다혈질 + 격노) ===--
+	--=== 피격 → 분노(다혈질) · 앙심(질서 중 피격 → 규율) ===--
 
+	local function mark(state, id: string): number
+		return BattleStatus.Stack(GridBattle.Ally(state).Status, id)
+	end
 	local plain = battleWith("Berserker", {})
-	local wrath = battleWith("Berserker", { { CardId = "Berserker_R_Wrath", Level = 1 } })
+	local grudge = battleWith("Berserker", { { CardId = "Berserker_C_Grudge", Level = 1 } })
 	GridBattle.ResolveDodge(plain, GridBattle.AliveEnemies(plain)[1].Id, "Fail")
-	GridBattle.ResolveDodge(wrath, GridBattle.AliveEnemies(wrath)[1].Id, "Fail")
+	GridBattle.ResolveDodge(grudge, GridBattle.AliveEnemies(grudge)[1].Id, "Fail")
 	expect(rage(plain) >= 1, "다혈질 must turn lost health into rage")
-	expect(rage(wrath) == rage(plain) + 1, "격노 must add one more rage per direct hit")
+	expect(
+		mark(grudge, ClassResources.DISCIPLINE) == mark(plain, ClassResources.DISCIPLINE) + 1,
+		"앙심 must add one discipline when hit in order"
+	)
 
 	--=== 아군 그로기 ===--
 
 	do
 		local groggy = battleWith("Berserker", {})
 		local numb = battleWith("Berserker", { { CardId = "Berserker_C_Numb", Level = 1 } })
+		local Effects = require(ReplicatedStorage.Shared.BattleSkillEffects)
+		for _, state in { groggy, numb } do
+			Effects.WarSwap(GridBattle.Ally(state).Status) -- 질서 → 폭동
+		end
 		for _ = 1, 4 do
 			for _, state in { groggy, numb } do
 				local ally = GridBattle.Ally(state)
@@ -512,10 +529,10 @@ local function runCardEffects()
 		-- 2026-10-09: 아군 그로기 삭제 — 몇 번을 맞아도 기절하지 않는다
 		expect(not GroggyGauge.IsStunned(GridBattle.Ally(groggy).Groggy), "the ally must never be stunned by groggy")
 		expect(not GroggyGauge.IsStunned(GridBattle.Ally(numb).Groggy), "the ally must never be stunned by groggy (numb)")
-		-- 무감각(변경): 방어에 실패해 맞으면 덜 아프다
-		local lostPlain = GridBattle.Ally(groggy).MaxHealth - GridBattle.Ally(groggy).Health
-		local lostNumb = GridBattle.Ally(numb).MaxHealth - GridBattle.Ally(numb).Health
-		expect(lostNumb < lostPlain, string.format("무감각 must cut failed-defense damage (%d vs %d)", lostNumb, lostPlain))
+		-- 무감각(2026-12-22 새로 짬): 폭동 중 방어에 실패해 맞으면 [혼돈] +1, 턴당 1번(네 번 맞아도 +1)
+		local chaosPlain = mark(groggy, ClassResources.CHAOS)
+		local chaosNumb = mark(numb, ClassResources.CHAOS)
+		expect(chaosNumb == chaosPlain + 1, string.format("무감각 must add one chaos per turn (%d vs %d)", chaosNumb, chaosPlain))
 	end
 
 	--=== 직업 키트 ===--
@@ -1364,12 +1381,13 @@ local function runParty()
 
 	--=== 카드 런타임은 유닛마다 따로, 아군 전체 카드는 c.Allies() 로 모두에 ===--
 	local cardParty = party({
-		member("WallBreaker", 2, 1, { { CardId = "Berserker_R_ScentOfBlood", Level = 1 } }),
+		-- 2026-12-22 전쟁광 카드 새로 짬: 옛 피 냄새(BeforeHit)가 사라져 BeforeHit 카드를 결투사 실혈로 바꿈
+		member("WallBreaker", 2, 1, { { CardId = "Duelist_R_BloodLoss", Level = 1 } }),
 		member("WallMason", 3, 2),
 		member("Musician", 4, 3, { { CardId = "Musician_C_Prelude", Level = 1 } }),
 	})
 	expect(cardParty.Units.player.Runtime ~= cardParty.Units.ally2.Runtime, "every unit owns its own card runtime")
-	local weak = { MaxHealth = 100, Health = 10 }
+	local weak = { MaxHealth = 100, Health = 10, Status = { Bleed = 1 } }
 	local infoA = { Target = weak, Bonus = 0 }
 	CardEffects.Fire(cardParty.Units.player.Runtime, "BeforeHit", infoA)
 	local infoB = { Target = weak, Bonus = 0 }

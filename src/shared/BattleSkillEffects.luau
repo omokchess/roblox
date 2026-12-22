@@ -501,7 +501,8 @@ local quasarEffects: { [string]: Effect } = {
 			if stage <= 0 then
 				return
 			end
-			ctx.Gain(R.MASS, COLLAPSE_MASS[stage] + ctx.Query("CollapseMass", 0))
+			-- CollapseMassScale: 카드가 붕괴 질량을 깎는다(사건의 지평선 0 · 광속 붕괴 0.5)
+			ctx.Gain(R.MASS, COLLAPSE_MASS[stage] * ctx.Query("CollapseMassScale", 1) + ctx.Query("CollapseMass", 0))
 			pullTargets(ctx)
 			ctx.Log(string.format("질량 %d", BattleStatus.Stack(ctx.Status, R.MASS)))
 		end,
@@ -1414,12 +1415,13 @@ local berserkerEffects: { [string]: Effect } = {
 		end,
 	},
 	-- 헤베스: [규율] +1, 적 둘 이상 맞히면 +1. 바로 앞이 탈류면 연계 — [규율] +1, 질서 동안 [가하는 피해량] +5%(최대 30%, 사용자 원안)
+	-- 최대치는 카드가 올린다(`WarChainCap` — 데스트레사)
 	Reves = {
 		After = function(ctx)
 			local gain = 1 + (if #ctx.Targets >= 2 then 1 else 0)
 			if ctx.Ally.PrevSkillId == "Tajo" then
 				gain += 1
-				local chain = math.min(0.3, chainBonus(ctx.Status) + 0.05)
+				local chain = math.min(ctx.Query("WarChainCap", 0.3), chainBonus(ctx.Status) + 0.05)
 				BattleStatus.RemoveBySource(ctx.Status, "연계")
 				BattleStatus.AddModifier(ctx.Status, "DamageDealt", chain, -1, "연계")
 				ctx.Log(string.format("연계 — 가하는 피해량 +%d%%", math.floor(chain * 100 + 0.5)))
@@ -1467,9 +1469,10 @@ local berserkerEffects: { [string]: Effect } = {
 		end,
 	},
 	-- 천지개벽: [분노] 절반(올림) 소모 1당 +10%. [혼돈] +3, 최대 체력 10%(카드: 맞힌 적마다 더)
+	-- 소모 비율은 카드가 바꾼다(`KaibyakuRageSpend` — 앙금은 0: 소모도 증가도 없음)
 	Kaibyaku = {
 		Before = function(ctx)
-			local spend = math.ceil(BattleStatus.Stack(ctx.Status, R.RAGE) / 2)
+			local spend = math.max(0, math.ceil(BattleStatus.Stack(ctx.Status, R.RAGE) * ctx.Query("KaibyakuRageSpend", 0.5) - 1e-9))
 			BattleStatus.SpendStack(ctx.Status, R.RAGE, spend)
 			if spend > 0 then
 				ctx.Log(string.format("천지개벽 — 분노 %d 소모 (피해 +%d%%)", spend, spend * 10))

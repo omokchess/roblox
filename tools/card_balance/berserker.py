@@ -7,6 +7,8 @@
 - 재기·견딤·고집: 사다리 정리(파일 안 주석)
 - 들이받기: 편집본은 "출혈 {5}당" 칸에 2·3·4·4·6(피해 칸 값)이 들어가 있었다 → 5·5·4·4·3·3
 """
+raise SystemExit("2026-12-22 전쟁광 카드를 새로 짰다(회사/전쟁광_카드_설계.md) — 이 옛 사다리 스크립트를 돌리면 새 값을 덮는다. 쓰지 말 것")
+
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from card_edit import apply
