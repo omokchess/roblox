@@ -31,8 +31,8 @@ C = {
     "brick": (108, 73, 59), "brickD": (86, 57, 47), "brickL": (128, 90, 72), "tile": (122, 62, 44), "tileD": (98, 48, 36),
     "wood": (84, 62, 46), "woodD": (60, 44, 34), "woodL": (110, 84, 62), "char": (34, 30, 30), "charL": (52, 46, 44),
     "iron": (62, 60, 66), "bronze": (150, 120, 72), "bronzeD": (112, 86, 50), "rope": (134, 112, 80), "cloth": (124, 44, 34), "clothD": (92, 34, 28),
-    "obsid": (26, 24, 31), "lava": (255, 104, 26), "lavaH": (255, 156, 62), "lavaD": (150, 36, 10),
-    "sulfur": (178, 156, 84), "sulfurD": (138, 112, 62), "abyss": (126, 74, 214), "dregs": (24, 21, 27), "glass": (255, 190, 110), "sea": (40, 52, 60),
+    "obsid": (26, 24, 31), "lava": (255, 92, 20), "lavaH": (255, 132, 44), "lavaD": (150, 36, 10),
+    "sulfur": (178, 156, 84), "sulfurD": (138, 112, 62), "abyss": (126, 74, 214), "dregs": (24, 21, 27), "glass": (255, 190, 110), "sea": (40, 52, 60), "arena": (138, 126, 102),
 }
 
 
@@ -49,7 +49,7 @@ class Parts:
     """부품 모으는 곳. group 은 지금 무리 이름"""
 
     def __init__(self):
-        self.rows, self.group = [], "땅"
+        self.rows, self.group, self.zone, self.kits = [], "땅", "섬", []
         self.frames = [(np.eye(3), np.zeros(3))]
 
     # 자리 하나를 기준으로 짓기: with 없이 push/pop
@@ -68,8 +68,14 @@ class Parts:
         # 겹친 면이 반짝이지 않게 부품마다 크기를 조금씩 다르게(0.02~0.1 줄임)
         n = len(self.rows)
         s = [max(0.05, v - (0.02 + 0.08 * ((n * g) % 1.0) if v > 0.6 else 0.0)) for v, g in zip(size, (0.6180, 0.7549, 0.5698))]
-        self.rows.append([self.group, name, shape, mat, list(C[color]), [round(float(v), 3) for v in s],
+        self.rows.append([self.zone + "/" + self.group, name, shape, mat, list(C[color]), [round(float(v), 3) for v in s],
                           [round(float(v), 3) for v in c] + [round(float(v), 6) for v in M.reshape(9)], t, hit, extra or None])
+
+    def kit(self, name, x, y, z, yaw=0, s=1):
+        """로마 틀(ServerStorage.RomanKit) 하나"""
+        R, p = self.frames[-1]
+        c = R @ np.array([x, y, z], float) + p
+        self.kits.append([self.zone, name, *(round(float(v), 3) for v in c), round(yaw + math.degrees(math.atan2(R[0, 2], R[0, 0])), 3), s])
 
     def box(self, name, x0, x1, y0, y1, z0, z1, color, mat="Basalt", **kw):
         self.put(name, (x1 - x0, y1 - y0, z1 - z0), ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), color, mat, **kw)
@@ -104,8 +110,8 @@ def ground_color(y, kind):
     return {8: "sand", 16: "ashD", 26: "ash", 36: "ashL", 44: "ashD", 50: "ashL", 60: "stoneD", 64: "ashL", 78: "stoneD", 74: "ash", 184: "basaltL"}.get(y, "ash")
 
 
-def island(P, skip):
-    """섬 전체 회색 상자: 땅·큰 덩어리·용암·길·건물 자리. skip = 따로 꾸미는 구역 네모"""
+def island(P, skip, dress):
+    """섬 전체 회색 상자: 땅·큰 덩어리·용암·길·건물 자리. skip = 땅까지 새로 까는 네모, dress = 길·건물 자리를 빼는 네모"""
     edge = lambda i: sorted({v for t in (G.GROUND, G.MASS, G.HOLES, G.MASS_IN, G.LAVA, G.ISLANDS, G.CUTS, skip) for b in t for v in (b[i], b[i + 1])})
     bx, bz = edge(0), edge(2)
     xs, zs = [(a + b) / 2 for a, b in zip(bx, bx[1:])], [(a + b) / 2 for a, b in zip(bz, bz[1:])]
@@ -142,17 +148,17 @@ def island(P, skip):
                 t0, t1 = i / n, (i + 1) / n
                 tm = (t0 + t1) / 2
                 x, z, y = ax + (bx_ - ax) * tm, az + (bz_ - az) * tm, ah + (bh - ah) * tm
-                if any(inside(b, x, z) for b in skip):
+                if any(inside(b, x, z) for b in dress):
                     continue
                 low = min(float(G.at(hh, x, z)), y - 2) - 1
                 if G.at(_, x, z) == 3:                  # 용암을 건너는 다리·판
                     low = y - 3
                 P.put("길_" + name, (w, y + 0.2 - low, L / n + 0.4), (x, (y + 0.2 + low) / 2, z), "stone", "Slate", (0, yaw, 0))
-            if not any(inside(b, bx_, bz_) for b in skip):
+            if not any(inside(b, bx_, bz_) for b in dress):
                 P.put("길목_" + name, (w, 3, w), (bx_, bh - 1.22, bz_), "stone", "Slate", (0, yaw, 0))
     P.group = "건물자리"
     for n, x, z, w, d, y, t, kind in G.BUILD:
-        if any(inside(b, x, z) for b in skip):
+        if any(inside(b, x, z) for b in dress):
             continue
         if n in G.GATES_THROUGH:
             for s in (-1, 1):
@@ -238,33 +244,47 @@ def walk_check(rows, pts, half=5.0, step=2.0):
     return out
 
 
+ZONES = [m for m in ("geo_pilot", "geo_field", "geo_town", "geo_lake", "geo_spring", "geo_kiln", "geo_under") if os.path.exists(os.path.join(HERE, m + ".py"))]
+
+
 def main():
-    import geo_pilot as Z
+    """구역 파일(손 표) 약속: NAME · SKIP(땅을 통째로 새로 까는 네모) · DRESS(회색 길·건물 자리를 빼는 네모) · build(P)
+    · WALKS · MOBS · MARKERS[(이름, x, z, 차례[, 높이])] · VIEWS. 인자로 구역 파일 이름을 주면 그 구역만 꾸민다(나머지는 회색)."""
+    import importlib
+    only = [a for a in sys.argv[1:] if a.startswith("geo_")]
+    zones = [importlib.import_module(m) for m in ZONES if not only or m in only]
     P = Parts()
-    island(P, Z.SKIP)
-    grey = len(P.rows)
-    Z.build(P)
+    island(P, [b for z in zones for b in z.SKIP], [b for z in zones for b in z.SKIP + z.DRESS])
+    grey, spots, views = len(P.rows), [], []
+    for z in zones:
+        P.zone, at = z.NAME, len(P.rows)
+        z.build(P)
+        print("%s 부품 %d 틀 %d" % (z.NAME, len(P.rows) - at, sum(k[0] == z.NAME for k in P.kits)))
+        views += z.VIEWS
     unflicker(P.rows)
+    lo, hi, _ = world_boxes(P.rows)
+    solid = np.array([bool(r[8]) for r in P.rows])
+
+    def ground(x, z, near=None):
+        m = solid & (lo[:, 0] <= x + .3) & (hi[:, 0] >= x - .3) & (lo[:, 2] <= z + .3) & (hi[:, 2] >= z - .3)
+        if near is not None:
+            m &= hi[:, 1] < near + 4
+        return float(hi[m, 1].max())
+    for z in zones:
+        for n, x, zz, foes, yaw, *y in z.MOBS:
+            spots.append(dict(zone=z.NAME, tag="MobSpot", name=n, at=[x, ground(x, zz, *y) + 1, zz], yaw=yaw, attributes=dict(Enemies=foes)))
+        for n, x, zz, order, *y in z.MARKERS:
+            spots.append(dict(zone=z.NAME, tag="TeleportSpot", name=n, at=[x, ground(x, zz, *y) + 3, zz], yaw=0,
+                              attributes=dict(Region="지열지대", SpotName=n, Order=order, **(dict(Arrival=True) if order == 1 else {}))))
     os.makedirs(OUT, exist_ok=True)
-    with open(os.path.join(OUT, "parts.json"), "w", encoding="utf-8") as f:
-        json.dump(P.rows, f, ensure_ascii=False, separators=(",", ":"))
-    top = [(r[5], r[6]) for r in P.rows if r[8] and r[0] in ("땅", "길")]
-    def ground(x, z):
-        return max(c[1] + z2[1] / 2 for z2, c in top if abs(c[0] - x) <= z2[0] / 2 and abs(c[2] - z) <= z2[2] / 2)
-    spots = [dict(tag="MobSpot", name=n, at=[x, ground(x, z) + 1, z], yaw=yaw, attributes=dict(Enemies=foes)) for n, x, z, foes, yaw in Z.MOBS]
-    mx, mz, _ = Z.MARKER
-    spots.append(dict(tag="TeleportSpot", name="나루", at=[mx, ground(mx, mz - 9) + 3, mz - 9], yaw=0, attributes=dict(Region="지열지대", SpotName="나루", Arrival=True, Order=1)))
-    with open(os.path.join(OUT, "spots.json"), "w", encoding="utf-8") as f:
-        json.dump(spots, f, ensure_ascii=False)
-    per = {}
-    for r in P.rows:
-        per[r[0]] = per.get(r[0], 0) + 1
-    print("부품 %d (섬 회색 상자 %d, 꾸민 구역 %d)" % (len(P.rows), grey, len(P.rows) - grey))
-    print("  " + " · ".join("%s %d" % v for v in sorted(per.items(), key=lambda v: -v[1])))
+    for name, v in (("parts", P.rows), ("kits", P.kits), ("spots", spots), ("views", views)):
+        with open(os.path.join(OUT, name + ".json"), "w", encoding="utf-8") as f:
+            json.dump(v, f, ensure_ascii=False, separators=(",", ":"))
+    print("부품 %d (섬 회색 상자 %d) · 틀 %d · 자리 %d" % (len(P.rows), grey, len(P.kits), len(spots)))
     bad = ["반짝임 %s(%d) ↔ %s(%d) %s" % (P.rows[a][1], a, P.rows[b][1], b, P.rows[a][6][:3]) for a, b, _, _ in flicker(P.rows)]
-    for name, pts in Z.WALKS:
-        w = walk_check(P.rows, pts)
-        bad += ["길 %s %s" % (name, v) for v in w]
+    for z in zones:
+        for name, pts in z.WALKS:
+            bad += ["길 %s %s" % (name, v) for v in walk_check(P.rows, pts)]
     for b in bad[:120]:
         print("  !", b)
     print("문제 %d" % len(bad))

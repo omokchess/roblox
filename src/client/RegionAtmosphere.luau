@@ -141,12 +141,21 @@ local MOOD: { [string]: Mood } = {
 	},
 	-- 화산(지열): 붉은 재 안개, 내리는 재와 오르는 불똥
 	["화산"] = {
-		Brightness = 2.1, Ambient = RGB(92, 52, 40), Outdoor = RGB(132, 84, 62),
-		Density = 0.42, Offset = 0.05, Fog = RGB(202, 132, 96), Decay = RGB(92, 40, 28), Haze = 2.9, Glare = 0.45,
-		Tint = RGB(255, 224, 200), Saturation = 0.18, Contrast = 0.3, Bloom = 1.5, Rays = 0.16, RaySpread = 0.9,
+		Brightness = 2.7, Ambient = RGB(96, 80, 76), Outdoor = RGB(140, 126, 124),
+		Density = 0.3, Offset = 0.05, Fog = RGB(196, 152, 126), Decay = RGB(104, 60, 46), Haze = 2.6, Glare = 0.4,
+		Tint = RGB(255, 236, 220), Saturation = 0.06, Contrast = 0.18, Bloom = 1.1, Rays = 0.14, RaySpread = 0.9,
 		Particles = {
 			{ Where = "Air", Texture = SMOKE, Color = RGB(90, 84, 82), Size = { 0.6, 0.4 }, Alpha = { 0.4, 0.8 }, Life = { 6, 9 }, Rate = 26, Speed = { 1, 3 }, Accel = Vector3.new(0.4, -1.2, 0), Spread = 40, Dir = Enum.NormalId.Bottom, Rot = { -60, 60 } },
 			{ Where = "Ground", Texture = SPARK, Color = RGB(255, 132, 40), Size = { 0.35, 0.1 }, Alpha = { 0, 1 }, Life = { 3, 6 }, Rate = 16, Speed = { 3, 7 }, Accel = Vector3.new(0.3, 1.5, 0), Spread = 25, Dir = Enum.NormalId.Top, Light = 1 },
+		},
+	},
+	-- 지열지대 지하(2026-12-23): 바깥 안개·재 없이 어둡고 더운 공기, 천천히 오르는 불똥
+	["지열지하"] = {
+		Brightness = 0.6, Ambient = RGB(74, 62, 60), Outdoor = RGB(74, 62, 60),
+		Density = 0.2, Offset = 0, Fog = RGB(58, 40, 36), Decay = RGB(40, 24, 22), Haze = 0, Glare = 0,
+		Tint = RGB(255, 236, 222), Saturation = 0.05, Contrast = 0.14, Bloom = 1.3, Rays = 0, RaySpread = 0.5,
+		Particles = {
+			{ Where = "Ground", Texture = SPARK, Color = RGB(255, 132, 40), Size = { 0.25, 0.08 }, Alpha = { 0.1, 1 }, Life = { 3, 6 }, Rate = 8, Speed = { 1, 3 }, Accel = Vector3.new(0, 0.8, 0), Spread = 40, Dir = Enum.NormalId.Top, Light = 1 },
 		},
 	},
 	-- 광산: 먼지 낀 누런 공기, 피어오르는 김
@@ -239,8 +248,34 @@ function RegionAtmosphere.StormAt(x: number, z: number): number
 	return t * t * (3 - 2 * t)
 end
 
--- 이 자리의 지역 이름(바다 = 어디에도 안 듦)
-function RegionAtmosphere.RegionAt(x: number, z: number): string
+-- 지열지대 지하 방·굴(x0, x1, z0, z1, 이 높이 아래). 바다 층(-36) 아래는 자리를 안 가리고 지하
+local GEO_UNDER = {
+	{ -1048, -752, -3298, -3082, 54 }, -- 가 식은 대장간
+	{ -768, -704, -3340, -3228, 66 }, -- 신전 계단(아랫도막)
+	{ -1252, -1040, -3500, -3180, 58 }, -- 채석장 광차 굴
+	{ -932, -868, -3090, -3024, 54 }, -- 사슬 수직굴
+}
+
+local function inGeoUnder(x: number, y: number, z: number): boolean
+	if x < -2100 or x > -400 or z < -3740 or z > -2000 then
+		return false
+	end
+	if y < -36 then
+		return true
+	end
+	for _, b in GEO_UNDER do
+		if x >= b[1] and x <= b[2] and z >= b[3] and z <= b[4] and y < b[5] then
+			return true
+		end
+	end
+	return false
+end
+
+-- 이 자리의 지역 이름(바다 = 어디에도 안 듦). y 를 주면 지열지대 지하도 가린다
+function RegionAtmosphere.RegionAt(x: number, z: number, y: number?): string
+	if y and inGeoUnder(x, y, z) then
+		return "지열지하"
+	end
 	if inSnow(x, z) then
 		return "설원"
 	end
@@ -446,7 +481,7 @@ function RegionAtmosphere.Start()
 			local character = Players.LocalPlayer.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local at = if root then root.Position else pos
-			local name = override or RegionAtmosphere.RegionAt(at.X, at.Z)
+			local name = override or RegionAtmosphere.RegionAt(at.X, at.Z, at.Y)
 			local indoors = Players.LocalPlayer:GetAttribute("Indoors") ~= nil
 			local b = if override or indoors then 0 else RegionAtmosphere.StormAt(at.X, at.Z)
 			if name ~= current then

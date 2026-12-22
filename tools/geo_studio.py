@@ -1,0 +1,149 @@
+# -*- coding: utf-8 -*-
+"""
+geo_studio.py — 지열지대를 켜져 있는 Studio 에 바로 짓는다(2026-12-23). geo_build.py 가 만든 tools/geo_out/*.json 을 읽는다.
+
+  python tools/geo_studio.py keep               옛 섬(World.G_화산 · Roman_칼로도르)을 ServerStorage.화산_옛것_20261223 으로 옮긴다(한 번만, 지우지 않음)
+  python tools/geo_studio.py push [구역 …]       구역(안 적으면 전부)을 Surface.지열지대.<구역> 에 새로 짓는다. 자기 폴더만 비운다
+  python tools/geo_studio.py shots <폴더> [번호,…]   geo_out/views.json 의 자리에서 Studio 사진
+
+부품 한 줄 = [구역/무리, 이름, 모양, 재질, rgb, 크기, cf12, 비침, 부딪힘, 딸린 것{light,fire,steam,tags,attr}]
+틀 한 줄(kits.json) = [구역, 틀 이름, x, y, z, 돌림, 배율]   (ServerStorage.RomanKit 복제)
+"""
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from studio_run import Studio, quote  # noqa: E402
+
+OUT = os.path.join(HERE, "geo_out")
+STEP = 2500
+
+HEAD = """local HS, SS = game:GetService("HttpService"), game:GetService("ServerStorage")
+local top = workspace.Surface:FindFirstChild("지열지대") or Instance.new("Folder")
+top.Name = "지열지대" top.Parent = workspace.Surface
+local function zone(n) local f = top:FindFirstChild(n) or Instance.new("Folder") f.Name = n f.Parent = top return f end
+local function group(z, n) local f = zone(z) local m = f:FindFirstChild(n) or Instance.new("Model") m.Name = n m.Parent = f return m end
+"""
+
+PARTS = HEAD + """local V, C = Vector3.new, Color3.fromRGB
+local data, cache = HS:JSONDecode(%s), {}
+for _, r in data do
+	local g = cache[r[1]]
+	if not g then
+		local z, n = r[1]:match("^(.-)/(.+)$")
+		g = group(z, n)
+		cache[r[1]] = g
+	end
+	local p = Instance.new("Part")
+	p.Name, p.Anchored, p.Size, p.CFrame = r[2], true, V(r[6][1], r[6][2], r[6][3]), CFrame.new(table.unpack(r[7]))
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.Shape, p.Material, p.Color = Enum.PartType[r[3]], Enum.Material[r[4]], C(r[5][1], r[5][2], r[5][3])
+	p.Transparency, p.CanCollide, p.CanTouch, p.CanQuery = r[8], r[9], false, r[9]
+	p.CastShadow = r[4] ~= "Neon" and math.max(r[6][1], r[6][2], r[6][3]) > 1.5 and r[8] < 0.9
+	local e = r[10]
+	if type(e) == "table" then
+		if e.light then
+			local l = Instance.new("PointLight")
+			l.Color, l.Range, l.Brightness = C(e.light[1], e.light[2], e.light[3]), math.min(60, e.light[4]), e.light[5]
+			l.Parent = p
+		end
+		if e.fire then
+			local f = Instance.new("Fire")
+			f.Size, f.Heat, f.Color, f.SecondaryColor = e.fire[1], e.fire[2], C(255, 150, 64), C(150, 60, 30)
+			f.Parent = p
+		end
+		if e.steam then
+			local s = Instance.new("Smoke")
+			s.Size, s.RiseVelocity, s.Opacity, s.Color = 3 * e.steam, 5, 0.12, C(222, 214, 206)
+			s.Parent = p
+		end
+		for _, tag in e.tags or {} do
+			p:AddTag(tag)
+			if tag == "Lava" then p.CanTouch = true end
+		end
+		for k, v in e.attr or {} do p:SetAttribute(k, v) end
+	end
+	p.Parent = g
+end
+return #data"""
+
+KITS = HEAD + """local n = 0
+for _, k in HS:JSONDecode(%s) do
+	local m = SS.RomanKit[k[2]]:Clone()
+	if k[7] ~= 1 then m:ScaleTo(k[7]) end
+	m:PivotTo(CFrame.new(k[3], k[4], k[5]) * CFrame.Angles(0, math.rad(k[6]), 0))
+	m.Parent = group(k[1], "건물")
+	n += 1
+end
+return n"""
+
+SPOTS = HEAD + """for _, s in HS:JSONDecode(%s) do
+	local p = Instance.new("Part")
+	p.Name, p.Anchored, p.Size = s.name, true, Vector3.new(2, 2, 2)
+	p.CFrame = CFrame.new(s.at[1], s.at[2], s.at[3]) * CFrame.Angles(0, math.rad(s.yaw), 0)
+	p.Transparency, p.CanCollide, p.CanTouch, p.CanQuery = 1, false, false, false
+	p:AddTag(s.tag)
+	for k, v in s.attributes do p:SetAttribute(k, v) end
+	p.Parent = group(s.zone, "자리")
+end"""
+
+KEEP = """local SS = game:GetService("ServerStorage")
+local box = SS:FindFirstChild("화산_옛것_20261223") or Instance.new("Folder")
+box.Name = "화산_옛것_20261223" box.Parent = SS
+for _, m in { workspace.Surface.World:FindFirstChild("G_화산"), workspace.Surface:FindFirstChild("Roman_칼로도르") } do
+	print("옮김", m:GetFullName(), #m:GetDescendants())
+	m.Parent = box
+end
+print("보관", #box:GetDescendants())"""
+
+
+def load(name):
+    p = os.path.join(OUT, name)
+    return json.load(open(p, encoding="utf-8")) if os.path.exists(p) else []
+
+
+def js(v):
+    return quote(json.dumps(v, ensure_ascii=False, separators=(",", ":")))
+
+
+def main():
+    cmd, rest = sys.argv[1], sys.argv[2:]
+    st = Studio()
+    try:
+        if cmd == "keep":
+            print(st.run(KEEP))
+        elif cmd == "push":
+            rows, kits, spots = load("parts.json"), load("kits.json"), load("spots.json")
+            zones = rest or sorted({r[0].split("/")[0] for r in rows})
+            rows = [r for r in rows if r[0].split("/")[0] in zones]
+            st.run(HEAD + "for _, n in HS:JSONDecode(%s) do zone(n):ClearAllChildren() end" % js(zones))
+            for i in range(0, len(rows), STEP):
+                st.run(PARTS % js(rows[i:i + STEP]))
+            n = st.run(KITS % js([k for k in kits if k[0] in zones])).strip()
+            st.run(SPOTS % js([s for s in spots if s["zone"] in zones]))
+            print("지음", zones, "부품", len(rows), "틀", n)
+            print(st.run(HEAD + "local o = {} for _, z in top:GetChildren() do local n = 0 for _, d in z:GetDescendants() do n += d:IsA('BasePart') and 1 or 0 end table.insert(o, z.Name .. ' ' .. n) end return table.concat(o, ' · ')"))
+        elif cmd == "shots":
+            import base64
+            import math
+            want = {int(v) for v in rest[1].split(",")} if len(rest) > 1 else None
+            os.makedirs(rest[0], exist_ok=True)
+            for i, (name, x, z, y, tx, tz, ty, who) in enumerate(load("views.json"), 1):
+                if want and i not in want:
+                    continue
+                d = math.hypot(tx - x, tz - z)
+                back, up = (12.5, 7) if who else (0, 4.5)
+                cam = [x - (tx - x) / d * back, y + up, z - (tz - z) / d * back]
+                for c in st.tool("screen_capture", capture_id="ScreenCapture_1", datamodel_type="Edit", camera_position=cam, look_at_position=[tx, ty, tz]):
+                    if c["type"] == "image":
+                        open(os.path.join(rest[0], "%02d_%s.png" % (i, name)), "wb").write(base64.b64decode(c["data"]))
+                print(i, name)
+    finally:
+        st.close()
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    main()

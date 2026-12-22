@@ -18,14 +18,8 @@ import preview as V  # noqa: E402
 
 OUT = os.environ.get("GEO_OUT") or os.path.join(HERE, "geo_shots")
 DENSITY = float(os.environ.get("GEO_FOG", "0.26"))
-# (이름, 선 자리 x z 발높이, 바라보는 곳 x z 높이, 사람 보임)
-VIEWS = [
-    ("나루_도착", -640, -2066, 8, -672, -2300, 34, 1), ("모래톱", -690, -2222, 8, -800, -2290, 24, 1), ("나루집", -644, -2232, 8, -548, -2204, 16, 1),
-    ("협곡_어귀", -640, -2262, 8, -640, -2400, 36, 1), ("협곡_들머리", -640, -2340, 9, -650, -2440, 34, 1), ("첫_모퉁이", -646, -2424, 16, -780, -2432, 40, 1),
-    ("갈림길", -768, -2430, 25, -850, -2440, 34, 1), ("북쪽길", -790, -2458, 26, -790, -2570, 56, 1), ("주머니", -800, -2572, 40, -890, -2568, 40, 1),
-    ("동쪽길", -776, -2570, 40, -650, -2572, 66, 1), ("내려다봄", -640, -2528, 56, -640, -2300, 14, 0), ("남문_앞", -640, -2586, 52, -640, -2720, 74, 1),
-    ("검은해안", -700, -2140, 8, -880, -2146, 16, 1), ("나루_북서", -556, -2112, 8, -700, -2330, 34, 0), ("바다에서", -600, -1960, -3, -700, -2300, 40, 0), ("모래톱_되돌아봄", -752, -2282, 8, -620, -2120, 22, 1),
-]
+with open(os.path.join(HERE, "geo_out", "views.json"), encoding="utf-8") as _f:
+    VIEWS = json.load(_f)
 
 
 def main():
@@ -50,6 +44,23 @@ def main():
             lights.append((cf[:3], extra["light"]))
     bag.add("Block", (9000, 2, 9000), (-1260, -4.5, -2880, 1, 0, 0, 0, 1, 0, 0, 0, 1), (40, 52, 60), "SmoothPlastic")
     bag.build()
+    kits = json.load(open(os.path.join(HERE, "geo_out", "kits.json"), encoding="utf-8"))
+    blend = os.path.join(HERE, "geo_out", "roman_kit.blend")             # geo_kitblend.py 가 만든다
+    if kits and os.path.exists(blend):
+        names = sorted({"KIT_" + k[1] for k in kits})
+        with bpy.data.libraries.load(blend) as (_, dst):
+            dst.collections = list(names)
+        cols = dict(zip(names, dst.collections))
+        for col in cols.values():
+            for ob in col.objects:
+                h = ob["hex"].lstrip("#")
+                ob.data.materials.clear()
+                ob.data.materials.append(V.material([int(h[i:i + 2], 16) for i in (0, 2, 4)], "Neon" if ob["key"] in ("Lava", "Rune", "Glow") else "Slate", 1, mood))
+        for _, name, x, y, z, yaw, k in kits:
+            e = bpy.data.objects.new(name, None)
+            e.instance_type, e.instance_collection = "COLLECTION", cols["KIT_" + name]
+            e.location, e.rotation_euler, e.scale = V.bl((x, y, z)), (0, 0, math.radians(180 + yaw)), (k, k, k)
+            sc.collection.objects.link(e)
     world = bpy.data.worlds.new("w")
     sc.world = world
     world.use_nodes = True
