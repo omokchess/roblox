@@ -306,9 +306,6 @@ def ruin(P, walls, cols, bits):
         P.put("폐허_기둥", (h, 2.8, 2.8), (x, h / 2 + 1.2, z), "stoneL", "Slate", (0, 0, 90), shape="Cylinder")
         if h > 12:
             P.box("폐허_기둥머리", x - 2.1, x + 2.1, h + 1, h + 2.6, z - 2.1, z + 2.1, "stone", "Slate")
-    for x, z, w, h, d, yaw, tilt in bits:
-        P.put("폐허_조각", (w, h, d), (x, h * .34, z), "brick", "Brick", (tilt, yaw, tilt * .7))
-        P.put("폐허_부스러기", (w * .42, h * .5, d * .4), (x + w * .62, h * .16, z + d * .5), "stoneD", "Slate", (0, yaw + 34, 8))
 
 
 def clump(P, cells, k, h, base):
@@ -350,13 +347,6 @@ def build(P, F, Z):
     for x, z, yaw in Z.LAMPS:
         at(x, z, yaw)
         lamp(P)
-        P.pop()
-    P.group = "잔해"
-    for x, z, L, w, yaw, tilt, sink, tone in Z.FALLEN:
-        at(x, z, yaw)
-        P.put("쓰러진 기둥", (L, w, w), (0, w / 2 - sink, 0), Z.TONE[tone], "Basalt", (6, 0, tilt))
-        P.put("재", (L * .8, .4, w * .7), (.4, w - sink + .05, 0), "cap", "Sand", (6, 0, tilt), hit=False)
-        P.put("부러진 토막", (w * .9, w * .86, w * .94), (L / 2 + w * .9, w * .3, w * .3), Z.TONE[(tone + 1) % 4], "Basalt", (14, 32, 8))
         P.pop()
     P.group = "나무"
     for x, z, h, yaw, kind in Z.TREES:
