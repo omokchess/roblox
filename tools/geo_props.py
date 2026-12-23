@@ -188,7 +188,7 @@ def house(P):
         P.box("집_창턱", x0 - .5, x1 + .5, 4.2, 4.9, -D - .7, -D + T, "stone", "Slate")
         P.box("집_창살", (x0 + x1) / 2 - .25, (x0 + x1) / 2 + .25, 4.9, 10.4, -D + .7, -D + 1.2, "woodD", "Wood")
         P.box("집_창살", x0, x1, 7.4, 7.9, -D + .7, -D + 1.2, "woodD", "Wood")
-        P.box("집_창빛", x0, x1, 4.9, 10.4, -D + 1.25, -D + 1.45, "glass", "Neon", t=.25, hit=False)
+        P.box("집_창빛", x0, x1, 4.9, 10.4, -D + 1.25, -D + 1.45, "glass", "Neon", t=.25)
         for xx in (x0 - 1.7, x1 + 1.7):
             P.box("집_덧창", xx - 1.6, xx + 1.6, 4.9, 10.4, -D - .5, -D + .1, "woodL", "WoodPlanks")
     P.box("집_벽", -W, W, 1, H, D - T, D, "brick", "Brick")
@@ -198,7 +198,7 @@ def house(P):
         P.box("집_벽", x0, x1, 1, H, 4, D - T, "brickD", "Brick")
         P.box("집_벽", x0, x1, 1, 5, -4, 4, "brick", "Brick")
         P.box("집_벽", x0, x1, 10.5, H, -4, 4, "brick", "Brick")
-        P.box("집_창빛", *sorted((s * (W - .9), s * (W - 1.1))), 5, 10.5, -4, 4, "glass", "Neon", t=.25, hit=False)
+        P.box("집_창빛", *sorted((s * (W - .9), s * (W - 1.1))), 5, 10.5, -4, 4, "glass", "Neon", t=.25)
         P.box("집_창살", *sorted((s * (W - .4), s * (W - .8))), 5, 10.5, -.25, .25, "woodD", "Wood")
     for x in (-W, -20.6, -5.8, 5.8, 20.6, W):                                              # 붙임기둥
         P.box("집_기둥", x - 1.3, x + 1.3, 1, H, -D - .8, -D + 1, "stone", "Slate")
@@ -208,7 +208,6 @@ def house(P):
     P.box("집_문틀", -6.2, -5, 1, 11, -D - .6, -D + T + .2, "woodD", "Wood")
     P.box("집_문틀", 5, 6.2, 1, 11, -D - .6, -D + T + .2, "woodD", "Wood")
     P.box("집_문틀", -6.2, 6.2, 11, 12.3, -D - .6, -D + T + .2, "woodD", "Wood")
-    P.put("집_문짝", (4.8, 9.8, .5), (-6.6, 6, -D - 2.6), "woodL", "WoodPlanks", (0, 72, 0))
     for x, y, w, a in ((-24, 8.2, 8, 6), (-23.6, 10.2, 8.6, -4), (-24.4, 6, 7.4, 3), (9.2, 12.6, 7.8, -5)):   # 널빤지로 때운 자리
         P.put("집_때운 널", (w, 1.6, .4), (x, y, -D - .25), "woodL" if a > 0 else "wood", "WoodPlanks", (0, 0, a), hit=False)
     P.box("집_처마", -W - 3.5, W + 3.5, H, H + 1.2, -D - 3.5, D + 3.5, "woodD", "Wood")      # 지붕: 네모 기와 켜 다섯(블록 양식)
@@ -219,8 +218,8 @@ def house(P):
                 P.box("집_기왓골", x - .55, x + .55, H + 1.5 + i * 1.9, H + 3.45 + i * 1.9, -d - .35, d + .35, "tile" if c == "tileD" else "tileD", "Slate", hit=False)
     P.box("집_용마루", -19.4, 19.4, H + 10.6, H + 11.8, -1.6, 1.6, "brickD", "Slate")
     P.put("집_지붕 때움", (9, .5, 7), (14, H + 6.2, -14.6), "woodL", "WoodPlanks", (-27, 0, 4), hit=False)
-    P.box("집_굴뚝", 19, 23.4, 1, H + 14, 8, 12.4, "brickD", "Brick")
-    P.box("집_굴뚝갓", 18.4, 24, H + 14, H + 15.2, 7.4, 13, "stoneD", "Slate", steam=.8)
+    P.box("집_굴뚝", 19, 23.4, 1, H + 14, 15, 19.4, "brickD", "Brick")
+    P.box("집_굴뚝갓", 18.4, 24, H + 14, H + 15.2, 14.4, 20, "stoneD", "Slate", steam=.8)
     P.put("집_차양", (17, .5, 8), (0, 12.8, -D - 4.2), "cloth", "Fabric", (-14, 0, 0), hit=False)
     for x in (-6.8, -2.3, 2.3, 6.8):
         P.put("집_차양 줄", (1.7, .56, 8.02), (x, 12.82, -D - 4.2), "marble", "Fabric", (-14, 0, 0), hit=False)
@@ -231,10 +230,11 @@ def house(P):
     for sx in (-.5, .5):                                                                   # 간판 그림: 돛단배
         P.put("집_간판 배", (.3, .9, 3.2), (17 + sx, 8.9, -D - 3.4), "bronze", "Metal", hit=False)
         P.put("집_간판 돛", (.3, 2.2, 1.8), (17 + sx, 10.7, -D - 3.1), "marble", "Fabric", hit=False)
-    from geo_shops import lining, furn                                                     # (geo_shops 가 이 파일을 쓰므로 여기서 부른다)
+    from geo_shops import doorway, lining, furn                                                     # (geo_shops 가 이 파일을 쓰므로 여기서 부른다)
+    doorway(P, "나루집", "House", 0, -D + T / 2, 10, 9.7, (-W, W, 0, H, -D, D), 1.25, 1.1)
     lining(P, W, D, H, [(-5, 5, 1, 11), (-20, -13, 4.9, 10.4), (13, 20, 4.9, 10.4)], [(-4, 4, 5, 10.5)], (-21, -13, -5, 5, 13, 21), "stoneL", T, ((-2, -8, 8),))
-    for n, x, z, yaw, k, y in (("Counter", 5, 6.4, 0, 1.2, 1.25), ("Fireplace", 21, 15.8, 0, 1.05, 1.25), ("Shelf_Goods", 1, 15.8, 0, 1.0, 1.25), ("Shelf_Goods", 9.4, 15.8, 0, 1.0, 1.25), ("Desk", -17.4, -2, 90, 1.15, 1.25),
-                            ("Bed", -21.6, 9.4, 0, 1.0, 1.25), ("Bed", -14, 9.4, 0, 1.0, 1.25), ("Chest", -8, 13.6, 0, .9, 1.25), ("Rug", -12, -9, 90, 1.0, 1.25), ("Table_Round", 14, -7, 0, 1.0, 1.25), ("Sacks", 22.6, -12, 90, .95, 1.25),
+    for n, x, z, yaw, k, y in (("Counter", 5, 6.4, 0, 1.2, 1.25), ("Fireplace", 21, 15.8, 0, 1.05, 1.25), ("Shelf_Goods", 3.6, 15.8, 0, 1.0, 1.25), ("Shelf_Goods", 12.2, 15.8, 0, 1.0, 1.25), ("Desk", -17.4, -2, 90, 1.15, 1.25),
+                            ("Bed", -23.6, 12.3, 0, 1.0, 1.25), ("Bed", -15, 12.3, 0, 1.0, 1.25), ("Chest", -10.6, 14.3, 0, .9, 1.25), ("Rug", -12, -9, 90, 1.0, 1.25), ("Table_Round", 14, -7, 0, 1.0, 1.25), ("Sacks", 24.3, -12.4, 90, .95, 1.25),
                             ("Tapestry", -25.9, -9.6, -90, .9, 3), ("Tapestry", 25.9, 7.6, 90, .8, 3.4), ("Scroll_Rack", -25.9, 0, -90, .5, 1.25), ("Notice", 9, -15.4, 180, .7, 1.25), ("Oil_Lamp", -9.4, -14, 0, 1.0, 1.25),
                             ("Chandelier", -10, 1, 0, 1.0, 14.9), ("Chandelier", 12, -4, 0, 1.0, 14.9)):
         furn(P, (n, x, z, yaw, k, y))

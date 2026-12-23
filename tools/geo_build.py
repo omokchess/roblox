@@ -68,7 +68,7 @@ class Parts:
         # 겹친 면이 반짝이지 않게 부품마다 크기를 조금씩 다르게(0.02~0.1 줄임)
         n = len(self.rows)
         s = [max(0.05, v - (0.02 + 0.08 * ((n * g) % 1.0) if v > 0.6 else 0.0)) for v, g in zip(size, (0.6180, 0.7549, 0.5698))]
-        self.rows.append([self.zone + "/" + self.group, name, shape, mat, list(C[color]), [round(float(v), 3) for v in s],
+        self.rows.append([self.zone + "/" + self.group, name, shape, mat, list(C[color] if isinstance(color, str) else color), [round(float(v), 3) for v in s],
                           [round(float(v), 3) for v in c] + [round(float(v), 6) for v in M.reshape(9)], t, hit, extra or None])
 
     def model(self, name, tags=(), **attr):
@@ -283,6 +283,8 @@ def main():
         z.build(P)
         print("%s 부품 %d 틀 %d" % (z.NAME, len(P.rows) - at, sum(k[0] == z.NAME for k in P.kits)))
         views += z.VIEWS
+    import geo_traps
+    traps = geo_traps.seal(P, views, [b for z in zones for b in getattr(z, "VOIDS", [])], [(w[1], z.NAME == "지하") for z in zones for w in z.WALKS]) if not only else []
     unflicker(P.rows)
     lo, hi, _ = world_boxes(P.rows)
     solid = np.array([bool(r[8]) for r in P.rows])
@@ -302,6 +304,9 @@ def main():
     for name, v in (("parts", P.rows), ("kits", P.kits), ("spots", spots), ("views", views), ("models", P.models)):
         with open(os.path.join(OUT, name + ".json"), "w", encoding="utf-8") as f:
             json.dump(v, f, ensure_ascii=False, separators=(",", ":"))
+    from geo_shops import all_doors                                   # 드나드는 문: 가게·집 + 블렌더 건물(문 막이와 방 상자는 이 파일만 보면 된다)
+    with open(os.path.join(OUT, "doors.json"), "w", encoding="utf-8") as f:
+        json.dump(all_doors(P), f, ensure_ascii=False, indent=0)
     print("부품 %d (섬 회색 상자 %d) · 틀 %d · 자리 %d" % (len(P.rows), grey, len(P.kits), len(spots)))
     bad = ["반짝임 %s(%d) ↔ %s(%d) %s" % (P.rows[a][1], a, P.rows[b][1], b, P.rows[a][6][:3]) for a, b, _, _ in flicker(P.rows)]
     gates = {"%s/%s" % (m[0], m[1]) for m in P.models if {"OwnDoor", "MineCart"} & set(m[2])}   # 열리는 문과 세워 둔 광차는 뺀다
@@ -309,6 +314,7 @@ def main():
     for z in zones:
         for name, pts in z.WALKS:
             bad += ["길 %s %s" % (name, v) for v in walk_check(shut, pts)]
+    bad += ["못 나오는 틈 (%.0f, %.0f) 바닥 %.1f 넓이 %.0f" % (x, zz, y, a) for _, x, zz, y, _, a in traps]
     for b in bad[:120]:
         print("  !", b)
     print("문제 %d" % len(bad))
