@@ -34,12 +34,15 @@ PI = math.pi
 # ---------------------------------------------------------------- 도형
 def bx(g, m, x, y, z, w, d, h, b=0.05, rx=0.0, ry=0.0, rz=0.0):
     """모서리를 살짝 깎은 상자. (x, y) 가운데, z = 밑면"""
-    bm = g[m].bm
+    bm = bmesh.new()                                                        # 큰 묶음에 바로 bmesh.ops 를 쓰면 느리다
     M = Matrix.Translation((x, y, z + h / 2)) @ Matrix.Rotation(rz, 4, "Z") @ Matrix.Rotation(ry, 4, "Y") @ Matrix.Rotation(rx, 4, "X")
     vs = bmesh.ops.create_cube(bm, size=1.0, matrix=M @ Matrix.Diagonal((w, d, h, 1)))["verts"]
     b = min(b, w * 0.3, d * 0.3, h * 0.3)
     if b > 0.012:
         bmesh.ops.bevel(bm, geom=list({e for v in vs for e in v.link_edges}), offset=b, segments=1, affect="EDGES")
+    bm.verts.index_update()
+    g[m].add_mesh([v.co.copy() for v in bm.verts], [[v.index for v in f.verts] for f in bm.faces])
+    bm.free()
 
 
 def lathe(g, m, x, y, z, prof, seg=12):

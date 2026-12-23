@@ -78,7 +78,7 @@ def send(st, path, creator):
 
 
 def take(st, name, op):
-    for _ in range(60):
+    for _ in range(150):                                                                      # 붐비면 5분까지 걸린다(2026-12-24)
         r = text(st.tool("open_cloud_invoke", method="GET", endpoint="/assets/v1/operations/" + op, scopes=["asset:read"]))
         if find(r, "done"):
             break
@@ -99,7 +99,8 @@ def main():
     try:
         t, i = st.run("return game.CreatorType.Name .. ' ' .. game.CreatorId").split()
         creator = {"groupId" if t == "Group" else "userId": i}
-        fs = sys.argv[1:]
+        here = set(st.run("local o = {} for _, c in workspace:GetChildren() do o[#o + 1] = c.Name end return table.concat(o, '\\n')").split("\n"))
+        fs = [p for p in sys.argv[1:] if not (re.search(r"_\d+\.fbx$", p) and os.path.splitext(os.path.basename(p))[0] in here)]      # 끊긴 뒤 다시 돌리면 들어온 조각은 건너뛴다
         for i in range(0, len(fs), 3):                                                      # 셋씩 보내 놓고 차례로 받는다(한꺼번에 많이 보내면 Unknown Error)
             for p, (name, op) in [(p, send(st, p, creator)) for p in fs[i:i + 3]]:
                 try:

@@ -17,7 +17,7 @@ from studio_run import Studio  # noqa: E402
 
 MODELS = os.path.join(HERE, "..", "models")
 RANGE = {"Temple_Ignus": 40, "Palatium": 46, "Basilica": 32, "Thermae": 32}         # 등불이 닿는 거리(그 밖 22)
-BRIGHT = {"Temple_Ignus": .5, "Palatium": .5, "Basilica": .45, "Thermae": .4, "Temple_Small": .5, "Temple_Archive": .9}      # 흰 대리석은 되비쳐 하얗게 날아간다(그 밖 1.3)
+BRIGHT = {"Temple_Ignus": .5, "Palatium": .4, "Basilica": .35, "Thermae": .25, "Temple_Small": .5, "Temple_Archive": .9}      # 흰 대리석은 되비쳐 하얗게 날아간다(그 밖 1.3)
 LAMP = {   # 가구 틀마다 등불 (밝기, 거리). 없는 것은 1.3, 22. geo_rooms.py 도 이 줄을 읽는다
     "F_Window_Rect": (.32, 12), "F_Window_Rect_B": (.32, 12), "F_Window_Round": (.32, 12), "F_Window_Round_B": (.32, 12), "F_Window_Dia": (.32, 12), "F_Window_Dia_B": (.32, 12), "F_Window_H7": (.32, 13), "F_Window_H8": (.32, 13),
     "Taberna_Row": (.4, 16), "Insula_A": (.8, 20), "Insula_B": (.55, 18), "Watchtower": (.6, 18), "F_Oil_Lamp": (.5, 12),      # 작은 방은 약하게(하얗게 날아감)
@@ -180,7 +180,7 @@ def main():
             w = hit.get(n)
             furn[n]["parts"] = [["", 0, w[3], w[2] / 2, w[0], w[1], w[2], 0]] if w else []
         for imp in [a for a in sys.argv[1:] if a.startswith("Kalodor")] or ["KalodorKit", "KalodorFurn", "KalodorDetail", "KalodorGiants", *sorted(f[:-4] for f in os.listdir(MODELS) if re.fullmatch(r"Kalodor(Street|Objects|Under)(_\d)?\.fbx", f))]:
-            d = {"import": imp, "prefix": {v: k for k, v in pre.items()}, "range": RANGE, "bright": BRIGHT, "data": data if imp == "KalodorKit" else furn}
+            d = {"import": imp, "prefix": {v: k for k, v in pre.items()}, "range": RANGE, "bright": BRIGHT, "data": data if imp.startswith(("KalodorKit", "KalodorHalls")) else furn}
             print(imp, st.run(head + UNDER_SKIN + BODY % json.dumps(d, ensure_ascii=False)))
             if imp == "KalodorGiants":                                                      # 부위 → 자세별 거인(부딪힘은 geo_giants.py)
                 print(st.run(POSES % json.dumps({"K_Giant" + k: v["parts"] for k, v in poses.items()})))

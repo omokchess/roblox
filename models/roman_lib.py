@@ -59,10 +59,12 @@ def G(prefix):
 def sphere(g, cx, cy, cz, r, seg=12, rings=8, sz=None):
     """구(또는 sz 로 찌그린 타원체)."""
     sz = r if sz is None else sz
-    bmesh.ops.create_uvsphere(
-        g.bm, u_segments=seg, v_segments=rings, radius=1.0,
-        matrix=Matrix.Translation((cx, cy, cz)) @ Matrix.Diagonal((r, r, sz, 1.0)),
-    )
+    vs = [(cx, cy, cz - sz)] + [(cx + r * math.sin(b) * math.cos(TAU * i / seg), cy + r * math.sin(b) * math.sin(TAU * i / seg), cz - sz * math.cos(b))
+                               for b in (math.pi * j / rings for j in range(1, rings)) for i in range(seg)] + [(cx, cy, cz + sz)]      # bmesh.ops 는 묶음이 클수록 느려진다
+    n, q = len(vs) - 1, 1 + (rings - 2) * seg
+    fs = [(0, 1 + (i + 1) % seg, 1 + i) for i in range(seg)] + [(q + i, q + (i + 1) % seg, n) for i in range(seg)]
+    fs += [(1 + j * seg + i, 1 + j * seg + (i + 1) % seg, 1 + (j + 1) * seg + (i + 1) % seg, 1 + (j + 1) * seg + i) for j in range(rings - 2) for i in range(seg)]
+    g.add_mesh(vs, fs)
 
 
 def seg_cyl(g, a, b, r0, r1=None, seg=10):

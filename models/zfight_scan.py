@@ -78,24 +78,47 @@ def _visible(faces, bvh, poly2d, u, v, n, d):
     cy = sum(p[1] for p in poly2d) / len(poly2d)
     pts = [(cx, cy)] + [((cx + p[0]) / 2, (cy + p[1]) / 2) for p in poly2d[:4]]
     for a, b in pts:
-        q = u * a + v * b + n * d + n * 0.03
+        q = u * a + v * b + n * d + n * 0.03 + u * 0.0013 + v * 0.0017
         if q.z < 0.0:
             continue
-        hit = bvh.ray_cast(q, n, 200.0)
+        # 덩이 속인가: 광선을 따라가며 들어간 것보다 나온 것이 많아지면 처음부터 그 덩이 속이었다(벽 속에 또 다른 기둥이 박힌 곳도 가려낸다).
         # 진짜 법선을 쓴다(광선이 주는 법선은 늘 광선 쪽으로 뒤집힌다). 겹친 면이 여럿일 수 있어 맞은 자리 둘레 면을 다 본다
-        if hit[0] is not None and any(faces[k][2].dot(n) > 0.2 for _, _, k, _ in bvh.find_nearest_range(hit[0], 0.004)):
+        depth, inside = 0, False
+        for _ in range(24):
+            hit = bvh.ray_cast(q, n, 200.0)
+            if hit[0] is None:
+                break
+            near = {k for _, _, k, _ in bvh.find_nearest_range(hit[0], 0.004)}
+            if any(faces[k][2].dot(n) > 0.02 for k in near):
+                if depth == 0:
+                    inside = True
+                    break
+                depth -= 1
+            got = []        # 모서리를 맞히면 한 덩이의 두 면이 잡힌다: 꼭짓점을 나눠 쓰는 면은 하나로 센다
+            for k in near:
+                if faces[k][2].dot(n) < -0.02:
+                    vs = {tuple(round(c, 4) for c in v) for v in faces[k][3]}
+                    if not any(vs & o for o in got):
+                        depth += 1
+                    got.append(vs)
+            q = hit[0] + n * 0.006
+        if inside:
             continue
         return True
     return False
 
 
-def find_pairs(faces):
-    """보이는 반짝임 쌍 [(겹친 넓이, i, j)]"""
+def tree(faces):
     allv, allp = [], []
     for f in faces:
         allp.append(list(range(len(allv), len(allv) + len(f[3]))))
         allv += [tuple(p) for p in f[3]]
-    bvh = BVHTree.FromPolygons(allv, allp, epsilon=0.0)
+    return BVHTree.FromPolygons(allv, allp, epsilon=0.0)
+
+
+def find_pairs(faces, bvh=None):
+    """보이는 반짝임 쌍 [(겹친 넓이, i, j)]"""
+    bvh = bvh or tree(faces)
     buckets = defaultdict(list)
     for fi, f in enumerate(faces):
         if not f[4]:
@@ -141,24 +164,50 @@ def find_pairs(faces):
                     if not poly:
                         break
                 a = _area(poly) if len(poly) >= 3 else 0.0
+                if a > MIN_A:        # 원점에서 먼 기운 면은 법선이 조금만 달라도 di 가 우연히 맞는다 → 겹친 자리에서 다시 잰다
+                    c = u * (sum(p[0] for p in poly) / len(poly)) + v * (sum(p[1] for p in poly) / len(poly))
+                    if abs((di - fa[2].dot(c)) / fa[2].dot(n0) - (dj - fb[2].dot(c)) / fb[2].dot(n0)) > EPS_D * 1.5:
+                        continue
                 if a > MIN_A and _visible(faces, bvh, poly, u, v, fa[2], di):
                     out.append((a, i, j))
     return out
+
+
+LEFT = []        # 마지막 fix 뒤에 남은 쌍 (넓이, 재질, 재질, 자리, 자리)
+
+
+def _around(faces, near, pad=0.15):
+    """near(꼭짓점 묶음들)의 상자에 닿지 않는 면은 짝 후보에서 뺀다(가림 판정에는 그대로 쓴다)"""
+    import numpy as np
+    lo = np.array([[min(v[i] for v in f[3]) for i in range(3)] for f in faces])
+    hi = np.array([[max(v[i] for v in f[3]) for i in range(3)] for f in faces])
+    on = np.zeros(len(faces), bool)
+    for vs in near:
+        a, b = np.min(np.array(vs), 0) - pad, np.max(np.array(vs), 0) + pad
+        on |= ((lo <= b) & (hi >= a)).all(1)
+    return [f if k else (*f[:4], False, f[5]) for f, k in zip(faces, on)]
 
 
 def fix(g, tag, extra=(), passes=30):
     """보이는 쌍마다 작은 쪽 면을 상대 면보다 STEP 앞으로. 아홉째 번부터는 번갈아 큰 쪽도 민다
     (작은 쪽만 밀면 다른 면과 다시 겹쳐 오가는 곳이 있다). 한 번에 다룬 쌍의 두 면은 그 번엔 다시 안 건드린다 —
     같은 평면에 줄지어 겹친 판(미끄럼틀 옆벽 마디)을 하나 걸러 하나씩 밀어야 이웃끼리 다시 맞붙지 않는다. (민 면 수, 남은 쌍 수)"""
-    def mine(faces):    # extra 끼리의 쌍은 여기서 못 고친다(그 틀 차례에 고친다)
-        return [p for p in find_pairs(faces) if faces[p[1]][5] is not None or faces[p[2]][5] is not None]
+    bvh = [None, 0]
 
-    total = 0
+    def mine(faces):    # extra 끼리의 쌍은 여기서 못 고친다(그 틀 차례에 고친다)
+        if bvh[1] != len(faces):        # 가림 판정용 나무는 한 번만(면은 0.02 밖에 안 움직인다). 면 수가 바뀌면 다시
+            bvh[:] = tree(faces), len(faces)
+        return [p for p in find_pairs(faces, bvh[0]) if faces[p[1]][5] is not None or faces[p[2]][5] is not None]
+
+    total, near = 0, None
     for ps_i in range(passes):
         faces = collect(g, tag) + list(extra)
+        if near is not None:        # 둘째 번부터는 앞서 겹쳤던 자리 둘레만 짝을 찾는다(면이 수십만이면 한 번에 7초)
+            faces = _around(faces, near)
         ps = mine(faces)
         if not ps:
             break
+        near = [faces[k][3] for p in ps for k in p[1:]]
         held = set()
         for a, i, j in sorted(ps, reverse=True):
             mov = [k for k in (i, j) if faces[k][5] is not None and faces[k][5].is_valid]
@@ -178,8 +227,9 @@ def fix(g, tag, extra=(), passes=30):
                 if need > 0:
                     vtx.co += n * need
             total += 1
-    left = len(mine(collect(g, tag) + list(extra)))
-    return total, left
+    faces = collect(g, tag) + list(extra)
+    LEFT[:] = [(round(a, 2), faces[i][1], faces[j][1], *(tuple(round(c, 2) for c in sum(faces[k][3], Vector()) / len(faces[k][3])) for k in (i, j))) for a, i, j in mine(faces)]
+    return total, len(LEFT)
 
 
 def report(built):

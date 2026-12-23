@@ -13,6 +13,7 @@ import json
 import math
 import os
 import sys
+from types import SimpleNamespace
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -22,12 +23,30 @@ from mathutils import Matrix  # noqa: E402
 
 import hanok_lib as L  # noqa: E402
 import kalodor_furn as F  # noqa: E402
+import kalodor_halls as H  # noqa: E402
+import kalodor_relics as C  # noqa: E402
+import kalodor_street as KS  # noqa: E402
+import zfight_scan as Z  # noqa: E402
 import kalodor_wares as W  # noqa: E402
 import roman_lib as R  # noqa: E402
 from kalodor_furn import ball, bx, candle, jar, lathe, log, rod  # noqa: E402
 
 PI = math.pi
 PARTS, DOORS, FURNS = [], [], []          # 지금 짓는 건물의 부품·문·놓은 가구
+HALL = {"Oil_Lamp": H.candelabrum, "Chandelier": H.chandelier, "Altar": H.altar, "Lararium": H.lararium, "Tapestry": H.banner, "Rug": H.rug, "Basin": H.labrum, "Fireplace": H.hearth}      # 큰 건물 넷에서는 이 생김새로
+IN_HALL = False
+
+
+def hall(fn):
+    """큰 건물 넷: 짓는 동안 put 이 HALL 의 생김새를 쓴다"""
+    def build(g):
+        global IN_HALL
+        IN_HALL = True
+        try:
+            fn(g)
+        finally:
+            IN_HALL = False
+    return build
 # 가구의 부딪히는 상자: 폭, 깊이, 높이, 가운데 y
 HIT = {"Counter": (11.4, 3, 3.4, 0), "Shelf_Goods": (8.2, 1.8, 9, -.85), "Scroll_Rack": (7.2, 1.8, 8.4, -.85), "Desk": (5.6, 2.7, 3, 0), "Chest": (4.1, 2.5, 2.4, 0),
        "Strongbox": (5, 2.6, 2, 0), "Vault_Door": (9.6, 1.6, 8.8, -.7), "Forge": (9, 5, 3.4, -2.5), "Anvil": (2.4, 1.6, 3.1, 0), "Weapon_Rack": (8, 1.6, 8.4, -.7),
@@ -56,11 +75,15 @@ def door(g, x, y, z, w, h, face, t, label, room, kind="plank", **kw):
     hit(x, y, z, w, .8, h)
 
 
-def put(g, name, x, y, z=0.0, yaw=0.0, s=1.0):
-    """yaw: 90 = 오른벽(+x)에 등을 댐, -90 = 왼벽. 책상·침대·탁자는 그냥 돌림"""
+def put(g, name, x, y, z=0.0, yaw=0.0, s=1.0, look=None):
+    """yaw: 90 = 오른벽(+x)에 등을 댐, -90 = 왼벽. 책상·침대·탁자는 그냥 돌림. look = 같은 자리·부딪힘에 다른 생김새(kalodor_halls)"""
     if abs(yaw) == 90 and name not in ("Desk", "Bed", "Rug", "Table_Long", "Sacks"):
         yaw = -yaw
-    F.at(g, name, x, y, z, yaw, s)
+    look = look or HALL.get(name) if IN_HALL else look
+    if look:
+        L.transformed(g, Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(yaw), 4, "Z") @ Matrix.Scale(s, 4), look)
+    else:
+        F.at(g, name, x, y, z, yaw, s)
     FURNS.append([name, x, y, z, yaw, s])
     if name in HIT:
         w, d, h, cy = HIT[name]
@@ -152,6 +175,7 @@ def gable(g, cx, cy, z, W, D, H, along, spans=None, over=1.2, end=None, rib=1.7)
 
     def slab(m, s, v, dv, off, wid, t, up):
         zz = z + H / 2 + up
+        v += s * .012                                                                  # 용마루에서 두 쪽이 겹치는 옆면이 반짝이지 않게
         if along == "y":
             g[m].obox(cx + s * (half / 2 + off * math.cos(a)), v, zz - off * math.sin(a), wid, dv, t, ry=s * a)
         else:
@@ -167,7 +191,7 @@ def gable(g, cx, cy, z, W, D, H, along, spans=None, over=1.2, end=None, rib=1.7)
             for j in range(k):
                 short = (.0, .5, .15, .9, .3)[(j * 3 + i) % 5] if (j in (0, k - 1) and len(spans) > 1) else 0
                 slab("Tile" if (j + i) % 4 else "PlasterRed", s, p + (j + .5) * (q - p) / k, .5, -short, L_ - short * 2, .34, .85)
-            slab("Terracotta", s, (p + q) / 2, q - p, L_ / 2 - .2, .5, .9, .55)          # 처마 끝 기와
+            slab("Terracotta", s, (p + q) / 2, q - p + .05, L_ / 2 - .2, .5, .7, .5)          # 처마 끝 기와
     for p, q in spans:
         k = max(1, round((q - p) / 1.5))
         for j in range(k):
@@ -221,13 +245,12 @@ def stairs(g, cx, yf, top, w, n, tread, m="Marble", cheek=None):
 
 
 def col(g, x, y, z, h, r, order="tuscan", m="Marble", cap=None, broken=False):
-    """기둥 + 부딪히는 상자. broken 이면 위가 부러지고 조각이 옆에 눕는다"""
+    """기둥 + 부딪히는 상자. broken 이면 위가 부러져 있다"""
     if broken:
         lathe(g, m, x, y, z, [(r * 1.5, 0), (r * 1.5, r * .4), (r * 1.15, r * .8), (r, r), (r * .97, h)], 14)
         for k in range(5):
             a = 2 * PI * k / 5 + x
             bx(g, m, x + r * .5 * math.cos(a), y + r * .5 * math.sin(a), z + h - .3, r * .8, r * .7, r * (.5 + .3 * (k % 3)), .12, rz=a, rx=.2)
-        lathe(g, m, x + r * 2.4, y - r * 1.4, z, [(r * .96, 0), (r * .98, r * 1.1), (r * .7, r * 1.4)], 12)
     else:
         R.column(g, x, y, z, h, r, order, m, cap, flutes=r > 1.6)
     hit(x, y, z, r * 2.1, r * 2.1, h)
@@ -238,29 +261,25 @@ def krater(g, m, x, y, z, s=1.0):
     lathe(g, m, x, y, z, [(r * s, h * s) for r, h in ((1.0, 0), (1.05, .18), (.62, .34), (.4, .62), (.46, .74), (.36, .86), (.7, 1.1), (1.3, 1.7), (1.62, 2.5), (1.66, 2.9), (1.5, 3.3), (1.16, 3.6), (1.06, 3.8), (1.12, 4.4), (1.34, 4.85), (1.5, 4.95), (1.5, 5.1), (1.3, 5.12), (1.0, 4.5))], 24)
     trim = "Gold" if m == "Bronze" else "Bronze"
     for h, r in ((2.62, 1.66), (3.02, 1.65), (3.78, 1.08)):
-        W.torus(g, trim, W.mat(x, y, z + h * s, 0), r * s, .05 * s, 28, 6)
-    for k in range(20):                                                              # 배의 세로 홈과 두 띠 사이 월계 잎
-        a = 2 * PI * k / 20
-        c, q = math.cos(a), math.sin(a)
-        rod(g, m, (x + .74 * s * c, y + .74 * s * q, z + 1.14 * s), (x + 1.52 * s * c, y + 1.52 * s * q, z + 2.2 * s), .09 * s, .14 * s, 6)
-        g[trim].obox(x + 1.69 * s * c, y + 1.69 * s * q, z + 2.82 * s, .06 * s, .36 * s, .13 * s, rz=a, rx=.4 * (-1) ** k)
+        W.torus(g, trim, W.mat(x, y, z + h * s, 0), r * s, .05 * s, 32, 6)
+    M = Matrix.Translation((x, y, z)) @ Matrix.Scale(s, 4)
+    for k in range(20):                                                              # 배의 볼록한 골과 두 띠 사이 월계 잎
+        Q = M @ C.RZ(2 * PI * k / 20)
+        C.tube(g, m, Q, C.curve([(.62, 0, 1.1), (1.1, 0, 1.54), (1.42, 0, 2.02), (1.58, 0, 2.5)], 2), .05, .13, 6)
+        for e in (-1, 1):
+            C.leaf(g, trim, Q @ C.front(0, -1.66, 2.82) @ C.RZ(e * .5), .5, .2, .02, .08, 4)
     for e in (-1, 1):                                                                # 손잡이: 배에서 솟아 입술에서 말린다
-        P = [(1.5, 3.0), (2.05, 3.2), (2.3, 3.8), (2.2, 4.5), (1.86, 5.0), (1.5, 5.04)]
-        for (r0, h0), (r1, h1) in zip(P, P[1:]):
-            rod(g, trim, (x + e * r0 * s, y, z + h0 * s), (x + e * r1 * s, y, z + h1 * s), .13 * s, seg=8)
-            ball(g, trim, x + e * r1 * s, y, z + h1 * s, .13 * s, seg=8)
-        for h, r in ((3.02, .3), (5.02, .26)):
-            W.torus(g, trim, W.mat(x + e * (1.62 if h < 4 else 1.86) * s, y, z + h * s, PI / 2), r * s, .08 * s, 14, 6)
+        C.tube(g, trim, M, C.curve([(e * r, 0, h) for r, h in ((1.5, 3.0), (2.05, 3.12), (2.34, 3.7), (2.24, 4.5), (1.9, 5.0), (1.56, 5.06), (1.5, 4.84), (1.68, 4.8))], 4), .13, .09, 8)
+        for h in (3.0,):
+            H.fan(g, trim, M @ C.RZ(e * PI / 2) @ C.front(0, -1.68, 2.9), 0, 0, 0, .5, -PI / 2, 5)
 
 
 def statue(g, m, s, x, y, z, plinth=3.0, arm=0.0, pm="MarbleDark"):
     """대좌에 놓인 손잡이 둘 달린 큰 단지(2026-12-23 석상 전부 없앰: 분위기와 안 맞음)"""
     w = 4.4 * s
-    part(pm, x - w / 2, x + w / 2, y - w / 2, y + w / 2, z, z + plinth)
-    for zz, k in ((z, 1.18), (z + plinth - .3, 1.14)):
-        bx(g, "Marble", x, y, zz, w * k, w * k, .4, .1)
-    bx(g, "Bronze", x, y - w / 2 - .06, z + plinth * .35, w * .6, .1, plinth * .34, .03)
-    krater(g, m, x, y, z + plinth + .1, s)
+    hit(x, y, z, w, w, plinth)
+    L.transformed(g, Matrix.Translation((x, y, z)), H.urn_stand, w, plinth, pm)
+    krater(g, m, x, y, z + plinth, s)
 
 
 def rubble(g, pts, m="Brick"):
@@ -317,8 +336,10 @@ def awning(g, x, y, z, w, d, ms=("Fabric", "Linen"), drop=1.3):
 
 
 # ================================================================ 신전
+@hall
 def temple_ignus(g):
-    PH, H = 5.0, 30.0
+    PH, HT = 5.0, 30.0
+    Z = PH + .05
     part("MarbleWall", -24, 24, -30, 42, 0, PH - .02)
     for z, k in ((0, 1.2), (PH - .7, .8)):
         for s in (-1, 1):
@@ -328,77 +349,159 @@ def temple_ignus(g):
     for s in (-1, 1):                                                                # 볼 위 큰 단지
         statue(g, "Bronze", .72, s * 19.5, -38, PH, 2.4, .4)
     # 현관: 가운데를 넓게(기둥 사이 16)
-    for x in (-21.4, -14.6, -9.8, 9.8, 14.6, 21.4):
-        col(g, x, -27, PH, H, 1.9, "corinthian", broken=False)
-    col(g, -21.4, -19, PH, H, 1.9, "corinthian")
-    col(g, 21.4, -19, PH, 17, 1.9, broken=True)
+    for x, y in ((-21.4, -27), (-14.6, -27), (-9.8, -27), (9.8, -27), (14.6, -27), (21.4, -27), (-21.4, -19)):
+        H.column(g, x, y, PH, HT, 1.9, fine=False)
+        hit(x, y, PH, 4, 4, HT)
+    C.attic(g, "Marble", 21.4, -19, PH, 1.9)
+    C.fluted(g, "Marble", 21.4, -19, PH + 1.7, PH + 17, 1.9, 1.76, 20, 2.6)              # 부러진 채 선 기둥
+    hit(21.4, -19, PH, 4, 4, 17)
     # 셀라 벽
-    wall(g, "MarbleWall", -21, 21, -12, PH, H, 3, [(0, 11, 0, 18)], trim="Gold")
+    wall(g, "MarbleWall", -21, 21, -12, PH, HT, 3, [(0, 11, 0, 18)], trim="Gold")
     door(g, 0, -12, PH, 11, 18, "-y", 3, "이그너스 신전", (-21, 21, -13.5, 42, PH - 1, PH + 42), "bronze", post="Bronze", sill="MarbleDark")
-    part("MarbleWall", -21, 21, 39, 42, PH, PH + H)
+    part("MarbleWall", -21, 21, 39, 42, PH, PH + HT)
     for s in (-1, 1):
-        part("MarbleWall", *sorted((s * 18, s * 21)), -10.5, 39, PH, PH + H)
-        for y in (-4, 6, 16, 26, 36):                                                # 바깥 붙은 반기둥, 안 벽기둥
-            R.column(g, s * 21, y, PH, H, 1.5, "corinthian", "MarbleWall")
-            bx(g, "Marble", s * 17.7, y, PH, .8, 2.4, H - 3, .1)
-            bx(g, "Gold", s * 17.6, y, PH + H - 3, 1.1, 2.8, .9, .1)
-        for y in (1, 11, 21, 31):                                                    # 벽 칸: 붉은 바탕에 금테
-            bx(g, "PlasterRed", s * 17.86, y, PH + 3, .3, 6.4, 13, .04)
-            for zz in (PH + 2.8, PH + 16):
-                bx(g, "Gold", s * 17.76, y, zz, .4, 6.8, .3, .05)
-        bx(g, "MarbleDark", s * 17.7, 14, PH, .7, 49, 1.4, .1)
-        for y in (6, 26):
-            put(g, "Tapestry", s * 17.6, y - 5, PH + 5, 90 * s, 1.15)
-    floor(g, -18, 18, -13.5, 39, PH + .05, "mosaic")
+        part("MarbleWall", *sorted((s * 18, s * 21)), -10.5, 39, PH, PH + HT)
+        for y in (-4, 6, 16, 26, 36):                                                # 바깥 붙은 반기둥
+            R.column(g, s * 21, y, PH, HT, 1.5, "corinthian", "MarbleWall")
+    # ---- 안벽: 밑돌 · 색돌 허리판 · 돌림띠 · 벽화 · 띠 · 처마돌림
+    TOP = 21.9                                                                       # 안 기둥 들보와 이어지는 높이
+    RED, INK, OCH = "PlasterRed", "Soot", "PlasterOchre"
+    walls = {-1: ((1, RED, H.t_tripod, 0), (11, INK, H.t_volcano, 1), (21, OCH, H.t_wreath, 3), (31, RED, H.t_torches, 2)),
+             1: ((1, INK, H.t_lamp, 1), (11, RED, H.t_sun, 3), (21, OCH, H.t_forge, 2), (31, INK, H.t_krater, 0))}
+    for s in (-1, 1):
+        face = "-x" if s > 0 else "+x"
+        u = lambda y: -y * s                                                         # 벽면 좌표의 가로
+        M = H.wm(s * 18, 0, Z, face)
+        a, b = sorted((u(-10.5), u(39)))
+        at = lambda y, z=0.0: H.wm(s * 18, y, Z + z, face)
+        H.run(g, "MarbleDark", M, a, b, 0, H.BASE, -1, -1)
+        H.run(g, "Marble", M, a, b, 3.5, H.RAIL, -1, -1)
+        H.crown(g, "Marble", M, a, b, 28.6, orn="Gold")
+        H.run(g, "Marble", M, a, b, TOP, H.ARCHI, -1, -1)
+        H.dentils(g, "Marble", M @ C.T(0, 0, .2), a + .4, b - .4, TOP + 1.12, .2, .26, .2, .26)
+        for y in (-4, 6, 16, 26, 36):
+            H.pilaster(g, at(y), 2.2, TOP, .55, capm="Gold", base="MarbleDark")
+            H.pilaster(g, at(y, TOP + 1.54), 1.7, 28.6 - TOP - 1.54, .4, fl=3, cap=1.1)
+        for k, (y, ground, theme, top) in enumerate(walls[s]):
+            low = (s, y) in ((-1, 21), (1, 11))                                       # 앞에 사당이 서는 칸: 문장을 위로
+            H.dado(g, at(y, 1.24), 7.4, 2.26, k + (s > 0) * 2)
+            H.fresco(g, at(y, 4.3), 7.1, 13.6, ground, theme, k + (s > 0), None if not low else 9.2, 1.35 if not low else 1.15, top)
+            q = at(y, 19.75)                                                          # 벽화 위 띠: 칸마다 다른 돋을새김
+            H.pnl(g, "MarbleDark", q, 0, 0, 7.1, 2.3, .06)
+            C.frame(g, "Marble", q, 7.2, 2.4, .16, .12)
+            if k % 2:
+                H.vine(g, "Gold", q @ C.T(0, 0, .06), 6.4, 2.0, 4, .05)
+            else:
+                H.palmettes(g, "Gold", q, -3.2, 3.2, -.62, .06, 1.3, 1.28)
+            q = at(y, 26)                                                             # 맨 윗단: 얕은 틀과 둥근 장식
+            C.frame(g, "Marble", q, 7.2, 3.5, .2, .14)
+            K_ = (H.t_wreath, H.t_sun)[(k + (s > 0)) % 2]
+            H.disc(g, "PlasterRed", q, 0, 0, 1.3, 0, .06)
+            H.hoop(g, "Gold", q, 0, 0, 1.3, .08, .06)
+            KS.rosette(g, "Gold", q @ C.T(0, 0, .06), 1.0, 8) if K_ is H.t_sun else H.flam(g, "Gold", q @ C.T(0, -.72, .06), .74, .08)
+        for y, w in ((-8, 4.4),):                                                       # 문 쪽 짧은 벽: 가지 촛대
+            H.dado(g, at(y, 1.24), w - .3, 2.26, 1)
+            H.fresco(g, at(y, 4.3), w - .3, 13.6, INK if s < 0 else RED, None, 2, top=3)
+            H.stalk(g, at(y, 4.3), 0, 2.6, 12.2, .11, 1)
+            H.flam(g, "Copper", at(y, 16.6) @ C.T(0, 0, .11), .34)
+    # 문벽 안쪽(기둥 뒤): 벽걸이 둘과 처마돌림
+    M = H.wm(0, -10.5, Z, "+y")
+    for s in (-1, 1):
+        a, b = sorted((s * 6.3, s * 18))
+        e = (0, -1) if s > 0 else (-1, 0)
+        H.run(g, "MarbleDark", M, a, b, 0, H.BASE, *e)
+        H.run(g, "Marble", M, a, b, 3.5, H.RAIL, *e)
+        H.dado(g, M @ C.T(s * 12.2, 1.24, 0), 9.6, 2.26, 2)
+        C.frame(g, "Travertine", M @ C.T(s * 12.2, 12.8, 0), 9.4, 16.4, .24, .14)
+        H.pnl(g, "PlasterRed", M, s * 12.2, 12.8, 9.2, 16.2, .06)
+        C.frame(g, "FabricGold", M @ C.T(s * 12.2, 12.8, .06), 8.4, 15.4, .06, .05)
+        put(g, "Tapestry", s * 12.2, -10.44, Z + 7.2, 180, 1.3)
+    H.run(g, "Marble", M, -18, 18, TOP, H.ARCHI, -1, -1)
+    H.crown(g, "Marble", M, -18, 18, 28.6, orn="Gold")
+    H.vine(g, "Gold", M @ C.T(0, 20.2, 0), 11, 2.2, 5, .06)
+    for x in (-13.2, -4.4, 4.4, 13.2):
+        C.frame(g, "Marble", M @ C.T(x, 26, 0), 7.6, 3.5, .2, .14)
+    # ---- 바닥: 가운데 원·마름모 색돌, 양옆 바둑, 기둥 줄 따라 반암 띠
+    part("Marble", -18, 18, -13.5, 39, PH - .95, Z)
+    mid = lambda x, y: abs(x) < 3 or (abs(x) < 4 and 21 < y < 27)
+    H.tiles(g, -9.2, 9.2, -10.4, 29.4, Z, 4.6, ("Marble", "MarbleDark", "Porphyry", "BasaltLight"), "원·겹네모·마름모", mid)
+    H.tiles(g, -3.2, 3.2, -10.4, 21.4, Z, 3.2, ("MarbleDark", "MarbleDark", "Porphyry", "Porphyry"), "민판")
+    for s in (-1, 1):
+        H.tiles(g, *sorted((s * 12.9, s * 17.7)), -10.4, 38.6, Z, 2.4, ("Marble", "MarbleDark", "Porphyry", "BasaltLight"), "민판")
+        H.strip(g, "Porphyry", *sorted((s * 9.3, s * 9.75)), -10.4, 29.4, Z)
+        H.strip(g, "Porphyry", *sorted((s * 12.35, s * 12.8)), -10.4, 38.6, Z)
+        H.tiles(g, *sorted((s * 9.85, s * 12.25)), -10.4, 29.4, Z, 2.4, ("Travertine", "Travertine", "BasaltLight", "Porphyry"), "마름모")
+        H.tiles(g, *sorted((s * 8.4, s * 12.25)), 29.6, 38.6, Z, 2.4, ("Marble", "MarbleDark", "Porphyry", "BasaltLight"), "민판")
     for y in (-3, 7, 17, 27):                                                        # 안 기둥 두 줄
         for s in (-1, 1):
-            if (s, y) == (1, 17):
-                col(g, s * 11, y, PH, 9, 1.15, broken=True)
-            else:
-                col(g, s * 11, y, PH, 22, 1.15, "ionic", "Marble", "Gold")
+            H.column(g, s * 11, y, PH, 22, 1.15, cm="Gold", fl=18)
+            hit(s * 11, y, PH, 2.4, 2.4, 22)
     for s in (-1, 1):
-        R.entablature(g, *sorted((s * 9.6, s * 12.4)), -5, 11 if s > 0 else 30, PH + 22, 2.4, "Marble", frieze="Porphyry")
-    for y in (-3, 4, 11, 18):
-        put(g, "Rug", 0, y, PH + .12, 90, .72)
+        H.beam(g, (s * 11, -10.4), (s * 11, 30), PH + 22, 2.0, side=0)
+        H.console(g, "Marble", H.wm(s * 11, -10.5, PH + 22, "+y"), 1.7, 2.4, 1.7)
+    L.transformed(g, Matrix.Translation((0, 5.4, Z + .03)), H.runner, 30, 5.0)
     put(g, "Altar", 0, 24, PH + .1, 0, 1.0)
-    for i, (w, d) in enumerate(((16, 9), (13, 7.4), (10, 6))):                         # 신상 단
-        part("Porphyry" if i % 2 else "MarbleDark", -w / 2, w / 2, 38.6 - d, 38.6, PH + i, PH + i + 1)
-        bx(g, "Gold", 0, 38.6 - d, PH + i + .72, w + .2, .3, .2, .04)
-    lathe(g, "Bronze", 0, 35.6, PH + 3, [(2.3, 0), (2.4, .3), (1.5, .7), (.8, 1.5), (.7, 3.6), (1.0, 3.9), (.7, 4.2), (1.2, 4.9), (2.6, 5.9), (3.3, 7.0), (3.5, 7.8), (3.5, 8.1), (3.1, 8.1), (2.6, 7.2)], 32)   # 신상 대신 큰 불 그릇
-    for h, r in ((7.4, 3.44), (6.3, 2.92)):
-        W.torus(g, "Gold", W.mat(0, 35.6, PH + 3 + h), r, .1, 36, 6)
+    # ---- 제단 뒤: 이 건물의 가장 센 볼거리. 불 단 · 큰 불 그릇 · 벽감과 청동 불꽃 후광
+    for i, (w, d) in enumerate(((16, 9), (13, 7.4), (10, 6))):
+        y = 38.6 - d
+        part("Porphyry" if i % 2 else "MarbleDark", -w / 2, w / 2, y, 38.6, PH + i, PH + i + 1)
+        q = H.wm(0, y, PH + i, "-y")
+        H.run(g, "Marble", q, -w / 2, w / 2, .72, [(.0, 0), (.1, .05), (.18, .12), (.18, .24), (.1, .3), (0, .31)], 1, 1)
+        for s in (-1, 1):
+            H.run(g, "Marble", H.wm(s * w / 2, 38.6 - d / 2, PH + i, "+x" if s > 0 else "-x"), -d / 2, d / 2, .72, [(.0, 0), (.1, .05), (.18, .12), (.18, .24), (.1, .3), (0, .31)], *((1, 0) if s > 0 else (0, 1)))
+        n = 7 - i
+        for k in range(n):                                                           # 단 앞면의 꽃과 불꽃
+            x = (k - (n - 1) / 2) * (w - 1.4) / n
+            H.rose(g, "Gold", q @ C.T(x, .36, 0), .27, 7) if (k + i) % 2 else H.flam(g, "Gold", q @ C.T(x, .1, 0), .27, .07)
+    T, yb = PH + 3, 35.4
+    C.tier(g, "Marble", 0, yb, T, 4.6, 4.6, C.foot(.3, .6))
+    lathe(g, "Bronze", 0, yb, T + .5, [(2.1, 0), (2.2, .1), (2.2, .3), (1.7, .46), (1.2, .7), (.86, 1.2), (.74, 1.9), (.8, 2.5), (1.1, 2.7), (1.1, 2.9), (.8, 3.1), (.9, 3.4)], 32)
     for k in range(12):
-        a = 2 * PI * k / 12
-        rod(g, "Gold", (1.3 * math.cos(a), 35.6 + 1.3 * math.sin(a), PH + 7.95), (3.0 * math.cos(a), 35.6 + 3.0 * math.sin(a), PH + 9.4), .1, .2, 6)
-    lathe(g, "Soot", 0, 35.6, PH + 10.3, [(2.8, 0), (2.4, .4), (1.2, .8), (.2, 1.0)], 20)
-    for x, y, h, r in ((0, 0, 6.6, 1.1), (1.2, .3, 4.0, .8), (-1.15, -.2, 4.6, .85), (.4, -1.1, 3.4, .7), (-.5, 1.0, 3.8, .75), (1.7, -.8, 2.4, .5), (-1.8, .7, 2.6, .5)):
-        lathe(g, "Glow", x, 35.6 + y, PH + 10.8, [(r * .7, 0), (r, h * .16), (r * .8, h * .4), (r * .36, h * .72), (.02, h)], 12)
-    hit(0, 35.6, PH + 3, 5, 4, 14)
-    for k in range(16):                                                              # 불 그릇 뒤 해 바퀴
-        a = 2 * PI * k / 16
-        g["Gold"].obox(6.6 * math.cos(a), 38.7, PH + 17 + 6.6 * math.sin(a), 2.6 if k % 2 else 1.6, .4, .5, ry=-a)
-    R.ring_band(g["Gold"], 0, 0, -200, 1, 1.2, .1, 8)
+        C.acanthus(g, "Bronze", Matrix.Translation((0, yb, T + .8)) @ C.RZ(2 * PI * k / 12) @ C.T(0, -1.16, 0) @ C.RX(PI / 2 - .22), 1.5, .62, .4, .05, 6, 6)
+    W.torus(g, "Gold", W.mat(0, yb, T + 3.3), 1.06, .13, 32, 8)
+    KS.fire_bowl(g, 0, yb, T + 3.1, 3.4, 5.0, ribs=26, tongues=9, fire=1.75)
+    for k in range(12):                                                              # 전을 따라 세운 불꽃 잎
+        H.fan(g, "Gold", Matrix.Translation((0, yb, T + 7.95)) @ C.RZ(2 * PI * (k + .5) / 12) @ C.front(0, -3.42, 0), 0, 0, 0, .8, n=3, spread=1.0)
+    g["LampPt"].box(0, 32.4, T + 12, .6, .6, .6)
+    hit(0, yb, T, 5, 4, 14)
+    BW = H.wm(0, 39, Z, "-y")                                                         # 뒷벽
+    H.run(g, "MarbleDark", BW, 8.2, 18, 0, H.BASE, 0, -1)
+    H.run(g, "MarbleDark", BW, -18, -8.2, 0, H.BASE, -1, 0)
+    H.niche(g, BW, 7.7, 12.6, 3)
+    H.nimbus(g, BW @ C.T(0, 12.6, .1), 7.0)
+    L.transformed(g, Matrix.Translation((0, 39, Z)), H.aedicule, 9.9, 2.95, TOP, .92)
+    for s in (-1, 1):
+        hit(s * 9.9, 37.9, PH, 2.7, 2.2, TOP)
+    for s in (-1, 1):                                                                 # 양옆 좁은 벽화와 윗단
+        q = H.wm(s * 14.9, 39, Z, "-y")
+        H.dado(g, q @ C.T(0, 1.24, 0), 5.2, 2.26, 1)
+        H.run(g, "Marble", q, -3.1, 3.1, 3.5, H.RAIL, -1 if s < 0 else 0, -1 if s > 0 else 0)
+        H.fresco(g, q @ C.T(0, 4.3, 0), 5.0, 13.6, RED, H.t_torches if s < 0 else H.t_lamp, 1, s=.95, top=0)
+        C.frame(g, "Marble", q @ C.T(0, 19.75, 0), 5.0, 2.4, .16, .12)
+        H.palmettes(g, "Gold", q, -2.2, 2.2, 19.1, 0, 1.3, 1.45)
+        H.run(g, "Marble", q, -3.1 - (.9 if s > 0 else 0), 3.1 + (.9 if s < 0 else 0), TOP, H.ARCHI, -1 if s < 0 else 0, -1 if s > 0 else 0)
+    H.crown(g, "Marble", BW, -18, 18, 28.6, orn="Gold")
     for x, y in ((-6, 26), (6, 26), (-6, 1), (6, 1)):
         put(g, "Oil_Lamp", x, y, PH + .1, 0, 1.25)
-    for x, y, r in ((-14.6, 21, 90), (14.6, 11, -90)):
-        put(g, "Lararium", x * 1.18, y, PH + .1, 90 if x > 0 else -90, 1.0)
-    for x in (-15.2, 15.2):
-        put(g, "Sacks", x, -9.4, PH + .1, 180, .7)
+    for x, y in ((-17.2, 21), (17.2, 11)):
+        put(g, "Lararium", x, y, PH + .1, 90 if x > 0 else -90, 1.0)
+    for s in (-1, 1):                                                                  # 문 옆 구석: 기름 항아리 받침
+        L.transformed(g, Matrix.Translation((s * 15.4, -8.4, PH + .1)), H.oil_store)
+        hit(s * 15.4, -8.4, PH, 3.4, 2.4, 3)
     # 지붕: 가운데 뒤가 뚫려 하늘빛이 떨어진다
-    R.entablature(g, -23.6, 23.6, -29.6, -25, PH + H, 5, "MarbleWall", frieze="MarbleDark")
+    R.entablature(g, -23.6, 23.6, -29.6, -25, PH + HT, 5, "MarbleWall", frieze="MarbleDark")
     for s in (-1, 1):
-        R.entablature(g, *sorted((s * 17.8, s * 23.6)), -25, 42, PH + H, 5, "MarbleWall", frieze="MarbleDark")
+        R.entablature(g, *sorted((s * 17.8, s * 23.6)), -25, 42, PH + HT - .03, 5, "MarbleWall", frieze="MarbleDark")
     for y in (-14, -4, 6, 16, 26, 36):
-        bx(g, "Wood", 0, y, PH + H + 1.2, 36, 1.3, 1.5, .1)
+        bx(g, "Wood", 0, y, PH + HT + 1.2, 36, 1.3, 1.5, .1)
         for x in range(-15, 16, 6):
-            bx(g, "Wood", x, y + 5, PH + H + 2, .7, 9, .8, .06)
-    R.pediment(g, 0, -29.6, -25, PH + H + 5, 47, 11, "MarbleWall", tympanum="MarbleDark")
-    gable(g, 0, 6, PH + H + 5, 47, 70, 11, "y", [(-29, 7), (19, 42)])
-    g["Gold"].hcyl(0, -30.0, PH + H + 9.3, 2.6, .5, axis="y", seg=20)
-    for k in range(12):
-        a = 2 * PI * k / 12
-        g["Gold"].obox(3.6 * math.cos(a), -30.1, PH + H + 9.3 + 3.6 * math.sin(a), 1.6, .3, .35, ry=-a)
-    rubble(g, [(2.5, 13, PH, 3.2, 20), (5.4, 15, PH, 2.0, 55), (4.6, 11.4, PH, 1.5, 5), (-4.6, 14.6, PH, 1.7, 70), (6.8, 12.6, PH, 1.1, 30), (17, -18, PH, 2.4, 40), (14, -21, PH, 1.6, 12)], "Tile")
+            bx(g, "Wood", x, y + 5, PH + HT + 2, .7, 9, .8, .06)
+        for s in (-1, 1):                                                              # 들보 끝 까치발
+            H.console(g, "WoodLight", H.wm(s * 17.8, y, PH + HT + 1.2, "-x" if s > 0 else "+x"), .9, 1.5, 1.5, False)
+    R.pediment(g, 0, -29.6, -25, PH + HT + 5, 47, 11, "MarbleWall", tympanum="MarbleDark")
+    gable(g, 0, 6, PH + HT + 5, 47, 70, 11, "y", [(-29, 7), (19, 42)])
+    H.nimbus(g, H.wm(0, -29.1, PH + HT + 9.3, "-y"), 3.9, lite=True)
+    H.cool(g)
 
 
 def _temple_small(g, inside, label):
@@ -440,7 +543,7 @@ def temple_small(g):
         put(g, "Rug", 0, 4, z, 90, .75)
         part("Porphyry", -5, 5, 13, 19, z, z + .9)
         statue(g, "Marble", 1.0, 0, 16.4, z + .9, 1.6, .2)
-        put(g, "Altar", 0, 10.2, z, 0, .55)
+        put(g, "Altar", 0, 8.8, z, 0, .55)
         put(g, "Lararium", -8.25, 8, z, -90, .9)
         put(g, "Lararium", 8.25, 8, z, 90, .9)
         for s in (-1, 1):
@@ -469,6 +572,7 @@ def temple_archive(g):
 
 
 # ================================================================ 공공건물
+@hall
 def basilica(g):
     """바실리카: 신랑은 재판정(동쪽 끝 심판석), 측랑은 장터"""
     Z = 1.5
@@ -488,18 +592,106 @@ def basilica(g):
         for y in (-22, 22):
             pane(g, x, y, Z + 7, 4.5, 7, "x", 1 if y > 0 else -1, lit=x not in (13, -39))
     quoins(g, 90, 44, Z, Z + 18)
-    floor(g, -44.1, 44.1, -21.1, 21.1, Z + .05, "slab")
+    # ---- 바닥: 신랑은 큰 원·겹네모, 측랑은 마름모, 기둥 줄은 트래버틴
+    F0 = Z + .05
+    part("BasaltLight", -44.1, 44.1, -21.1, 21.1, F0 - 1, F0)
+    H.tiles(g, -44.1, 44.1, -7.4, 7.4, F0, 4.9, ("Travertine", "MarbleDark", "Porphyry", "BasaltLight"), "겹네모·원·마름모", lambda x, y: x > 25 and abs(y) < 8)
+    for s in (-1, 1):
+        H.strip(g, "Porphyry", -44.1, 44.1, *sorted((s * 7.45, s * 7.8)), F0)
+        H.tiles(g, -44.1, 44.1, *sorted((s * 7.85, s * 10.15)), F0, 3.0, ("Travertine", "Travertine", "BasaltLight", "BasaltLight"), "민판")
+        H.strip(g, "Porphyry", -44.1, 44.1, *sorted((s * 10.2, s * 10.55)), F0)
+        H.tiles(g, -44.1, 44.1, *sorted((s * 10.6, s * 21.1)), F0, 3.5, ("MarbleDark", "Travertine", "BasaltLight", "PlasterOchre"), "민판·마름모·민판")
     for x in (-36, -24, -12, 12, 24, 36):                                              # 신랑 기둥
         for y in (-9, 9):
-            col(g, x, y, Z, 18, 1.3, "corinthian", "Travertine", broken=False)
+            H.column(g, x, y, Z, 18, 1.3, "Travertine", "Marble", fl=18)
+            hit(x, y, Z, 2.73, 2.73, 18)
     for y in (-9, 9):
         for a, b in ((-45, -9.4), (9.4, 45)) if y < 0 else ((-45, -9.4), (-9.4, 9.4), (9.4, 45)):
             part("Plaster", a, b, y - .7, y + .7, Z + 18, Z + 20)
         for a, b in ((-45, -30), (-30, 45)) if y > 0 else ((-45, 6), (16, 45)):
             wall(g, "Plaster", a, b, y, Z + 20, 9, 1.4, [(x, 3.5, 2, 7) for x in range(-39, 40, 9) if a + 2.4 < x < b - 2.4], trim="Travertine")
     part("Plaster", -9.4, 9.4, -9.7, -8.3, Z + 18, Z + 20)
+    for s in (-1, 1):                                                                    # 기둥 위 들보(두 쪽 다 새김)와 높은 창 사이 벽기둥
+        H.beam(g, (-44.3, s * 9), (44.3, s * 9), Z + 17.96, 1.56, m="Travertine", frieze="PlasterRed", h=2.08)
+        for f in ((-1, 1)[s < 0],):
+            M = H.wm(0, s * 8.3, Z, "+y" if f > 0 else "-y")
+            spans = ((-44.1, 44.1),) if s > 0 else ((-44.1, -16), (-6, 44.1))              # 앞쪽 벽은 x 6~16 이 무너져 하늘이 보인다(벽면 좌표는 좌우가 뒤집힌다)
+            for a, b in spans:
+                H.run(g, "Travertine", M, a, b, 27.84, H.RAIL)
+                H.run(g, "PlasterRed", M, a, b, 20.1, [(.05, 0), (.05, 1.1), (0, 1.12)])
+            for k in range(-4, 5):
+                x = k * 9 + 1.5 * 0 + 4.5
+                if x < 44 and any(a + .8 < x < b - .8 for a, b in spans) and not (s > 0 and abs(-x + 30) < 1):
+                    H.pilaster(g, M @ C.T(x, 20.1, 0), 1.3, 7.74, .3, "Travertine", "Bronze", fl=2, cap=1.1)
+            for k in range(-4, 5):                                                       # 창 밑 띠의 꽃줄
+                x = k * 9
+                if any(a + 2.4 < x < b - 2.4 for a, b in spans):
+                    H.swag(g, M @ C.T(x, 20.05, .05), -1.7, 1.7, .95, .5, .02, k)
     for x in (-45, 45):
         part("Plaster", x - .7, x + .7, -8.3, 8.3, Z + 18, Z + 29)
+    # ---- 측랑 벽: 밑돌 · 회벽 · 허리 돌림띠 · 창 사이 벽화 · 처마돌림
+    RED, INK, OCH = "PlasterRed", "Soot", "PlasterOchre"
+    win = [(x, 5.5, 6.75, 14.7) for x in (-39, -26, -13, 13, 26, 39)]
+    for face, y, dw, dh in (("+y", -21.1, 11, 13.7), ("-y", 21.1, 10, 12.7)):
+        M = H.wm(0, y, Z, face)
+        H.skin(g, "Plaster", M, -44.1, 44.1, 3.7, 17.9, win + [(0, dw, 0, dh)])
+        H.skin(g, "MarbleDark", M, -44.1, 44.1, 1.0, 3.8, [(0, dw, 0, dh)], .05)
+        for a, b, e in ((-44.1, -dw / 2, (-1, 0)), (dw / 2, 44.1, (0, -1))):
+            H.run(g, "MarbleDark", M, a, b, 0, H.BASE, *e)
+            H.run(g, "Travertine", M, a, b, 3.6, H.RAIL, *e)
+        H.crown(g, "Travertine", M, -44.1, 44.1, 15.9)
+    for x, y, h, w, ground, theme, k in ((-32.5, -1, 10.8, 6.2, RED, H.t_fruit, 1), (-19.5, -1, 5.7, 6.2, INK, H.t_shell, 0), (19.5, -1, 10.8, 6.2, INK, H.t_lyre, 2), (32.5, -1, 10.8, 6.2, OCH, H.t_garden, 0),
+                                         (-32.5, 1, 5.7, 6.2, OCH, H.t_scrolls, 1), (-19.5, 1, 5.7, 6.2, RED, H.t_krater, 2), (19.5, 1, 5.7, 6.2, INK, H.t_arms, 0), (32.5, 1, 5.7, 6.2, RED, H.t_orrery, 1)):
+        low = h < 8                                                                        # 앞에 선반이 서는 칸은 벽화를 위로
+        H.fresco(g, H.wm(x, y * 21.1, Z + (9.8 if low else 4.6), "+y" if y < 0 else "-y"), w, h, ground, theme, k, None, .84 if low else 1.3, 3 if low else k, foot=not low)
+    for x, w, k in ((-26, 5.2, 1), (-8, 3.3, 0), (8, 3.3, 2), (13, 5.2, 0), (19.5, 6, 1), (26, 5.2, 2), (39, 5.2, 0)):      # 앞 측랑 허리판(가구가 안 가리는 칸)
+        H.dado(g, H.wm(x, -21.1, Z + 1.24, "+y") @ C.T(0, 0, .05), w, 2.3, k, "Plaster")
+    for x in (-8, 8):
+        H.dado(g, H.wm(x, 21.1, Z + 1.24, "-y") @ C.T(0, 0, .05), 3.3, 2.3, 1, "Plaster")
+    for x in (-8, 8):                                                                       # 문 양옆 좁은 벽: 촛대 줄기
+        for y in (-1, 1):
+            q = H.wm(x, y * 21.1, Z, "+y" if y < 0 else "-y")
+            H.fresco(g, q @ C.T(0, 4.6, 0), 3.3, 10.8, INK if x * y > 0 else RED, None, 1, top=3)
+            H.stalk(g, q @ C.T(0, 4.6, 0), 0, 2.4, 9.2, .11, 1)
+            H.flam(g, "Copper", q @ C.T(0, 13.9, .11), .3)
+    for s in (-1, 1):                                                                       # 끝벽
+        face = "-x" if s > 0 else "+x"
+        M = H.wm(s * 44.1, 0, Z, face)
+        H.skin(g, "Plaster", M, -21.1, 21.1, 3.7, 17.9, [(-14, 6, 6.75, 14.7), (14, 6, 6.75, 14.7)])
+        H.skin(g, "MarbleDark", M, -21.1, 21.1, 1.0, 3.8, [], .05)
+        for u, w, k in ((-19.1, 3, 0), (-14, 5.6, 1), (14, 5.6, 2), (19.1, 3, 1)) + (((-9.4, 2.8, 0), (9.4, 2.8, 2)) if s < 0 else ()):
+            H.dado(g, M @ C.T(u, 1.24, .05), w, 2.3, k, "Plaster")
+        for a, b in ((-21.1, -7.1), (7.1, 21.1)) if s > 0 else ((-21.1, 21.1),):
+            H.run(g, "MarbleDark", M, a, b, 0, H.BASE, -1 if a < -20 else 0, -1 if b > 20 else 0)
+            H.run(g, "Travertine", M, a, b, 3.6, H.RAIL, -1 if a < -20 else 0, -1 if b > 20 else 0)
+        for a, b in ((-21.1, -9.8), (9.8, 21.1)):
+            H.crown(g, "Travertine", M, a, b, 15.9, -1 if a < -20 else 0, -1 if b > 20 else 0)
+        for u in (-19.1, 19.1):
+            H.fresco(g, M @ C.T(u, 4.6, 0), 3.0, 10.8, INK if u < 0 else RED, None, 2, top=3)
+            H.stalk(g, M @ C.T(u, 4.6, 0), 0, 2.4, 9.2, .11, 2)
+            H.flam(g, "Copper", M @ C.T(u, 13.9, .11), .3)
+        q = H.wm(s * 44.3, 0, Z, face)                                                      # 신랑 끝 윗벽: 큰 월계 메달과 틀
+        H.run(g, "Travertine", q, -8.3, 8.3, 27.84, H.RAIL, -1, -1)
+        if s > 0:                                                                          # 심판석 위: 박공 위로 월계 고리와 꽃줄
+            C.wreath(g, "Gold", q @ C.T(0, 25.3, .0), 1.5, 13)
+            KS.rosette(g, "Gold", q @ C.T(0, 25.3, 0), .8, 8)
+            for e in (-1, 1):
+                H.swag(g, q, *sorted((e * 2.0, e * 7.9)), 26.6, 1.6, .02, e + 1, s=.46)
+        if s < 0:
+            H.run(g, "Travertine", q, -8.3, 8.3, 18.2, [(o * 1.0, h) for o, h in H.ARCHI], -1, -1)
+            C.frame(g, "Travertine", q @ C.T(0, 23.8, 0), 15.6, 6.8, .24, .16)
+            H.pnl(g, "PlasterRed", q, 0, 23.8, 15.2, 6.4, .05)
+            H.disc(g, "Porphyry", q, 0, 23.8, 2.5, .05, .06, 36)
+            H.hoop(g, "Gold", q, 0, 23.8, 2.5, .12, .1, 36)
+            C.wreath(g, "Gold", q @ C.T(0, 23.7, .11), 1.8, 13)
+            KS.blaze(g, "Gold", q @ C.T(0, 22.9, .11), .9, .16)
+            for e in (-1, 1):
+                H.swag(g, q @ C.T(0, 21.4, .05), *sorted((e * 3.0, e * 7.2)), 4.4, 1.0, .02, e + 1, s=.42)
+    M = H.wm(-44.1, 0, Z, "+x")                                                             # 환전소 뒤 벽: 세 폭
+    for u, w, ground, theme, k in ((-6.0, 3.9, INK, H.t_horn, 1), (0, 6.6, RED, H.t_harbor, 2), (6.0, 3.9, INK, H.t_horn, 0)):
+        if u > 0:
+            theme = H.t_lamp
+        H.fresco(g, M @ C.T(u, 4.6, 0), w, 12.4, ground, theme, k, None, .82 if u else 1.35, 3 if u else 2)
     for x in range(-40, 41, 10):                                                        # 지붕틀(왕대공)
         bx(g, "Wood", x, 0, Z + 28.4, .9, 18, 1.0, .08)
         bx(g, "Wood", x, 0, Z + 29.2, .8, .8, 5, .08)
@@ -527,28 +719,33 @@ def basilica(g):
     for i, (x, d) in enumerate(((24.4, 7.5), (26.8, 7.0), (29.2, 6.5))):
         part("Travertine" if i % 2 else "MarbleDark", x, 44, -d, d, Z + i * .8, Z + (i + 1) * .8)
         bx(g, "Marble", x + .2, 0, Z + (i + 1) * .8 - .2, .6, d * 2 + .2, .24, .05)
+        M = H.wm(x, 0, Z + i * .8, "-x")                                                # 디딤판 앞면: 청동 꽃과 월계
+        n = 7 - i
+        for k in range(n):
+            u = (k - (n - 1) / 2) * (2 * d - 1.4) / n
+            KS.rosette(g, "Bronze", M @ C.T(u, .3, 0), .2, 7) if (k + i) % 2 else C.branch(g, "Bronze", M @ C.T(u - .6, .3, 0), 1.2, 4, .26, .025)
     T = Z + 2.42
-    put(g, "Rug", 37.2, 0, T, 0, .95)
-    put(g, "Desk", 33.6, 0, T, 90, 1.1)
-    bx(g, "Porphyry", 41, 0, T, 2.6, 4.4, 2.0, .15)                                       # 재판관 의자
-    bx(g, "Porphyry", 42.4, 0, T, .7, 4.8, 7.4, .15)
+    put(g, "Rug", 37.2, 0, T + .02, 0, .95)
+    put(g, "Desk", 33.6, 0, T, 90, 1.1, H.high_table)
+    BACK = Matrix.Rotation(-PI / 2, 4, "Z")                                              # 등 = +x 벽
+    L.transformed(g, Matrix.Translation((41.2, 0, T)) @ BACK, H.throne)
+    hit(41.45, 0, T, 3, 5, 7)
+    M = H.wm(44.1, 0, T, "-x")                                                           # 심판석 뒤: 벽감 속 큰 저울(이 건물의 볼거리)
+    H.niche(g, M @ C.T(0, 0, .06), 3.5, 8.8, .5)
+    H.big_scales(g, M @ C.T(0, 7.7, 0), .85)
+    L.transformed(g, Matrix.Translation((44.1, 0, T)) @ BACK, H.aedicule, 5.2, 2.2, 14.4, .8, tymp=lambda q: C.wreath(g, "Gold", Matrix.Translation((44.1, 0, T)) @ BACK @ q @ C.T(0, .75, 0), .7, 9), k=.85)
     for s in (-1, 1):
-        bx(g, "Gold", 41, s * 2.2, T + 2, 2.8, .7, 1.3, .12)
-        ball(g, "Gold", 42.4, s * 2.0, T + 7.7, .4)
-        put(g, "Tapestry", 44, s * 5.6, T + 4, 90, 1.3)
+        hit(43.1, s * 5.2, T, 2, 2.3, 14)
         put(g, "Oil_Lamp", 43, s * 8.2, Z + .05, 0, 1.3)
-    hit(41.4, 0, T, 3, 5, 7)
-    g["Gold"].hcyl(44, 0, T + 12, 2.0, .3, axis="x", seg=14)
     for x in (8.4, 14.6, 20.8):                                                         # 방청석: 가운데 길 4.6, 줄 사이 4.7
         for s in (-1, 1):
-            F.bench(g, x, s * 4.95, 5.2, PI / 2, Z + .05)
+            L.transformed(g, Matrix.Translation((x, s * 4.95, Z + .1)) @ Matrix.Rotation(PI / 2, 4, "Z"), H.bench, 5.2)
             hit(x, s * 4.95, Z, 1.5, 5.2, 1.7)
     # ---- 환전소(-x 끝 신랑): 계산대 뒤는 8.7 비고 벽에 돈궤 둘. 점원은 측랑 쪽(기둥과 끝벽 사이)으로 드나든다
     put(g, "Counter", -31.4, 0, Z + .05, -90, .95)
     put(g, "Strongbox", -42.8, 2.7, Z + .05, -90, .95)
     put(g, "Strongbox", -42.8, -2.6, Z + .05, -90, .9)
-    put(g, "Tapestry", -44, 0, Z + 6, -90, 1.4)
-    put(g, "Rug", -22, 0, Z + .1, 0, 1.0)
+    put(g, "Rug", -22, 0, Z + .18, 0, 1.0)
     statue(g, "Marble", 1.25, -14, 0, Z + .05, 2.6, .5, "Porphyry")
     # ---- 뒤 측랑: 가게들. 계산대는 기둥 사이 가운데, 뒤로 4.6 비우고 벽 선반
     put(g, "Scroll_Rack", -40.3, 21, Z + .05, 0, 1.0)                                      # 대서소: 책상은 끝벽에, 서기는 안쪽에서 벽을 보고 쓴다
@@ -563,7 +760,7 @@ def basilica(g):
     put(g, "Lararium", 41, 21, Z + .05, 0, 1.0)
     # ---- 앞 측랑: 천·항아리·쉼
     put(g, "Loom", -39, -20.9, Z + .05, 180, 1.0)
-    put(g, "Rug", -32, -15, Z + .1, 0, .9)
+    put(g, "Rug", -32, -15, Z + .18, 0, .9)
     put(g, "Chest", -31.4, -19.8, Z + .05, 180, 1.0)
     put(g, "Counter", -18, -13.5, Z + .05, 180, .85)
     put(g, "Shelf_Goods", -18, -21, Z + .05, 180, .9)
@@ -576,44 +773,64 @@ def basilica(g):
         put(g, "Chandelier", x, 0, Z + 20.4, 0, 1.35)
     for x in (-32, -10, 14, 34):
         for y in (-15.4, 15.4):
-            put(g, "Chandelier", x, y, Z + 17.2, 0, .75)
-    rubble(g, [(-2, -4, Z, 3.0, 20), (-5, -2, Z, 2.0, 60), (1.4, -1.6, Z, 1.5, 10), (29, -26, Z, 2.2, 35), (31.4, -25, Z, 1.4, 70), (17, -12.6, Z, 1.6, 15)], "Tile")
+            put(g, "Chandelier", x, y, Z + 17.2, 0, .85, H.pendant)
+    H.cool(g)
 
 
+@hall
 def thermae(g):
     """목욕장: 가운데 큰 온탕(돔에서 빛), 왼쪽 냉탕, 오른쪽 옷방과 안마 자리"""
-    W, D, H, Z = 64.0, 56.0, 16.0, 1.2
+    W_, D, H_, Z = 64.0, 56.0, 16.0, 1.2
     part("BasaltLight", -34, 34, -36, 30, 0, Z - .02)
     stairs(g, 0, -36, Z, 30, 2, 1.3, "BasaltLight")
-    wall(g, "Brick", -32, 32, -28, Z, H, 2, [(-24, 6, 5, 12), (-13, 5, 5, 12), (0, 10, 0, 11.5), (13, 5, 5, 12), (24, 6, 5, 12)])
+    wall(g, "Brick", -32, 32, -28, Z, H_, 2, [(-24, 6, 5, 12), (-13, 5, 5, 12), (0, 10, 0, 11.5), (13, 5, 5, 12), (24, 6, 5, 12)])
     door(g, 0, -28, Z, 10, 11.5, "-y", 2, "목욕장", (-33, 33, -29, 29, Z - 1, Z + 34), "great", a="Leather")
-    wall(g, "Brick", -32, 32, 28, Z, H, 2, [(x, 5, 6, 12) for x in (-20, -8, 8, 20)])
+    wall(g, "Brick", -32, 32, 28, Z, H_, 2, [(x, 5, 6, 12) for x in (-20, -8, 8, 20)])
     for s in (-1, 1):
-        wall(g, "Brick", -27, 27, s * 32, Z, H, 2, [(y, 5, 6, 12) for y in (-16, 0, 16)], axis="y")
+        wall(g, "Brick", -27, 27, s * 32, Z, H_, 2, [(y, 5, 6, 12) for y in (-16, 0, 16)], axis="y")
         for y in (-16, 0, 16):
             pane(g, s * 32, y, Z + 6, 5, 6, "y")
     for x in (-24, -13, 13, 24):
         pane(g, x, -28, Z + 5, 5, 7)
     for x in (-20, -8, 8, 20):
         pane(g, x, 28, Z + 6, 5, 6)
-    quoins(g, W, D, Z, Z + H)
-    floor(g, -31, 31, -27, 27, Z + .05, "mosaic")
+    quoins(g, W_, D, Z, Z + H_)
+    F0 = Z + .05
+    part("Marble", -31, 31, -27, 27, F0 - 1, F0)
+    H.tiles(g, -14.4, 14.4, -27, 27, F0, 3.6, ("Marble", "MarbleDark", "Verdigris", "Porphyry"), "원·별·겹네모", lambda x, y: abs(x) < 11.2 and -3 < y < 21.2)
+    for s in (-1, 1):
+        H.tiles(g, *sorted((s * 14.5, s * 31)), -27, 27, F0, 3.3, ("Marble", "BasaltLight" if s < 0 else "Travertine", "FabricBlue" if s < 0 else "PlasterRed", "Verdigris" if s < 0 else "Porphyry"), "민판·마름모", lambda x, y, s=s: s < 0 and -30 < x < -17 and 1 < y < 23)
     # 지붕: 가운데 26x26 이 돔으로 열린다
-    zc = Z + H
+    zc = Z + H_
     for x0, x1, y0, y1 in ((-31, 31, -27, -3), (-31, 31, 23, 27), (-31, -13, -3, 23), (13, 31, -3, 23)):
         part("Plaster", x0, x1, y0, y1, zc - .6, zc + .6)
-    bx(g, "Travertine", 0, -28.6, zc, W + 2.6, 1.4, 1.0, .1)
-    bx(g, "Travertine", 0, 28.6, zc, W + 2.6, 1.4, 1.0, .1)
+    bx(g, "Travertine", 0, -28.6, zc, W_ + 2.6, 1.4, 1.0, .1)
+    bx(g, "Travertine", 0, 28.6, zc, W_ + 2.6, 1.4, 1.0, .1)
     for s in (-1, 1):
         bx(g, "Travertine", s * 32.6, 0, zc, 1.4, D, 1.0, .1)
-        for x in (s * 9.4, s * 27):                                                        # 천장 대들보
-            bx(g, "Brick", x, -14, zc - 1.8, 1.4, 25, 1.4, .1)
+    # ---- 천장: 우물반자(가운데 앞방 · 양옆 방 · 돔 둘레), 양옆 방은 돌보와 까치발로 나눈다
+    CZ = zc - .6
+    H.coffers(g, -14.4, 14.4, -27, -3, CZ, 6, 5, 0, ("PlasterRed", "FabricBlue"))
+    H.coffers(g, -14.4, 14.4, 23, 27, CZ, 6, 1, 1, ("PlasterRed", "FabricBlue"))
+    for s in (-1, 1):
+        ys = (-27, -15.9, -5.3, 5.3, 15.9, 27)
+        for k in range(5):
+            H.coffers(g, *sorted((s * 15.6, s * 31)), ys[k] + (.6 if k else 0), ys[k + 1] - (.6 if k < 4 else 0), CZ, 3, 2, k, ("FabricBlue", "Verdigris") if s < 0 else ("PlasterRed", "PlasterOchre"), "Travertine")
+            if k:
+                x, y = s * 23.3, ys[k]
+                C.tier(g, "Travertine", x, y, CZ - 1.3, 15.4, 1.0, [(0, 0), (.0, .3), (.06, .34), (.06, .8), (.16, .9), (.16, 1.3)])
+                for q, f in ((s * 31, "-x" if s > 0 else "+x"), (s * 15.6, "+x" if s > 0 else "-x")):
+                    H.console(g, "Travertine", H.wm(q, y, CZ - 1.3, f), .9, 1.15, 1.3)
+                for f in ("-y", "+y"):                                                     # 보 옆면의 청동 꽃
+                    for u in (-6, -3, 0, 3, 6):
+                        H.rose(g, "Bronze", H.wm(x + u, y + (-.56 if f == "-y" else .56), CZ - .73, f), .2, 6)
+        H.strip(g, "Marble", *sorted((s * 13, s * 14.4)), -3, 23, CZ - .3, .3, 0)
     # 돔 껍데기: 열두 갈래(셋은 떨어져 나갔다)와 갈비
     n, c = 16, (0, 10)
     prof = [(12.6 * math.cos(PI / 2 * i / 6), 12.0 * math.sin(PI / 2 * i / 6)) for i in range(6)]
     for i in range(n):
         a = 2 * PI * (i + .5) / n
-        bx(g, "Brick", c[0] + 13.3 * math.cos(a), c[1] + 13.3 * math.sin(a), zc + .4, 1.4, 5.5, 4.2, .1, rz=a)
+        bx(g, "Brick", c[0] + 13.3 * math.cos(a), c[1] + 13.3 * math.sin(a), zc + .62, 1.0, 5.4, 4.0, .1, rz=a)
         if i in (3, 4, 11):
             continue
         b0, b1 = 2 * PI * i / n, 2 * PI * (i + 1) / n
@@ -629,6 +846,25 @@ def thermae(g):
             p = j * 2
             fs += [(p, p + 1, p + 3, p + 2), (m + p + 1, m + p, m + p + 2, m + p + 3), (p, p + 2, m + p + 2, m + p), (p + 1, m + p + 1, m + p + 3, p + 3)]
         g["Plaster" if i % 2 else "Travertine"].add_mesh(vs, fs)
+        H.gore(g, c, zc + 4.5, prof[:-1], i, n, (1.0, .92, .78, .56))
+    solid_ribs = [i for i in range(n) if not (i in (3, 4, 11) and (i - 1) % n in (3, 4, 11))]
+    for i in solid_ribs:                                                                    # 갈래 사이 갈비
+        M = Matrix.Translation((c[0], c[1], zc + 4.5)) @ C.RZ(2 * PI * i / n)
+        C.tube(g, "Marble", M, [((r - .05), 0, h) for r, h in prof], .3, .16, 8, .8)
+    H.ring_open(g, "Marble", c[0], c[1], CZ - .3, [(13.4, 0), (12.7, 0), (12.6, .1), (12.6, .5), (12.45, .6), (12.45, .9), (12.75, 1.0), (13.4, 1.0)], 64)        # 고리: 밑턱
+    H.ring_open(g, "PlasterRed", c[0], c[1], CZ + .65, [(13.0, 0), (12.75, 0), (12.75, 3.3), (13.0, 3.3)], 64)
+    H.ring_open(g, "Marble", c[0], c[1], CZ + 3.9, [(13.4, 0), (12.7, 0), (12.6, .1), (12.6, .3), (12.3, .5), (12.3, .8), (12.1, .95), (12.1, 1.2), (12.7, 1.3), (13.4, 1.3)], 64)
+    for i in range(16):                                                                     # 띠: 조개와 꽃줄, 갈비 밑마다 까치발
+        a = 2 * PI * i / 16
+        M = Matrix.Translation((c[0], c[1], CZ)) @ C.RZ(a + PI / 2) @ C.front(0, 12.72, 0)
+        H.console(g, "Marble", M @ C.T(0, 3.95, 0), .8, 1.5, .8)
+        M = Matrix.Translation((c[0], c[1], CZ)) @ C.RZ(a + PI / 2 + PI / 16) @ C.front(0, 12.62, 0)
+        H.swag(g, M, -2.0, 2.0, 3.2, .9, .03, i, "Gold", .4)
+        H.fan(g, "Gold", M, 0, 1.3, .05, .95, n=7, spread=2.4)
+    for sx in (-1, 1):                                                                      # 네모와 고리 사이 귀(하늘이 새지 않게 막는다)
+        for sy in (-1, 1):
+            P = [(sx * 13.05, sy * 13.05), (sx * 13.05, 0)] + [(sx * 12.75 * math.cos(PI / 2 * k / 10), sy * 12.75 * math.sin(PI / 2 * k / 10)) for k in range(11)] + [(0, sy * 13.05)]
+            C.loft(g, "Marble", Matrix.Translation((c[0], c[1], CZ)), [[C.Vector((*q, z)) for q in P] for z in (-.02, .5)])
     for s in (-1, 1):
         lathe(g, "Brick", s * 21, 10, zc + .5, [(7.4, 0), (7.4, 2.2)], 18)
         lathe(g, "Plaster", s * 21, 10, zc + 2.6, [(7.0 * math.cos(PI / 2 * i / 6), 6.4 * math.sin(PI / 2 * i / 6)) for i in range(6)] + [(.6, 6.4)], 18)
@@ -636,7 +872,8 @@ def thermae(g):
     gable(g, 0, -15, zc + .6, 44, 20, 6.4, "x", end="Brick", over=.8)
     # 현관: 가운데 사이 11
     for x in (-13, -7, 7, 13):
-        col(g, x, -33, Z, 12, 1.1, "doric", "Travertine")
+        H.column(g, x, -33, Z, 12, 1.1, "Travertine", fl=16, fine=False)
+        hit(x, -33, Z, 2.3, 2.3, 12)
     R.entablature(g, -14.6, 14.6, -34.6, -29, Z + 12, 2.2, "Travertine")
     R.pediment(g, 0, -34.6, -29, Z + 14.2, 29.6, 5, "Travertine", tympanum="Plaster")
     gable(g, 0, -31.8, Z + 14.4, 29.6, 5.4, 5, "y", over=.5)
@@ -648,68 +885,145 @@ def thermae(g):
     bx(g, "HotWater", 0, 10, Z + .1, 17.0, 17.0, .9, .02)
     for x0, y0, w, d in ((0, -1, 22.4, .5), (0, 21, 22.4, .5), (-11, 10, .5, 22.4), (11, 10, .5, 22.4)):
         bx(g, "Porphyry", x0, y0, Z + 1.1, w, d, .32, .06)
+    for face, x, y in (("-y", 0, -1), ("+y", 0, 21), ("-x", -11, 10), ("+x", 11, 10)):       # 턱 바깥 면: 물결 소용돌이
+        M = H.wm(x, y, Z, face)
+        for a, b in ((-11, -4.1), (4.1, 11)) if face == "-y" else ((-11, 11),):
+            H.wave(g, "Verdigris", M, a + .1, b - .1, .74, .3, 1.15)
+            H.run(g, "Porphyry", M, a, b, .05, [(.06, 0), (.06, .2), (0, .26)], 1 if a == -11 else 0, 1 if b == 11 else 0)
+    for k in range(4):                                                                       # 턱 안쪽 윗면: 바다빛 색돌 줄
+        M = Matrix.Translation((0, 10, Z + 1.3)) @ C.RZ(PI / 2 * k)
+        for i in range(15):
+            u = (i - 7) * 1.3
+            H.cut(g, ("Verdigris", "FabricBlue")[i % 2], M, [(u - .42, -9.8), (u, -10.22), (u + .42, -9.8), (u, -9.38)], 0, .03)
     for sx in (-1, 1):
         for sy in (-1, 1):
-            col(g, sx * 12.2, 10 + sy * 12.2, Z, H - .6, 1.2, "corinthian", "Marble", "Gold")
-            g["Vent"].box(sx * 4, 10 + sy * 4, Z + 1.4, .6, .6, .6)
-        bx(g, "BasaltLight", sx * 9.8, 10, Z + 1.3, 2.6, 4, 1.4, .2)                          # 물 뱉는 사자
-        ball(g, "Bronze", sx * 9.0, 10, Z + 3.4, 1.0)
-        for k in range(8):
-            a = 2 * PI * k / 8
-            ball(g, "Bronze", sx * 9.3, 10 + 1.0 * math.cos(a), Z + 3.4 + 1.0 * math.sin(a), .42)
-        rod(g, "HotWater", (sx * 8.2, 10, Z + 3.1), (sx * 6.9, 10, Z + 1.0), .24, .4, 8)
+            H.column(g, sx * 12.2, 10 + sy * 12.2, Z, H_ - .6, 1.2, "Marble", "Gold", fl=20)
+            hit(sx * 12.2, 10 + sy * 12.2, Z, 2.52, 2.52, H_ - .6)
+        L.transformed(g, Matrix.Translation((sx * 9.9, 10, Z + 1.28)) @ C.RZ(-PI / 2 if sx > 0 else PI / 2), H.spout)
+        hit(sx * 9.9, 10, Z + 1.3, 1.9, 3.4, 3)
+        g["Vent"].box(sx * 6.6, 10 - sx * 6.4, Z + 1.2, .6, .6, .6)                          # 김은 마주 보는 두 구석에만
+    for x, y, r in ((-4.7, 5.2, .2), (3.6, 6.4, 1.1), (-1.9, 13.9, 2.0), (5.3, 13.1, .7), (.4, 9.6, 1.6)):      # 물에 띄운 등(손으로 놓은 자리)
+        L.transformed(g, Matrix.Translation((x, y, Z + 1.02)) @ C.RZ(r), H.float_lamp)
     part("Marble", -4, 4, -3.4, -1, Z, Z + .65)
+    H.run(g, "Porphyry", H.wm(0, -3.4, Z, "-y"), -4, 4, .5, [(.05, 0), (.05, .13), (0, .15)], 1, 1)
+    # 온탕 뒤: 조개 벽감 앞의 큰 단지 분수(이 건물의 볼거리는 온탕 한 덩이)
     statue(g, "Marble", .95, 0, 23.6, Z + .05, 2.4, .3, "Porphyry")
+    M = H.wm(0, 27, F0, "-y")
+    H.niche(g, M @ C.T(0, 0, .04), 2.55, 7.4, 1.6, "Verdigris", None)
+    C.shell(g, "Gold", M @ C.T(0, 7.2, .1), 2.4, .5, 11, .1)
+    L.transformed(g, Matrix.Translation((0, 27, F0)), H.aedicule, 3.72, 1.6, 10.2, .55, k=.72)
+    for s in (-1, 1):
+        hit(s * 3.72, 26.2, Z, 2, 1.7, 10)
     # ---- 칸막이(가운데와 양옆, 문 폭 9)
     for s in (-1, 1):
-        wall(g, "Plaster", -27, 27, s * 15, Z, H - .6, 1.2, [(-15, 9, 0, 11), (10, 9, 0, 11)], axis="y")
-        bx(g, "PlasterRed", s * 14.3, -3, Z + 1, .12, 12, 4, .03)
-        bx(g, "Gold", s * 14.3, -3, Z + 5, .2, 12.2, .25, .04)
+        wall(g, "Plaster", -27, 27, s * 15, Z, H_ - .6, 1.2, [(-15, 9, 0, 11), (10, 9, 0, 11)], axis="y")
+    RED, INK, OCH, SEA = "PlasterRed", "Soot", "PlasterOchre", "FabricBlue"
+    gaps = ((-27, -20.1), (-9.9, 4.9), (15.1, 27))                                           # 칸막이의 문 사이 벽(y)
+    for s in (-1, 1):
+        for x, face, side in ((s * 14.4, "-x" if s > 0 else "+x", 0), (s * 15.6, "+x" if s > 0 else "-x", 1)):
+            sg = -1 if face == "-x" else 1                                                   # 벽면 가로 = sg * y
+            M = H.wm(x, 0, F0, face)
+            for a, b in gaps:
+                u0, u1 = sorted((sg * a, sg * b))
+                H.run(g, "MarbleDark", M, u0, u1, 0, H.BASE, -1 if abs(u0) == 27 else 0, -1 if abs(u1) == 27 else 0)
+                H.run(g, "Marble", M, u0, u1, 3.6, H.RAIL, -1 if abs(u0) == 27 else 0, -1 if abs(u1) == 27 else 0)
+                H.skin(g, "MarbleDark", M, u0, u1, 1.0, 3.7, (), .05)
+            H.crown(g, "Marble", M, -27, 27, 14.13, orn="Gold" if side == 0 else None)
+            if side:
+                for y, w, k in ((-23.4, 5.4, 0), (-2.5, 9.4, 1), (21.6, 6.4, 2)):            # 안쪽 방 칸막이: 촛대 줄기 벽지
+                    q = H.wm(x, y, F0, face)
+                    H.dado(g, q @ C.T(0, 1.24, .05), w, 2.3, k + s, "Plaster")
+                    H.fresco(g, q @ C.T(0, 4.4, 0), w, 9.3, (SEA, OCH, SEA)[k] if s < 0 else (RED, INK, OCH)[k], H.t_wreath if k == 1 else None, k, s=1.1, top=0 if k == 1 else 3)
+                    for e in (-1, 0, 1) if w > 8 else (0,):
+                        if not (w > 8 and e == 0):
+                            H.stalk(g, q @ C.T(e * 2.6, 4.4, 0), 0, 2.3, 7.6, .11, k + e)
+                    if w < 8:
+                        H.fan(g, "FabricGold", q @ C.T(0, 4.4, 0), 0, 7.6, .11, .6, n=5)
+    central = {-1: ((-23.5, 5.4, OCH, H.t_garden, 1), (-6.3, 5.4, SEA, H.t_shell, 0), (1.4, 5.6, RED, H.t_harbor, 2), (18.2, 4.7, SEA, H.t_horn, 3)),
+               1: ((-23.5, 5.4, SEA, H.t_lyre, 2), (-6.3, 5.4, RED, H.t_fruit, 3), (1.4, 5.6, SEA, H.t_orrery, 1), (18.2, 4.7, OCH, H.t_krater, 0))}
+    for s, rows in central.items():
+        for y, w, ground, theme, k in rows:
+            q = H.wm(s * 14.4, y, F0, "-x" if s > 0 else "+x")
+            H.dado(g, q @ C.T(0, 1.24, .05), w, 2.3, k, "Plaster")
+            H.fresco(g, q @ C.T(0, 4.4, 0), w, 9.3, ground, theme, k, s=1.12)
+    # 바깥벽 안쪽: 회벽 · 허리 · 처마돌림 · 창 사이 벽화
+    for s in (-1, 1):
+        M = H.wm(s * 31, 0, F0, "-x" if s > 0 else "+x")
+        hs = [(y, 6, 5.75, 12.7) for y in (-16, 0, 16)]
+        H.skin(g, "Plaster", M, -27, 27, 3.7, 15.3, hs)
+        H.skin(g, "MarbleDark", M, -27, 27, 1.0, 3.8, (), .05)
+        H.run(g, "MarbleDark", M, -27, 27, 0, H.BASE, -1, -1)
+        H.run(g, "Travertine", M, -27, 27, 3.6, H.RAIL, -1, -1)
+        H.crown(g, "Travertine", M, -27, 27, 14.13)
+        for y, w, ground, theme, k in ((-23, 6.0, SEA, H.t_krater, 1), (-8, 6.6, RED, H.t_shell, 2), (8, 6.6, SEA, H.t_harbor, 0), (23, 6.0, OCH, H.t_lyre, 3)) if s < 0 else ((-23, 6.0, RED, H.t_wreath, 1), (-8, 6.6, SEA, H.t_garden, 2), (8, 6.6, RED, H.t_horn, 0), (23, 6.0, SEA, H.t_lamp, 3)):
+            q = H.wm(s * 31, y, F0, "-x" if s > 0 else "+x")
+            up = 1.2 if s > 0 and y > 0 else 0                                                # 옷장 위로
+            if not up:
+                H.dado(g, q @ C.T(0, 1.24, .05), w, 2.3, k, "Plaster")
+            H.fresco(g, q @ C.T(0, 4.4 + up, 0), w, 9.3 - up, ground, theme, k, s=1.1)
+    for y, face in ((-27, "+y"), (27, "-y")):
+        M = H.wm(0, y, F0, face)
+        for a, b in ((-31, -15.6), (-14.4, 14.4), (15.6, 31)):
+            if y < 0:
+                hs = [(x, w, 4.75, 12.7) for x, w in ((-24, 7), (-13, 6), (13, 6), (24, 7)) if a < x < b] + ([(0, 11, 0, 12.2)] if a == -14.4 else [])
+            else:
+                hs = [(x, 6, 5.75, 12.7) for x in (-20, -8, 8, 20) if a < x < b]
+            hs = [(max(c - w / 2, a), min(c + w / 2, b), lo, hi) for c, w, lo, hi in hs]
+            hs = [((p + q) / 2, q - p, lo, hi) for p, q, lo, hi in hs]
+            H.skin(g, "Plaster", M, a, b, 3.7, 15.3, hs)
+            for p, q in ((a, -5.5), (5.5, b)) if y < 0 and a == -14.4 else ((a, b),):
+                H.skin(g, "MarbleDark", M, p, q, 1.0, 3.8, (), .05)
+                H.run(g, "MarbleDark", M, p, q, 0, H.BASE, -1 if p == a else 0, -1 if q == b else 0)
+                H.run(g, "Travertine", M, p, q, 3.6, H.RAIL, -1 if p == a else 0, -1 if q == b else 0)
+            H.crown(g, "Travertine", M, a, b, 14.13)
+    for s in (-1, 1):
+        q = H.wm(s * 27, 27, F0, "-y")
+        H.dado(g, q @ C.T(0, 1.24, .05), 6.4, 2.3, s + 1, "Plaster")
+        H.fresco(g, q @ C.T(0, 4.4, 0), 6.4, 9.3, SEA if s > 0 else RED, H.t_garden if s < 0 else H.t_fruit, 2 + s, s=1.1)
+        for x, w in ((-9.7, 2.8), (9.7, 2.8)) if s < 0 else ((-23, 8), (23, 8)):
+            H.dado(g, H.wm(x, -27, F0 + 1.24, "+y") @ C.T(0, 0, .05), w, 2.3, 1, "Plaster")
     # 왼쪽(-x): 냉탕
     for x0, x1, y0, y1 in ((-30, -17, 1, 2.6), (-30, -17, 21.4, 23), (-30, -28.4, 2.6, 21.4), (-18.6, -17, 2.6, 21.4)):
         part("BasaltLight", x0, x1, y0, y1, Z, Z + 1.2)
     bx(g, "HotWater", -23.5, 12, Z + .1, 9.8, 18.8, .8, .02)
+    for face, x, y, ln in (("-y", -23.5, 1, 13), ("+x", -17, 12, 22), ("+y", -23.5, 23, 13)):
+        M = H.wm(x, y, Z, face)
+        H.wave(g, "Marble", M, -ln / 2 + .1, ln / 2 - .1, .66, .27, 1.05)
+        H.run(g, "Marble", M, -ln / 2, ln / 2, .98, [(.0, 0), (.08, .06), (.14, .12), (.14, .24), (0, .27)], 1, 1)
+        H.run(g, "Marble", M, -ln / 2, ln / 2, .05, [(.06, 0), (.06, .2), (0, .26)], 1, 1)
+    part("Marble", -26, -21, -.6, 1, Z, Z + .62)                                              # 디딤돌
+    L.transformed(g, Matrix.Translation((-29.1, 12, Z + 1.18)) @ C.RZ(PI / 2), H.spout)
+    hit(-29.2, 12, Z + 1.2, 1.7, 3.4, 3)
+    for x, y, r in ((-25.4, 6.2, .4), (-21.6, 17.4, 1.3)):
+        L.transformed(g, Matrix.Translation((x, y, Z + .92)) @ C.RZ(r), H.float_lamp)
     put(g, "Basin", -22.5, -14, Z + .05, 0, .9)
-    F.bench(g, -30.2, -15, 8, PI / 2, Z + .05)
-    hit(-30.2, -15, Z, 1.5, 8, 1.7)
+    for s in (-1, 1):
+        L.transformed(g, Matrix.Translation((s * 30.2, -14.5 + s * .5, Z + .1)) @ C.RZ(PI / 2), H.bench, 8)
+        hit(s * 30.2, -14.5 + s * .5, Z, 1.5, 8, 1.7)
     put(g, "Sacks", -20, -24.6, Z + .05, 180, .85)
-    put(g, "Tapestry", -31, -8, Z + 4, -90, 1.0)
     # 오른쪽(+x): 옷방·안마
-    for i in range(6):                                                                      # 옷 넣는 벽장
-        y = 3 + i * 3.6
-        bx(g, "Wood", 30.2, y, Z, 1.6, 3.4, 4.4, .05)
-        bx(g, "Soot", 29.36, y, Z + .8, .1, 2.6, 2.8, .02)
-        bx(g, "WoodLight", 30.0, y, Z + 4.4, 2.2, 3.6, .3, .06)
-        bx(g, ("Linen", "Fabric", "FabricBlue")[i % 3], 29.5, y - .3, Z + .85, .9, 1.6, .7, .15)
-        if i % 2:
-            bx(g, ("Fabric", "Linen", "FabricGold")[i % 3], 30.0, y, Z + 4.7, 1.4, 2, .6, .15, rz=.1)
+    L.transformed(g, Matrix.Translation((31, 12, Z + .1)) @ C.RZ(-PI / 2), H.lockers)
     hit(30.2, 12, Z, 1.8, 21.6, 4.6)
     for y in (1.4, 17.6, 25):                                                                 # 안마대: 머리를 칸막이에 대고, 문(5.5~14.5) 앞은 비운다
-        x = 19.0
-        bx(g, "Marble", x, y, Z + 1.9, 6.4, 2.8, .5, .12)
-        for u in (-2.2, 2.2):
-            bx(g, "MarbleDark", x + u, y, Z, 1.0, 2.2, 1.9, .1)
-        bx(g, "Linen", x + .3, y, Z + 2.4, 5.2, 2.6, .16, .05)
-        rod(g, "Linen", (x - 2.4, y - .9, Z + 2.8), (x - 2.4, y + .9, Z + 2.8), .32, seg=10)
-        hit(x, y, Z, 6.4, 2.8, 2.6)
+        L.transformed(g, Matrix.Translation((19, y, Z + .1)), H.couch)
+        hit(19, y, Z, 6.4, 2.8, 2.6)
     put(g, "Shelf_Goods", 23, -27, Z + .05, 180, 1.0)
     put(g, "Basin", 22.5, -13, Z + .05, 0, .9)
-    F.bench(g, 30.2, -14, 8, PI / 2, Z + .05)
-    hit(30.2, -14, Z, 1.5, 8, 1.7)
     # 들머리: 접수대·향로
     put(g, "Counter", -8.6, -16, Z + .05, 180, .85)
     put(g, "Chest", 11, -24.8, Z + .05, 180, .9)
-    put(g, "Rug", 0, -17, Z + .1, 90, .95)
+    put(g, "Rug", 0, -17, Z + .18, 90, .95)
     for x, y in ((-5.8, -8), (5.8, -8), (-12.6, 25), (12.6, 25)):
         put(g, "Oil_Lamp", x, y, Z + .05, 0, 1.15)
     for x, y in ((0, -16), (-23, -14), (23, -14), (-23, 12), (23, 12)):
-        put(g, "Chandelier", x, y, zc - .6, 0, .95)
-    rubble(g, [(-4, -4.8, Z, 1.4, 30), (13, 14, Z, 1.6, 10), (-26, -20, Z, 1.8, 50), (-3, 14, Z + .6, 2.2, 20), (2.4, 17.6, Z + .4, 1.6, 65)], "Plaster")
+        put(g, "Chandelier", x, y, zc - (1.05 if x == 0 else .7), 0, .95, None if x == 0 else H.pendant)
+    H.cool(g)
 
 
+@hall
 def palatium(g):
     """황궁: 옥좌의 방(가운데), 회의 탁자(왼쪽), 기록과 보물(오른쪽)"""
-    PH, H = 8.0, 30.0
+    PH, HT = 8.0, 30.0
     part("Basalt", -58, 58, -31, 39, 0, PH - .02)
     for z, k in ((0, 1.4), (PH - 1.2, .8)):
         for s in (-1, 1):
@@ -719,47 +1033,131 @@ def palatium(g):
     for s in (-1, 1):
         part("Porphyry", *sorted((s * 22, s * 25)), -49, -31, 0, PH + .8)
         krater(g, "Bronze", s * 23.5, -45, PH + .8, .95)
-        lathe(g, "Bronze", s * 23.5, -36, PH + .8, [(1.1, 0), (.6, .5), (.45, 2), (1.6, 2.8), (1.7, 3.2)], 14)
-        for k in range(4):
-            lathe(g, "Glow", s * 23.5 + .5 * math.cos(k * 1.7), -36 + .5 * math.sin(k * 1.7), PH + 3.6, [(.3, 0), (.45, .7), (.01, 1.8 + .4 * (k % 2))], 6)
+        KS.fire_bowl(g, s * 23.5, -36, PH + .8, 1.7, 3.2, ribs=16)
     for i, x in enumerate((-44, -36, -28, -20, -11, 11, 20, 28, 36, 44)):                       # 가운데 사이 17
-        col(g, x, -27, PH, 26 if i != 8 else 13, 2.2, "corinthian", "Marble", "Gold", broken=i == 8)
+        if i == 8:                                                                              # 부러진 채 선 기둥
+            C.attic(g, "Marble", x, -27, PH, 2.2)
+            C.fluted(g, "Marble", x, -27, PH + 1.95, PH + 13, 2.2, 2.05, 20, 2.4)
+        else:
+            H.column(g, x, -27, PH, 26, 2.2, "Marble", "Gold", fine=False)
+        hit(x, -27, PH, 4.6, 4.6, 13 if i == 8 else 26)
     wins = [(x, 5, 3, 16) for x in (-38, -26, -14, 14, 26, 38)]
-    wall(g, "MarbleWall", -48, 48, -22, PH, H, 2.4, wins + [(0, 13, 0, 20)], trim="Gold")
+    wall(g, "MarbleWall", -48, 48, -22, PH, HT, 2.4, wins + [(0, 13, 0, 20)], trim="Gold")
     door(g, 0, -22, PH, 13, 20, "-y", 2.4, "황궁", (-48.2, 48.2, -23.2, 31.2, PH - 1, PH + 52), "bronze", post="Bronze", sill="Porphyry")
     for x, *_ in wins:
         pane(g, x, -22, PH + 3, 5, 13)
-    part("MarbleWall", -48, 48, 28.8, 31.2, PH, PH + H)
+    part("MarbleWall", -48, 48, 28.8, 31.2, PH, PH + HT)
     for s in (-1, 1):
-        part("MarbleWall", *sorted((s * 45.8, s * 48.2)), -20.8, 28.8, PH, PH + H)
+        part("MarbleWall", *sorted((s * 45.8, s * 48.2)), -20.8, 28.8, PH, PH + HT)
+    # ---- 안벽: 밑돌 · 색돌 허리판 · 큰 색돌 판 · 벽화 · 들보 띠 · 처마돌림. 벽기둥이 칸을 나눈다
+    F0, TOP = PH + .05, 24.3
+    RED, INK, OCH, SEA = "PlasterRed", "Soot", "PlasterOchre", "FabricBlue"
+
+    def bay(q, w, k, ground, theme, top=0, low=True):
+        """벽 한 칸(폭 w): 아래 색돌 판 둘, 위 벽화"""
+        H.dado(g, q @ C.T(0, 1.24, 0), w, 2.3, k)
+        if low:
+            H.dado(g, q @ C.T(0, 4.3, 0), w, 5.5, k + 1, "PlasterRed" if ground != RED else "Porphyry")
+        H.fresco(g, q @ C.T(0, 10.7, 0), w, 13.2, ground, theme, k, None, 1.75 if w > 7 else .95, top)
+        if not theme:
+            H.stalk(g, q @ C.T(0, 10.7, 0), 0, 2.6, 11.6, .11, k)
+            H.flam(g, "Copper", q @ C.T(0, 22.4, .11), .36)
+
+    def band(M, a, b, e):
+        """벽 전체를 도는 띠들"""
+        H.run(g, "Porphyry", M, a, b, 0, H.BASE, *e)
+        H.run(g, "Marble", M, a, b, 3.55, H.RAIL, *e)
+        H.run(g, "Marble", M, a, b, 10.0, H.RAIL, *e)
+        entab(M, a, b, e)
+
+    def entab(M, a, b, e):
+        H.run(g, "Marble", M, a, b, TOP, H.ARCHI, *e)
+        H.pnl(g, "Porphyry", M, (a + b) / 2, TOP + 2.45, b - a - .1, 1.7, .06, 0)
+        H.palmettes(g, "Gold", M, a + 1, b - 1, TOP + 1.85, .06, 1.05, 1.5)
+        H.crown(g, "Marble", M, a, b, TOP + 3.4, *e, orn="Gold")
+    sides = {-1: ((-8, INK, H.t_arms, 1), (4, RED, H.t_temple, 0), (16, SEA, H.t_volcano, 2)), 1: ((-8, SEA, H.t_orrery, 1), (4, RED, H.t_scrolls, 2), (16, INK, H.t_horn, 0))}
+    for s in (-1, 1):
+        face, sg = ("-x", -1) if s > 0 else ("+x", 1)
+        M = H.wm(s * 45.8, 0, F0, face)
+        band(M, *sorted((sg * -20.8, sg * 28.8)), (-1, -1))
         for y in (-14, -2, 10, 22):
-            bx(g, "Marble", s * 45.5, y, PH, .9, 2.8, H - 4, .12)
-            bx(g, "Gold", s * 45.4, y, PH + H - 4, 1.3, 3.3, 1, .12)
-        for y in (-8, 4, 16):
-            bx(g, "PlasterRed", s * 45.7, y, PH + 3.4, .3, 8, 14, .04)
-        bx(g, "Porphyry", s * 45.5, 4, PH, .8, 49.6, 2.2, .1)
+            H.pilaster(g, H.wm(s * 45.8, y, F0, face), 2.6, TOP, .75, capm="Gold", base="Porphyry", cap=2.2)
+        for k, (y, ground, theme, top) in enumerate(sides[s]):
+            bay(H.wm(s * 45.8, y, F0, face), 8.7, k, ground, theme, top)
+        for y in (-17.9, 26):
+            bay(H.wm(s * 45.8, y, F0, face), 4.4, 1, RED if y > 0 else INK, None, 3)
+    M = H.wm(0, 28.8, F0, "-y")
+    band(M, -45.8, 45.8, (-1, -1))
     for x in (-40, -28, -16, 16, 28, 40):
-        bx(g, "Marble", x, 28.5, PH, 2.8, .9, H - 4, .12)
-        bx(g, "Gold", x, 28.4, PH + H - 4, 3.3, 1.3, 1, .12)
-        bx(g, "Porphyry", x, -23.5, PH, 3, .8, 4, .12)
-    for x in (-34, -22, 22, 34):
-        bx(g, "PlasterRed", x, 28.7, PH + 3.4, 8, .3, 14, .04)
-    floor(g, -45.8, 45.8, -23, 28.8, PH + .05, "mosaic")
-    # 천장: 가운데 하늘 창(돔 고리)
-    zc = PH + H
+        H.pilaster(g, H.wm(x, 28.8, F0, "-y"), 2.6, TOP, .75, capm="Gold", base="Porphyry", cap=2.2)
+    for k, (x, ground, theme, top) in enumerate(((-22, RED, H.t_wreath, 2), (22, OCH, H.t_scales, 1), (34, RED, H.t_harbor, 0), (-34, INK, None, 3))):
+        bay(H.wm(x, 28.8, F0, "-y"), 8.7, k, ground, theme, top, low=x not in (34, -34))
+    for x in (-43.4, 43.4):
+        bay(H.wm(x, 28.8, F0, "-y"), 3.8, 2, INK, None, 3)
+    M = H.wm(0, -20.8, F0, "+y")                                                                  # 문벽: 창 위에 얕은 그림판, 문 위에 큰 월계 관
+    entab(M, -45.8, 45.8, (-1, -1))
+    for a, b in ((-45.8, -7.5), (7.5, 45.8)):
+        H.run(g, "Porphyry", M, a, b, 0, H.BASE, -1 if a < -40 else 0, -1 if b > 40 else 0)
+    for x in (-32, -20, 20, 32):
+        H.pilaster(g, H.wm(x, -20.8, F0, "+y"), 2.6, TOP, .75, capm="Gold", base="Porphyry", cap=2.2)
+    for k, (x, theme) in enumerate(((-38, H.t_lamp), (-26, H.t_krater), (26, H.t_lyre), (38, H.t_torches))):
+        q = H.wm(x, -20.8, F0 + 17.6, "+y")
+        H.fresco(g, q, 8.6, 6.3, (RED, SEA, INK, RED)[k], theme, k, None, .84, 3, foot=False)
+    for x in (-12.6, 12.6):
+        H.fresco(g, H.wm(x, -20.8, F0 + 17.6, "+y"), 8.4, 6.3, OCH if x < 0 else SEA, H.t_wreath if x < 0 else H.t_shell, 1, None, .84, 3, foot=False)
+    q = M @ C.T(0, 22.8, 0)
+    for e in (-1, 1):
+        H.swag(g, q, *sorted((e * 1.6, e * 6.4)), 1.1, .9, .02, e + 1, s=.44)
+    KS.rosette(g, "Gold", q @ C.T(0, .5, 0), 1.1, 10)
+    # ---- 바닥: 가운데 길은 큰 원·겹네모, 기둥 줄은 반암 띠, 양옆 방은 마름모
+    part("Marble", -45.8, 45.8, -23, 28.8, F0 - 1, F0)
+    H.tiles(g, -13.2, 13.2, -20.8, 28.8, F0, 4.4, ("Marble", "MarbleDark", "Porphyry", "BasaltLight"), "겹네모·원·별", lambda x, y: (abs(x) < 9 and y > 15.6) or abs(x) < 3 and y < 12)
+    for s in (-1, 1):
+        H.strip(g, "Porphyry", *sorted((s * 13.3, s * 13.7)), -20.8, 28.8, F0)
+        H.tiles(g, *sorted((s * 13.8, s * 17.2)), -20.8, 28.8, F0, 3.4, ("Travertine", "Travertine", "Porphyry", "Porphyry"), "민판·마름모")
+        H.strip(g, "Porphyry", *sorted((s * 17.3, s * 17.7)), -20.8, 28.8, F0)
+        H.tiles(g, *sorted((s * 17.8, s * 45.7)), -20.8, 28.8, F0, 4.7, ("Marble", "MarbleDark", "PlasterRed" if s < 0 else "BasaltLight", "Porphyry"), "민판·겹네모·원·민판")
+    # ---- 천장: 우물반자와 기둥 줄 위 들보, 가운데 하늘 창(돔 고리)
+    zc = PH + HT
     for x0, x1, y0, y1 in ((-46, 46, -21, -2), (-46, 46, 22, 29), (-46, -13, -2, 22), (13, 46, -2, 22)):
         part("MarbleWall", x0, x1, y0, y1, zc - 1, zc + 1)
-    for x in range(-42, 43, 7):                                                                       # 소란 반자
-        for y0, y1 in ((-21, -2), (22, 29)) if abs(x) < 13 else ((-21, 29),):
-            bx(g, "Gold" if x % 2 else "Wood", x, (y0 + y1) / 2, zc - 1.8, 1, y1 - y0, .9, .1)
-    for y in (-16, -9, 26):
-        bx(g, "Wood", 0, y, zc - 1.7, 91, .9, .75, .1)
+    CZ = zc - 1
+    H.coffers(g, -14.3, 14.3, -20.8, -2, CZ, 5, 3, 0, (RED, "Porphyry"))
+    H.coffers(g, -14.3, 14.3, 22, 28.8, CZ, 5, 1, 1, (RED, "Porphyry"))
+    for s in (-1, 1):
+        H.coffers(g, *sorted((s * 16.7, s * 45.8)), -20.8, 28.8, CZ, 5, 8, 2, (SEA, RED) if s < 0 else (RED, INK))
+        H.beam(g, (s * 15.5, -20.8), (s * 15.5, 28.8), PH + 26.96, 2.4, h=2.06)
+        for y, f in ((-20.8, "+y"), (28.8, "-y")):
+            H.console(g, "Marble", H.wm(s * 15.5, y, PH + 26.96, f), 2.0, 2.2, 1.8)
+        H.strip(g, "Marble", *sorted((s * 13, s * 14.3)), -2, 22, CZ - .3, .3, 0)
+    RC = 11.9                                                                                      # 하늘 창 고리: 네모 구멍을 둥글게 좁힌다
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            P = [(sx * 13.05, sy * 12.05), (sx * 13.05, 0), (sx * RC, 0)] + [(sx * RC * math.cos(PI / 2 * k / 12), sy * RC * math.sin(PI / 2 * k / 12)) for k in range(1, 13)] + [(0, sy * 12.05)]
+            C.loft(g, "Marble", Matrix.Translation((0, 10, CZ)), [[C.Vector((*q, z)) for q in P] for z in (-.02, .6)])
+    H.ring_open(g, "Marble", 0, 10, CZ - .3, [(12.6, 0), (RC, 0), (RC - .1, .1), (RC - .1, .5), (RC - .3, .62), (RC - .3, 1.0), (RC, 1.1), (12.6, 1.1)], 60)
+    H.ring_open(g, "Porphyry", 0, 10, CZ + .7, [(12.4, 0), (12.0, 0), (12.0, 7.6), (12.4, 7.6)], 60)
+    H.ring_open(g, "Marble", 0, 10, CZ + 8.2, [(15.2, 0), (12.0, 0), (11.9, .1), (11.9, .4), (11.6, .6), (11.6, .9), (12.0, 1.0), (15.2, 1.0)], 60)
+    for i in range(20):                                                                             # 드럼: 호박 유리 살창과 벽기둥이 번갈아
+        a = 2 * PI * (i + .5) / 20
+        M = Matrix.Translation((0, 10, CZ)) @ C.RZ(a) @ C.front(0, 11.98, 0)
+        if i % 2:
+            H.pilaster(g, M @ C.T(0, 1.0, 0), 1.3, 7.2, .3, capm="Gold", fl=2, cap=1.1)
+        else:
+            H.pnl(g, ("AmberPale", "Amber")[i % 4 // 2], M, 0, 4.5, 2.5, 5.4, .05)
+            C.frame(g, "Gold", M @ C.T(0, 4.5, .05), 2.7, 5.6, .16, .12)
+            for u in (-.55, .55):
+                H.pnl(g, "Bronze", M, u, 4.5, .1, 5.3, .06, 0, .05)
+            for v in (-1.7, -.57, .57, 1.7):
+                H.pnl(g, "Bronze", M, 0, 4.5 + v, 2.4, .1, .05, 0, .05)
+            for v in (-1.13, 0, 1.13):
+                H.rose(g, "Gold", M @ C.T(0, 4.5 + v, .1), .28, 6)
     n = 20
     for i in range(n):
         a = 2 * PI * (i + .5) / n
         x, y = 15 * math.cos(a), 10 + 15 * math.sin(a)
         if i % 5 == 0:
-            bx(g, "Glow", x, y, zc + 2, .4, 3, 4, .05, rz=a)
+            bx(g, "Amber", x, y, zc + 1, .8, 4.8, 6.4, .05, rz=a)
         else:
             bx(g, "Porphyry", x, y, zc + 1, 1.6, 4.8, 6.4, .12, rz=a)
         bx(g, "Gold", x, y, zc + 7.2, 2.2, 5, .7, .1, rz=a)
@@ -774,10 +1172,13 @@ def palatium(g):
             p = j * 2
             fs += [(p, p + 1, p + 3, p + 2), (m + p + 1, m + p, m + p + 2, m + p + 3), (p, p + 2, m + p + 2, m + p), (p + 1, m + p + 1, m + p + 3, p + 3)]
         g["Marble" if i % 2 else "MarbleDark"].add_mesh(vs, fs)
+        H.gore(g, (0, 10), zc + 7.8, prof, i, n, (1.0, 1.0, .92, .8, .62, .4), (RED, SEA))
+        for b in (b0, b1):
+            C.tube(g, "Gold", Matrix.Translation((0, 10, zc + 7.8)) @ C.RZ(b), [(r - .04, 0, h) for r, h in prof], .16, .1, 6)
     R.entablature(g, -48, 33, -29.4, -23.3, PH + 26, 4, "MarbleWall", frieze="Porphyry")
     R.pediment(g, 0, -29.4, -21, PH + 30, 38, 9, "Marble", tympanum="Porphyry")
     gable(g, 0, -25, PH + 30.4, 38, 8, 9, "y", over=.6)
-    g["Gold"].hcyl(0, -30, PH + 33.5, 2.4, .5, axis="y", seg=20)
+    H.nimbus(g, H.wm(0, -28.95, PH + 33.4, "-y"), 3.0, lite=True)
     for s in (-1, 1):                                                                                 # 날개채
         cx = s * 53
         wall(g, "MarbleWall", -20, 28, s * 57, PH, 22, 2, [(y, 3.4, 5, 12) for y in (-12, 0, 12, 22)], axis="y", trim="Gold")
@@ -789,57 +1190,79 @@ def palatium(g):
     # ---- 옥좌의 방
     for y in (-13, -3, 7, 17):
         for s in (-1, 1):
-            col(g, s * 15.5, y, PH, 27, 1.7, "corinthian", "Porphyry", "Gold", broken=False)
-    for y in (-14, -7, 0, 7):
-        put(g, "Rug", 0, y, PH + .12, 90, .98)
-    for i in range(5):
+            H.column(g, s * 15.5, y, PH, 27, 1.7, "Porphyry", "Gold", smooth=True, bands="Gold")
+            hit(s * 15.5, y, PH, 3.57, 3.57, 27)
+    L.transformed(g, Matrix.Translation((0, -3.7, F0 + .04)), H.runner, 33.4, 6.0)
+    for i in range(5):                                                                            # 옥좌 단: 앞면마다 다른 금 새김
         w, y0 = 22 - i * 2.6, 13.6 + i * 1.8
         part("MarbleDark" if i % 2 else "Porphyry", -w / 2, w / 2, y0, 28.6, PH + i * .8, PH + (i + 1) * .8)
-        bx(g, "Gold", 0, y0 + .15, PH + (i + 1) * .8 - .16, w + .2, .4, .2, .05)
+        q = H.wm(0, y0, PH + i * .8, "-y")
+        LIP = [(0, 0), (.08, .05), (.16, .1), (.16, .2), (.08, .26), (0, .27)]
+        H.run(g, "Gold", q, -w / 2, w / 2, .55, LIP, 1, 1)
+        for s in (-1, 1):
+            H.run(g, "Gold", H.wm(s * w / 2, (y0 + 28.6) / 2, PH + i * .8, "+x" if s > 0 else "-x"), -(28.6 - y0) / 2, (28.6 - y0) / 2, .55, LIP, *((1, 0) if s > 0 else (0, 1)))
+        n = (11, 7, 9, 6, 5)[i]
+        for k in range(n):
+            u = (k - (n - 1) / 2) * (w - 1.6) / n
+            if i == 0:
+                H.flam(g, "Gold", q @ C.T(u, .08, 0), .24, .06) if k % 2 else H.rose(g, "Gold", q @ C.T(u, .3, 0), .24, 7)
+            elif i == 1:
+                C.branch(g, "Gold", q @ C.T(u - .8, .28, 0), 1.6, 5, .26, .025)
+            elif i == 2:
+                H.fan(g, "Gold", q, u, .06, 0, .46, n=5)
+            elif i == 3:
+                H.wave(g, "Gold", q, u - 1.0, u + 1.0, .28, .2, .67)
+            else:
+                H.rose(g, "Gold", q @ C.T(u, .3, 0), .26, 8)
     T = PH + 4
-    bx(g, "Porphyry", 0, 25, T, 5.6, 4.4, 2.6, .2)                                                       # 옥좌
-    bx(g, "Fabric", 0, 24.6, T + 2.6, 4.4, 3.6, .5, .15)
-    bx(g, "Porphyry", 0, 26.8, T, 6.4, 1.2, 12, .2)
-    bx(g, "Fabric", 0, 26.1, T + 3.4, 4.4, .4, 7, .1)
-    R.prism(g["Gold"], [(-3.4, T + 12), (3.4, T + 12), (2.2, T + 13.6), (0, T + 15.4), (-2.2, T + 13.6)], 26.3, 27.3)
+    M = H.wm(0, 28.8, F0, "-y")                                                                   # 옥좌 뒤: 밤하늘 벽감 · 큰 월계 관과 불꽃 · 휘장 · 반암 기둥 두 대와 박공(이 건물의 볼거리)
+    H.niche(g, M, 5.2, 15.4, 3.9, SEA, None)
+    for u, v, r in ((-3.9, 9, .3), (-2.7, 12.6, .22), (-4.2, 14.6, .24), (-1.3, 10.4, .2), (0, 19.6, .26), (-1.9, 19.0, .2), (2.2, 18.9, .22), (3.4, 17.6, .28), (-3.5, 17.4, .24), (4.2, 14.9, .22), (2.8, 12.3, .26), (3.9, 8.8, .24), (1.2, 10.9, .22)):
+        H.rose(g, "Gold", M @ C.T(u, v, .05), r, 5)                                               # 별(손으로 놓은 자리)
+    C.wreath(g, "Gold", M @ C.T(0, 15.9, .1), 2.5, 17)
+    KS.blaze(g, "Gold", M @ C.T(0, 14.7, .1), 1.5, .3)
+    L.transformed(g, Matrix.Translation((0, 28.7, T)), H.drape, 10.0, 11.6)
+    L.transformed(g, Matrix.Translation((0, 28.8, PH + 2.38)), H.aedicule, 6.5, 3.4, 19.4, .95)
     for s in (-1, 1):
-        bx(g, "Gold", s * 2.9, 24.4, T + 2.6, 1.1, 4, 1.5, .15)
-        ball(g, "Gold", s * 2.9, 22.4, T + 3.7, .75)
-        bx(g, "Gold", s * 3.3, 26.7, T, .5, 1.6, 12.6, .08)
-        put(g, "Tapestry", s * 7.4, 28.6, T + 3, 0, 1.7)
+        hit(s * 6.5, 27.7, PH, 2.7, 2.2, 22)
+    L.transformed(g, Matrix.Translation((0, 25.4, T)) @ Matrix.Scale(1.42, 4), H.throne, "Marble", "MarbleDark", "FabricGold", 1.0, 7.9)
+    for s in (-1, 1):
+        put(g, "Tapestry", s * 11.2, 28.74, PH + 10.9, 0, 1.4)
+        q = H.wm(s * 11.4, 28.8, F0, "-y")                                                        # 휘장 아래: 색돌 판 두 단
+        H.dado(g, q @ C.T(0, 1.24, 0), 5.8, 2.3, s + 1)
+        H.dado(g, q @ C.T(0, 4.3, 0), 5.8, 5.5, s + 2, "Porphyry")
         put(g, "Oil_Lamp", s * 5.6, 20.6, T - .8, 0, 1.4)
         for y in (-8, 12):
             statue(g, "Bronze" if y > 0 else "Marble", 1.05, s * 20.5, y, PH + .05, 2.8, .4 * (s > 0))
-        put(g, "Armor_Stand", s * 10.4, 14.4, PH + .1, 0, 1.15)
     hit(0, 25.6, T, 6.6, 5, 12)
     # ---- 왼쪽 -x: 회의와 군기
-    put(g, "Rug", -34, 6, PH + .12, 90, 1.7)
+    put(g, "Rug", -34, 6, PH + .22, 90, 1.7)
     put(g, "Table_Long", -34, 1, PH + .1, 90, 1.25)
     put(g, "Table_Long", -34, 12, PH + .1, 90, 1.25)
     put(g, "Fireplace", -34, 28.4, PH + .1, 0, 1.35)
-    put(g, "Weapon_Rack", -45, -4, PH + .1, -90, 1.15)
-    put(g, "Weapon_Rack", -45, 16, PH + .1, -90, 1.15)
-    put(g, "Armor_Stand", -44.2, 2.2, PH + .1, -90, 1.2)
-    put(g, "Wardrobe", -26.3, 28.4, PH + .1, 0, 1.1)
+    put(g, "Weapon_Rack", -44.9, -8, PH + .1, -90, 1.15)
+    put(g, "Weapon_Rack", -44.9, 16, PH + .1, -90, 1.15)
+    put(g, "Armor_Stand", -44, 4, PH + .1, -90, 1.2)
+    put(g, "Wardrobe", -26.0, 27.9, PH + .1, 0, 1.1)
     put(g, "Chest", -43.2, -19.3, PH + .1, 180, 1.1)
     put(g, "Desk", -26, -19.2, PH + .1, 180, 1.1)
     # ---- 오른쪽 +x: 기록과 보물
-    for y in (-6, 2.4, 10.8):
-        put(g, "Scroll_Rack", 45.2, y, PH + .1, 90, 1.12)
-    put(g, "Rug", 35, 5, PH + .12, 90, 1.4)
+    for y in (-8, 4, 16):
+        put(g, "Scroll_Rack", 45.1, y, PH + .1, 90, 1.12)
+    put(g, "Rug", 35, 5, PH + .22, 90, 1.4)
     put(g, "Desk", 36, 4, PH + .1, 90, 1.2)
     put(g, "Desk", 30, -12, PH + .1, 0, 1.1)
     put(g, "Vault_Door", 34, 28.4, PH + .1, 0, 1.2)
-    put(g, "Strongbox", 25, 26.9, PH + .1, 0, 1.2)
-    put(g, "Strongbox", 42.6, 26.9, PH + .1, 0, 1.1)
-    put(g, "Chest", 27, 17, PH + .1, 60, 1.0)
+    put(g, "Strongbox", 25, 26.4, PH + .1, 0, 1.2)
+    put(g, "Strongbox", 42.5, 26.2, PH + .1, 0, 1.1)
+    put(g, "Chest", 33, -19.3, PH + .1, 180, 1.0)
     put(g, "Lararium", 43, -20.6, PH + .1, 180, 1.1)
     for x, y in ((-32, 6), (32, 6), (0, -12)):
         rod(g, "Iron", (x, y, zc - 5), (x, y, zc - 1), .1, seg=6)
         put(g, "Chandelier", x, y, zc - 5, 0, 1.8)
-    for x, y in ((-20.6, -19.6), (22, -16), (-21.6, 27.4), (20, 27.4)):
+    for x, y in ((-20.6, -19.2), (20.6, -19.2), (-19, 27.2), (20.2, 27.2)):
         put(g, "Oil_Lamp", x, y, PH + .1, 0, 1.3)
-    rubble(g, [(6.4, 3, PH, 2.6, 20), (9, 6, PH, 1.8, 50), (-7, 9, PH, 2.0, 15), (-9.4, 6.6, PH, 1.2, 70), (36, -30, PH, 2.6, 35), (33, -25, PH, 1.8, 5), (10.6, -1, PH, 1.3, 40)], "Marble")
+    H.cool(g)
 
 
 # ================================================================ 집
@@ -1204,15 +1627,61 @@ VIEW = {  # 밖에서 본 카메라, 안에서 본 카메라들 [(자리, 바라
 }
 
 
+HALLS = ("Temple_Ignus", "Basilica", "Thermae", "Palatium")      # 큰 건물 넷은 KalodorHalls_<이름>_<번호>.fbx 로 따로 낸다(KalodorKit.fbx 엔 나머지 여섯)
+
+
+def solid(parts):
+    """부품을 메시로(겹친 면 검사·미리보기용)"""
+    pv = R.G("pv")
+    for m, x, y, z, w, d, h, r in parts:
+        if m:
+            pv["Wood" if m == "TRUSS" else m].obox(x, y, z, w, d, h, rz=math.radians(r))
+    return pv
+
+
+def apart(objs, name):
+    """겹친 면(반짝임)을 벌린다. 뒤집힌 덩이를 바로 한 뒤(tidy)라야 면의 앞뒤가 맞는다"""
+    bms = {}
+    for o in objs:
+        k = o.name.split("_")[1]
+        Z.LOOK[k] = Z.LOOK.get(k.split("~")[0], k)
+        bms[k] = SimpleNamespace(bm=bmesh.new())
+        bms[k].bm.from_mesh(o.data)
+    moved, left = Z.fix(bms, name, Z.collect(solid(PARTS), "부품", movable=False), passes=12)
+    print("  %s 겹친 면: 민 것 %d, 남음 %d" % (name, moved, left), *Z.LEFT[:12])
+    for o in objs:
+        bms[o.name.split("_")[1]].bm.to_mesh(o.data)
+        bms[o.name.split("_")[1]].bm.free()
+    return ["%s 겹친 면 %d" % (name, left)] if left else []
+
+
+def lots(objs):
+    """FBX 하나에 삼각형 17만(약 7MB)까지 담아 나눈다"""
+    out, run = [[]], 0
+    for o in objs:
+        t = sum(len(p.vertices) - 2 for p in o.data.polygons)
+        if out[-1] and run + t > LOT:
+            out, run = out + [[]], 0
+        out[-1].append(o)
+        run += t
+    return out
+
+
+LOT = 170000
+
+
 def main():
+    """인자 없음 = 여섯 채 → KalodorKit.fbx. 이름 = 그 건물만 지어 봄. fbx = 큰 건물(이름을 주면 그것만)을 KalodorHalls_* 로 낸다. noshot = 그림 없이"""
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    shots = "noshot" not in args
-    args = [a for a in args if a != "noshot"]
+    ship, shots = "fbx" in args, "noshot" not in args and "fbx" not in args
+    args = [a for a in args if a not in ("noshot", "fbx")]
     L.clear_scene()
+    Z.LOOK = Z.looks("Roman_Kit.luau")
     out = os.environ.get("KAL_OUT", HERE)
     keep, data, bad = [], {}, []
     for name, pre, fn in JOBS:
-        if args and name not in args:
+        big = name in HALLS
+        if name not in args if args else big != ship:
             continue
         PARTS.clear()
         DOORS.clear()
@@ -1220,38 +1689,42 @@ def main():
         g = R.G(pre)
         fn(g)
         pts = F.points(g)
-        mine, tris = F.finish(g)
+        mine, tris = F.finish(g, 18000) if big else F.finish(g)
+        if big or F.check(mine):
+            KS.tidy(mine)
+        if big:
+            bad += apart(mine, name)
+            bad += ["%s 메시 2만 넘음" % o.name for o in mine if sum(len(p.vertices) - 2 for p in o.data.polygons) > 20000]
         bad += F.check(mine)
         data[name] = {"parts": [list(p) for p in PARTS], "doors": [list(d) for d in DOORS], "furn": [list(f) for f in FURNS], **pts}
         print("  %-14s 메시 %2d  삼각형 %6d  부품 %3d  안 보이는 상자 %3d" % (name, len(mine), tris, sum(1 for p in PARTS if p[0]), sum(1 for p in PARTS if not p[0])))
         if shots:
             for o in keep:
                 o.hide_render = True
-            pv = R.G("pv")                                                                # 부품은 미리보기에만
-            for m, x, y, z, w, d, h, r in PARTS:
-                if m:
-                    pv["Wood" if m == "TRUSS" else m].obox(x, y, z, w, d, h, rz=math.radians(r))
+            pv = solid(PARTS)                                                                # 부품은 미리보기에만
             tmp = [pv[k].finish() for k in R.PALETTE]
             for i, (a, b) in enumerate(VIEW[name]):
                 L.render(out, "%s_%d" % (name, i), a, b, (960, 600))
             for o in tmp:
                 bpy.data.objects.remove(o, do_unlink=True)
+        if ship:
+            for f in os.listdir(HERE):
+                if f.startswith("KalodorHalls_%s_" % name) and f.endswith(".fbx"):
+                    os.remove(os.path.join(HERE, f))
+            for i, lot in enumerate(lots(mine), 1):
+                f = "KalodorHalls_%s_%d.fbx" % (name, i)
+                print("  %s 메시 %d %.1fMB" % (f, len(lot), KS.export(lot, os.path.join(HERE, f))))
         keep += mine
     print("@@ 이상:", bad or "없음")
+    boxes = {"_hit": {"F_" + k: v for k, v in HIT.items()}}
     if args and os.environ.get("KAL_JSON"):                                                 # 몇 채만 지어 tools/geo_walk.py 로 볼 때
-        json.dump({**data, "_hit": {"F_" + k: v for k, v in HIT.items()}}, open(os.environ["KAL_JSON"], "w", encoding="utf-8"), ensure_ascii=False)
-    if not args:
-        json.dump({**data, "_hit": {"F_" + k: v for k, v in HIT.items()}}, open(os.path.join(HERE, "KalodorKit.json"), "w", encoding="utf-8"), ensure_ascii=False)
-        mk = L.Group("RomanOrigin_Marker", L.material("Basalt", R.PALETTE))
-        mk.box(0, 0, 0, .8, .8, .8)
-        keep.append(mk.finish())
-        bpy.ops.object.select_all(action="DESELECT")
-        for o in keep:
-            o.hide_render = False
-            o.select_set(True)
-        bpy.context.view_layer.objects.active = keep[0]
-        bpy.ops.export_scene.fbx(filepath=os.path.join(HERE, "KalodorKit.fbx"), use_selection=True, global_scale=1.0, apply_unit_scale=True, apply_scale_options="FBX_SCALE_ALL",
-                                 axis_forward="-Z", axis_up="Y", object_types={"MESH"}, mesh_smooth_type="FACE", use_mesh_modifiers=True, bake_space_transform=False)
+        json.dump({**data, **boxes}, open(os.environ["KAL_JSON"], "w", encoding="utf-8"), ensure_ascii=False)
+    if ship or not args:                                                                    # 지은 건물 칸만 갈아 끼운다
+        path = os.path.join(HERE, "KalodorKit.json")
+        old = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
+        json.dump({**old, **data, **boxes}, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+    if not args and not ship:
+        print("  KalodorKit.fbx %.1fMB" % KS.export(keep, os.path.join(HERE, "KalodorKit.fbx")))
     print("done")
 
 
