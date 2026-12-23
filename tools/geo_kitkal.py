@@ -12,6 +12,7 @@ import bpy
 HERE = os.path.dirname(os.path.abspath(__file__))
 M = os.path.join(HERE, "..", "models")
 sys.path.insert(0, M)
+import kalodor_street  # noqa: E402,F401  (불꽃·숯 빛깔)
 import kalodor_furn as F  # noqa: E402  (빛깔표에 새 색을 더한다)
 import hanok_lib as L  # noqa: E402
 import roman_lib as R  # noqa: E402
@@ -20,15 +21,16 @@ path = os.environ.get("GEO_KIT") or os.path.join(HERE, "geo_out", "roman_kit.ble
 kit = json.load(open(os.path.join(M, "KalodorKit.json"), encoding="utf-8"))
 kit.pop("_hit")
 pre = dict(re.findall(r'\("(\w+)", "(K\w+)", \w+\)', open(os.path.join(M, "build_kalodor.py"), encoding="utf-8").read()))
-STREETS = [f for f in ("KalodorFurn", "KalodorStreet", "KalodorDetail") if os.path.exists(os.path.join(M, f + ".fbx"))]
+STREETS = [f for f in ("KalodorFurn", "KalodorStreet", "KalodorDetail", "KalodorObjects") if os.path.exists(os.path.join(M, f + ".json"))]
 for f in STREETS:
     pre.update({n: "%s%02d" % (f[7], i) for i, n in enumerate(json.load(open(os.path.join(M, f + ".json"), encoding="utf-8")))})
 L.clear_scene()
 with bpy.data.libraries.load(path) as (src, dst):
     dst.collections = [c for c in src.collections if c[4:] not in pre]
 cols = {n: bpy.data.collections.new("KIT_" + n) for n in pre}
-for f in ["KalodorKit", *STREETS]:
-    bpy.ops.import_scene.fbx(filepath=os.path.join(M, f + ".fbx"))
+for f in sorted(os.listdir(M)):                                                               # 큰 것은 _1, _2 … 로 나뉘어 있다
+    if re.fullmatch("(%s)(_\d)?\.fbx" % "|".join(["KalodorKit", *STREETS]), f):
+        bpy.ops.import_scene.fbx(filepath=os.path.join(M, f))
 back = {v: k for k, v in pre.items()}
 for ob in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
     p, _, key = ob.name.partition("_")

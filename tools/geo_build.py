@@ -76,8 +76,13 @@ class Parts:
         self.group = name
         self.models.append([self.zone, name, list(tags), attr])
 
+    NEW = {n: "O_" + n for n in ("Brazier", "Market_Stall", "Column_Drums", "Aqueduct_Span", "Bridge_Span", "Ruin_Temple")}      # 옛 로마 틀 → models/kalodor_objects.py
+
     def kit(self, name, x, y, z, yaw=0, s=1):
         """로마 틀(ServerStorage.RomanKit) 하나"""
+        if name in self.NEW:                                                                  # 새 틀은 메시가 안 막으므로 부딪힘 상자까지
+            from geo_props import street
+            return street(self, self.NEW[name], x, y, z, yaw, s)
         R, p = self.frames[-1]
         c = R @ np.array([x, y, z], float) + p
         self.kits.append([self.zone, name, *(round(float(v), 3) for v in c), round(yaw + math.degrees(math.atan2(R[0, 2], R[0, 0])), 3), s])

@@ -99,8 +99,16 @@ def main():
     try:
         t, i = st.run("return game.CreatorType.Name .. ' ' .. game.CreatorId").split()
         creator = {"groupId" if t == "Group" else "userId": i}
-        for name, op in [send(st, p, creator) for p in sys.argv[1:]]:                      # 다 보내 놓고 차례로 받는다(처리는 저쪽에서 함께 돈다)
-            take(st, name, op)
+        fs = sys.argv[1:]
+        for i in range(0, len(fs), 3):                                                      # 셋씩 보내 놓고 차례로 받는다(한꺼번에 많이 보내면 Unknown Error)
+            for p, (name, op) in [(p, send(st, p, creator)) for p in fs[i:i + 3]]:
+                try:
+                    take(st, name, op)
+                except SystemExit as e:
+                    if "애셋이 안 만들어짐" not in str(e):
+                        raise
+                    print("다시 보냄", name)
+                    take(st, *send(st, p, creator))
         for name in {m.group(1) for p in sys.argv[1:] if (m := re.match(r"(.+)_\d+\.fbx$", os.path.basename(p)))}:   # 조각을 원점 표지에 맞춰 하나로
             print(st.run(JOIN % (json.dumps(name), len([p for p in sys.argv[1:] if os.path.basename(p).startswith(name + "_")]))))
     finally:
