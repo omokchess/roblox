@@ -134,3 +134,67 @@ def mallet(name, at, z, x, m, mh, k=1.0, L=1.7, r=0.30, w=0.95, band=None):
         for s in (-1, 1):
             lathe("%sB%d" % (name, s), np.array([(r * 1.01, s * w * 0.32 - 0.05), (r * 1.09, s * w * 0.32 - 0.045), (r * 1.09, s * w * 0.32 + 0.045), (r * 1.01, s * w * 0.32 + 0.05)]) * k, band, n=60, at=at + R @ A(0, 0, L * k), R=X)
     return R
+
+
+# ── 월 메이슨·월 필그림 ───────────────────────────
+#  true_hammer/true_chisel/true_nail  게임 무기 1:1(k 는 통째 배율)   block 정으로 다듬은 네모 돌   candle 초(불꽃·심지)   small_nail 살림 못   cable 굵은 사슬
+
+
+def _wm(ax, tag):
+    return lambda n, t, r=0.35, me=0.6, **k: mat(tag + n, t, r, me, **dict(dict(axis=ax, sep=0.8), **k))
+
+
+def true_hammer(R, at, k=1.0, tag="Hm"):
+    """석공 망치 1:1. z -0.53(자루 끝) → 2.53(머리), 머리는 ±y(+y 가 뭉툭한 쪽 -0.95, -y 0.82)"""
+    m = _wm(np.asarray(R)[:, 2], tag)
+    return whole("MasonHammer_Main", dict(MasonAsh=m("Ash", 0.66, 0.7, 0, crease=False), MasonLeather=m("Lt", 0.34, 0.75, 0, red=True, sep=0.75), MasonIron=m("Ir", 0.24, axis=unit(np.asarray(R) @ A(0, 1, 0.1))),
+                                          MasonEdge=m("Ed", 0.92, 0.3, 0.4, axis=unit(np.asarray(R) @ A(0, 1, 0.1))), MasonBrass=m("Br", 0.8, 0.3, line=0.7)), R, at=at, k=k, name=tag)
+
+
+def true_chisel(R, at, k=1.0, tag="Cz"):
+    """석공 정 1:1. z -1.02(날) → 0.72(머리)"""
+    m = _wm(np.asarray(R)[:, 2], tag)
+    return whole("MasonHammer_Off", dict(MasonSteel=m("St", 0.62, 0.3), MasonIron=m("Ir", 0.24, 0.35, 0.7), MasonEdge=m("Ed", 0.95, 0.3, 0.4), MasonLeather=m("Lt", 0.34, 0.75, 0, red=True, sep=0.75),
+                                         MasonBrass=m("Br", 0.8, 0.3, line=0.6)), R, at=at, k=k, name=tag)
+
+
+def true_nail(R, at, k=1.0, tag="Nl", rag=True, lit=0.22):
+    """순례자의 못 1:1. z -0.57(머리) → 2.87(끝)"""
+    m = _wm(np.asarray(R)[:, 2], tag)
+    return whole("PilgrimNails_Main", dict(NailIron=m("Ir", lit, 0.4, 0.5, crease=False), NailHead=m("Hd", 0.20, 0.4, 0.5, axis=unit(np.asarray(R) @ A(0.3, 0.2, 1)), sep=0.75), NailWorn=m("Wo", 0.8, 0.35, 0.5),
+                                           NailCloth=m("Rg", 0.36, 0.8, 0, red=rag, sep=0.75), NailCord=m("Cd", 0.75, 0.8, 0, line=0.7, sep=0.7), NailTag=m("Tg", 0.85, 0.3, line=0.7, sep=0.7)), R, at=at, k=k, name=tag)
+
+
+def block(name, at, size, m, seed=0, R=np.eye(3), margin=0.12, chip=0.05, vox=None):
+    """다듬은 네모 돌: 가장자리 띠는 곱게, 안쪽은 정 자국. at 은 가운데"""
+    h = np.asarray(size, float) / 2
+    rng = np.random.default_rng(seed)
+    cuts = []
+    for _ in range(4):
+        n = unit(rng.choice([-1, 1], 3) * rng.uniform(0.4, 1, 3))
+        cuts.append((n, np.abs(n) @ h - rng.uniform(0.3, 1.3) * chip))
+
+    def rough_(V):
+        d = np.sort(h - np.abs(V), axis=-1)[:, 1]                    # 가까운 모서리까지
+        return sstep(margin * 0.8, margin * 1.15, d) * (0.012 + scoops(V, 0.20, 0.035, seed)) + 0.006 * fbm3(V, 4, seed, 3)
+    return sdf(name, lambda P: planes(P, box(P, h, 0.02), cuts), -h - 0.05, h + 0.05, vox or max(h.max() / 80, 0.011), m, disp=rough_, R=R, at=at)
+
+
+def candle(name, at, h, r, wax, fl=None, core=None, k=1.0, wick=None):
+    """초 하나. fl 불꽃 재질을 주면 켜진다"""
+    at = np.asarray(at, float)
+    lathe(name, [(0.001, 0), (r, 0), (r, h - 0.02), (r * 0.94, h), (r * 0.6, h - 0.03), (0.001, h - 0.04)], wax, n=40, at=at)
+    tube(name + "w", np.array([at + A(0, 0, h - 0.05), at + A(0, 0, h + 0.08 * k)]), 0.018 * k ** 0.5, wick or black(name + "w"), n=6)
+    if fl:
+        flame(name + "f", at + A(0, 0, h + 0.05 * k), 0.42 * k, 0.105 * k, fl, core)
+
+
+def small_nail(name, tip, d, L, m, r=0.045, head_=2.3, crook=0.0, side=(1, 0, 0)):
+    """살림 못: 끝 tip, 머리 쪽 d. crook 굽은 정도"""
+    tip, d, side = np.asarray(tip, float), unit(d), unit(side)
+    t = np.linspace(0, 1, 30)
+    p = tip + np.outer(t * L, d) + np.outer(crook * L * np.maximum(t - 0.35, 0) ** 1.6 * 2, side)
+    tube(name, p, np.interp(t, [0, 0.14, 1], [0.004, r, r]), m, n=10)
+    e = unit(p[-1] - p[-3])
+    lathe(name + "H", np.array([(0.001, -0.03), (head_, -0.03), (head_ * 1.08, 0.35), (head_, 0.8), (0.001, 0.9)]) * r, m, n=24, at=p[-1], R=toward(e, side if abs(e @ side) < 0.9 else (0, 1, 0)))
+    return p[-1]

@@ -151,7 +151,12 @@ UiSkin.CardSheets = {
 	WallBreaker_1 = "rbxassetid://100740062854773",
 	WallBreaker_2 = "rbxassetid://89281430402493",
 	WallBreaker_3 = "rbxassetid://80925586893947",
-	WallMason_1 = "rbxassetid://137327986132815",
+	WallMason_1 = "rbxassetid://84518575697672",
+	WallMason_2 = "rbxassetid://118831697822749",
+	WallMason_3 = "rbxassetid://98379442721883",
+	WallPilgrim_1 = "rbxassetid://97356091373993",
+	WallPilgrim_2 = "rbxassetid://88519074141319",
+	WallPilgrim_3 = "rbxassetid://130773703367416",
 } :: { [string]: string }
 
 function UiSkin.CardPicture(image: ImageLabel, cardId: string): boolean
