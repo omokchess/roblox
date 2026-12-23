@@ -1,0 +1,90 @@
+# -*- coding: utf-8 -*-
+"""import_fbx.py — FBX 를 화면 조작 없이 Studio 로 가져온다(공식 Studio MCP). (2026-12-23)
+
+  python tools/import_fbx.py models/StatuesA.fbx [더 …]   → Workspace.<파일 이름> 으로 들어온다(그다음 틀로 가르는 스크립트를 돌린다)
+  python tools/import_fbx.py --check                       → 올리기가 허용됐는지만 본다
+한 번만 할 일: Studio 어시스턴트 설정 → MCP 권한 → 로컬 파일 접근에 C:\\claude\\up 폴더를 넣는다. 거기 든 것만 올라간다.
+파일은 C:\\claude\\up\\fbx 로 복사해 올린다. 하나 20MB 까지. 올린 모델은 본인 계정의 비공개 애셋이 된다."""
+import json
+import os
+import shutil
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from studio_run import Studio  # noqa: E402
+
+UP = r"C:\claude\up"
+
+
+def text(r):
+    return "".join(c.get("text", "") for c in r)
+
+
+def find(o, key):
+    """겹친 json(글자로 싼 것까지)에서 key 를 찾는다."""
+    if isinstance(o, str):
+        try:
+            o = json.loads(o)
+        except ValueError:
+            return None
+        if isinstance(o, str):
+            return None
+    for k, v in o.items() if isinstance(o, dict) else enumerate(o) if isinstance(o, list) else ():
+        if k == key:
+            return v
+        r = find(v, key)
+        if r is not None:
+            return r
+
+
+def allowed(st):
+    dirs = json.loads(text(st.tool("get_permissions"))).get("upload_directories") or []
+    return any(os.path.normcase(UP).startswith(os.path.normcase(str(d if isinstance(d, str) else d.get("path"))).rstrip("\\")) for d in dirs), dirs
+
+
+def bring(st, path, creator):
+    name = os.path.splitext(os.path.basename(path))[0]
+    assert os.path.getsize(path) < 20e6, "20MB 를 넘는다: " + path
+    os.makedirs(os.path.join(UP, "fbx"), exist_ok=True)
+    copy = shutil.copy(path, os.path.join(UP, "fbx", os.path.basename(path)))
+    r = text(st.tool("open_cloud_invoke", method="POST", endpoint="/assets/v1/assets", scopes=["asset:read", "asset:write"],
+                     body=json.dumps({"request": {"assetType": "Model", "displayName": name, "description": "map kit", "creationContext": {"creator": creator}}}),
+                     files=[{"name": "fileContent", "path": copy}]))
+    op = find(r, "operationId") or (find(r, "path") or "").split("/")[-1]
+    if not op:
+        raise SystemExit("올리기 실패 %s: %s" % (name, r[:600]))
+    for _ in range(60):
+        r = text(st.tool("open_cloud_invoke", method="GET", endpoint="/assets/v1/operations/" + op, scopes=["asset:read"]))
+        if find(r, "done"):
+            break
+        time.sleep(4)
+    aid = find(r, "assetId")
+    if not aid:
+        raise SystemExit("애셋이 안 만들어짐 %s: %s" % (name, r[:600]))
+    if st.run("return workspace:FindFirstChild(%s) ~= nil" % json.dumps(name)).strip() == "true":
+        raise SystemExit("Workspace.%s 이 이미 있다 — 먼저 치울 것(애셋 %s 는 올라감)" % (name, aid))
+    st.tool("insert_asset", assetId=str(aid), assetName=name, assetType="Model", datamodel_type="Edit")
+    print(name, "애셋", aid, st.run("local m, n = workspace:FindFirstChild(%s), 0 if not m then return '안 들어옴' end for _, d in m:GetDescendants() do if d:IsA('MeshPart') then n += 1 end end return '메시 ' .. n" % json.dumps(name)))
+
+
+def main():
+    st = Studio()
+    try:
+        ok, dirs = allowed(st)
+        print("올리기 허용 폴더:", dirs or "없음")
+        if "--check" in sys.argv:
+            return
+        if not ok:
+            raise SystemExit("Studio 어시스턴트 설정 → MCP 권한 → 로컬 파일 접근에 %s 를 넣어야 한다" % UP)
+        t, i = st.run("return game.CreatorType.Name .. ' ' .. game.CreatorId").split()
+        creator = {"groupId" if t == "Group" else "userId": i}
+        for p in sys.argv[1:]:
+            bring(st, p, creator)
+    finally:
+        st.close()
+
+
+if __name__ == "__main__":
+    assert find('{"a":"{\\"operationId\\":\\"x\\"}"}', "operationId") == "x"
+    main()

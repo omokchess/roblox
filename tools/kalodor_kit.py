@@ -17,6 +17,7 @@ from studio_run import Studio  # noqa: E402
 
 MODELS = os.path.join(HERE, "..", "models")
 RANGE = {"Temple_Ignus": 40, "Palatium": 46, "Basilica": 32, "Thermae": 32}         # 등불이 닿는 거리(그 밖 22)
+BRIGHT = {"Temple_Ignus": .5, "Palatium": .5, "Basilica": .45, "Thermae": .4, "Temple_Small": .5, "Temple_Archive": .9}      # 흰 대리석은 되비쳐 하얗게 날아간다(그 밖 1.3)
 BODY = """
 local HS = game:GetService("HttpService")
 local D = HS:JSONDecode([==[%s]==])
@@ -78,7 +79,7 @@ for name, list in groups do
 	end
 	for _, v in d.LampPt do
 		local l = Instance.new("PointLight")
-		l.Color, l.Brightness, l.Range, l.Shadows = RGB(255, 184, 110), 1.3, D.range[name] or 22, false
+		l.Color, l.Brightness, l.Range, l.Shadows = RGB(255, 184, 110), D.bright[name] or 1.3, D.range[name] or 22, false
 		l.Parent = spot(m, v, "등불")
 	end
 	for _, v in d.Vent do steam(spot(m, v, "김")) end
@@ -94,7 +95,7 @@ local D = game:GetService("HttpService"):JSONDecode([==[%s]==])
 local out, seen = {}, 0
 local face = { ["-y"] = Vector3.new(0, 0, -1), ["+y"] = Vector3.new(0, 0, 1) }
 for _, m in workspace:GetDescendants() do
-	local ds = m:IsA("Model") and m:FindFirstAncestor("화산섬") and D[m.Name]
+	local ds = m:IsA("Model") and m:FindFirstAncestor("지열지대") and D[m.Name]
 	if ds then
 		for _, d in ds do
 			seen += 1
@@ -138,7 +139,7 @@ def main():
             w = hit.get(n)
             furn[n]["parts"] = [["", 0, w[3], w[2] / 2, w[0], w[1], w[2], 0]] if w else []
         for imp in [a for a in sys.argv[1:] if a.startswith("Kalodor")] or ["KalodorKit", "KalodorFurn", "KalodorStreet"]:
-            d = {"import": imp, "prefix": {v: k for k, v in pre.items()}, "range": RANGE, "data": data if imp == "KalodorKit" else furn}
+            d = {"import": imp, "prefix": {v: k for k, v in pre.items()}, "range": RANGE, "bright": BRIGHT, "data": data if imp == "KalodorKit" else furn}
             print(imp, st.run(head + BODY % json.dumps(d, ensure_ascii=False)))
     finally:
         st.close()

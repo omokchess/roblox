@@ -1028,7 +1028,7 @@ def taberna_row(g):
             bx(g, "Wood" if k % 2 else "WoodLight", x + 4.15 - .02 * k, -.9 + .16 * k, .4, .7, .14, 8.0, .03)
     z = .4
     put(g, "Shelf_Goods", -15, 8.9, z, 0, .95)                                                # 그릇
-    put(g, "Counter", -16.4, .6, z, 0, .5)
+    put(g, "Counter", -18.3, 2.2, z, -90, .5)
     for x, y, s in ((-18.6, 4.4, 1.7), (-18.4, 6, 1.3), (-11.6, 6.6, 1.6), (-11.8, 4.8, 1.2)):
         jar(g, x, y, z, s, "Terracotta" if s > 1.4 else "Travertine")
     F.amphora(g, -11.5, 3.2, z, 1.0)
@@ -1041,9 +1041,9 @@ def taberna_row(g):
     put(g, "Weapon_Rack", 5, 8.9, z, 0, .92)                                                   # 무구
     put(g, "Armor_Stand", 1.9, 5, z, -40, .95)
     put(g, "Grindstone", 8.0, 4.4, z, 0, .85)
-    put(g, "Counter", 3.2, .6, z, 0, .46)
+    put(g, "Counter", 1.7, 1.6, z, -90, .42)
     put(g, "Sacks", 13.6, 7.4, z, 0, .8)                                                       # 먹거리
-    put(g, "Counter", 13.8, .6, z, 0, .5)
+    put(g, "Counter", 11.7, 2.4, z, -90, .5)
     put(g, "Shelf_Goods", 19.4, 5, z, 90, .8)
     for k, x in enumerate((11.2, 12.4, 13.6)):
         rod(g, "Leather", (x, 5, H - .6), (x, 5, H - 2), .04, seg=5)

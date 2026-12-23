@@ -40,6 +40,7 @@ for _, p in imp:GetDescendants() do
 		groups[name] = groups[name] or {}
 		table.insert(groups[name], p)
 		p.Color, p.Material = look[1], look[2]
+		p.DoubleSided = true
 		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
 		p.CollisionFidelity = Enum.CollisionFidelity.Box
 		p.RenderFidelity = Enum.RenderFidelity.Automatic
