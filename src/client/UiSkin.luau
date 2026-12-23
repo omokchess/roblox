@@ -142,10 +142,15 @@ UiSkin.CardSheets = {
 	Pulsar_1 = "rbxassetid://131551844098258",
 	Pulsar_2 = "rbxassetid://138484042213153",
 	Pulsar_3 = "rbxassetid://124078306701891",
-	Puppeteer_1 = "rbxassetid://89299562710451",
+	Puppeteer_1 = "rbxassetid://130930294218287",
+	Puppeteer_2 = "rbxassetid://81294955977817",
+	Puppeteer_3 = "rbxassetid://139614657126461",
 	Quasar_1 = "rbxassetid://92371597104088",
 	Quasar_2 = "rbxassetid://80625524924369",
 	Quasar_3 = "rbxassetid://97333680088624",
+	WallBreaker_1 = "rbxassetid://100740062854773",
+	WallBreaker_2 = "rbxassetid://89281430402493",
+	WallBreaker_3 = "rbxassetid://80925586893947",
 	WallMason_1 = "rbxassetid://137327986132815",
 } :: { [string]: string }
 
