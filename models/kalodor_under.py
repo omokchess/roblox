@@ -25,7 +25,7 @@ from kalodor_furn import bx, check, finish, points  # noqa: E402
 from kalodor_street import bar, chunk, fr, hexa, loft  # noqa: E402
 
 COLORS = {   # 새 빛깔. tools/kalodor_kit.py UNDER_SKIN 과 같은 이름
-    "Steel": "#77747A", "Rust": "#6E4430", "Brass": "#9A7840", "Wax": "#CBBD9F", "Flame": "#FF9634", "FlameCore": "#FFD27A", "Coal": "#D8500F",
+    "OldIron": "#7A6C62", "Steel": "#77747A", "Rust": "#6E4430", "Brass": "#9A7840", "Wax": "#CBBD9F", "Flame": "#FF9634", "FlameCore": "#FFD27A", "Coal": "#D8500F",
     "ValveRed": "#7E3226", "Slate": "#625D5B", "SlateLight": "#7D7672", "Scale": "#A39A82",
 }
 R.PALETTE.update(COLORS)
@@ -191,7 +191,7 @@ def wall_plate(g, w, h, m="Iron", t=.16, pin=.09, z=0.0):
 
 
 # ---------------------------------------------------------------- 사슬: 고리 가운데 줄 = 곧은 토막 둘 + 반원 둘
-CH = {"Heavy": (.24, .51, 1.2, 10), "Light": (.15, .36, .875, 8)}                               # 쇠 반지름, 반원 반지름, 반 길이(바깥), 둘레 각
+CH = {"Heavy": (.24, .56, 1.2, 10), "Light": (.15, .38, .875, 8)}                               # 쇠 반지름, 반원 반지름, 반 길이(바깥), 둘레 각
 
 
 def pitch(k):
@@ -199,13 +199,37 @@ def pitch(k):
     return 2 * h - 4 * r
 
 
-def link(g, c, up, side, k, m="Steel"):
-    """고리 하나. up = 긴 쪽, side = 고리가 벌어진 쪽"""
-    r, b, h, seg = CH[k]
+def bent(g, m, pts, r, nrm, closed=False):
+    """각진 쇠막대: 네모 단면(모서리만 살짝 깎음)을 꺾인 길 따라. 꺾이는 곳은 두께가 줄지 않게 늘린다. nrm = 길이 놓인 평면의 법선"""
+    pts, nrm = [V(p) for p in pts], V(nrm).normalized()
+    n = len(pts)
+    rs = r if isinstance(r, (list, tuple)) else [r] * n
+    sec = [(1, -.6), (1, .6), (.6, 1), (-.6, 1), (-1, .6), (-1, -.6), (-.6, -1), (.6, -1)]
+    rings = []
+    for i, p in enumerate(pts):
+        a = (p - pts[i - 1]).normalized() if closed or i else None
+        b = (pts[(i + 1) % n] - p).normalized() if closed or i < n - 1 else None
+        a, b = a or b, b or a
+        t = (a + b).normalized()
+        y, k = t.cross(nrm).normalized(), 1 / max(.5, t.dot(a))
+        rings.append([p + (nrm * u + y * v * k) * rs[i] for u, v in sec])
+    if closed:
+        g[m].add_mesh([v for q in rings for v in q], [(i * 8 + k, i * 8 + (k + 1) % 8, (i + 1) % n * 8 + (k + 1) % 8, (i + 1) % n * 8 + k) for i in range(n) for k in range(8)])
+    else:
+        loft(g, m, rings)
+
+
+def octo(b, h, f=.6):
+    """모서리를 깎은 네모 길(가로 반 b, 세로 반 h)"""
+    c = b * (1 - f)
+    return [(b, h - c), (b - c, h), (c - b, h), (-b, h - c), (-b, c - h), (c - b, -h), (b - c, -h), (b, c - h)]
+
+
+def link(g, c, up, side, k, m="OldIron"):
+    """고리 하나: 네모 쇠를 각지게 꺾었다(2026-12-23 사용자 "사슬을 조금 더 각지게"). up = 긴 쪽, side = 벌어진 쪽"""
+    r, b, h, _ = CH[k]
     c, up, side = V(c), V(up).normalized(), V(side).normalized()
-    s, n = h - r - b, 9
-    p = [c + up * (s + b * math.sin(PI * i / n)) + side * b * math.cos(PI * i / n) for i in range(n + 1)] + [c - up * (s + b * math.sin(PI * i / n)) - side * b * math.cos(PI * i / n) for i in range(n + 1)]
-    tube(g, m, p, r, seg, True, up.cross(side))
+    bent(g, m, [c + side * x + up * y for x, y in octo(b, h - r)], r, up.cross(side), True)
 
 
 def chain(g, k, n, seed=0):
@@ -213,7 +237,7 @@ def chain(g, k, n, seed=0):
     q, p = random.Random(seed), pitch(k)
     for i in range(n):
         a = q.uniform(-.09, .09) + (PI / 2 if i % 2 else 0)
-        link(g, (0, 0, -(i + .5) * p), Z, (math.cos(a), math.sin(a), 0), k, "Rust" if q.random() < .16 else "Steel")
+        link(g, (0, 0, -(i + .5) * p), Z, (math.cos(a), math.sin(a), 0), k, "Rust" if q.random() < .22 else "OldIron")
 
 
 def mount(g, k, down=1):
@@ -225,8 +249,8 @@ def mount(g, k, down=1):
         link(t, (0, 0, 1.5 * p), Z, X, k)
         z = 1.5 * p + .06
         o = [(a * w / 2 * i, b_ * w / 2 * j) for a, b_, i, j in ((-1, -1, .72, 1), (1, -1, .72, 1), (1, -1, 1, .72), (1, 1, 1, .72), (1, 1, .72, 1), (-1, 1, .72, 1), (-1, 1, 1, .72), (-1, -1, 1, .72))]
-        loft(t, "Iron", [[(a * q, c * q, e) for a, c in o] for q, e in ((.93, z), (1, z + .07), (1, z + .5))])
-        rev(t, "Iron", (0, 0, z + .02), (0, 0, -1), [(b + r * 2.6, 0), (b + r * 2.2, .16), (b + r * 1.4, .2)], 16)
+        loft(t, "OldIron", [[(a * q, c * q, e) for a, c in o] for q, e in ((.93, z), (1, z + .07), (1, z + .5))])
+        rev(t, "OldIron", (0, 0, z + .02), (0, 0, -1), [(b + r * 2.6, 0), (b + r * 2.2, .16), (b + r * 1.4, .2)], 16)
         for a in (-1, 1):
             for c in (-1, 1):
                 bolt(t, (a * w * .36, c * w * .36, z), (0, 0, -1), r * .7, r * .7, "Steel")
@@ -237,10 +261,10 @@ def chain_hook(g):
     """굵은 사슬 끝의 갈고리: 돌림 고리와 뾰족한 갈고리. z = 0 에 건다"""
     p = pitch("Heavy")
     link(g, (0, 0, -.5 * p), Z, X, "Heavy")
-    rev(g, "Iron", (0, 0, -p + .3), (0, 0, -1), [(.2, 0), (.46, .12), (.5, .4), (.42, .75), (.3, .95)], 14)
+    rev(g, "OldIron", (0, 0, -p + .3), (0, 0, -1), [(.2, 0), (.46, .12), (.5, .4), (.42, .75), (.3, .95)], 14)
     c = curve([(0, 0, -p - .5), (0, 0, -p - 1.5), (.45, 0, -p - 2.2), (.8, 0, -p - 3.2), (.3, 0, -p - 4.1), (-.7, 0, -p - 4.2), (-1.35, 0, -p - 3.4), (-1.3, 0, -p - 2.6)], 5)
     n = len(c)
-    tube(g, "Steel", c, [(.26 + .14 * math.sin(PI * min(1, i / n * 1.25))) * (1 if i < n * .72 else max(.08, 1 - (i / n - .72) * 3.2)) for i in range(n)], 12)
+    bent(g, "OldIron", c, [(.26 + .14 * math.sin(PI * min(1, i / n * 1.25))) * (1 if i < n * .72 else max(.08, 1 - (i / n - .72) * 3.2)) for i in range(n)], Y)
     for s in (0, .5):
         hoop(g, "Rust", (0, 0, -p - .55 - s), Z, .2, .37, .14, 14, .04)
 
@@ -253,7 +277,7 @@ def chain_cuff(g):
     z = -2 * p - r + .05
     for s in (-1, 1):
         def half(t):
-            hoop(t, "Iron", (0, 0, 0), Y, r, r + .2, .9, 16, .05, *((-PI / 2 + .04, PI / 2) if s > 0 else (PI / 2, PI * 1.5 - .04)))
+            hoop(t, "OldIron", (0, 0, 0), Y, r, r + .2, .9, 16, .05, *((-PI / 2 + .04, PI / 2) if s > 0 else (PI / 2, PI * 1.5 - .04)))
             for a in (.35, 1.0, 1.7, 2.4):
                 b = -PI / 2 + a if s > 0 else PI / 2 + a
                 x, y, _ = basis(Y)
@@ -269,11 +293,11 @@ def chain_end(g):
     p = pitch("Heavy")
     link(g, (0, 0, -.5 * p), Z, X, "Heavy")
     s = h - r - b
-    c = [V((0, b * math.cos(t), -1.5 * p + s + b * math.sin(t))) for t in (PI * i / 6 for i in range(7))]
-    tube(g, "Rust", [(0, b + .38, -1.5 * p - .75), (0, b + .12, -1.5 * p - .1), *c, (0, -b, -1.5 * p - s), (0, -b * .8, -1.5 * p - s - .4), (0, -.1, -1.5 * p - h + r)], [.2, .23] + [r] * 9 + [.2], seg)
+    e, z = b * .4, -1.5 * p
+    bent(g, "Rust", [(0, b + .5, z - .8), (0, b + .1, z), (0, b, z + h - r - e), (0, b - e, z + h - r), (0, e - b, z + h - r), (0, -b, z + h - r - e), (0, -b, z - s), (0, -b * .6, z - h + r), (0, 0, z - h + r)], [.17] + [r] * 7 + [.18], X)
 
 
-def sag(a, b, drop, k, flip=0):
+def sag(a, b, drop, k, flip=0, even=True):
     """a → b 로 늘어진 사슬의 고리 자리들: [(가운데, 나가는 쪽, 벌어진 쪽)]. 고리 수에 맞게 늘어진 깊이를 조금 고친다"""
     a, b, p = V(a), V(b), pitch(k)
 
@@ -283,7 +307,7 @@ def sag(a, b, drop, k, flip=0):
     def length(q):
         return sum((v - u).length for u, v in zip(q, q[1:]))
     n = round(length(path(drop)) / p)
-    n += n % 2
+    n += n % 2 if even else 0
     lo, hi = 0.0, drop * 3 + 4
     for _ in range(40):
         d = (lo + hi) / 2
@@ -306,60 +330,72 @@ def wall_ring(g, p, ax, k, s=1.0):
     r, b, h, _ = CH[k]
     x, y, z = basis(ax)
     p, back = V(p), V(p) - z * 1.3 * h
-    rev(g, "Iron", back - z * .25, ax, [(b * 3.4, 0), (b * 3.4, .32), (b * 3.1, .4), (b * 1.7, .44), (b * 1.4, .62), (b * 1.2, .66)], 8, PI / 8)
+    rev(g, "OldIron", back - z * .25, ax, [(b * 3.4, 0), (b * 3.4, .32), (b * 3.1, .4), (b * 1.7, .44), (b * 1.4, .62), (b * 1.2, .66)], 8, PI / 8)
     for a in range(4):
         d = x * math.cos(PI / 4 + a * PI / 2) + y * math.sin(PI / 4 + a * PI / 2)
         bolt(g, back + d * b * 2.5 + z * .1, ax, r * .75, r * .7, "Steel")
-    tube(g, "Iron", [p + z * (math.cos(t) * b * 1.1 - b * .7) + x * math.sin(t) * b * 1.25 for t in (2 * PI * i / 20 for i in range(20))], r * 1.1, 10, True, y)
-    bead(g, "Iron", back, p - z * b * 1.5, r * 1.5, 12)
+    bent(g, "OldIron", [p + z * (v - b * .7) + x * u for u, v in octo(b * 1.25, b * 1.15)], r * 1.1, y, True)
+    bead(g, "OldIron", back, p - z * b * 1.5, r * 1.6, 8)
 
 
 def swag(g, ln, drop):
     """늘어진 사슬(현수선): 양 끝 (±ln/2, 0, 0) 은 위(천장)에 박힌 고리"""
     a, b = V((-ln / 2, 0, 0)), V((ln / 2, 0, 0))
     for i, (c, t, s) in enumerate(sag(a, b, drop, "Heavy")):
-        link(g, c, t, s, "Heavy", "Rust" if i % 7 == 3 else "Steel")
+        link(g, c, t, s, "Heavy", "Rust" if i % 5 == 3 else "OldIron")
     for p in (a, b):
         wall_ring(g, p, (0, 0, -1), "Heavy")
 
 
-def gate_chains(g):
-    """심연 문을 가로지른 세 줄(섬 좌표에서 (-1320, -196, -2980) 을 뺀 자리). 문틀 앞면(z -2968)에 박힌 고리판 → 맞은편 문틀. 만나는 곳엔 큰 자물쇠"""
-    def rb(x, y, z):
-        return V((-(x + 1320), z + 2980, y + 196))
-    s = 1.55                                                                                     # 굵은 사슬의 배
-    for i, (ax, ay, bx_, by, d) in enumerate(((-1351, -131, -1289, -158, 2.0), (-1289, -138, -1350, -168, 2.6), (-1351, -158, -1289, -181, 3.4))):
-        a, b = rb(ax, ay, -2966.4 + i * 1.7), rb(bx_, by, -2966.4 + i * 1.7)
+GATE_PAIRS = (((-130, -146), (-141, -130)), ((-152, -165), (-166, -156)), ((-176, -188), (-187, -175)))    # 쌍마다 두 줄의 (왼 높이, 오른 높이). 가운데를 비켜 엇갈린다
 
-        def one(t):
-            for j, (c, u, w) in enumerate(sag(a / s, b / s, d / s, "Heavy")):
-                link(t, c, u, w, "Heavy", "Rust" if j % 6 == 2 else "Steel")
-            for p in (a / s, b / s):
-                r = CH["Heavy"][0]
-                k = (12.2 - p.y * s) / s                                                          # 문틀 앞면까지
-                bead(t, "Iron", p + V((0, k, 0)), p, r * 1.7, 14)
-                rev(t, "Iron", p + V((0, k, 0)), (0, 1, 0), [(1.9, -.3), (1.9, .22), (1.7, .36), (.8, .42), (.6, .9)], 8, PI / 8)
-                for e in range(4):
-                    q = PI / 4 + e * PI / 2
-                    bolt(t, p + V((1.35 * math.cos(q), k + .34, 1.35 * math.sin(q))), (0, 1, 0), .2, .2, "Steel")
-                ball(t, "Iron", p + V((0, .1, 0)), r * 2.5, 14)
-        L.transformed(g, Matrix.Scale(s, 4), one)
 
-    def lock(t):                                                                                 # 자물쇠: 폭 6.6, 높이 10.5. 고리가 맨 앞 사슬 가운데를 꿴다
-        hoop(t, "Steel", (0, 0, 7.4), Y, 2.32, 3.18, .85, 28, .2, 0, PI)
+def padlock(t):
+    """네모난 자물쇠: 몸 폭 6.8, 고리 안쪽 꼭대기 z = 9.68. 앞 = -y"""
+    bent(t, "OldIron", [(-2.4, 0, 5.2), (-2.4, 0, 8.7), (-1.4, 0, 10.1), (1.4, 0, 10.1), (2.4, 0, 8.7), (2.4, 0, 5.2)], .46, Y)
+    for a in (-1, 1):
+        bx(t, "Rust", a * 2.4, 0, 6.1, 1.5, 1.5, .5, .1)
+    o = [(-2.6, 0), (2.6, 0), (3.4, .9), (3.4, 5.2), (2.8, 6), (-2.8, 6), (-3.4, 5.2), (-3.4, .9)]
+    plate(t, "OldIron", o, -1.1, 1.1, .2, True)
+    for z in (.95, 5.0):                                                                          # 몸을 두른 띠
+        bx(t, "Rust", 0, 0, z, 7.1, 2.5, .6, .1)
         for a in (-1, 1):
-            bead(t, "Steel", (a * 2.75, 0, 5.4), (a * 2.75, 0, 7.5), .43, 14)
-        o = [(-3.2, 1.2), (-2.4, .2), (0, -.4), (2.4, .2), (3.2, 1.2), (3.4, 5.2), (3.2, 6), (-3.2, 6), (-3.4, 5.2)]
-        plate(t, "Iron", [(-a, b) for a, b in o], -.9, .9, .2, True)
-        q = [(-2.3, 1.5), (0, .5), (2.3, 1.5), (2.4, 5), (-2.4, 5)]
-        L.transformed(t, ROT(PI, 4, "Z"), lambda u: (plate(u, "Bronze", q, -1.12, -.8, .08), rev(u, "Brass", (0, -1.1, 3.3), (0, -1, 0), [(1.1, 0), (1.05, .16), (.8, .2)], 20),
-                                                     rev(u, "Soot", (0, -1.29, 3.5), (0, -1, 0), [(.36, 0), (.36, .03)], 14), bx(u, "Soot", 0, -1.3, 2.5, .34, .05, .9, 0),
-                                                     [bolt(u, (a * 1.8, -1.1, b), (0, -1, 0), .22, .2, "Steel") for a in (-1, 1) for b in (1.75, 4.5)]))
-    c = min((v[0] * s for v in sag(a / s, b / s, d / s, "Heavy")), key=lambda v: abs(v.x))        # 맨 앞(셋째) 사슬의 가운데 고리
-    L.transformed(g, T(c + Z * (.9 - 7.4 - 2.32)) @ ROT(.6, 4, "Z"), lock)
+            bolt(t, (a * 2.7, -1.25, z), (0, -1, 0), .22, .16, "OldIron")
+    bx(t, "Bronze", 0, -1.2, 3, 2.9, .3, 2.7, .08)
+    rev(t, "Soot", (0, -1.33, 3.35), (0, -1, 0), [(.42, 0), (.42, .06)], 8, PI / 8)
+    bx(t, "Soot", 0, -1.35, 2.6, .36, .1, 1.1, 0)
 
 
-# ---------------------------------------------------------------- 불
+def gate_chains(g):
+    """심연 문을 가로지른 사슬 세 쌍(섬 좌표에서 (-1320, -196, -2980) 을 뺀 자리). 쌍이 엇갈리는 곳마다 자물쇠 하나가 두 줄을 함께 채운다(2026-12-23 사용자)"""
+    s = 1.55                                                                                     # 굵은 사슬의 배
+    r = CH["Heavy"][0]
+    for i, pair in enumerate(GATE_PAIRS):
+        rows = []
+        for j, (l, rr) in enumerate(pair):
+            y = 13.4 - j * 1.5 + (i % 2) * .4                                                     # 문 앞면에서 나온 깊이
+            a, b = V((31, y, l + 196)) / s, V((-31, y, rr + 196)) / s
+
+            def one(t):
+                rows.append(sag(a, b, (1.6 + i * .3) / s, "Heavy", j, False))
+                for n, (c, u, w) in enumerate(rows[-1]):
+                    link(t, c, u, w, "Heavy", "Rust" if (n + i * 2 + j) % 5 == 2 else "OldIron")
+                for p in (a, b):
+                    k = 12.2 / s - p.y                                                            # 문틀 앞면까지
+                    bead(t, "OldIron", p + V((0, k - .1, 0)), p + V((0, .1, 0)), r * 1.8, 8)
+                    rev(t, "OldIron", p + V((0, k, 0)), (0, 1, 0), [(1.9, -.3), (1.9, .22), (1.7, .36), (.8, .42), (.6, .62)], 8, PI / 8)
+                    for e in range(4):
+                        q = PI / 4 + e * PI / 2
+                        bolt(t, p + V((1.35 * math.cos(q), k + .34, 1.35 * math.sin(q))), (0, 1, 0), .2, .2, "Rust")
+                    bx(t, "Rust", p.x, p.y + .1, p.z, r * 3.6, r * 3.6, r * 3.6, r * .5)
+            L.transformed(g, Matrix.Scale(s, 4), one)
+        c = min(((u[0], v[0]) for u in rows[0] for v in rows[1]), key=lambda q: (q[0] - q[1]).xz.length)  # 두 줄이 엇갈리는 고리
+        c = (c[0] + c[1]) / 2 * s
+        k = .8
+        L.transformed(g, T(c + Z * (1.0 - 9.68 * k)) @ ROT(PI + (-.55, .6, -.5)[i], 4, "Z") @ Matrix.Scale(k, 4), padlock)
+        print("   자물쇠", i + 1, [round(v, 1) for v in c])
+
+
 def wax_candle(g, x, y, z, h, r=.2, lit=True, seed=0):
     """밀랍 초: 녹아 파인 머리, 흘러내려 굳은 줄, 심지, 불꽃"""
     q = random.Random(seed)
