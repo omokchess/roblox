@@ -80,7 +80,7 @@ for _, k in HS:JSONDecode(%s) do
 	local m = SS.RomanKit[k[2]]:Clone()
 	if k[7] ~= 1 then m:ScaleTo(k[7]) end
 	m:PivotTo(CFrame.new(k[3], k[4], k[5]) * CFrame.Angles(0, math.rad(k[6]), 0))
-	m.Parent = group(k[1], "건물")
+	m.Parent = group(k[1], ({ U_Lift_Cab = "사슬 승강기/Sn3_MastLift" })[k[2]] or "건물")          -- 승강기 칸은 바닥과 함께 움직인다
 	n += 1
 end
 return n"""

@@ -5,11 +5,15 @@ geo_under.py — 지열지대 지하(2026-12-23). 방 여섯 · 굴 셋 · 수�
   신전 뜰 계단(A) · 채석장 광차 굴(B) → 가 식은 대장간(8) → 사슬 수직굴 → 나 용암 배수로(-84) → 다 숨 쉬는 관 → 마 거인의 묘(-150)
   → 바 심연 앞마당(-196) → 상승기류를 타고 봉인의 섬(74). 샛길: 다 → 라 맹수 우리 → 투기장 승강기(C)
 땅(-28 위) 속은 VOIDS 로 파고, 바다(-28~-3.5) 아래 방은 벽·바닥·천장을 상자로 짓는다. 수직굴의 바닷물은 Studio 에서 한 번 비운다(studio_run.py run tools/geo_dry.luau).
+물건의 생김새는 블렌더 틀 U_…(models/kalodor_under.py), 여기는 자리. 등은 light() 로 적어 두고 맨 끝에 hang_lights() 가 벽면을 재어 붙인다
 기믹 꼬리표: Forge · EmberSource · Valve · Lava(+SteamJet) · Updraft · DoorLever/OwnDoor · SnowMastLift · MineCart (GeoService · GeoView)
 """
 import math
 import sys
 
+import numpy as np
+
+import geo_giants
 import geo_lib as K
 import geo_pilot as Z0
 import geo_props as O
@@ -167,47 +171,124 @@ def stair(P, pts, w, c="stoneD", mat="Slate", deep=3, edge=None):
         P.pop()
 
 
-def chain(P, x, y, z, ln, s=1, yaw=0, tilt=0):
-    """쇠사슬: 위에서 아래로 ln 만큼. 마디를 엇갈려 꿴다"""
+def unit(P, name, x=0, y=0, z=0, yaw=0, s=1):
+    """블렌더 틀 U_이름 하나와 안 보이는 부딪힘 상자(geo_props.HIT)"""
+    O.street(P, "U_" + name, x, y, z, yaw, s)
+
+
+def block(P, *v, **kw):
+    """안 보이는 막이(틀이 겉모습)"""
+    P.box("막이", *v, "stone", "SmoothPlastic", t=1.0, **kw)
+
+
+PITCH = {"Heavy": 1.44, "Light": 1.15}                                                          # 고리 한 칸(kalodor_under.pitch)
+
+
+def chain(P, x, y, z, ln, s=1, yaw=0, kind="Heavy", end=None, floor=False):
+    """쇠사슬: 천장 y 에 박힌 고리판에서 아래로 ln. 고리는 짝수로 이어 틀끼리 맞물린다. end = 끝에 달 틀, floor = 바닥 고리판에 팽팽히. 끝 자리 높이를 돌려준다"""
+    p = PITCH[kind]
+    top = 1.5 * p + .5                                                                           # 고리판 두께까지
+    n = max(2, 2 * round((ln / s - top * (2 if floor else 1)) / p / 2))
+    if floor:
+        s = ln / (n * p + 2 * top)
+    s = round(s, 3)
     P.push(x, y, z, yaw)
-    n = max(1, round(ln / (3.4 * s)))
-    for i in range(n):
-        q = -(i + .5) * ln / n
-        for a in (-1, 1):
-            at = (a * .8 * s, q, 0) if i % 2 else (0, q, a * .8 * s)
-            P.put("사슬", (.5 * s, 3.6 * s, .5 * s), at, "iron", "Metal", (tilt, 0, 0), hit=False)
+    P.kit("U_Chain_Mount_" + kind, 0, -top * s, 0, 0, s)
+    q = -top * s
+    for c in (12, 6, 2):
+        while n >= c:
+            P.kit("U_Chain_%s_%d" % (kind, c), 0, q, 0, 0, s)
+            q, n = q - c * p * s, n - c
+    if floor or end:
+        P.kit("U_Chain_Floor" if floor else "U_" + end, 0, q, 0, 0, s)
     P.pop()
+    return y + q
+
+
+FACE = {"n": (0, -1, 180), "s": (0, 1, 0), "w": (-1, 0, -90), "e": (1, 0, 90)}                    # 벽이 있는 쪽과 그때 틀의 돌림(등 = +z)
+LIGHTS = []
+
+
+def light(P, kind, x, y, z, side, s=1.5, power=1.8, rng=36):
+    """벽등 자리 적기: (x, y, z) 에서 side 쪽 벽. 벽을 다 지은 뒤 hang_lights 가 붙인다"""
+    LIGHTS.append((P.group, kind, x, y, z, side, s, power, rng))
+
+
+def solids(P):
+    r = [v for v in P.rows if v[8] and v[7] < 1]
+    cf = np.array([v[6] for v in r])
+    return cf[:, :3], cf[:, 3:].reshape(-1, 3, 3), np.array([v[5] for v in r]) / 2
+
+
+def reach(box, at, d):
+    """at 에서 d 쪽으로 처음 닿는 겉면까지(돌린 상자 포함)"""
+    c, M, e = box
+    o, v = np.einsum("nji,nj->ni", M, np.array(at, float) - c), np.einsum("nji,j->ni", M, np.array(d, float))
+    v = np.where(np.abs(v) < 1e-9, 1e-9, v)
+    a, b = (-e - o) / v, (e - o) / v
+    t0, t1 = np.minimum(a, b).max(1), np.maximum(a, b).min(1)
+    t = t0[(t1 > np.maximum(t0, 0)) & (t0 > 0)]
+    return float(t.min()) if len(t) else 1e9
+
+
+def hang_lights(P):
+    """벽등을 벽면에 붙인다: 벽판이 덮는 다섯 자리가 한 평면(차이 .12 안)인 곳을 적은 자리에서 가까운 차례로 찾는다. 못 찾으면 멈춘다"""
+    box = solids(P)
+    for group, kind, x, y, z, side, s, power, rng in LIGHTS:
+        dx, dz, yaw = FACE[side]
+        w, h = (.72, 1.6) if kind == "Sconce_Fire" else (.56, 1.3)
+        for off, up in sorted(((a * .4, b * .5) for a in range(-9, 10) for b in range(-4, 7)), key=lambda v: abs(v[0]) + abs(v[1])):
+            px, pz = x + off * abs(dz), z + off * abs(dx)
+            d = [reach(box, (px + u * s * abs(dz), y + up + v * s, pz + u * s * abs(dx)), (dx, 0, dz)) for u, v in ((0, 0), (-w, -h * .6), (w, -h * .6), (-w, h * .6), (w, h * .6), (0, h), (0, -h))]
+            if max(d) - min(d) < .12 and max(d) < 14 and reach(box, (px + dx * (d[0] - 2.2 * s), y + up - s, pz + dz * (d[0] - 2.2 * s)), (0, -1, 0)) > 6.2:
+                break
+        else:
+            raise SystemExit("벽등이 붙을 평평한 벽이 없다: %s (%.0f, %.0f, %.0f) %s" % (group, x, y, z, side))
+        P.group = group
+        q = max(d)
+        P.kit("U_" + kind, px + dx * q, y + up, pz + dz * q, yaw, s)
+        r = q - (2.1 if kind == "Sconce_Fire" else 1.5) * s
+        P.put("벽등빛", (.6, .6, .6), (px + dx * r, y + up + 1.9 * s, pz + dz * r), "lavaH", "Neon", t=1.0, hit=False, light=[255, 142, 66, rng, power], **(dict(fire=[2.4 * s / 1.5, 4]) if kind == "Sconce_Fire" else {}))
+    LIGHTS.clear()
+
+
+def floor_at(P, x, y, z):
+    """(x, z) 에서 y 아래 첫 바닥"""
+    return y - reach(solids(P), (x, y, z), (0, -1, 0))
 
 
 def glow(P, x, y, z, rng=40, b=1.6, c=(255, 116, 44)):
     P.put("빛", (1, 1, 1), (x, y, z), "lava", "Neon", t=1, hit=False, light=[*c, rng, b])
 
 
-def pipe(P, ax, x, y, z, ln, d, c="iron"):
-    """곧은 관 하나(ax 방향)와 이음테"""
-    r = (0, 0, 0) if ax == "x" else (0, 90, 0) if ax == "z" else (0, 0, 90)
-    P.put("관", (ln, d, d), (x, y, z), c, "Metal", r, shape="Cylinder")
-    for k in (-.5, -.27, .08, .34, .5):
-        o = k * ln
-        P.put("관테", (1.1 if abs(k) < .5 else 1.8, d + .9, d + .9), (x + (o if ax == "x" else 0), y + (o if ax == "y" else 0), z + (o if ax == "z" else 0)), "bronzeD", "Metal", r, shape="Cylinder", hit=False)
+def brazier(P, x, y, z, s=1.15):
+    unit(P, "Brazier", x, y, z, x % 60, s)
+    P.put("화로빛", (1, 1, 1), (x, y + 4.6 * s, z), "lavaH", "Neon", t=1.0, hit=False, light=[255, 142, 66, 40, 1.8], fire=[3.4, 6])
 
 
 def lever(P, door, x, y, z, yaw, text, **attr):
+    unit(P, "Lever", x, y, z, yaw)
     P.push(x, y, z, yaw)
-    P.box("손잡이_대", -1.4, 1.4, -.5, 3.4, -1, 1, "iron", "Metal")
-    P.put("손잡이_막대", (.5, 3.4, .5), (0, 4.4, -.6), "bronze", "Metal", (-28, 0, 0))
-    P.put("손잡이", (1.2, 1.2, 1.2), (0, 5.8, -1.4), "lavaH", "Neon", (0, 20, 0), hit=False, tags=["DoorLever"], attr=dict(DoorId=door, Text=text, **attr))
+    P.put("손잡이", (1.2, 1.2, 1.2), (0, 5.4, -1.8), "lavaH", "Neon", (0, 20, 0), t=1.0, hit=False, tags=["DoorLever"], attr=dict(DoorId=door, Text=text, **attr), light=[255, 170, 96, 12, .8])
     P.pop()
 
 
 def door(P, name, x, y, z, w, h, c="iron", rise=None):
     """사람마다 열리는 문(x 축을 막는다)"""
     P.model(name, ["OwnDoor"], DoorId=name, Rise=rise or h - 1.5)
-    P.box("문판", x - w / 2, x + w / 2, y, y + h, z - 1.2, z + 1.2, c, "Metal")
-    for k in (-.38, -.13, .14, .37):
-        P.box("문살", x + w * k - .8, x + w * k + .8, y + .2, y + h - .3, z - 1.8, z + 1.8, "charL", "Metal")
-    for k in (.16, .5, .83):
-        P.box("문띠", x - w / 2 + .3, x + w / 2 - .3, y + h * k - .7, y + h * k + .7, z - 2.1, z + 2.1, "bronzeD", "Metal")
+    P.box("문판", x - w / 2, x + w / 2, y, y + h, z - .8, z + .8, c, "Metal")                     # 움직이는 문이라 틀(kit) 대신 부품으로: 널·띠·리벳·고리
+    n = round(w / 3.4)
+    for i in range(n):
+        a, b = x - w / 2 + w * i / n, x - w / 2 + w * (i + 1) / n
+        P.box("문널", a + .1, b - .1, y + .1 + .2 * (i % 2), y + h - .1, z - 1.2 - .08 * (i % 3), z + 1.2 + .08 * (i % 3), ("charL", c, "iron")[i % 3], "CorrodedMetal")
+    for k in (.09, .37, .65, .93):
+        P.box("문띠", x - w / 2 + .1, x + w / 2 - .1, y + h * k - .8, y + h * k + .8, z - 1.65, z + 1.65, "bronzeD", "Metal")
+        for i in range(n * 2):
+            for a in (-1, 1):
+                P.put("문못", (.7, .7, .7), (x - w / 2 + w * (i + .5) / n / 2, y + h * k, z + a * 1.6), "bronze", "Metal", hit=False, shape="Ball")
+    for a in (-1, 1):
+        P.put("문 고리판", (.5, 3.4, 3.4), (x, y + h * .51, z + a * 1.5), "bronzeD", "Metal", (0, 90, 0), shape="Cylinder", hit=False)
+        P.put("문 고리판", (.7, 2.3, 2.3), (x, y + h * .51, z + a * 1.55), "charL", "Metal", (0, 90, 0), shape="Cylinder", hit=False)
 
 
 # ================================================================ 입구
@@ -244,24 +325,16 @@ def entrance(P):
         for a in (-1, 1):
             P.box("갈비", -706 + a * 8.8 - .9, -706 + a * 8.8 + .9, y - 4, y + 16.4, z - 1.6, z + 1.6, "brick", "Brick")
         P.box("갈비보", -715.4, -696.6, y + 15.4, y + 18.4, z - 1.8, z + 1.8, "brickD", "Brick")
-    for x, y, z in ((-748, 58, -3311.6), (-722, 45, -3296.4), (-698.6, 34, -3279), (-713.4, 22, -3261), (-734, 17, -3232.4), (-752, 17, -3247.6)):
-        P.box("벽등", x - .8, x + .8, y, y + 1.4, z - .8, z + .8, "bronze", "Metal", hit=False)
-        P.box("벽등불", x - .5, x + .5, y + 1.3, y + 2.6, z - .5, z + .5, "lavaH", "Neon", hit=False, light=[255, 128, 56, 34, 1.8], fire=[2.4, 4])
+    for x, y, z, side in ((-748, 59.5, -3304, "n"), (-722, 46.5, -3304, "s"), (-706, 35, -3279, "e"), (-706, 23.5, -3261, "w"), (-734, 18, -3240, "s"), (-752, 18, -3240, "n")):
+        light(P, "Sconce_Fire", x, y, z, side, 1.3, 1.8, 34)
 
 
 def cart(P, name, x, y, z, yaw, pts):
     """광차 하나(설원 광차와 같은 크기·모양). 레일 윗면 y"""
     P.model(name, ["MineCart"], **{"P%d" % (i + 1): [a, c + .6, b] for i, (a, b, c) in enumerate(pts)})
-    P.push(x, y + .6, z, yaw)
-    P.box("바닥", -2.3, 2.3, -.15, .15, -2.5, 2.5, "woodD", "WoodPlanks", prompt=["타기", "광차"])
-    for a in (-1, 1):
-        P.box("통", *sorted((a * 2.2, a * 2.5)), .1, 2.3, -2.5, 2.5, "wood", "WoodPlanks")
-        P.box("통", -2.4, 2.4, .1, 2.3, *sorted((a * 2.3, a * 2.6)), "wood", "WoodPlanks")
-        P.box("테", *sorted((a * 2.15, a * 2.6)), 2.2, 2.5, -2.6, 2.6, "iron", "Metal")
-        P.box("테", -2.5, 2.5, 2.21, 2.52, *sorted((a * 2.25, a * 2.7)), "iron", "Metal")
-        P.box("받침", *sorted((a * 1.4, a * 1.8)), -.55, -.15, -2.3, 2.3, "iron", "Metal")
-        for b in (-1, 1):
-            P.put("바퀴", (.4, 1.2, 1.2), (a * 2, -.5, b * 1.6), "charL", "Metal", shape="Cylinder", hit=False)
+    unit(P, "Mine_Cart", x, y + 1.72, z, yaw)                                                     # 바퀴 밑이 레일 윗면(y + .6)에 닿는다
+    P.push(x, y + 1.72, z, yaw)
+    P.box("바닥", -2.2, 2.2, -.1, .1, -2.4, 2.4, "woodD", "WoodPlanks", t=1.0, hit=False, prompt=["타기", "광차"])
     P.pop()
 
 
@@ -288,8 +361,8 @@ def mine(P):
             P.put("동발", (1.5, 15, 1.5), (a * 6.1, 5.6, 0), "wood", "WoodPlanks", (0, i * 7 % 12 - 6, a * 1.6))
         P.put("동발보", (14.4, 1.7, 1.8), (0, 12.6, 0), "woodD", "WoodPlanks", (0, 0, (1.4, -2, .6)[i % 3]))
         if i % 3 == 1:
-            P.put("등", (1, 1.5, 1), (4.4, 10.6, 0), "lavaH", "Neon", hit=False, light=[255, 150, 78, 32, 1.6])
-            P.put("등갓", (1.6, .5, 1.6), (4.4, 11.6, 0), "bronzeD", "Metal", hit=False)
+            P.kit("U_Lantern", 4.4, 11.84 + 4.4 * math.tan(math.radians((1.4, -2, .6)[i % 3])), 0, 0, 1.1)
+            P.put("등빛", (.5, .5, .5), (4.4, 9.4, 0), "lavaH", "Neon", t=1.0, hit=False, light=[255, 150, 78, 32, 1.6])
         P.pop()
     for x, z, y, s in ((-1234.6, -3486, 58, 2.6), (-1245.4, -3422, 41, 3), (-1234.8, -3320, 19.6, 2.8), (-1245, -3244, 12, 3.2), (-1186, -3194.8, 8, 2.6), (-1110, -3205, 8, 3)):
         P.put("굴 돌", (s, s * .8, s * 1.2), (x, y + s * .2, z), "col2", "Basalt", (8, x % 40, 6))
@@ -312,10 +385,10 @@ def hearth(P, x, z, tag=None):
     P.box("화로안", -9.2, 9.2, 4.6, 19.2, -17.2, -13, "char")
     P.box("굴뚝", -13.6, 13.6, 27, 36, -17, 1.6, "brickD", "Brick")
     P.box("굴뚝", -10.4, 10.2, 35.8, 45, -17, -2.4, "brick", "Brick")
-    for x0, x1, h, z0, z1, c in ((-8.6, -3, 2.4, -12, -3, "char"), (-3.4, 3.6, 3.4, -13, -5, "charL"), (3, 8.4, 2, -11.4, -1.4, "char"), (-5.4, 1, 1.2, -4, 1.6, "charL"), (.6, 6, .9, -3, 3, "char")):
-        P.box("숯", x0, x1, 4.8, 5 + h, z0, z1, c)
+    P.kit("U_Hearth_Coals", 0, 5, -6, 180)
+    block(P, -8, 8, 5, 6.6, -12, 0)
     if tag:
-        P.put("화로 불", (6, 2, 4), (0, 8.4, -7), "lavaD", "Neon", (0, 14, 0), hit=False, tags=["Forge"], attr=dict(Forge=tag), fire=[22, 14], light=[255, 126, 50, 60, 3])
+        P.put("화로 불", (6, 2, 4), (0, 7.6, -7), "lavaD", "Neon", (0, 14, 0), t=1.0, hit=False, tags=["Forge"], attr=dict(Forge=tag), fire=[22, 14], light=[255, 126, 50, 60, 3])
     P.pop()
 
 
@@ -333,10 +406,11 @@ def forge(P):
         P.box("들보 쇠", x - w / 2 - .4, x + w / 2 + .4, 44.7, 45.7, z0 + 6, z1 - 6, "iron", "Metal")
     for z in (-3252, -3138):
         P.box("가로보", x0 + 1, x1 - 1, 42.4, 45.2, z - 2, z + 2, "iron", "Metal")
-    for x, z, ln, s in ((-966, -3252, 22, 1.2), (-868, -3252, 15, 1), (-822, -3138, 19, 1.3), (-918, -3138, 9, 1), (-1012, -3138, 12, 1.4), (-840, -3252, 26, 1), (-944, -3138, 24, .9)):
-        chain(P, x, 42.6, z, ln, s, x % 50)
-    P.put("매달린 도가니", (9, 8, 9), (-822, 20.4, -3138), "iron", "Metal", (0, 18, 7))
-    P.put("도가니테", (10.4, 1.6, 10.4), (-822, 24, -3138), "bronzeD", "Metal", (0, 18, 7))
+    for x, z, ln, s, end in ((-966, -3252, 19, 1.25, "Chain_Hook"), (-868, -3252, 13, 1.1, "Chain_End"), (-918, -3138, 8, 1.1, "Chain_Hook"), (-1012, -3138, 10, 1.3, "Chain_Hook"), (-840, -3252, 21, 1.1, "Chain_Hook"), (-944, -3138, 20, 1.0, "Chain_End")):
+        chain(P, x, 42.4, z, ln, s, x % 50, end=end)
+    unit(P, "Crucible", -822, chain(P, -822, 42.4, -3138, 11, 1.2, 18), -3138, 18, 1.0)
+    for x, z in ((-893, -3252), (-992, -3138)):                                                  # 가로보 밑에 늘어진 사슬(보를 따라)
+        P.kit("U_Chain_Swag_A", x, 42.4 - 1.56, z, 0, 1)
     P.group = "가 기둥"
     for x, z, w, h in ((-1000, -3222, 11, 44), (-1004, -3164, 0, 0), (-800, -3206, 11, 44), (-804, -3126, 12, 44), (-958, -3112, 11, 44), (-846, -3108, 10, 44)):
         if w:
@@ -368,57 +442,36 @@ def forge(P):
     P.pop()
     P.group = "가 글라디우스"
     P.push(-900, 8, -3232)
-    for r, h, c in ((9, .9, "stoneD"), (6.4, 1.8, "stone"), (4, 2.8, "basaltL")):
-        P.box("칼 단", -r, r, -1, h, -r, r, c, "Slate")
-    P.push(0, 0, 0, 24)
-    P.put("칼날", (3, 14, .8), (0, 8.6, .4), "lavaH", "Neon", (5, 0, 4), hit=False, light=[255, 128, 50, 46, 2.4], fire=[6, 10])
-    P.put("칼등", (1.1, 14.4, 1.1), (0, 8.6, .4), "bronzeD", "Metal", (5, 0, 4))
-    P.put("코등이", (7.6, 1.4, 2), (-.55, 16, -.25), "bronze", "Metal", (5, 0, 4))
-    P.put("칼자루", (1.4, 5, 1.4), (-.75, 19, -.5), "woodD", "Wood", (5, 0, 4))
-    P.put("불씨 자리", (1, 1, 1), (0, 5, 0), "lava", t=1, hit=False, tags=["EmberSource"])
-    P.put("칼머리", (2.6, 2, 2.6), (-1, 22, -.8), "bronze", "Metal", (5, 0, 4))
-    P.pop()
+    unit(P, "Gladius", yaw=24)
+    P.put("불씨 자리", (1, 1, 1), (0, 3.6, -3.4), "lava", t=1, hit=False, tags=["EmberSource"], light=[255, 104, 36, 22, 1.5])     # 칼이 꽂히며 갈라진 틈의 잔불
     P.pop()
     P.group = "가 모루"
+    unit(P, "Anvil", -1012, 8, -3126, 204)
     P.push(-1012, 8, -3126, 24)
-    P.box("모루받침", -13, 13, -.4, 7, -8, 8, "woodD", "Wood")
-    P.box("모루받침띠", -13.6, 13.6, 2, 3.8, -8.6, 8.6, "iron", "Metal")
-    P.box("모루발", -11, 11, 6.8, 10, -6.4, 6.4, "charL", "Metal")
-    P.box("모루허리", -6.4, 6, 9.8, 15, -4, 4, "iron", "Metal")
-    P.box("모루등", -13, 12, 14.8, 20, -6, 6, "charL", "Metal")
-    P.box("모루뿔", 11.8, 19, 15.6, 19.4, -4, 4, "charL", "Metal")
-    P.box("모루뿔", 18.8, 24, 16.4, 19, -2.4, 2.4, "iron", "Metal")
-    P.box("달군 쇠", -8, 3, 19.9, 21.4, -2, 1.6, "lavaD", "Neon", hit=False, light=[255, 90, 40, 26, 1.2])
-    P.pop()
-    P.push(-976, 8, -3118, -30)                                                            # 거인 망치: 모루에 기댐
-    P.put("망치자루", (2.8, 44, 2.8), (0, 16.4, -4), "wood", "Wood", (42, 0, 0))
-    P.box("망치머리", -9, 9, -.3, 9.6, 8, 18, "iron", "Metal")
-    P.box("망치띠", -6, -3.6, -.5, 10.1, 7.5, 18.5, "bronzeD", "Metal")
-    P.box("망치띠", 3.8, 6, -.5, 10.1, 7.5, 18.5, "bronzeD", "Metal")
+    P.put("모루빛", (1, 1, 1), (2, 22, 0), "lavaD", "Neon", t=1.0, hit=False, light=[255, 90, 40, 22, 1.1])
+    unit(P, "Hammer", -3, 0, -22.9)                                                              # 자루가 모루 북쪽 모서리에 걸린다
+    P.put("막이", (2.6, 30, 2.6), (-3, 18.5, -9.6), "stone", "SmoothPlastic", (45, 0, 0), t=1.0)
     P.pop()
     P.group = "가 살림"
     for x, y, z, r_, b_ in ((-986, 16, -3262, 44, 1.5), (-816, 16, -3262, 44, 1.5), (-900, 18, -3262, 40, 1.2), (-960, 34, -3200, 60, .9), (-840, 34, -3180, 60, .9), (-1010, 30, -3136, 46, 1.2), (-800, 30, -3110, 46, 1)):
         glow(P, x, y, z, r_, b_, (255, 150, 90))
-    for x, w in ((-990, 5), (-983, 3.4), (-820, 4), (-812, 5.4)):                              # 다 식지 않은 숯
-        P.box("잿불", x - w / 2, x + w / 2, 12.6, 13.4, -3281, -3277, "lavaD", "Neon", hit=False)
-    P.box("식힘통", -1036, -1012, 7, 12.6, -3188, -3174, "stoneD", "Slate")                   # 광차 자리 남쪽
-    P.box("식힘물", -1034.4, -1013.6, 12, 12.9, -3186.4, -3175.6, "hot", "SmoothPlastic", t=.2, hit=False)
-    for x, z, yaw, ln in ((-776, -3136, 90, 26), (-774, -3166, 90, 20)):                      # 집게·쇠막대 걸이
-        P.push(x, 8, z, yaw)
-        P.box("걸이", -ln / 2, ln / 2, 13, 14.4, 5, 6.4, "woodD", "Wood")
-        for k in (-.46, .44):
-            P.box("걸이발", ln * k - .8, ln * k + .8, -.3, 15, 5, 6.6, "wood", "Wood")
-        for k, h in ((-.34, 11), (-.18, 8), (-.02, 12), (.13, 9.6), (.29, 11.4)):
-            P.put("연장", (1, h, 1), (ln * k, 13.4 - h / 2, 4.6), "iron", "Metal", (4, 0, (3, -2, 1)[int(h) % 3]))
-            P.put("연장머리", (2.4, 2, 1.4), (ln * k, 13.6 - h, 4.2), "charL", "Metal", (4, 0, 0))
-        P.pop()
-    for x, z, s, c in ((-1026, -3266, 7, "char"), (-1019, -3258, 5, "charL"), (-1030, -3254, 4.4, "char"), (-940, -3280, 6, "char"), (-934, -3274, 4, "charL"), (-860, -3280, 6, "charL"), (-854, -3275, 4.4, "char"), (-772, -3280, 6.4, "char"), (-779, -3274, 4, "charL"), (-768, -3102, 5, "char")):
-        P.put("숯더미", (s, s * .7, s * 1.1), (x, 8 + s * .25, z), c, "Basalt", (6, x * 7 % 60, -5))
-    for x, z, n in ((-772, -3204, 3), (-866, -3100, 2), (-1030, -3226, 3)):                    # 쇳덩이 더미
-        for i in range(n):
-            P.box("쇳덩이", x - 5 + i, x + 5 - i, 8 + i * 2.2, 10.2 + i * 2.2, z - 3.4, z - .3, "iron", "Metal")
-            P.box("쇳덩이", x - 4.6 + i, x + 5.2 - i, 8 + i * 2.2, 10.1 + i * 2.2, z + .2, z + 3.2, "charL", "Metal")
-    P.box("굴뚝구멍", -1008, -992, 51, 51.3, -3184, -3168, "ashL", "Neon", hit=False, light=[255, 226, 196, 60, 2.6])
+    unit(P, "Quench", -1023.4, 8.2, -3181)                                                      # 광차 자리 남쪽. 물은 테두리에서 .85 아래
+    unit(P, "Tool_Rack", -770.4, 8, -3136, 90)                                                   # 집게·쇠막대 걸이
+    unit(P, "Tool_Rack", -769.6, 8, -3166, 90, .77)
+    for x, z, s, yaw in ((-1026, -3266, 1.5, 20), (-1019, -3257, 1, 80), (-938, -3278, 1.5, 200), (-857, -3278, 1.5, 150), (-774, -3279, 1.5, 10), (-768, -3102, 1.2, 60)):
+        P.kit("D_Coal_Heap", x, 8, z, yaw, s)
+        block(P, x - 2.4 * s, x + 2.4 * s, 7, 8 + 2.2 * s, z - 2 * s, z + 2 * s)
+    for x, z, yaw, s in ((-770, -3204, 90, 1.5), (-866, -3099, 0, 1.4), (-1030, -3226, 80, 1.5), (-1000, -3104, 20, 1.2)):   # 쇳덩이 더미
+        unit(P, "Ingots", x, floor_at(P, x, 12, z), z, yaw, s)
+    for x, z in ((-918, -3101), (-880, -3105)):                                                  # 수직굴 문 앞 화로
+        brazier(P, x, floor_at(P, x, 12, z), z)
+    P.box("굴뚝구멍", -1008, -992, 51, 51.3, -3184, -3168, "ashD", "Neon", hit=False, light=[255, 226, 196, 60, 2.6])
+    for a in (-1, 1):                                                                           # 빛구멍 벽돌 테와 쇠창살(맨 네모 판으로 보였다)
+        P.box("굴뚝구멍 테", *sorted((-1000 + a * 7.4, -1000 + a * 10.4)), 47.4, 51.6, -3186.4, -3165.6, "brickD", "Brick", hit=False)
+        P.box("굴뚝구멍 테", -1007.4, -992.6, 47.4, 51.6, *sorted((-3176 + a * 7.4, -3176 + a * 10.4)), "brickD", "Brick", hit=False)
+    for q in (-4.6, 0, 4.6):
+        P.box("굴뚝구멍 창살", -1000 + q - .35, -1000 + q + .35, 48.6, 49.4, -3183.6, -3168.4, "iron", "Metal", hit=False)
+        P.box("굴뚝구멍 창살", -1007.6, -992.4, 49.3, 49.9, -3176 + q - .3, -3176 + q + .3, "iron", "Metal", hit=False)
     door(P, "사슬 승강기 문", -900, 8.2, -3084, 24, 20)
     P.group = "가 문"
     lever(P, "사슬 승강기 문", -883, 8, -3097, 0, "문 열기", Need="화로", Locked=True)
@@ -445,30 +498,26 @@ def shaft(P):
         ux, uz = (bx - ax) / L, (bz - az) / L
         P.box("굽이", ax - 5, ax + 5, ah - 3, ah + .1, az - 5, az + 5, "stone", "Slate")
         stair(P, [(ax + ux * 5, az + uz * 5, ah), (bx - ux * 5, bz - uz * 5, bh)], 10)
-    for x, z, lo in ((-909.8, -3061.6, -84), (-890.2, -3061.6, -84), (-909.8, -3042.8, -84), (-890.2, -3042.8, -84)):  # 승강기 기둥
-        P.box("승강기 기둥", x - .8, x + .8, lo, 40, z - .8, z + .8, "iron", "Metal")
-    for y in (-60, -30, 0, 26):
-        P.box("기둥 가새", -909, -891, y, y + 1.2, -3043.4, -3042.2, "charL", "Metal")
-        P.box("기둥 가새", -910.4, -909.2, y + .1, y + 1.3, -3061, -3043, "charL", "Metal")
-    P.box("도르래보", -924, -876, 32, 35.6, -3055, -3049, "woodD", "Wood")
-    P.put("도르래", (3, 9, 9), (-900, 31, -3052), "bronzeD", "Metal", shape="Cylinder")
-    for a in (-1, 1):
-        chain(P, -900 + a * 6, 32, -3052, 112, 1.1, 0)
-    for x, y, z in ((-922.4, 18, -3070), (-877.6, 18, -3042), (-877.6, -26, -3056), (-922.4, -42, -3056), (-890, -10, -3033.4), (-877.6, -62, -3064), (-908, -72, -3078.6)):
-        P.box("벽등불", x - .6, x + .6, y, y + 1.8, z - .6, z + .6, "lavaH", "Neon", hit=False, light=[255, 128, 56, 38, 1.8], fire=[2.4, 4])
-        P.box("벽등", x - .9, x + .9, y - 1, y + .2, z - .9, z + .9, "bronze", "Metal", hit=False)
+    for a in (-1, 1):                                                                            # 승강기 탑: 양옆 가새 기둥 여섯 마디, 앞뒤 가로보
+        for i in range(6):
+            unit(P, "Mast", -900 + a * 10.6, -84 + i * 116 / 6, -3052.2, 90 * a)
+        for y in (-60, -30, 0, 22):
+            if not (a < 0 and y == 0):
+                unit(P, "Tie", -900, y, -3052.2 + a * 9.4, 0 if a > 0 else 180)
+        chain(P, -900 + a * 8.3, 32, -3052.2, 116, 1, 0, floor=True)                              # 칸이 톱니로 타고 오르는 사슬
+    unit(P, "Lift_Head", -900, 32, -3052.2)
+    for x, y, z, side in ((-912, 19, -3071, "w"), (-888, 19, -3042, "e"), (-885, -12, -3056, "e"), (-912, -34, -3056, "w"), (-890, -4, -3042, "s"), (-888, -57, -3062, "e"), (-908, -71, -3073, "n")):
+        light(P, "Sconce_Fire", x, y, z, side, 1.3, 1.8, 38)
     # 승강기(아래에 서 있음, 8.2 까지 92.2 올라간다)
     P.model("사슬 승강기", ["SnowMastLift"], Rise=92.2)
     P.put("Call_Bottom", (1, 1, 1), (-906, -80, -3041.6), "iron", t=1, hit=False)
     P.put("Call_Top", (1, 1, 1), (-906, 12, -3063.6), "iron", t=1, hit=False)
     P.model("사슬 승강기/Sn3_MastLift")
-    P.box("칸바닥", -908.8, -891.2, -86, -84, -3060.6, -3043.8, "woodD", "WoodPlanks")
+    P.kit("U_Lift_Cab", -900, -84, -3052.2)                                                      # geo_studio.py 가 이 모델 안에 넣어야 같이 움직인다
+    P.box("칸바닥", -907.4, -892.6, -84.44, -84.08, -3060.2, -3044.2, "woodD", "WoodPlanks")
     for a in (-1, 1):
-        P.box("칸테", -908.9, -891.1, -86.3, -83.9, *sorted((-3052.2 + a * 7.6, -3052.2 + a * 8.4)), "iron", "Metal")
-        P.box("칸난간", *sorted((-900 + a * 8.2, -900 + a * 8.7)), -84, -80, -3060, -3044.4, "iron", "Metal")
-        P.box("칸기둥", *sorted((-900 + a * 7.6, -900 + a * 8.6)), -84, -70, -3052.6, -3051.4, "iron", "Metal")
-    P.box("칸보", -908.6, -891.4, -70.2, -68.6, -3053, -3051, "bronzeD", "Metal")
-    P.put("칸등", (1.4, 2, 1.4), (-900, -71.4, -3052), "lavaH", "Neon", hit=False, light=[255, 150, 78, 30, 1.6])
+        block(P, *sorted((-900 + a * 7.1, -900 + a * 7.6)), -84, -79.4, -3060.2, -3044.2)
+    P.put("칸등", (.6, .6, .6), (-900, -72.6, -3052.2), "lavaH", "Neon", t=1.0, hit=False, light=[255, 150, 78, 30, 1.6])
 
 
 # ================================================================ 나 용암 배수로
@@ -495,51 +544,45 @@ def duct(P):
         for x in (x0 + 46, cx - 30, cx + 26, x1 - 40):
             glow(P, x, -82, (a + b) / 2, 52, 1.7)
         # 동쪽 수문: 벽에서 쏟아지는 용암과 들린 쇠문
-        P.box("수문 틀", x1 - 5, x1, -84, -58, a + 1, a + 5, "iron", "Metal")
-        P.box("수문 틀", x1 - 5, x1, -84, -58, b - 5, b - 1, "iron", "Metal")
-        P.box("수문 이마", x1 - 5.6, x1, -60, -55.6, a, b, "bronzeD", "Metal")
-        P.box("수문 문", x1 - 3.4, x1 - 1.8, -70, -57, a + 4.6, b - 4.6, "charL", "Metal")
+        unit(P, "Sluice", x1, -84, (a + b) / 2, 90)
         P.box("쏟아짐", x1 - 2.6, x1 + .2, -88, -69, a + 6, b - 6, "lava", "Neon", hit=False)
         P.box("쏟아짐 줄", x1 - 3, x1 - 2.4, -87, -69.4, a + 9, a + 12, "lavaH", "Neon", hit=False)
         P.box("쏟아짐 줄", x1 - 3.1, x1 - 2.5, -87, -69.6, b - 13, b - 9.4, "lavaD", "Neon", hit=False)
         # 서쪽 창살(빠지는 구멍)
         P.box("창살 이마", x0, x0 + 3, -84.4, -79, a, b, "stoneD", "Slate")
         for k in (.14, .3, .47, .63, .8):
-            P.box("창살", x0 + .6, x0 + 1.8, -90, -84, a + (b - a) * k - .5, a + (b - a) * k + .5, "iron", "Metal")
+            P.put("창살", (6.4, 1.2, 1.2), (x0 + 1.2, -87, a + (b - a) * k), "iron", "CorrodedMetal", (0, 0, 90), shape="Cylinder")
     P.group = "나 벽"
     F = Floor(DUCT)
     rock(P, F, [("z", x0, 1, z0, -2996, "8"), ("z", x0, 1, -2968, -2946, "6"), ("z", x0, 1, -2918, -2852, "4g 7"), ("z", x1, -1, z0, -2997, "8m"), ("z", x1, -1, -2967, -2947, "6"), ("z", x1, -1, -2917, -2853, "2 4gm"), ("z", x1, -1, -2823, z1, "8"),
                 ("x", z1, -1, -1000, x1, "3 8 1m 5 2 7m 4g 6")], top)
     brick(P, [("x", z0, 1, x0, -913, "I C I P Im I"), ("x", z0, 1, -887, x1, "I P I C Im I I"), ("x", z1, -1, x0, -999, "I P")], y, top)
     P.group = "나 관"
-    for z, yy, d in ((-3008, -50, 6), (-2957, -47, 8), (-2906, -52, 5), (-2866, -48, 7), (-2811, -50, 5)):
-        pipe(P, "x", -890, yy, z, 296, d, ("iron", "charL")[d % 2])
-    for x, z, d in ((-1000, -2957, 6), (-790, -2957, 7), (-1022, -2866, 6), (-764, -2866, 7), (-866, -2866, 0), (-940, -3014, 5), (-842, -3014, 5)):
-        if d:
-            pipe(P, "y", x, -66, z, 36, d)
-            P.box("관받침", x - d * .8, x + d * .8, -84.3, -81.6, z - d * .8, z + d * .8, "stoneD", "Slate")
+    # 동벽에서 나와 방을 건너 서벽으로 들어가는 관 다섯. 1·2·4 번은 T 이음으로 내려와 둑 밑으로 들어간다(자리 표 = kalodor_under.DUCTS · DROPS)
+    for i in range(5):
+        P.kit("U_Pipe_Duct_%d" % (i + 1), -890, -84, -2910)
+    for x, z in ((-940, -3012), (-842, -3012), (-1000, -2957), (-790, -2957), (-1022, -2866), (-764, -2866)):
+        block(P, x - 3, x + 3, -84.4, -52, z - 3, z + 3)
     P.group = "나 밸브"
-    for n, x, z, yaw in (("첫째", -862, -3004, 0), ("첫째", -902, -2963, 180), ("둘째", -940, -2952, 0), ("둘째", -980, -2912, 180), ("셋째", -812, -2858, 0), ("셋째", -850, -2818, 180)):
-        P.push(x, -84, z, yaw)
-        P.box("밸브대", -1.6, 1.6, -.4, 4.4, -1.4, 1.4, "iron", "Metal")
-        P.box("밸브 표", -2, 2, 4.2, 5, -1.8, 1.8, "bronzeD", "Metal")
-        P.put("밸브", (.8, 5.6, 5.6), (0, 5.6, -2), "bronze", "Metal", (0, 90, 0), shape="Cylinder", hit=False, tags=["Valve"], attr=dict(Channel=n), light=[255, 140, 60, 16, 1.2])
-        P.put("밸브살", (6.4, .8, .7), (0, 5.6, -2.5), "charL", "Metal", (0, 0, 20), hit=False)
-        P.put("밸브살", (.8, 6.4, .7), (0, 5.6, -2.55), "charL", "Metal", (0, 0, 20), hit=False)
-        for i in range({"첫째": 1, "둘째": 2, "셋째": 3}[n]):                                      # 몇째 골인지 금
-            P.box("밸브 금", -1.2 + i, -.7 + i, 1.4, 3.4, -1.7, -1.3, "lavaH", "Neon", hit=False)
+    for n, no, x, z, yaw in (("첫째", 1, -862, -3004, 0), ("첫째", 1, -902, -2963, 180), ("둘째", 2, -940, -2952, 0), ("둘째", 2, -980, -2912, 180), ("셋째", 3, -812, -2858, 0), ("셋째", 3, -850, -2818, 180)):
+        unit(P, "Valve_%d" % no, x, -83.7, z, yaw)
+        P.push(x, -83.7, z, yaw)
+        P.put("밸브", (.8, 5.4, 5.4), (0, 4.2, -4.6), "bronze", "Metal", (0, 90, 0), t=1.0, shape="Cylinder", hit=False, tags=["Valve"], attr=dict(Channel=n), light=[255, 170, 96, 16, 1.2])
         P.pop()
     P.group = "나 바닥판"
     K.plates(P, F, [(-934, -912, -2914, -2888, -83.7, "stone", "Slate"), (-908, -876, -2916, -2892, -83.8, "charL"), (-872, -838, -2913, -2890, -83.7, "stoneD", "Slate"), (-834, -806, -2915, -2886, -83.8, "stone", "Slate"), (-930, -898, -2885, -2858, -83.8, "charL"), (-894, -860, -2888, -2862, -83.7, "stoneD", "Slate"), (-856, -826, -2886, -2858, -83.8, "stone", "Slate"),
                     (-1034, -1000, -2820, -2804, -83.74, "stoneD", "Slate"), (-990, -950, -2822, -2803, -83.8, "charL"), (-930, -880, -2820, -2804, -83.7, "stoneD", "Slate"), (-1010, -970, -2914, -2880, -83.74, "stoneD", "Slate"), (-790, -756, -2912, -2870, -83.74, "charL")], 1)
     P.group = "나 쇠붙이"
-    for x, z, r in ((-1030, -2892, 11), (-748, -2890, 9)):                                      # 벽에 걸린 큰 톱니
-        P.put("톱니", (2.4, r * 2, r * 2), (x, -66, z), "bronzeD", "Metal", shape="Cylinder")
-        for i in range(8):
-            t = math.radians(i * 45 + 10)
-            P.put("톱니이", (2.8, 3.4, 3.4), (x, -66 + math.sin(t) * (r + 1), z + math.cos(t) * (r + 1)), "charL", "Metal", (-math.degrees(t), 0, 0))
-    for x, z, s in ((-1024, -2900, 5), (-1016, -2906, 3.4), (-756, -2862, 4.4), (-1030, -2858, 4), (-750, -3010, 5), (-1034, -3012, 4.4), (-744, -2810, 4)):
-        P.put("쇳밥", (s, s * .7, s), (x, -84 + s * .25, z), "charL", "Metal", (8, x % 60, 6))
+    for wall, z, a, s in ((x0, -2892, -1, 1), (x1, -2890, 1, .85)):                              # 벽 기둥에 박힌 큰 톱니와 맞물린 작은 톱니
+        f = wall - a * 8.4
+        P.box("톱니 기둥", *sorted((wall, f)), -84.4, -50, z - 4.6 * s, z + 4.6 * s, "brickD", "Brick")
+        q = z + a * 11.3 * s
+        P.box("톱니 기둥", *sorted((wall, f)), -84.4, -66 - 3 * s, q - 3 * s, q + 3 * s, "brick", "Brick")
+        for y in (-84.4, -52.4):
+            P.box("톱니 기둥띠", *sorted((wall, f - a * .5)), y, y + 2.2, z - 5.2 * s, z + 5.2 * s, "stoneD", "Slate")
+        unit(P, "Gears", f, -66, z, 90 * a, s)
+    for x, z, s, yaw in ((-1022, -2908, 1.3, 20), (-756, -2862, 1.2, 100), (-1031, -2857, 1.2, 60), (-749, -3010, 1.3, 200), (-1034, -3013, 1.1, 10), (-747, -2808, 1.1, 300)):
+        unit(P, "Scrap", x, -84, z, yaw, s)
 
 
 # ================================================================ 다 숨 쉬는 관 · 라 가는 길
@@ -551,26 +594,24 @@ def lungs(P):
         P.box("천장", x0 - .5, x1 + .5, H, H + 5, z0 - .5, z1 + .5, "charL", "Metal")
     for x0, x1, z0, z1, lo in ((-1138, -1048, -2830, -2824, -90), (-1138, -1132, -2824, -2642, -90), (-1108, -1048, -2800, -2794, -90), (-1108, -1102, -2794, -2612, -90), (-1192, -1132, -2648, -2642, -90), (-1132, -1102, -2618, -2612, -90), (-1172, -1132, -2618, -2612, -90), (-1200, -1188, -2618, -2612, -90), (-1188, -1172, -2618, -2612, -66)):
         P.box("벽", x0, x1, lo, H, z0, z1, "charL", "Metal")
-    P.group = "다 관"                                                                          # 벽을 채운 관: (축, x, y, z, 길이, 지름)
-    for r in (("x", -1080, -81.6, -2822, 78, 4), ("x", -1084, -76.6, -2822.4, 88, 5.4), ("x", -1078, -70, -2822, 76, 6), ("x", -1086, -64, -2821.6, 88, 4.6),
-              ("x", -1072, -80.8, -2801.6, 62, 5), ("x", -1074, -74.4, -2801.6, 64, 6.4), ("x", -1072, -67, -2801.8, 62, 5), ("x", -1074, -62.6, -2804, 64, 3.4),
-              ("z", -1130, -81.4, -2722, 150, 4.6), ("z", -1130.2, -75, -2718, 160, 6.6), ("z", -1130, -67.6, -2724, 150, 6), ("z", -1129, -62.4, -2720, 156, 3.6),
-              ("z", -1110, -80.6, -2720, 150, 5.6), ("z", -1110.2, -73.8, -2722, 156, 6), ("z", -1110, -67, -2716, 146, 5), ("z", -1111.6, -62.8, -2722, 156, 3.4),
-              ("x", -1164, -81, -2640, 60, 5), ("x", -1162, -74, -2640, 62, 7), ("x", -1164, -66, -2640, 60, 6), ("x", -1146, -66, -2620.4, 48, 5), ("x", -1148, -80.6, -2620, 44, 5), ("x", -1148, -74, -2620, 44, 6),
-              ("x", -1082, -61.6, -2812, 84, 4), ("z", -1120, -61.6, -2716, 168, 5), ("x", -1160, -61.6, -2630, 72, 4)):
-        pipe(P, *r, ("iron", "charL", "bronzeD", "iron")[int(r[4]) % 4])
+    P.group = "다 관"
+    # 바깥 넷: 배수로 쪽 북벽 → 서벽 → 묘 문 앞 북벽. 안쪽 넷: 첫 토막 남벽 → 동벽 → 우리 가는 길 앞 남벽. 가운데 하나: 천장 → 천장(kalodor_under.ROWS · lung)
+    for side in ("Out", "In"):
+        for i in range(4):
+            P.kit("U_Pipe_Lung_%s_%d" % (side, i + 1), -1120, -84, -2720)
+    P.kit("U_Pipe_Lung_Top", -1120, -84, -2720)
+    for x0, x1, z0, z1 in ((-1132, -1048.6, -2824, -2817.6), (-1132, -1125.6, -2817.6, -2635.6), (-1190.6, -1125.6, -2642, -2635.6), (-1114.4, -1048.6, -2806.4, -2800), (-1114.4, -1108, -2800, -2618), (-1170.4, -1108, -2624.4, -2618)):
+        block(P, x0, x1, -84, -60, z0, z1)
     P.group = "다 증기"
     J = [("x", -1086, -2812, 0), ("z", -1120, -2768, 2), ("z", -1120, -2728, 4), ("z", -1120, -2682, 0), ("x", -1160, -2630, 3)]
     for ax, x, z, ph in J:
         sx, sz = (12, 23) if ax == "x" else (23, 12)
         P.put("증기", (sx, 9, sz), (x, -79.6, z), "hotL", "Glass", t=1, hit=False, tags=["Lava", "SteamJet"], attr=dict(On=3, Off=4, Phase=ph, Drain=.06))
-        P.put("바닥 창살", (sx, .4, sz * .7) if ax == "x" else (sx * .7, .4, sz), (x, -83.9, z), "bronzeD", "Metal")
-        for k in (-.36, -.12, .12, .36):
-            P.put("창살 틈", (sx * .7, .3, 1) if ax == "z" else (1, .3, sz * .6), (x + (0 if ax == "z" else sx * k), -83.72, z + (sz * k if ax == "z" else 0)), "lavaD", "Neon", hit=False)
-        for a in (-1, 1):                                                                        # 양쪽 벽 주둥이
-            P.put("주둥이", (3, 4.4, 4.4), (x + (0 if ax == "x" else a * 9.4), -77, z + (a * 9.4 if ax == "x" else 0)), "bronze", "Metal", (0, 90 if ax == "x" else 0, 0), shape="Cylinder", hit=False)
-    for x, z in ((-1066, -2812), (-1108, -2812), (-1120, -2790), (-1120, -2748), (-1120, -2705), (-1120, -2656), (-1140, -2630), (-1184, -2630)):
-        P.put("관등", (2, .8, 2), (x, -64.6, z), "lavaH", "Neon", hit=False, light=[255, 140, 70, 30, 1.5])
+        unit(P, "Grate", x, -84, z, 90 if ax == "x" else 0)
+        glow(P, x, -82, z, 16, .9, (255, 92, 36))
+    for x, z, yaw in ((-1084, -2812, 0), (-1110, -2812, 0), (-1120, -2786, 90), (-1120, -2759, 90), (-1120, -2712, 90), (-1120, -2664, 90), (-1143.6, -2630, 0), (-1166, -2630, 0)):
+        P.kit("U_Pipe_Lamp", x, -63.2, z, yaw)                                                   # 천장 관을 감싼 띠에 매달린다
+        P.put("관등빛", (.6, .6, .6), (x, -67.2, z), "lavaH", "Neon", t=1.0, hit=False, light=[255, 150, 78, 30, 1.5])
     P.group = "라 가는 길"
     P.box("바닥", -1188, -1172, -90, -84, -2618, -2392, "stoneD", "Slate")
     P.box("바닥", -1240, -1188, -90, -84, -2408, -2392, "stoneD", "Slate")
@@ -583,7 +624,7 @@ def lungs(P):
         P.box("갈비", -1173.4, -1171, -84, -66, z - 2.6, z + 1.8, "col2")
         P.box("갈비보", -1189, -1171, -69.4, -66, z - 1.6, z + 1.6, "basaltL")
         if i % 2:
-            P.box("벽등불", -1186.4, -1185.4, -75, -73.4, z - .5, z + .5, "lavaH", "Neon", hit=False, light=[255, 128, 56, 34, 1.6], fire=[2, 4])
+            light(P, "Sconce_Candle", -1180, -76, z, "w", 1.35, 1.5, 32)
 
 
 # ================================================================ 라 맹수 우리
@@ -599,16 +640,8 @@ def cage(P):
     brick(P, [("x", z0, 1, x0, x1, "P C N Cm Pm C"), ("z", x1, -1, z0, -2410, "C"), ("z", x1, -1, -2390, z1, "N P C Pm")], y, top)
     P.group = "라 우리"                                                                         # 서쪽·남쪽 벽에 쇠창살 칸 다섯
     for ax, a, b, at, out, bent in (("z", -2418, -2384, -1338, -1, 0), ("z", -2380, -2348, -1338, -1, 1), ("z", -2344, -2304, -1336, -1, 0), ("x", -1330, -1296, -2322, 1, 0), ("x", -1290, -1248, -2324, 1, 1)):
-        n = 9
-        for i in range(n):
-            q = a + (b - a) * i / (n - 1)
-            if bent and 3 <= i <= 5:                                                            # 뜯긴 창살
-                if i != 4:
-                    P.put("휜 창살", (1, 16, 1), ((at + 2, -77, q) if ax == "z" else (q, -77, at - 2)), "iron", "Metal", ((14, 0, 16 * (i - 4)) if ax == "x" else (16 * (4 - i), 0, 14)))
-                continue
-            P.box("창살", *((at - .5, at + .5, -84, -58, q - .5, q + .5) if ax == "z" else (q - .5, q + .5, -84, -58, at - .5, at + .5)), "iron", "Metal")
-        for yy in (-83.4, -71, -59.6):
-            P.box("창살띠", *((at - .8, at + .8, yy, yy + 1.3, a, b) if ax == "z" else (a, b, yy, yy + 1.3, at - .8, at + .8)), "charL", "Metal")
+        w = b - a
+        unit(P, "Cage_%d%s" % (w, "_Bent" if bent else ""), at if ax == "z" else (a + b) / 2, -84, (a + b) / 2 if ax == "z" else at, -90 if ax == "z" else 0)
         for q in (a - 1.6, b + 1.6):
             P.box("우리기둥", *((x0, at + 1.6, -84, top, q - 1.8, q + 1.8) if ax == "z" else (q - 1.8, q + 1.8, -84, top, at - 1.6, z1)), "brick", "Brick")
         P.box("우리짚", *((x0 + 2, at - 3, -84, -83.2, a + 3, b - 5) if ax == "z" else (a + 4, b - 3, -84, -83.2, at + 3, z1 - 2)), "wood", "Ground")
@@ -616,13 +649,13 @@ def cage(P):
         P.put("통나무", (9 * s, 2.4 * s, 2.4 * s), (x, -82.4, z), "woodD", "Wood", (0, yaw, 6))
         P.put("밥그릇", (3.4, 1, 3.4), (x + 5, -83.2, z + 5), "bronzeD", "Metal", (4, yaw, 0))
     for x, z, ln in ((-1322, -2392, 14), (-1258, -2350, 17), (-1316, -2344, 10), (-1256, -2412, 12)):
-        chain(P, x, -52, z, ln, 1, x % 40)
+        chain(P, x, top, z, ln, 1.5, x % 40, "Light", "Chain_Cuff" if ln != 10 else "Chain_End")
     P.group = "라 바닥"
     K.plates(P, Floor(CAGE), [(-1334, -1304, -2416, -2392, -83.7, "arena", "Sand"), (-1332, -1302, -2388, -2362, -83.8, "stoneD", "Slate"), (-1330, -1302, -2358, -2330, -83.7, "arena", "Sand"), (-1268, -1244, -2388, -2360, -83.74, "arena", "Sand"), (-1298, -1272, -2356, -2330, -83.8, "stoneD", "Slate"), (-1300, -1272, -2416, -2392, -83.8, "stoneD", "Slate"), (-1268, -1246, -2356, -2330, -83.8, "stoneD", "Slate")], 1)
     for x, z in ((-1300.4, -2390), (-1269.6, -2390), (-1300.4, -2360), (-1269.6, -2360)):
         P.box("승강기 기둥", x - 1.2, x + 1.2, -84, -52, z - 1.2, z + 1.2, "iron", "Metal")
-    for x, y_, z in ((-1244, -70, -2374), (-1244, -70, -2344), (-1300, -70, -2417.4), (-1334, -66, -2382), (-1293, -66, -2320), (-1335, -66, -2346)):
-        P.box("벽등불", x - .6, x + .6, y_, y_ + 1.8, z - .6, z + .6, "lavaH", "Neon", hit=False, light=[255, 128, 56, 36, 1.7], fire=[2.4, 4])
+    for x, y_, z, side in ((-1249, -72, -2374, "e"), (-1249, -72, -2344, "e"), (-1300, -72, -2411, "n"), (-1326, -69, -2382, "w"), (-1293, -69, -2332, "s"), (-1326, -69, -2346, "w")):
+        light(P, "Sconce_Fire", x, y_, z, side, 1.4, 1.7, 36)
     # 모래판 승강기: 위에서 시작. 아래에서 처음 부른 뒤부터 위에서도 탄다
     P.model("투기장 승강기", ["SnowMastLift"], Rise=92.8, StartTop=True)
     P.put("Call_Bottom", (1, 1, 1), (-1268, -80, -2375), "iron", t=1, hit=False)
@@ -635,40 +668,6 @@ def cage(P):
 
 
 # ================================================================ 마 거인의 묘
-def giant(P, x, y, z, yaw, k, arm=0, face=0):
-    """누운 거인(머리가 -z 쪽). 네모 돌덩이로 짓는다. k 배율"""
-    P.push(x, y, z, yaw)
-    b = lambda n, a, c, y0, y1, d, e, col, m="Slate": P.box(n, a * k, c * k, y0 * k, y1 * k, d * k, e * k, col, m)
-    b("관대", -17, 17, -1, 3, -39, 45, "basaltM", "Basalt")
-    b("관대", -14, 14, 2.9, 5, -36, 42, "stoneD")
-    b("거인 가슴", -10, 10, 4.8, 14, -20, -4, "stone")
-    b("거인 가슴", -8.6, -.4, 13.8, 15.6, -18.6, -8, "stoneL")
-    b("거인 가슴", .6, 8.8, 13.8, 15.4, -18.4, -8.4, "stoneL")
-    b("거인 배", -8, 8, 4.8, 12, -4.2, 6, "stoneD")
-    b("거인 허리띠", -9, 9, 4.9, 12.8, 5.6, 9.4, "bronzeD", "Metal")
-    b("거인 치마", -9.4, 9.4, 4.8, 11.6, 9.2, 17, "stone")
-    b("거인 목", -3.4, 3.4, 5, 11, -23, -19.6, "stoneD")
-    b("거인 머리", -5, 5, 5, 15, -33, -22.6, "stone")
-    b("거인 이마", -5.4, 5.4, 13, 16, -33.6, -29.6, "stoneL")
-    b("거인 코", -1.1, 1.1, 14.8, 17.2, -29, -25.8, "stoneL")
-    b("거인 턱수염", -4.4, 4.4, 9, 16, -24.2, -21, "stoneD")
-    for a in (-1, 1):
-        b("거인 눈", *sorted((a * 1.6, a * 3.8)), 14.8, 15.3, -28.6, -27.4, "char", "Basalt")
-        b("거인 어깨", *sorted((a * 9.6, a * 14.6)), 4.8, 14.6, -20.6, -13, "stoneL")
-        if arm != a:
-            b("거인 팔", *sorted((a * 10.2, a * 14)), 4.8, 11, -13.2, 1, "stone")
-            b("거인 팔", *sorted((a * 10.4, a * 13.6)), 4.8, 10, .8, 12, "stoneD")
-            b("거인 손", *sorted((a * 9.8, a * 14)), 4.8, 9, 11.8, 17, "stone")
-        else:                                                                                      # 가슴에 얹은 팔
-            b("거인 팔", *sorted((a * 10.2, a * 14)), 4.8, 12, -13.2, -3, "stone")
-            b("거인 팔", *sorted((a * 1, a * 13)), 15.2, 18.6, -9, -4.6, "stoneD")
-            b("거인 손", *sorted((a * -3.4, a * 1.4)), 15.4, 18, -9.6, -4, "stone")
-        b("거인 허벅지", *sorted((a * 1, a * 8.4)), 4.8, 11.4, 16.8, 28, "stone")
-        b("거인 정강이", *sorted((a * 1.4, a * 7.6)), 4.8, 10, 27.8, 38, "stoneD")
-        b("거인 발", *sorted((a * 1.2, a * 7.8)), 4.8, 14.4, 37.8, 41.4, "stone")
-    P.pop()
-
-
 def tomb(P):
     x0, x1, z0, z1, y, top = TOMB
     shell(P, TOMB, [("e", -2642, -2618, -84, -60), ("n", -1334, -1306, -150, -124)], c="basalt")
@@ -688,48 +687,38 @@ def tomb(P):
     stair(P, [(-1221, -2712, -113), (-1296, -2712, -150)], 14, deep=8, edge=1.6)
     for a, b, h in ((-1244, -1221, -124), (-1268, -1244, -136)):
         P.box("벽계단 속", a, b, -150, h - 6, -2718, -2706, "basaltM")
-    P.group = "마 거인"
-    giant(P, -1300, -150, -2556, 90, 1.0, arm=1)
-    giant(P, -1406, -150, -2664, 172, .92, arm=-1)
-    # 벽에 기대앉은 거인
-    P.push(-1226, -150, -2560, 90)
-    for v in ((-13, 13, 0, 9, -14, 14, "stoneD"), (-11, 11, 8.8, 34, 2, 15, "stone"), (-9, -.6, 25, 31, .4, 2.4, "stoneL"), (.8, 9.2, 25, 31, .5, 2.4, "stoneL"), (-15.6, -10.6, 26, 36, 1, 13, "stoneL"), (10.6, 15.6, 25, 35, 1, 13, "stoneL"), (-15, -11, 10, 26.4, 3, 11, "stone"), (11, 15, 9, 25.4, 2, 10, "stone"), (-15, -10, 7, 12, -12, 4, "stoneD"), (10, 15, 7, 11, -13, 3, "stoneD"),
-              (-3.6, 3.6, 33.8, 37, 4, 11, "stoneD"), (-5.4, 5.4, 36, 47, .6, 11.6, "stone"), (-5.8, 5.8, 44.6, 48, 0, 12, "stoneL"), (-1.2, 1.2, 40, 43.6, -1, 1, "stoneL"), (-4.6, 4.6, 33, 39.4, -.6, 2, "stoneD"), (-10, -2, 8.8, 13, -13, 3, "stone"), (2, 10, 8.8, 12.4, -13, 3, "stone"), (-9, -2.6, 0, 9.4, -22, -13.6, "stoneD"), (2.6, 9.4, 0, 9, -23, -13.6, "stoneD")):
-        P.box("앉은 거인", *v[:6], v[6], "Slate")
-    P.pop()
+    geo_giants.place(P)                                                                         # 돌거인 셋: 모로 누움(남쪽 가운데) · 바로 누움(서북) · 기대앉음(동남)
     P.group = "마 바닥"
     K.plates(P, F, [(-1392, -1360, -2698, -2670, -149.7, "ashD"), (-1356, -1322, -2700, -2674, -149.8, "stoneD", "Slate"), (-1318, -1288, -2696, -2668, -149.7, "ash"), (-1284, -1250, -2694, -2670, -149.8, "ashD"), (-1390, -1356, -2666, -2640, -149.8, "stoneD", "Slate"), (-1352, -1320, -2670, -2644, -149.7, "ash"), (-1316, -1282, -2664, -2640, -149.8, "ashD"), (-1278, -1248, -2666, -2638, -149.7, "stoneD", "Slate"),
                     (-1386, -1350, -2636, -2616, -149.7, "ash"), (-1346, -1312, -2640, -2614, -149.8, "ashD"), (-1308, -1276, -2636, -2612, -149.7, "stoneD", "Slate"), (-1272, -1246, -2634, -2610, -149.8, "ash"), (-1384, -1350, -2608, -2584, -149.76, "ashD"), (-1244, -1224, -2690, -2650, -149.74, "ash")], 1)
-    for a, b, c, d, h in ((-1436, -1420, -2614, -2590, 4), (-1430, -1418, -2560, -2534, 6), (-1380, -1356, -2534, -2524, 5), (-1250, -1238, -2532, -2523, 4), (-1392, -1378, -2714, -2700, 3), (-1428, -1412, -2716, -2704, 5)):
+    for a, b, c, d, h in ((-1436, -1420, -2614, -2590, 4), (-1430, -1418, -2560, -2534, 6), (-1380, -1356, -2534, -2524, 5), (-1250, -1238, -2532, -2523, 4), (-1396, -1383, -2719, -2705, 3), (-1428, -1412, -2716, -2704, 5)):
         P.box("재 언덕", a, b, -150.5, -150 + h, c, d, "ashD", "Sand")
         P.box("재 언덕", a + 2, b - 3, -150.5, -149 + h, c + 2, d - 4, "ash", "Sand")
     P.group = "마 묘비"
-    for x, z, h, yaw, t in ((-1370, -2606, 12, 10, 3), (-1354, -2612, 8, -14, -5), (-1262, -2606, 10, 6, 4), (-1246, -2614, 7, 24, -8), (-1376, -2712, 11, -4, 2), (-1358, -2714, 9, 12, -4), (-1280, -2606, 6, -20, 9), (-1238, -2640, 9, 88, 4)):
-        P.push(x, -150, z, yaw)
-        P.put("묘비", (6, h, 2), (0, h / 2 - .6, 0), "stone", "Slate", (t, 0, t * .4))
-        P.put("묘비머리", (7, 1.6, 2.8), (0, h - .3, h * .008 * t), "stoneL", "Slate", (t, 0, t * .4))
-        P.box("묘비받침", -4.4, 4.4, -.6, 1.2, -2.4, 2.4, "basaltL")
-        P.box("촛불", 3, 4, 1, 2.6, -3.6, -2.6, "ashL", "Slate")
-        P.box("촛불빛", 3.2, 3.8, 2.6, 3.4, -3.4, -2.8, "lavaH", "Neon", hit=False, **(dict(light=[255, 150, 84, 24, 1.3]) if h > 7.5 else {}))
+    for x, z, h, yaw, k in ((-1370, -2606, 12, 10, "A"), (-1354, -2612, 8.6, -14, "C"), (-1262, -2606, 10, 6, "B"), (-1246, -2614, 8, 24, "A"), (-1376, -2712, 11, -4, "B"), (-1358, -2714, 9.4, 12, "C"), (-1280, -2606, 7.4, -20, "C"), (-1238, -2640, 9.4, 88, "A")):
+        s, y_ = h / 12, floor_at(P, x, -146, z)
+        unit(P, "Grave_" + k, x, y_, z, yaw, s)
+        P.push(x, 0, z, yaw)
+        for q, w, c, e in ((2.2, -3.9, "A" if h > 9 else "B", 1.0), (-2.6, -3.7, "B", .8)):
+            if q > 0 or h > 9:
+                R, o = P.frames[-1]
+                a = R @ np.array([q * s, 0, w * s]) + o
+                P.kit("U_Candles_" + c, q * s, floor_at(P, a[0], -146, a[2]), w * s, x % 90, e)
+        P.put("촛불빛", (.5, .5, .5), (2.2 * s, y_ + 2.2, -3.9 * s), "lavaH", "Neon", t=1.0, hit=False, light=[255, 150, 84, 22, 1.3 if h > 8 else .7])
         P.pop()
     for x, z, ln, s in ((-1350, -2560, 30, 1.8), (-1290, -2640, 20, 1.6), (-1404, -2590, 38, 1.5), (-1250, -2676, 26, 1.7)):
-        chain(P, x, top, z, ln, s, x % 60)
+        y_ = reach(solids(P), (x, -100, z), (0, 1, 0)) - 100                                       # 울퉁불퉁한 천장의 진짜 높이
+        chain(P, x, y_, z, ln, s, x % 60, end="Chain_End" if ln in (30, 26) else "Chain_Hook")
     P.group = "마 턱"                                                                           # 상승기류로만 닿는 턱: 거인의 관(冠)
     for a, b, c, d, lo, hi, col in ((x0, -1414, -2628, -2570, -112, -100, "basaltM"), (x0, -1420, -2622, -2578, -124, -111.8, "col1"), (x0, -1428, -2612, -2586, -136, -123.8, "col2")):
         P.box("턱", a, b, lo, hi, c, d, col)
     P.box("턱 돌판", x0, -1415, -100, -99.6, -2626, -2572, "stoneD", "Slate")
-    P.push(-1428, -99.6, -2599, 12)
-    for a in (-1, 1):
-        P.box("거인의 관", -6, 6, 0, 3, *sorted((a * 5, a * 6.4)), "bronze", "Metal")
-        P.box("거인의 관", *sorted((a * 5, a * 6.4)), .05, 3.05, -5.2, 5.2, "bronze", "Metal")
-        for q, h in ((-4, 7), (0, 9), (4, 6.4)):
-            P.box("관 이", q - 1.2, q + 1.2, 2.8, h, *sorted((a * 5.1, a * 6.3)), "bronze", "Metal")
-    P.box("관 속 불", -2, 2, .2, 1.4, -2, 2, "lavaH", "Neon", hit=False, light=[255, 150, 70, 36, 1.8])
-    P.pop()
+    unit(P, "Crown", -1427.6, -99.6, -2599, 12, .9)
+    P.put("관 속 불", (1, 1, 1), (-1427.6, -96.6, -2599), "lavaH", "Neon", t=1.0, hit=False, light=[255, 150, 70, 36, 1.8], fire=[3, 5])
     updraft(P, -1404, -2599, 13, -150, -92, 46)
     door(P, "거인의 묘 문", -1320, -150, -2721, 28, 24, "charL", 23)
     P.group = "마 문"
-    for x, y_, z, r_, b_ in ((-1300, -116, -2560, 60, 1.5), (-1398, -112, -2660, 60, 1.4), (-1238, -112, -2562, 56, 1.4), (-1350, -120, -2620, 60, .9), (-1270, -120, -2660, 60, .9)):
+    for x, y_, z, r_, b_ in ((-1310, -114, -2600, 60, 3.2), (-1372, -114, -2646, 60, 3.0), (-1258, -110, -2586, 60, 3.2), (-1350, -120, -2620, 60, 1.6), (-1270, -120, -2660, 60, 1.6)):
         glow(P, x, y_, z, r_, b_, (255, 168, 116))
     for a in (-1, 1):
         P.box("문설주", *sorted((-1320 + a * 14, -1320 + a * 21)), -150, -116, -2721, -2717.6, "stoneD", "Slate")
@@ -737,9 +726,10 @@ def tomb(P):
     P.box("문이마", -1336, -1304, -114.2, -109, -2722, -2713, "stoneD", "Slate")
     P.box("문이마 표", -1323, -1317, -120, -116.4, -2711.6, -2711, "abyss", "Neon", hit=False, light=[126, 90, 220, 26, 1.2])
     lever(P, "거인의 묘 문", -1346, -150, -2708, 0, "문 열기")
-    for x, yy, z in ((-1206, -76, -2618), (-1206, -76, -2642), (-1222, -108, -2716), (-1344, -132, -2714), (-1296, -132, -2714)):
-        P.box("벽등불", x - .7, x + .7, yy, yy + 2, z - .7, z + .7, "lavaH", "Neon", hit=False, light=[255, 128, 56, 42, 1.8], fire=[2.6, 4])
-        P.box("벽등", x - 1.1, x + 1.1, yy - 1, yy + .2, z - 1.1, z + 1.1, "bronzeD", "Metal", hit=False)
+    for x, yy, z, side in ((-1212, -78, -2612, "e"), (-1212, -78, -2648, "e"), (-1222, -106, -2712, "n"), (-1346, -134, -2708, "n"), (-1294, -134, -2708, "n")):
+        light(P, "Sconce_Fire", x, yy, z, side, 1.7, 1.8, 42)
+    for x, z in ((-1350, -2694), (-1290, -2694)):
+        brazier(P, x, floor_at(P, x, -146, z), z, 1.3)
 
 
 def updraft(P, x, z, w, y0, y1, speed):
@@ -756,7 +746,11 @@ def updraft(P, x, z, w, y0, y1, speed):
 # ================================================================ 바 심연 앞마당
 def gate(P):
     x0, x1, z0, z1, y, top = GATE
-    shell(P, GATE, [("s", -1334, -1306, -174, -124)], c="basalt", over=None)
+    shell(P, GATE, [("s", -1334, -1306, -174, -124)], floor=False, c="basalt", over=None)
+    # 바닥: 검은 물이 고인 자리는 1.2 파여 있다(물 윗면이 둑보다 .5 아래)
+    P.box("바닥 밑", x0 - 8, x1 + 8, -205, -197.2, z0 - 8, z1 + 8, "basalt")
+    for a, b, c, d in ((x0 - 8, x1 + 8, z0 - 8, z0 + 16), (x0 - 8, x0 + 8, z0 + 16, -2934), (x1 - 8, x1 + 8, z0 + 16, -2934), (x0 - 8, x0 + 12, -2934, -2926), (x1 - 40, x1 + 8, -2934, -2926), (x0 - 8, x1 + 8, -2926, z1 + 8)):
+        P.box("바닥", a, b, -197.4, y, c, d, "basalt")
     P.group = "바 천장"
     for a, b, c, d in ((x0 - 8, -1332, z0 - 8, z1 + 8), (-1308, x1 + 8, z0 - 8, z1 + 8), (-1332, -1308, z0 - 8, -2882), (-1332, -1308, -2858, z1 + 8)):
         P.box("천장", a, b, top, top + 7, c, d, "basalt")
@@ -794,17 +788,12 @@ def gate(P):
     P.box("문틈", -1320.45, -1319.55, -196, -124, zf + 2, zf + 4.4, "abyss", "Neon", hit=False)
     for x, yy, lt in ((-1320, -172, 3), (-1320, -150, 5), (-1366, -168, 4), (-1274, -168, 4), (-1320, -122, 4)):
         P.put("문빛", (1, 1, 1), (x, yy, zf + 26), "abyss", "Neon", t=1, hit=False, light=[132, 116, 232, 60, lt])
-    for i, (ax, ay, bx, by) in enumerate(((-1358, -132, -1290, -158), (-1282, -138, -1350, -168), (-1358, -160, -1284, -180))):  # 문을 가로지른 사슬
-        n, L = 15, math.hypot(bx - ax, by - ay)
-        t = math.degrees(math.atan2(by - ay, bx - ax))
-        for j in range(n):
-            q = (j + .5) / n
-            P.put("문사슬", (L / n + 1.2, 2.2 if j % 2 else .9, .9 if j % 2 else 2.2), (ax + (bx - ax) * q, ay + (by - ay) * q - math.sin(q * math.pi) * 3, zf + 8.4 + i * 1.6), "iron", "Metal", (0, 0, t), hit=False)
+    P.kit("U_Chain_Gate", -1320, -196, zf)                                                       # 문틀에 박혀 문을 가로지른 사슬 셋과 자물쇠
     P.box("문턱", -1352, -1288, -197, -195, zf, zf + 16, "basaltM")
     P.box("문턱", -1348, -1292, -195.1, -194, zf + 5, zf + 11, "obsid")
     P.group = "바 물가"
-    P.box("검은 물", x0 + 8, x1 - 8, -196.5, -195.72, zf + 16, -2934, "dregs", "SmoothPlastic", t=.04, hit=False)
-    P.box("검은 물", x0 + 12, x1 - 40, -196.5, -195.78, -2934, -2926, "dregs", "SmoothPlastic", t=.04, hit=False)
+    P.box("검은 물", x0 + 8, x1 - 8, -197.3, -196.5, zf + 16, -2934, "dregs", "SmoothPlastic", t=.04, hit=False)
+    P.box("검은 물", x0 + 12, x1 - 40, -197.3, -196.56, -2934, -2926, "dregs", "SmoothPlastic", t=.04, hit=False)
     for x, z, w, d, yaw, h in ((-1390, -2950, 12, 9, 20, .9), (-1366, -2944, 8, 10, -30, .7), (-1262, -2946, 13, 8, 12, .9), (-1236, -2956, 9, 9, 44, 1.2), (-1412, -2958, 9, 12, -14, 1.6), (-1296, -2950, 7, 6, 30, .6), (-1346, -2954, 6, 7, 8, .6)):
         P.put("물가 돌", (w, h * 2, d), (x, -196, z), "obsid", "Basalt", (0, yaw, 0))
     P.group = "바 바닥"
@@ -813,7 +802,7 @@ def gate(P):
     for x, z in ((-1392, -2826), (-1248, -2826), (-1398, -2900), (-1242, -2900)):
         glow(P, x, -184, z, 46, 1.1, (120, 104, 200))
     for x, z, ln, s in ((-1376, -2850, 40, 1.6), (-1262, -2880, 52, 1.8), (-1290, -2930, 34, 1.5), (-1354, -2926, 46, 1.6)):
-        chain(P, x, top, z, ln, s, x % 50)
+        chain(P, x, top, z, ln, s, x % 50, end="Chain_Hook" if ln > 45 else "Chain_End")
 
 
 # 손 표: 등·돌·찌꺼기(지하 바닥에 놓인다)
@@ -827,13 +816,11 @@ class DecoDuct:
 
 class DecoTomb:
     LAMPS = [(-1278, -2690, 0), (-1364, -2702, 0), (-1242, -2620, 0), (-1386, -2612, 0)]
-    DREGS = [(-1398, -2710, 1.6, 20), (-1240, -2664, 1.3, -30), (-1390, -2546, 1.8, 50), (-1356, -2700, 1, 10)]
-    SHARDS = [(-1432, -2640, 9, 3.4, 20, 14), (-1428, -2632, 5, 2.4, -30, 24), (-1210, -2604, 8, 3, 40, 16)]
+    DREGS = [(-1407, -2712, 1.4, 20), (-1240, -2664, 1.3, -30), (-1390, -2546, 1.8, 50), (-1356, -2700, 1, 10)]
 
 
 class DecoGate:
     DREGS = [(-1404, -2920, 2.2, 10), (-1240, -2934, 2, -40), (-1350, -2832, 1.2, 60), (-1286, -2812, 1.6, 24), (-1398, -2800, 2.4, -14), (-1236, -2790, 2, 36)]
-    SHARDS = [(-1416, -2880, 12, 4, 10, 12), (-1410, -2872, 7, 3, -36, 22), (-1224, -2866, 13, 4.4, -20, 14), (-1230, -2856, 7, 3, 34, 24), (-1380, -2776, 10, 3.6, 60, 14), (-1256, -2778, 11, 4, -50, 12)]
     FALLEN = [(-1386, -2812, 18, 5, 30, 0, .8, 3), (-1258, -2806, 16, 5, -24, 0, .8, 3)]
 
 
@@ -849,3 +836,4 @@ def build(P):
     gate(P)
     for room, deco in ((FORGE, Deco), (DUCT, DecoDuct), (TOMB, DecoTomb), (GATE, DecoGate)):
         K.dress(P, Floor(room), deco)
+    hang_lights(P)

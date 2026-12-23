@@ -31,7 +31,7 @@ do   -- 지하 틀(models/kalodor_under.py COLORS)에만 쓰는 빛깔
 	SKIN.Steel, SKIN.Rust, SKIN.Brass = { RGB(119, 116, 122), M.Metal }, { RGB(110, 68, 48), M.CorrodedMetal }, { RGB(154, 120, 64), M.Metal }
 	SKIN.Slate, SKIN.SlateLight, SKIN.Scale = { RGB(98, 93, 91), M.Slate }, { RGB(125, 118, 114), M.Slate }, { RGB(163, 154, 130), M.Limestone }
 	SKIN.Wax, SKIN.ValveRed = { RGB(203, 189, 159), M.SmoothPlastic }, { RGB(126, 50, 38), M.Metal }
-	SKIN.Flame, SKIN.FlameCore, SKIN.Coal = { RGB(255, 150, 52), M.Neon }, { RGB(255, 210, 122), M.Neon }, { RGB(216, 80, 15), M.Neon }
+	SKIN.Flame, SKIN.FlameCore, SKIN.Coal = { RGB(168, 58, 12), M.Neon }, { RGB(206, 104, 34), M.Neon }, { RGB(130, 36, 8), M.Neon }
 	NOCOLLIDE.Flame, NOCOLLIDE.FlameCore, NOCOLLIDE.Coal = true, true, true
 end
 """
