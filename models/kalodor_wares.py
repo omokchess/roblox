@@ -2486,19 +2486,6 @@ def _grindstone(g):
     rod(g, "Wood", (.62, .5, 2.6), (.3, 0, 4.72), .05, seg=6)
 
 
-@more("Weapon_Rack")
-def _weapon_rack(g):
-    for x in (-3.8, 3.8):
-        for z in (2.6, 6.6):
-            nail(g, "Iron", x, -.63, z, .07)
-    for x in (-3.0, -2.0, -1.0):
-        tag(g, x + .32, -.8, 2.84, 0, .28)
-    bx(g, "Leather", -2.1, -.95, .6, 1.8, .55, .5, .1, rz=.05)
-    for k in range(4):
-        a = 2 * PI * k / 4 + PI / 4
-        nail(g, "Bronze", 2.55 + .3 * math.cos(a), -1.14, 3.9 + .3 * math.sin(a), .05)
-
-
 @more("Bread_Oven")
 def _bread_oven(g):
     """빵 화덕: 벽돌 줄, 아궁이 위 그을음, 재, 밀가루 자국"""

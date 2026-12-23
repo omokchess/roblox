@@ -100,23 +100,19 @@ def pillar(P):
 
 def seal(P):
     """봉인 무늬: 네모 단 셋이 구멍을 두르고, 단마다 문자 살. 가운데 구멍(24×24)은 상승기류 굴"""
+    P.kit("O_Seal", 0, 0, 0)
+    P.veil = True
     for r, y, w, c in ((34, .8, 9, "stoneD"), (25, 1.6, 8, "stone"), (17, 2.4, 5, "basaltL")):
         for a in (-1, 1):
             P.box("봉인단", -r, r, -1, y, *sorted((a * r, a * (r - w))), c, "Slate")
             P.box("봉인단", *sorted((a * r, a * (r - w))), -1, y, -r + w, r - w, c, "Slate")
     for a in (-1, 1):
-        for q, n, y in ((29.4, 5, .8), (20.6, 3, 1.6)):
-            for i in range(n):
-                u = (i - (n - 1) / 2) * (9.4 if n == 5 else 10.6) + (1.3 if i % 2 else -.8)
-                P.box("봉인 문자", u - 1.7, u + 1.7, y - .3, y + .12, *sorted((a * q, a * (q - 1))), "lava", "Neon", hit=False)
-                P.box("봉인 문자", u - .4, u + .4, y - .3, y + .1, *sorted((a * (q + .9), a * (q - 2))), "lava", "Neon", hit=False)
-                P.box("봉인 문자", *sorted((a * q, a * (q - 1))), y - .3, y + .12, u - 1.7, u + 1.7, "lava", "Neon", hit=False)
-                P.box("봉인 문자", *sorted((a * (q + .9), a * (q - 2))), y - .3, y + .1, u - .4, u + .4, "lava", "Neon", hit=False)
         for b in (-1, 1):
             P.box("봉인 말뚝", a * 30.6 - 2.6, a * 30.6 + 2.6, -1, 9 + a + b, b * 30.6 - 2.6, b * 30.6 + 2.6, "col1")
             P.box("봉인 말뚝", a * 30.6 - 1.9, a * 30.6 + 1.9, 9 + a + b, 13 + a + b, b * 30.6 - 1.9, b * 30.6 + 1.9, "col2")
             P.box("봉인 말뚝 띠", a * 30.6 - 2.9, a * 30.6 + 2.9, 6 + a, 7.2 + a, b * 30.6 - 2.9, b * 30.6 + 2.9, "bronzeD", "Metal")
             P.box("봉인 말뚝 불", a * 30.6 - 1.1, a * 30.6 + 1.1, 13 + a + b, 14.6 + a + b, b * 30.6 - 1.1, b * 30.6 + 1.1, "lavaH", "Neon", hit=False, light=[255, 120, 48, 26, 1.4])
+    P.veil = False
 
 
 def build(P):

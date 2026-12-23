@@ -229,8 +229,11 @@ def smithy(P):
         P.push(x, 0, z, 20)
         crate(P, 3.4)
         P.pop()
+    P.kit("O_Iron_Bars", 26.2, 0, 8.6)
+    P.veil = True
     for dx, dz, y in ((0, 0, 0), (1.2, .2, 1.1), (.4, -.4, 2.2)):
         P.box("쇠막대", 25, 27.4, y, y + 1, 2 + dx, 14 + dx, "iron", "Metal")
+    P.veil = False
     return top
 
 
@@ -322,8 +325,7 @@ def bank(P):
     P.box("윗덩이", -16, 16, 24, 30, -16, 16, "stoneD", "Slate")
     P.box("윗덩이 머리", -17.4, 17.4, 30, 31.6, -17.4, 17.4, "stone", "Slate")
     P.box("윗덩이", -9, 9, 31.6, 35, -9, 9, "basaltL", "Basalt")
-    P.put("금고 표", (3.4, 3.4, .5), (0, 16.6, -20.4), "bronze", "Metal", (0, 0, 45), hit=False)
-    P.put("금고 표", (1.6, 1.6, .7), (0, 16.6, -20.5), "sulfur", "Metal", (0, 0, 45), hit=False)
+    P.kit("O_Bank_Emblem", 0, 16.6, -20)
     P.box("안_카운터", -17.6, 12, 1, 4.4, 0, 2.8, "stoneD", "Slate")
     P.box("안_카운터 밑", -17.7, 12.4, 1, 1.7, -.4, 3.2, "basaltL", "Slate", hit=False)
     P.box("안_카운터 판", -17.7, 12.6, 4.1, 4.6, -.6, 3.2, "marble", "Marble", hit=False)

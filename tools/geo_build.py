@@ -51,6 +51,7 @@ class Parts:
     def __init__(self):
         self.rows, self.group, self.zone, self.kits, self.models = [], "땅", "섬", [], []
         self.frames = [(np.eye(3), np.zeros(3))]
+        self.veil = False                                                       # 켜면 부품이 안 보이는 부딪힘·불빛 자리만 남는다(겉은 블렌더 틀)
 
     # 자리 하나를 기준으로 짓기: with 없이 push/pop
     def push(self, x, y, z, yaw=0):
@@ -62,6 +63,8 @@ class Parts:
 
     def put(self, name, size, at, color, mat="Basalt", r=(0, 0, 0), t=0.0, hit=True, shape="Block", **extra):
         """크기 · 가운데 자리 · 색 이름 · 재질 · 돌림(rx, ry, rz)"""
+        if self.veil:
+            mat, t = "SmoothPlastic", 1.0
         R, p = self.frames[-1]
         M = R @ rot(*r)
         c = R @ np.array(at, float) + p

@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 M = os.path.join(HERE, "..", "models")
 sys.path.insert(0, M)
 import kalodor_street  # noqa: E402,F401  (불꽃·숯 빛깔)
+import kalodor_under  # noqa: E402,F401  (묵은 쇠·점판암 빛깔: 채석장·봉인단 틀)
 import kalodor_furn as F  # noqa: E402  (빛깔표에 새 색을 더한다)
 import hanok_lib as L  # noqa: E402
 import roman_lib as R  # noqa: E402

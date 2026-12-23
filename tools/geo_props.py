@@ -117,6 +117,9 @@ def amphora(P, lie=False):
 
 def mouth(P):
     """칼로도르 어귀: 협곡 입구에 선 네모 기둥 문. 들보는 부러져 반만 남았다"""
+    P.kit("O_Mouth", 0, 0, 0)
+    P.kit("O_Mouth_Fallen", 21, 0, 20, 24)
+    P.veil = True
     for s in (-1, 1):
         x = 17.5 * s
         P.put("문_받침", (13, 3.4, 13), (x, 1.2, 0), "stoneD", "Slate")
@@ -145,9 +148,8 @@ def mouth(P):
     P.put("문_떨어진 조각", (4.6, 3.6, 5.6), (-9.4, .9, 2.6), "stoneD", "Slate", (8, 30, 0))
     P.put("문_떨어진 재", (12, .5, 6.4), (.3, 4.75, 0), "cap", "Sand", (0, 0, 7))
     P.pop()
-    P.put("문_깃발", (5, 15, .35), (-17.5, 30.5, 8.0), "cloth", "Fabric", (-3, 0, 0), hit=False)
-    P.put("문_깃발_끝", (5, 2, .4), (-17.5, 22.2, 8.5), "bronzeD", "Fabric", (-3, 0, 0), hit=False)
     P.put("문_깃대", (7, .6, .6), (-17.5, 38.4, 7.6), "bronze", "Metal")
+    P.veil = False
 
 
 def pier(P):

@@ -361,29 +361,63 @@ def strongbox(g):
 
 
 def vault_door(g):
-    """금고 문(등 = y 0). 지름 8, 볼트·톱니·손잡이"""
+    """금고 문(등 = y 0): 쇠시리 문틀에 큰 못 · 톱니가 물린 둥근 빗장 여섯 · 살이 휜 손잡이 바퀴 · 열쇠 구멍 둘 · 굵은 돌쩌귀. 지름 9.4"""
+    import kalodor_relics as C
+    import kalodor_street as K
+    import kalodor_wares as W
     z = 4.4
-    for r, t, m in ((4.3, .7, "Iron"), (3.8, 1.0, "BasaltLight"), (3.3, 1.25, "Bronze"), (2.3, 1.5, "Iron"), (1.0, 1.8, "Bronze")):
-        g[m].hcyl(0, -t / 2, z, r, t, axis="y", seg=24)
-    for k in range(12):
-        a = 2 * PI * k / 12
-        ball(g, "Silver", 3.55 * math.cos(a), -1.05, z + 3.55 * math.sin(a), .19)
-        a += PI / 12
-        g["Bronze"].obox(4.35 * math.cos(a), -.45, z + 4.35 * math.sin(a), .7, .6, .8, ry=-a)
-    for k in range(6):                                                              # 뻗은 빗장
-        a = 2 * PI * k / 6
-        rod(g, "Silver", (1.1 * math.cos(a), -1.62, z + 1.1 * math.sin(a)), (3.0 * math.cos(a), -1.42, z + 3.0 * math.sin(a)), .15, seg=8)
-        bx(g, "Iron", 2.3 * math.cos(a), -1.5, z + 2.3 * math.sin(a) - .25, .5, .5, .5, .06)
-    for k in range(4):                                                              # 손잡이 바퀴
-        a = PI * k / 4
-        rod(g, "Bronze", (-1.7 * math.cos(a), -2.2, z - 1.7 * math.sin(a)), (1.7 * math.cos(a), -2.2, z + 1.7 * math.sin(a)), .1, seg=8)
-    for k in range(16):
-        a, b = 2 * PI * k / 16, 2 * PI * (k + 1) / 16
-        rod(g, "Bronze", (1.7 * math.cos(a), -2.2, z + 1.7 * math.sin(a)), (1.7 * math.cos(b), -2.2, z + 1.7 * math.sin(b)), .13, seg=6)
-    rod(g, "Iron", (0, -1.6, z), (0, -2.35, z), .3, seg=10)
-    for zz in (1.6, 7.2):
-        rod(g, "Iron", (-4.6, -.5, zz - .7), (-4.6, -.5, zz + .7), .34, seg=10)
-        bx(g, "Iron", -3.9, -.55, zz - .3, 1.4, .5, .6, .05)
+    M = C.front(0, 0, z)
+    P = lambda a, r, d=0.0: M @ Vector((r * math.cos(a), r * math.sin(a), d))
+    W.turn(g, "Iron", M, [(3.3, 0), (4.34, 0), (4.4, .08), (4.4, .5), (4.28, .62), (4.0, .66), (3.94, .58), (3.86, .58), (3.8, .7), (3.3, .7)], 48)                       # 문틀
+    W.turn(g, "Bronze", M, [(3.2, .5), (3.76, .5), (3.76, .76), (3.68, .88), (3.52, .88), (3.44, .8), (3.36, .86), (3.2, .86)], 48)                                         # 청동 테
+    W.turn(g, "BasaltLight", M, [(3.14, .7), (3.14, .92), (3.06, .96), (2.74, .96), (2.66, .9), (.4, .9)], 48)                                                                            # 문짝
+    for k in range(24):                                                                         # 문틀 못
+        a = 2 * PI * (k + .5) / 24
+        ball(g, "Bronze" if k % 2 else "Silver", *P(a, 4.14, .66), .13)
+    for k in range(6):                                                                          # 문틀을 문 빗장집
+        a = PI * k / 3 + PI / 6
+        F = M @ C.RZ(a)
+        K.loft(g, "Bronze", [[F @ Vector((x, y * s, d)) for x, y in ((3.98, -.5), (4.7, -.42), (4.7, .42), (3.98, .5))] for d, s in ((.02, 1), (.78, 1), (.88, .86))])
+        for y in (-.26, .26):
+            ball(g, "Gold", *(F @ Vector((4.48, y, .88))), .085)
+        C.tube(g, "Silver", F, [(1.34, 0, 1.12), (3.98, 0, 1.12), (4.06, 0, 1.12)], .23, .23, 16)                                                                      # 빗장
+        W.turn(g, "Iron", F @ C.T(3.72, 0, 1.12) @ C.RY(PI / 2), [(.2, 0), (.32, .03), (.32, .2), (.2, .23)], 16)
+        for x in (2.02, 3.1):                                                                    # 빗장을 문 고리쇠
+            K.loft(g, "Iron", [[F @ Vector((x + u, y, d)) for y, d in ((-.52, .78), (-.52, .94), (-.36, .98), (-.32, 1.3), (-.16, 1.44), (.16, 1.44), (.32, 1.3), (.36, .98), (.52, .94), (.52, .78))] for u in (-.17, .17)])
+            for y in (-.44, .44):
+                ball(g, "Bronze", *(F @ Vector((x, y, .96))), .07, seg=6)
+        for i in range(7):                                                                        # 빗장 옆구리의 톱니
+            K.loft(g, "Silver", [[F @ Vector((1.44 + .066 * i + u * s, y, d)) for u, d in ((-.022, 1.2), (.022, 1.2), (.022, 1.42), (-.022, 1.42))] for y, s in ((-.12, 1), (.12, 1))])
+    pts = []                                                                                    # 가운데 큰 톱니바퀴
+    for k in range(36):
+        a = 2 * PI * k / 36
+        pts += [(r * math.cos(a + o), r * math.sin(a + o)) for r, o in ((1.42, 0), (1.62, .03), (1.62, .085), (1.42, .115))]
+    K.loft(g, "Bronze", [[M @ Vector((x * s, y * s, d)) for x, y in pts] for d, s in ((.74, 1), (1.16, 1), (1.2, .975))])
+    W.torus(g, "Gold", M @ C.T(0, 0, 1.2), 1.2, .05, 40, 6)
+    for k in range(6):
+        ball(g, "Iron", *P(PI * k / 3, 1.02, 1.2), .1)
+    W.turn(g, "Iron", M, [(.72, 1.1), (.76, 1.3), (.6, 1.4), (.4, 1.46), (.34, 1.6), (.34, 1.9), (.5, 1.96), (.58, 2.06), (.58, 2.2), (.5, 2.28), (.2, 2.3)], 28)            # 굴대와 살통
+    W.turn(g, "Gold", M, [(.36, 2.26), (.36, 2.32), (.28, 2.35)], 24)
+    K.blaze(g, "Bronze", M @ C.T(0, -.2, 2.33), .2, .05)
+    W.torus(g, "Bronze", M @ C.T(0, 0, 2.14), 1.66, .125, 48, 10)                                                                                                       # 손잡이 바퀴
+    for k in range(6):
+        F = M @ C.RZ(PI * k / 3 + .2)
+        C.tube(g, "Bronze", F, C.curve([(.5, 0, 2.13), (.85, .1, 2.17), (1.25, .08, 2.17), (1.64, 0, 2.14)], 4), .12, .085, 10)
+        W.torus(g, "Gold", F @ C.T(1.02, .1, 2.17) @ C.RY(PI / 2), .12, .035, 14, 6)
+        W.turn(g, "WoodDark" if k % 2 else "Wood", F @ C.T(1.74, 0, 2.14) @ C.RY(PI / 2), [(.07, 0), (.1, .06), (.15, .2), (.15, .36), (.1, .46), (.02, .5)], 12)
+    for s in (-1, 1):                                                                            # 열쇠 구멍
+        F = M @ C.T(s * 2.26, 0, .9)
+        W.turn(g, "Bronze", F, [(.4, -.05), (.42, .06), (.34, .12), (.3, .1)], 20)
+        W.turn(g, "Soot", F @ C.T(0, .06, 0), [(.09, .08), (.09, .125)], 12)
+        K.loft(g, "Soot", [[F @ Vector((x, y, d)) for x, y in ((-.035, .04), (.035, .04), (.075, -.19), (-.075, -.19))] for d in (.08, .128)])
+    for zz in (1.6, 7.2):                                                                        # 돌쩌귀
+        for i, (a, b, m) in enumerate(((-.78, -.28, "Iron"), (-.25, .25, "Bronze"), (.28, .78, "Iron"))):
+            lathe(g, m, -4.6, -.5, zz + a, [(.3, 0), (.35, .05), (.35, b - a - .05), (.3, b - a)], 18)
+        lathe(g, "Silver", -4.6, -.5, zz - .92, [(.1, 0), (.2, .05), (.16, .16), (.16, 1.7), (.22, 1.74), (.16, 1.9), (.04, 1.94)], 14)
+        s = 1 if zz > z else -1
+        K.loft(g, "Iron", [[(x, y, zz + h + s * (-.12) * max(0, x + 4) * 1.2) for y, h in ((-.3, -.3 * w), (-t, -.3 * w), (-t - .08, 0), (-t, .3 * w), (-.3, .3 * w))] for x, w, t in ((-4.45, 1, .72), (-3.9, .95, .8), (-3.2, .8, .9), (-2.7, .95, .96), (-2.5, .2, .96))])
+        for x in (-4.0, -3.45, -2.85):
+            ball(g, "Bronze", x, -.9 - .1 * (x + 4), zz + s * (-.12) * max(0, x + 4) * 1.2, .1)
 
 
 # ---------------------------------------------------------------- 대장간
@@ -452,43 +486,84 @@ def anvil(g):
 
 
 def weapon_rack(g):
-    """무기 걸이(등 = y 0): 글라디우스 셋·창 둘·방패. 폭 8 높이 8.6"""
+    """무기 걸이(등 = y 0): 깎은 기둥과 결 진 가로대 · 가죽 고리에 건 글라디우스 셋(하나는 칼집째) · 필룸 둘 · 날개 무늬 스쿠툼 · 아래 선반의 가죽 꾸러미. 폭 8 높이 8.7"""
+    import kalodor_relics as C
+    import kalodor_street as K
+    import kalodor_wares as W
+    from kalodor_relics import RX, RY, RZ, T
+    I = Matrix()
     for x in (-3.8, 3.8):
-        bx(g, "Wood", x, -.35, 0, .36, .5, 8.4, .05)
-        bx(g, "Wood", x, -.8, 0, .5, 1.6, .36, .06)
-    for z in (2.4, 6.4):
-        bx(g, "Wood", 0, -.35, z, 7.6, .36, .44, .05)
-    bx(g, "Wood", 0, -.9, .36, 7.4, .9, .24, .04)
-    for i, x in enumerate((-3.0, -2.0, -1.0)):                                      # 글라디우스
-        h = 2.6 + .3 * (i % 2)
-        R.prism(g["Silver"], [(x - .2, 6.1), (x - .26, 6.1 - h * .5), (x - .24, 6.1 - h + .5), (x, 6.1 - h), (x + .24, 6.1 - h + .5), (x + .26, 6.1 - h * .5), (x + .2, 6.1)], -.82, -.7)
-        bx(g, "Iron", x, -.76, 6.1 - h * .7, .07, .16, h * .62, .02)
-        bx(g, "Bronze", x, -.76, 6.1, .8, .3, .2, .05)
-        rod(g, "Leather", (x, -.76, 6.3), (x, -.76, 7.0), .12, seg=8)
-        ball(g, "Bronze", x, -.76, 7.14, .2)
-        for k in (-.34, .34):
-            rod(g, "Iron", (x + k, -.4, 6.02), (x + k, -.95, 6.06), .05, seg=6)
-    for x in (.2, .9):                                                              # 필룸
-        rod(g, "WoodLight", (x, -.8, .6), (x + .05, -.62, 5.6), .1, seg=8)
-        rod(g, "Iron", (x + .05, -.62, 5.6), (x + .07, -.56, 8.0), .06, seg=6)
-        rod(g, "Silver", (x + .07, -.56, 7.9), (x + .08, -.54, 8.7), .14, .01, 4)
-        lathe(g, "Bronze", x + .05, -.62, 5.4, [(.16, 0), (.16, .4)], 8)
-    vs = []                                                                         # 스쿠툼(휜 네모 방패)
-    n = 6
-    for z in (1.6, 6.2):
-        for o in (0, .14):
-            for k in range(n + 1):
-                a = (k / n - .5) * 1.7
-                vs.append((2.55 + 1.35 * math.sin(a) / math.sin(.85), -.6 - o - .7 * (math.cos(a) - math.cos(.85)), z))
-    m = n + 1
-    fs = []
-    for k in range(n):
-        fs += [(k, k + 1, 2 * m + k + 1, 2 * m + k), (m + k + 1, m + k, 3 * m + k, 3 * m + k + 1), (k + 1, k, m + k, m + k + 1), (2 * m + k, 2 * m + k + 1, 3 * m + k + 1, 3 * m + k)]
-    fs += [(0, 2 * m, 3 * m, m), (n, m + n, 3 * m + n, 2 * m + n)]
-    g["PlasterRed"].add_mesh(vs, fs)
-    ball(g, "Bronze", 2.55, -1.12, 3.9, .42)
-    for a in (.6, -.6, PI - .6, PI + .6):
-        rod(g, "FabricGold", (2.55 + .45 * math.cos(a), -1.02, 3.9 + .45 * math.sin(a)), (2.55 + 1.0 * math.cos(a), -.9, 3.9 + 2.0 * math.sin(a)), .07, seg=5)
+        bx(g, "Wood", x, -.35, .3, .4, .5, 7.8, .07)
+        K.loft(g, "Wood", [[(x + u, y, h) for y, h in ((0, 0), (-1.6, 0), (-1.6, .22), (-1.3, .34), (-.9, .4), (-.72, .62), (-.66, .95), (-.04, .95))] for u in (-.27, .27)])                     # 까치발 받침
+        lathe(g, "Bronze", x, -.35, 8.06, [(.2, 0), (.3, .05), (.3, .13), (.17, .2), (.2, .3), (.24, .4), (.17, .52), (.03, .58)], 16)
+        for z in (.98, 7.7):
+            bx(g, "Iron", x, -.35, z, .47, .57, .2, .03)
+        for z in (2.62, 6.62):                                                                                                                                                  # 가로대를 꿴 쐐기
+            bx(g, "WoodLight", x + (.32 if x > 0 else -.32), -.35, z - .3, .14, .16, .62, .03)
+    for k, z in enumerate((2.62, 6.62)):
+        K.board(g, "Wood", T(0, -.35, z) @ RX(PI / 2), 8.3, .46, .34, k + 4, 5)
+        for x in (-3.8, 3.8):
+            nail(g, "Iron", x, -.62, z, .08)
+    for k, y in enumerate((-.62, -1.12)):                                                                                                                                       # 아래 선반
+        K.board(g, "WoodLight" if k else "Wood", T(0, y, .52), 7.3, .46, .18, k + 9, 4)
+    K.board(g, "Wood", T(0, -.36, 7.42) @ RX(PI / 2), 7.2, .5, .14, 12, 3)                                                                                                     # 이마널: 불꽃과 소용돌이
+    K.blaze(g, "Bronze", C.front(0, -.43, 7.24), .3, .07)
+    for s in (-1, 1):
+        C.tube(g, "Bronze", C.front(s * .95, -.44, 7.42), C.spiral(.17, .03, 1.4, 18, PI if s > 0 else 0, s), .035, .025, 6)
+        C.tube(g, "Bronze", I, [(s * 1.12, -.44, 7.42), (s * 2.0, -.44, 7.48), (s * 3.1, -.44, 7.42)], .04, .015, 6)
+
+    def sword(x, h, sheath):
+        y, z0 = -.84, 6.1
+        F = T(x, y, z0) @ RX(PI)                                                                                                                                                # 칼끝 = +z(아래)
+        if sheath:
+            rings = [(-.02, .3, .13), (.5, .29, .13), (h * .72, .26, .12), (h * .93, .17, .1), (h, .05, .05)]
+            K.loft(g, "Leather", [[F @ Vector((w * math.cos(2 * PI * k / 14), d * math.sin(2 * PI * k / 14), q)) for k in range(14)] for q, w, d in rings])
+            for q, w, d, t in ((.0, .33, .16, .16), (.62, .32, .16, .12), (1.3, .31, .155, .12), (h * .9, .21, .13, .3)):
+                K.loft(g, "Bronze", [[F @ Vector((w * e * math.cos(2 * PI * k / 16), d * e * math.sin(2 * PI * k / 16), u)) for k in range(16)] for u, e in ((q, .94), (q + .03, 1), (q + t - .03, 1), (q + t, .92))])
+            for q in (.68, 1.36):
+                for s in (-1, 1):
+                    W.torus(g, "Bronze", F @ T(s * .38, 0, q) @ RX(PI / 2), .08, .025, 12, 6)
+            ball(g, "Bronze", x, y, z0 - h - .05, .09)
+        else:
+            sec = lambda q, w: [F @ Vector(v) for v in ((-w, 0, q), (-w * .3, .055, q), (-w * .16, .03, q), (w * .16, .03, q), (w * .3, .055, q), (w, 0, q), (w * .3, -.055, q), (w * .16, -.03, q), (-w * .16, -.03, q), (-w * .3, -.055, q))]      # 홈 판 칼몸
+            K.loft(g, "Silver", [sec(0, .24), sec(h * .3, .2), sec(h * .5, .19), sec(h * .72, .25), sec(h * .82, .235), sec(h * .99, .02)])
+        W.turn(g, "Bronze", F @ C.S(1, .5, 1), [(.3, -.2), (.42, -.17), (.44, -.05), (.34, 0)], 18)
+        W.turn(g, "WoodDark" if sheath else "Leather", F, [(r, -q) for q, r in ((.92, .09), (.87, .125), (.78, .09), (.7, .125), (.61, .09), (.53, .125), (.44, .09), (.36, .125), (.27, .09), (.18, .12))], 14)
+        ball(g, "Bronze", x, y, z0 + 1.03, .2, seg=14)
+        ball(g, "Gold", x, y, z0 + 1.24, .06)
+        for s in (-1, 1):                                                                                                                                                       # 가죽 고리와 쇠못
+            C.tube(g, "Iron", I, C.curve([(x + s * .3, -.5, 6.62), (x + s * .3, -.8, 6.5), (x + s * .3, -.98, 5.97), (x + s * .3, -1.06, 6.06)], 4), .055, .05, 8)
+            nail(g, "Iron", x + s * .3, -.53, 6.64, .09)
+        W.tag(g, x + .32, -.55, 2.46, 0, .26)
+    for x, h, s in ((-3.0, 2.7, 0), (-2.0, 3.0, 1), (-1.0, 2.7, 0)):
+        sword(x, h, s)
+    for x in (.12, .82):                                                                                                                                         # 필룸
+        d = lambda z: (x + .009 * (z - .6), -.84 + .035 * (z - .6), z)
+        C.tube(g, "WoodLight", I, [d(.86), d(2), d(3.4), d(4.7)], .1, .09, 12)
+        C.tube(g, "Iron", I, [d(.62), d(.7), d(.9)], .035, .12, 10)
+        W.torus(g, "Iron", T(*d(.9)), .11, .03, 14, 6)
+        for i in range(6):
+            W.torus(g, "Leather", T(*d(2.95 + .14 * i)) @ RX(.1), .105, .035, 14, 6)
+        p = d(4.7)
+        K.loft(g, "WoodLight", [[(p[0] + u * r, p[1] + v * r * .7, p[2] + h) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for h, r in ((0, .1), (.14, .2), (.52, .2), (.8, .09))])          # 네모 마디
+        for h in (.22, .44):
+            nail(g, "Iron", p[0], p[1] - .14, p[2] + h, .045)
+        C.tube(g, "Iron", I, [d(5.42), d(6.6), d(8.0)], .06, .045, 10)
+        a = d(7.92)
+        K.loft(g, "Silver", [[(a[0] + u * r, a[1] + v * r, a[2] + h) for u, v in ((-1, 0), (0, -1), (1, 0), (0, 1))] for h, r in ((0, .04), (.16, .15), (.4, .08), (.72, .006))])
+        for z in (2.62, 6.62):                                                                                                                                                  # 기둥에 묶은 가죽 끈
+            q, r = d(z), .19
+            K.loft(g, "Leather", [[(q[0] + r * math.cos(PI * i / 10 + PI), q[1] + r * math.sin(PI * i / 10 + PI) if 0 < i < 10 else -.5, z + e) for i in range(11)] + [(q[0] + (r - .05) * math.cos(-PI * i / 10), q[1] + (r - .05) * math.sin(-PI * i / 10) if 0 < i < 10 else -.5, z + e) for i in range(11)] for e in (-.09, .09)])
+    S_ = T(2.55, -.78, 3.95) @ RX(-.03) @ C.front(0, 0, 0)                                                                                                                      # 스쿠툼
+    C.scutum(g, "PlasterRed", "Bronze", S_ @ C.S(1.3, 1.5, 1.3), 2.0, 3.0, .32)
+    for s in (-1, 1):
+        C.tube(g, "Iron", I, C.curve([(2.55 + s * .7, -.5, 6.62), (2.55 + s * .7, -1.0, 6.5), (2.55 + s * .7, -1.28, 6.2), (2.55 + s * .7, -1.36, 6.3)], 4), .06, .05, 8)
+        C.tube(g, "Iron", I, C.curve([(2.55 + s * .7, -.45, 1.5), (2.55 + s * .7, -1.1, 1.5), (2.55 + s * .7, -1.36, 1.56), (2.55 + s * .7, -1.38, 1.86)], 4), .06, .05, 8)
+        bx(g, "Wood", 2.55 + s * .7, -.42, .6, .22, .2, 2.0, .03)
+    for x, m in ((-2.75, "Leather"), (-1.6, "Fabric")):                                                                                                          # 꾸러미
+        K.loft(g, m, [[(x + u, -.88 + r * .34 * math.cos(2 * PI * k / 16), .92 + r * .31 * math.sin(2 * PI * k / 16)) for k in range(16)] for u, r in ((-.55, .5), (-.5, .9), (-.3, 1.02), (-.26, .92), (-.18, .92), (-.14, 1.05), (.14, 1.05), (.18, .92), (.26, .92), (.3, 1.02), (.5, .9), (.55, .5))])
+        for u in (-.22, .22):
+            W.torus(g, "Straw", T(x + u, -.88, .92) @ RY(PI / 2) @ C.S(.92, 1, 1), .325, .035, 18, 6)
 
 
 def armor_stand(g):
@@ -1327,6 +1402,8 @@ def finish(g, cap=9500):
     """재질마다 오브젝트로. cap 을 넘으면 붙은 조각 단위로 나눠 이름 뒤에 ~2, ~3 을 단다. 돌려주는 값 = (오브젝트들, 삼각형)"""
     objs, tris = [], 0
     for k in R.PALETTE:
+        if not g[k].bm.verts:                                                       # 빈 재질까지 만들었다 지우면 씬이 커질수록 느려진다(전체 4분)
+            continue
         bmesh.ops.dissolve_degenerate(g[k].bm, dist=1e-3, edges=g[k].bm.edges)
         ob = g[k].finish()
         n = sum(len(p.vertices) - 2 for p in ob.data.polygons)
@@ -1376,6 +1453,7 @@ def finish(g, cap=9500):
 
 
 def main():
+    import kalodor_street  # noqa: F401  무기 걸이·금고 문이 짓는 가운데 부르면 그 재질(Flame …)이 이미 만든 묶음에 없어 멈춘다
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     L.clear_scene()
     names = args or list(FURN)
