@@ -46,7 +46,7 @@ def main():
     bag.add("Block", (9000, 2, 9000), (-1260, -4.5, -2880, 1, 0, 0, 0, 1, 0, 0, 0, 1), (40, 52, 60), "SmoothPlastic")
     bag.build()
     kits = json.load(open(os.path.join(DATA, "kits.json"), encoding="utf-8"))
-    blend = os.path.join(HERE, "geo_out", "roman_kit.blend")             # geo_kitblend.py 가 만든다
+    blend = os.environ.get("GEO_KIT") or os.path.join(HERE, "geo_out", "roman_kit.blend")             # geo_kitblend.py 가 만든다
     if kits and os.path.exists(blend):
         names = sorted({"KIT_" + k[1] for k in kits})
         with bpy.data.libraries.load(blend) as (_, dst):

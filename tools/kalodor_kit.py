@@ -18,6 +18,12 @@ from studio_run import Studio  # noqa: E402
 MODELS = os.path.join(HERE, "..", "models")
 RANGE = {"Temple_Ignus": 40, "Palatium": 46, "Basilica": 32, "Thermae": 32}         # 등불이 닿는 거리(그 밖 22)
 BRIGHT = {"Temple_Ignus": .5, "Palatium": .5, "Basilica": .45, "Thermae": .4, "Temple_Small": .5, "Temple_Archive": .9}      # 흰 대리석은 되비쳐 하얗게 날아간다(그 밖 1.3)
+LAMP = {   # 가구 틀마다 등불 (밝기, 거리). 없는 것은 1.3, 22. geo_rooms.py 도 이 줄을 읽는다
+    "F_Window_Rect": (.32, 12), "F_Window_Rect_B": (.32, 12), "F_Window_Round": (.32, 12), "F_Window_Round_B": (.32, 12), "F_Window_Dia": (.32, 12), "F_Window_Dia_B": (.32, 12), "F_Window_H7": (.32, 13), "F_Window_H8": (.32, 13),
+    "F_Lantern_Hang": (1.2, 20), "F_Sconce": (.75, 14), "F_Still": (.9, 14), "F_Chart_Table": (.7, 12),
+}
+BRIGHT.update({k: v[0] for k, v in LAMP.items()})
+RANGE.update({k: v[1] for k, v in LAMP.items()})
 BODY = """
 local HS = game:GetService("HttpService")
 local D = HS:JSONDecode([==[%s]==])
@@ -131,14 +137,14 @@ def main():
         head = src[:src.index("local function skin(")]
         pre = dict(re.findall(r'\("(\w+)", "(K\w+)", \w+\)', open(os.path.join(MODELS, "build_kalodor.py"), encoding="utf-8").read()))
         furn = {}
-        for f in ("KalodorFurn", "KalodorStreet"):                                         # 가구 F00… · 길 구조물 S00…(부딪힘은 geo_props.HIT)
+        for f in ("KalodorFurn", "KalodorStreet", "KalodorDetail"):                                         # 가구 F00… · 길 구조물 S00…(부딪힘은 geo_props.HIT)
             rows = json.load(open(os.path.join(MODELS, f + ".json"), encoding="utf-8"))
             pre.update({n: "%s%02d" % (f[7], i) for i, n in enumerate(rows)})
             furn.update(rows)
         for n in furn:
             w = hit.get(n)
             furn[n]["parts"] = [["", 0, w[3], w[2] / 2, w[0], w[1], w[2], 0]] if w else []
-        for imp in [a for a in sys.argv[1:] if a.startswith("Kalodor")] or ["KalodorKit", "KalodorFurn", "KalodorStreet"]:
+        for imp in [a for a in sys.argv[1:] if a.startswith("Kalodor")] or ["KalodorKit", "KalodorFurn", "KalodorStreet", "KalodorDetail"]:
             d = {"import": imp, "prefix": {v: k for k, v in pre.items()}, "range": RANGE, "bright": BRIGHT, "data": data if imp == "KalodorKit" else furn}
             print(imp, st.run(head + BODY % json.dumps(d, ensure_ascii=False)))
     finally:

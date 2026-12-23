@@ -266,7 +266,7 @@ def walk_check(rows, pts, half=5.0, step=2.0):
     return out
 
 
-ZONES = [m for m in ("geo_pilot", "geo_field", "geo_town", "geo_lake", "geo_spring", "geo_kiln", "geo_under") if os.path.exists(os.path.join(HERE, m + ".py"))]
+ZONES = [m for m in ("geo_pilot", "geo_field", "geo_town", "geo_lake", "geo_spring", "geo_kiln", "geo_under", "geo_detail") if os.path.exists(os.path.join(HERE, m + ".py"))]
 
 
 def main():
