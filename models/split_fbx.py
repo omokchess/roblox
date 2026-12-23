@@ -26,6 +26,9 @@ for o in obs:
     packs[-1].append(o)
     size += t
 os.makedirs(out, exist_ok=True)
+for f in os.listdir(out):                                                           # 앞서 나눈 조각이 섞이지 않게
+    if f.startswith(os.path.splitext(os.path.basename(src))[0] + "_") and f.endswith(".fbx"):
+        os.remove(os.path.join(out, f))
 stem = os.path.splitext(os.path.basename(src))[0]
 for i, p in enumerate(packs, 1):
     bpy.ops.object.select_all(action="DESELECT")

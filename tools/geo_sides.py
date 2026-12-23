@@ -83,7 +83,7 @@ def lumps(P, walk, liq, memo):
         a, b, lo = min(r[7] for r in run) - .4, max(r[8] for r in run) + 1, max(min(r[5] for r in run), y - 40)
         ox, oz = -uz * s, ux * s
         mx, mz = np.mean([r[2] for r in run]) + ox * (a + b) / 2, np.mean([r[3] for r in run]) + oz * (a + b) / 2
-        q = [other[int((r[2] + ox * o - T.X0) / T.H), int((r[3] + oz * o - T.Z0) / T.H)] for r in run for o in np.arange(a, b, .5)]
+        q = [other[int((r[2] + ox * o + ux * w - T.X0) / T.H), int((r[3] + oz * o + uz * w - T.Z0) / T.H)] for r in run for o in np.arange(a - .5, b + .6, .5) for w in (-1.5, 0, 1.5)]
         if min(q) < y - .8:
             continue
         P.zone, P.group = ZNAME(m), "길"
@@ -112,6 +112,19 @@ def lift(P, first):
             if r[0].split("/")[1] in ("등불", "나무", "물건") and abs(r[6][0] - x) < 3 and abs(r[6][2] - z) < 3 and y - 2 < r[6][1] < y + 24:
                 r[6][1] = round(r[6][1] + d, 3)
     return len(move)
+
+
+def smooth(row, ext):
+    """옆 줄보다 혼자(한두 줄만) 길게 뻗는 칸을 깎는다: 잇닿은 세 줄이 함께 닿는 데까지만. 남은 틈은 lumps 가 바위로 메운다
+    (2026-12-23 사용자: "계단쪽에 몇몇 칸이 엄청 뻗대있는데 … 바로잡아줘")"""
+    out = []
+    for a in range(len(row)):
+        best = 0
+        for i in range(a - 2, a + 1):
+            w = [b for b in range(i, i + 3) if 0 <= b < len(row) and np.hypot(*(row[b][0] - row[a][0])[[0, 2]]) < 9]
+            best = max(best, min(ext[b] for b in w) + (2 if len(w) > 1 else -99))
+        out.append(max(0, min(ext[a], best)))
+    return out
 
 
 def widen(P, walk):
@@ -147,14 +160,17 @@ def widen(P, walk):
                 far.append(-1 if bad else e if len(up) else 999)
                 low.append(h[:max(1, min(e, 12))].min())
             hit.append((min(far) if -1 in far else max(far), min(low)))
+        ext = []
         for a, (c, u, v, half, d, y, r) in enumerate(row):
             e, lo = hit[a]
             if e == 999:                                                                    # 기둥 사이로 트인 줄: 앞뒤 가까운 줄이 바위에 닿으면 그만큼
                 near = [[hit[b][0] for b in B if 0 <= b < len(row) and np.hypot(*(row[b][0] - c)[[0, 2]]) < 14 and 0 <= hit[b][0] < 999] for B in (range(a - 1, a - 9, -1), range(a + 1, a + 9))]
-                if not near[0] or not near[1]:
-                    continue
-                e = max(near[0][0], near[1][0]) + 6
-            if e < 1 or lo > y - 1:
+                e = max(near[0][0], near[1][0]) if near[0] and near[1] else 0
+            ext.append(0 if e < 1 or lo > y - 1 else e)
+        ext = smooth(row, ext) if key[1] == "노반" else ext
+        for a, (c, u, v, half, d, y, r) in enumerate(row):
+            e, lo = ext[a], hit[a][1]
+            if e < 1:
                 continue
             L = e * T.H + .3 + 1.2                                                           # 바위 속으로 1.2 물린다
             mid = c + u * (half + L / 2 - .2)

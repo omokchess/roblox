@@ -233,14 +233,34 @@ def col(g, x, y, z, h, r, order="tuscan", m="Marble", cap=None, broken=False):
     hit(x, y, z, r * 2.1, r * 2.1, h)
 
 
+def krater(g, m, x, y, z, s=1.0):
+    """굽 있는 큰 단지: 홈 새긴 배 · 물결 띠 · 말린 손잡이 둘 · 월계 띠. 높이 약 5.2 s"""
+    lathe(g, m, x, y, z, [(r * s, h * s) for r, h in ((1.0, 0), (1.05, .18), (.62, .34), (.4, .62), (.46, .74), (.36, .86), (.7, 1.1), (1.3, 1.7), (1.62, 2.5), (1.66, 2.9), (1.5, 3.3), (1.16, 3.6), (1.06, 3.8), (1.12, 4.4), (1.34, 4.85), (1.5, 4.95), (1.5, 5.1), (1.3, 5.12), (1.0, 4.5))], 24)
+    trim = "Gold" if m == "Bronze" else "Bronze"
+    for h, r in ((2.62, 1.66), (3.02, 1.65), (3.78, 1.08)):
+        W.torus(g, trim, W.mat(x, y, z + h * s, 0), r * s, .05 * s, 28, 6)
+    for k in range(20):                                                              # 배의 세로 홈과 두 띠 사이 월계 잎
+        a = 2 * PI * k / 20
+        c, q = math.cos(a), math.sin(a)
+        rod(g, m, (x + .74 * s * c, y + .74 * s * q, z + 1.14 * s), (x + 1.52 * s * c, y + 1.52 * s * q, z + 2.2 * s), .09 * s, .14 * s, 6)
+        g[trim].obox(x + 1.69 * s * c, y + 1.69 * s * q, z + 2.82 * s, .06 * s, .36 * s, .13 * s, rz=a, rx=.4 * (-1) ** k)
+    for e in (-1, 1):                                                                # 손잡이: 배에서 솟아 입술에서 말린다
+        P = [(1.5, 3.0), (2.05, 3.2), (2.3, 3.8), (2.2, 4.5), (1.86, 5.0), (1.5, 5.04)]
+        for (r0, h0), (r1, h1) in zip(P, P[1:]):
+            rod(g, trim, (x + e * r0 * s, y, z + h0 * s), (x + e * r1 * s, y, z + h1 * s), .13 * s, seg=8)
+            ball(g, trim, x + e * r1 * s, y, z + h1 * s, .13 * s, seg=8)
+        for h, r in ((3.02, .3), (5.02, .26)):
+            W.torus(g, trim, W.mat(x + e * (1.62 if h < 4 else 1.86) * s, y, z + h * s, PI / 2), r * s, .08 * s, 14, 6)
+
+
 def statue(g, m, s, x, y, z, plinth=3.0, arm=0.0, pm="MarbleDark"):
-    """대좌에 선 석상"""
+    """대좌에 놓인 손잡이 둘 달린 큰 단지(2026-12-23 석상 전부 없앰: 분위기와 안 맞음)"""
     w = 4.4 * s
     part(pm, x - w / 2, x + w / 2, y - w / 2, y + w / 2, z, z + plinth)
     for zz, k in ((z, 1.18), (z + plinth - .3, 1.14)):
         bx(g, "Marble", x, y, zz, w * k, w * k, .4, .1)
     bx(g, "Bronze", x, y - w / 2 - .06, z + plinth * .35, w * .6, .1, plinth * .34, .03)
-    R.figure(g, m, s=s, x=x, y=y, z=z + plinth + .1, robe=m, arm_raise=arm)
+    krater(g, m, x, y, z + plinth + .1, s)
 
 
 def rubble(g, pts, m="Brick"):
@@ -305,7 +325,7 @@ def temple_ignus(g):
             bx(g, "MarbleDark", s * (24 + k / 2), 6, z, k, 72 + 2 * k, .7, .1)
             bx(g, "MarbleDark", 0, 6 + s * (36 + k / 2), z, 48, k, .7, .1)
     stairs(g, 0, -30, PH, 36, 10, 1.4, cheek="MarbleDark")
-    for s in (-1, 1):                                                                # 볼 위 화로 받침 석상
+    for s in (-1, 1):                                                                # 볼 위 큰 단지
         statue(g, "Bronze", .72, s * 19.5, -38, PH, 2.4, .4)
     # 현관: 가운데를 넓게(기둥 사이 16)
     for x in (-21.4, -14.6, -9.8, 9.8, 14.6, 21.4):
@@ -344,9 +364,17 @@ def temple_ignus(g):
     for i, (w, d) in enumerate(((16, 9), (13, 7.4), (10, 6))):                         # 신상 단
         part("Porphyry" if i % 2 else "MarbleDark", -w / 2, w / 2, 38.6 - d, 38.6, PH + i, PH + i + 1)
         bx(g, "Gold", 0, 38.6 - d, PH + i + .72, w + .2, .3, .2, .04)
-    R.figure(g, "Bronze", s=2.3, x=0, y=35.6, z=PH + 3, robe="Bronze", arm_raise=.9)
+    lathe(g, "Bronze", 0, 35.6, PH + 3, [(2.3, 0), (2.4, .3), (1.5, .7), (.8, 1.5), (.7, 3.6), (1.0, 3.9), (.7, 4.2), (1.2, 4.9), (2.6, 5.9), (3.3, 7.0), (3.5, 7.8), (3.5, 8.1), (3.1, 8.1), (2.6, 7.2)], 32)   # 신상 대신 큰 불 그릇
+    for h, r in ((7.4, 3.44), (6.3, 2.92)):
+        W.torus(g, "Gold", W.mat(0, 35.6, PH + 3 + h), r, .1, 36, 6)
+    for k in range(12):
+        a = 2 * PI * k / 12
+        rod(g, "Gold", (1.3 * math.cos(a), 35.6 + 1.3 * math.sin(a), PH + 7.95), (3.0 * math.cos(a), 35.6 + 3.0 * math.sin(a), PH + 9.4), .1, .2, 6)
+    lathe(g, "Soot", 0, 35.6, PH + 10.3, [(2.8, 0), (2.4, .4), (1.2, .8), (.2, 1.0)], 20)
+    for x, y, h, r in ((0, 0, 6.6, 1.1), (1.2, .3, 4.0, .8), (-1.15, -.2, 4.6, .85), (.4, -1.1, 3.4, .7), (-.5, 1.0, 3.8, .75), (1.7, -.8, 2.4, .5), (-1.8, .7, 2.6, .5)):
+        lathe(g, "Glow", x, 35.6 + y, PH + 10.8, [(r * .7, 0), (r, h * .16), (r * .8, h * .4), (r * .36, h * .72), (.02, h)], 12)
     hit(0, 35.6, PH + 3, 5, 4, 14)
-    for k in range(16):                                                              # 신상 뒤 해 바퀴
+    for k in range(16):                                                              # 불 그릇 뒤 해 바퀴
         a = 2 * PI * k / 16
         g["Gold"].obox(6.6 * math.cos(a), 38.7, PH + 17 + 6.6 * math.sin(a), 2.6 if k % 2 else 1.6, .4, .5, ry=-a)
     R.ring_band(g["Gold"], 0, 0, -200, 1, 1.2, .1, 8)
@@ -690,7 +718,7 @@ def palatium(g):
     stairs(g, 0, -31, PH, 44, 14, 1.3)
     for s in (-1, 1):
         part("Porphyry", *sorted((s * 22, s * 25)), -49, -31, 0, PH + .8)
-        R.figure(g, "Bronze", s=.95, x=s * 23.5, y=-45, z=PH + .9, robe="Bronze", arm_raise=.3)
+        krater(g, "Bronze", s * 23.5, -45, PH + .8, .95)
         lathe(g, "Bronze", s * 23.5, -36, PH + .8, [(1.1, 0), (.6, .5), (.45, 2), (1.6, 2.8), (1.7, 3.2)], 14)
         for k in range(4):
             lathe(g, "Glow", s * 23.5 + .5 * math.cos(k * 1.7), -36 + .5 * math.sin(k * 1.7), PH + 3.6, [(.3, 0), (.45, .7), (.01, 1.8 + .4 * (k % 2))], 6)

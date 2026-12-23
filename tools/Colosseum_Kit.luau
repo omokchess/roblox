@@ -22,6 +22,7 @@ local SKIN = {
 	Fabric = { RGB(124, 44, 34), M.Fabric },
 	FabricL = { RGB(150, 128, 98), M.Fabric },
 	Ash = { RGB(134, 125, 118), M.Sand },
+	Lava = { RGB(255, 96, 32), M.Neon },
 }
 -- 색표>
 
@@ -34,7 +35,7 @@ local origin = assert(imp:FindFirstChild("ColoOrigin_Marker", true), "원점 표
 
 local groups, count = {}, 0
 for _, p in imp:GetDescendants() do
-	local name, key = p.Name:match("^(Colo_%w+)_(%w+)$")
+	local name, key = p.Name:match("^(Colo_%w+)_(%w+)~?%d*$")
 	if p:IsA("BasePart") and name then
 		local look = assert(SKIN[key], "모르는 재질 " .. p.Name)
 		groups[name] = groups[name] or {}

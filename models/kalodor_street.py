@@ -1295,37 +1295,61 @@ def fountain(g):
     g["Vent"].box(0, 0, 8.6, .6, .6, .6)
 
 
-def statue_base(g):
-    """빈 석상 받침: 세 단·부조판·돌림띠, 위에는 뽑혀 나간 꺾쇠 자리와 청동 옷자락 조각만. 9 × 9 높이 9"""
-    for w, z, h in ((9, -1, 1.9), (7.9, .88, .8), (7.0, 1.66, .5)):
-        bx(g, "MarbleDark" if w != 7.9 else "BasaltLight", 0, 0, z, w, w, h, .14)
-    bx(g, "Brick", 0, 0, 2.1, 5.7, 5.7, 5.2, 0)
-    for ax in ("-y", "+y", "-x", "+x"):
-        s = -1 if ax[0] == "-" else 1
-        face(g, ("Marble", "MarbleDark", "Marble"), ax, s * 2.85, -2.85, 2.85, 2.15, 7.3, 1.3, 2.0, .16, 3 + s, lambda a, z, w, h: abs(a) + .1 > 2.0 - w / 2 + .0 and abs(a) > 1.5, .08, 97)
-        f = (lambda u, o: (u, s * o)) if ax[1] == "y" else (lambda u, o: (s * o, u))
-        q = (lambda w, t: (w, t)) if ax[1] == "y" else (lambda w, t: (t, w))
-        bx(g, "MarbleDark", *f(0, 2.9), 2.9, *q(3.4, .3), 3.7, .03)
-        for z in (2.6, 6.5):
-            bx(g, "Marble", *f(0, 3.0), z, *q(4.0, .5), .36, .06)
-        for e in (-1.85, 1.85):
-            bx(g, "Marble", *f(e, 3.0), 2.9, *q(.34, .46), 3.6, .05)
-        x = lambda u, z, o=3.1: (*f(u, o), z)                                                                        # 부조: 망치와 불꽃
-        bar(g, "Bronze", x(-.9, 3.3), x(.7, 5.6), .22, .2)
-        bar(g, "Bronze", x(.2, 6.0), x(1.2, 5.2), .6, .3)
-        bar(g, "Bronze", x(.9, 3.3), x(-.7, 5.6), .2, .16)
-        fr(g, "Bronze", *f(-.8, 3.1), 5.3, *q(.7, .2), .9, *q(.08, .08))
-    bx(g, "Marble", 0, 0, 7.2, 6.6, 6.6, .5, .1)
-    bx(g, "MarbleDark", 0, 0, 7.66, 7.6, 7.6, .7, .16)
-    bx(g, "Marble", -.3, .1, 8.3, 5.6, 5.8, .5, .12)
-    fr(g, "Marble", -.9, .6, 8.75, 2.8, 2.4, .9, 2.0, 1.8, .1, 0, .3)
-    fr(g, "Brick", .9, -.6, 8.75, 1.5, 1.4, .5, 1.0, .9, 0, 0, .7)
-    for x, y, h, rz in ((1.5, 1.6, .9, .4), (-2.1, -1.4, .7, 1.2), (.9, -1.9, .6, .2)):                                  # 휘어 남은 쇠 꺾쇠
-        bar(g, "Iron", (x, y, 8.7), (x, y, 8.8 + h), .2)
-        bar(g, "Iron", (x, y, 8.75 + h), (x + .6 * math.cos(rz), y + .6 * math.sin(rz), 8.9 + h), .18)
-    ash(g, .4, .2, 8.76, 4, 4, .24, .2)
-    ash(g, 3.6, -3.5, .88, .9, 1.6, .16)
-    rubble(g, (("Marble", 5.4, -2.6, 2.0, 1.6, 1.1, .4), ("MarbleDark", 4.6, -5.0, 1.3, 1.0, .7, .9), ("Marble", -5.3, 3.2, 1.6, 1.2, .8, .2)))
+def flame_column(g):
+    """승전 기둥(2026-12-23 옛 Victory_Column 의 청동 상을 없애고 다시): 세 단 받침 · 떡갈 고리 · 불꽃 띠가 감아 오르는 기둥 · 불 그릇. 높이 46"""
+    for w, z, h, m in ((12.4, -1, 1.7, "Basalt"), (11, .68, .8, "MarbleDark"), (9.8, 1.46, .7, "Marble")):
+        bx(g, m, 0, 0, z, w, w, h, .16)
+    bx(g, "Marble", 0, 0, 2.1, 8.2, 8.2, 5.2, .1)
+    for ax in range(4):
+        c, s = round(math.cos(PI / 2 * ax)), round(math.sin(PI / 2 * ax))
+        at = lambda u, o, z: (u * c - o * s, u * s + o * c, z)
+        q = lambda w, t: (w, t) if c else (t, w)
+        bx(g, "MarbleDark", *at(0, -4.12, 2.75), *q(6.6, .2), 3.7, .04)
+        for z in (2.6, 6.35):
+            bx(g, "Marble", *at(0, -4.2, z), *q(7.2, .4), .3, .06)
+        for e in (-1, 1):
+            bx(g, "Marble", *at(e * 3.4, -4.2, 2.9), *q(.34, .4), 3.5, .05)
+            bar(g, "Bronze", at(e * 1.0, -4.3, 3.2), at(e * 2.5, -4.3, 5.9), .2, .16)                                    # 엇갈린 창
+            bar(g, "Bronze", at(e * 2.4, -4.3, 5.72), at(e * 2.75, -4.3, 6.3), .4, .14)
+        for k in range(16):                                                                                               # 월계관
+            a = PI / 2 + PI * .12 + PI * 1.76 * k / 15
+            t = a + PI / 2 + (.4 if k < 8 else -.4)
+            p0 = (1.15 * math.cos(a), 4.6 + 1.15 * math.sin(a))
+            bar(g, "Bronze", at(p0[0] - .26 * math.cos(t), -4.32, p0[1] - .26 * math.sin(t)), at(p0[0] + .26 * math.cos(t), -4.38, p0[1] + .26 * math.sin(t)), .24, .1)
+    for w, z, h, m in ((9.0, 7.2, .5, "MarbleDark"), (8.4, 7.66, .5, "Marble")):
+        bx(g, m, 0, 0, z, w, w, h, .12)
+    lathe(g, "Marble", 0, 0, 8.1, [(3.7, 0), (3.95, .3), (3.95, .7), (3.6, .95), (3.2, 1.1), (3.2, 1.3), (3.45, 1.5), (3.45, 1.8), (3.0, 2.1)], 32)
+    n, z0, H = 9, 10.2, 26.4                                                                                              # 몸: 북 아홉, 이음매마다 가는 골
+    for k in range(n):
+        a, b = 2.86 - .5 * k / n, 2.86 - .5 * (k + 1) / n
+        lathe(g, "Marble" if k % 3 != 1 else "Travertine", 0, 0, z0 + H * k / n, [(a - .07, 0), (a, .07), (b, H / n - .07), (b - .07, H / n)], 32)
+    T, N = 6.2, 210                                                                                                       # 감아 오르는 띠와 불꽃 무늬
+    P = lambda t, o=0.0, dz=0.0: ((2.9 - .5 * t + o) * math.cos(2 * PI * T * t), (2.9 - .5 * t + o) * math.sin(2 * PI * T * t), z0 + .5 + (H - 2.6) * t + dz)
+    for k in range(N):
+        a, b = k / N, (k + 1.06) / N
+        for dz in (0, 1.72):
+            bar(g, "MarbleDark", P(a, .04, dz), P(b, .04, dz), .26, .22)
+        if k % 5 == 1:
+            bar(g, "Bronze", P(a, .06, .3), P(a + .7 / N, .06, 1.42), .3, .16)
+            bar(g, "Bronze", P(a + 1.2 / N, .06, .3), P(a + .9 / N, .06, 1.0), .24, .14)
+            bar(g, "Bronze", P(a + 2.6 / N, .05, .34), P(a + 3.6 / N, .05, .78), .22, .12)
+    z = z0 + H
+    lathe(g, "Marble", 0, 0, z, [(2.36, 0), (2.6, .2), (2.6, .45), (2.4, .6), (2.7, 1.1), (3.7, 1.9)], 32)
+    for k in range(20):
+        a = 2 * PI * k / 20
+        fr(g, "Marble", 3.0 * math.cos(a), 3.0 * math.sin(a), z + 1.05, .5, .66, .8, .4, .8, .3, 0, a)
+    for w, dz, h, m in ((7.4, 1.86, .6, "MarbleDark"), (8.2, 2.42, .7, "Marble")):
+        bx(g, m, 0, 0, z + dz, w, w, h, .14)
+    lathe(g, "Bronze", 0, 0, z + 3.1, [(1.9, 0), (2.0, .25), (1.2, .6), (.75, 1.2), (.7, 1.7), (1.0, 1.95), (1.9, 2.5), (3.0, 3.5), (3.35, 4.4), (3.4, 4.8), (3.0, 4.8), (2.5, 4.0)], 28)
+    for k in range(14):
+        a = 2 * PI * k / 14
+        bar(g, "Gold", (1.5 * math.cos(a), 1.5 * math.sin(a), z + 5.35), (3.12 * math.cos(a), 3.12 * math.sin(a), z + 6.9), .26, .16)
+    lathe(g, "Soot", 0, 0, z + 7.3, [(2.7, 0), (2.2, .4), (.8, .8), (.1, .9)], 20)
+    for x, y, h, r in ((0, 0, 5.4, 1.0), (1.1, .4, 3.4, .75), (-1.0, .3, 3.9, .8), (.2, -1.2, 3.0, .7), (-1.3, -1.1, 2.2, .5), (1.4, -1.0, 2.4, .5)):
+        lathe(g, "Glow", x, y, z + 7.7, [(r * .7, 0), (r, h * .16), (r * .8, h * .4), (r * .36, h * .72), (.02, h)], 12)
+    g["LampPt"].box(0, 0, z + 10, .6, .6, .6)
+    ash(g, 3.4, -3.2, 2.12, 2.0, 1.4, .2, .4)
+    rubble(g, (("Marble", 6.2, 3.4, 0, 1.2, .9, .4), ("MarbleDark", -6.0, -4.4, 0, 1.0, .7, 1.1)))
 
 
 def well(g):
@@ -1545,7 +1569,7 @@ STREET = {
     "Tent": lambda g: tent(g, "Fabric"), "Tent_Gold": lambda g: tent(g, "FabricGold"), "Woodpile": woodpile, "Scaffold": scaffold,
     "Banner_Pole": banner_pole, "Banner_Red": lambda g: banner(g, "Fabric", "FabricGold", 0), "Banner_Gold": lambda g: banner(g, "FabricGold", "Fabric", 1), "Banner_White": lambda g: banner(g, "Linen", "Fabric", 2),
     "Signpost": signpost, "Sign_Arm": sign_arm, "Marker": marker, "Tree_A": tree_a, "Tree_B": tree_b, "Tree_C": tree_c,
-    "Gate": gate, "Arch_Triumph": arch_triumph, "Hearth": hearth, "Fountain": fountain, "Well": well, "Statue_Base": statue_base,
+    "Gate": gate, "Arch_Triumph": arch_triumph, "Hearth": hearth, "Fountain": fountain, "Well": well, "Flame_Column": flame_column,
     "Bollard": bollard, "Beacon": beacon, "Gatepost": gatepost, "Pillar_Shards": pillar_shards,
 }
 PREFIX = {"S%02d" % i: "S_" + n for i, n in enumerate(STREET)}

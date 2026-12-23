@@ -15,6 +15,16 @@ local RGB = Color3.fromRGB
 local M = Enum.Material
 -- 2026-09-29 폐허: 그을리고 바랜 칙칙한 빛(원래 값은 backup/2026-09-29_motions_original 의 옛 키트 FBX 와 짝)
 local SKIN = {
+	Crust = { RGB(92, 86, 83), M.Slate },
+	CrustPale = { RGB(134, 126, 117), M.Slate },
+	CrustDark = { RGB(58, 54, 56), M.Basalt },
+	Core = { RGB(26, 20, 20), M.Basalt },
+	Scoria = { RGB(92, 68, 59), M.Slate },
+	ScoriaPale = { RGB(134, 100, 82), M.Slate },
+	ScoriaDark = { RGB(62, 45, 42), M.Basalt },
+	Ember = { RGB(112, 30, 10), M.Neon },
+	Moss = { RGB(68, 73, 47), M.Grass },
+	BronzeWarm = { RGB(118, 82, 50), M.Metal },
 	Marble = { RGB(167, 161, 148), M.Marble },
 	MarbleWall = { RGB(156, 149, 136), M.Marble },
 	MarbleDark = { RGB(124, 118, 107), M.Marble },

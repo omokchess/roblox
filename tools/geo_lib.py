@@ -7,7 +7,7 @@ geo_lib.py — 지열지대 구역 파일(geo_field.py …)이 함께 쓰는 도
   tops(P, L, 표)         덩어리 윗면 판(재 얹힘): (x0, x1, z0, z1, 윗면)
   walls(P, L, 표)        기둥 벽: geo_pilot.WALLS 와 같은 줄 (이름, 축, 자리, 바깥 ±1, 시작, 끝, 윗면, 앞으로 나오는 한도, 본보기 순서)
   road(P, L, 점들, 폭, 첫 줄)   돌판 길: 평지는 돌판만, 오르막은 1 씩 오르는 밑돌 + 돌판. 점 = (x, z, 높이)
-  dress(P, L, Z)        Z 의 손 표(LAMPS·FALLEN·SHARDS·TREES·VENTS·DREGS·CLUMPS·RUINS·CRATES·BARRELS·AMPHORAE·SIGNS·MARKS·SPANS·SPECIAL)를 놓는다
+  dress(P, L, Z)        Z 의 손 표(LAMPS·FALLEN·TREES·VENTS·DREGS·CLUMPS·RUINS·CRATES·BARRELS·AMPHORAE·SIGNS·MARKS·SPECIAL)를 놓는다
 """
 import math
 
@@ -133,15 +133,6 @@ def dress(P, L, Z):
         P.put("쓰러진 기둥", (ln, w, w), (0, w / 2 - sink, 0), Z0.TONE[tone], "Basalt", (6, 0, tilt))
         P.put("재", (ln * .8, .4, w * .7), (.4, w - sink + .05, 0), "cap", "Sand", (6, 0, tilt), hit=False)
         P.put("부러진 토막", (w * .9, w * .86, w * .94), (ln / 2 + w * .9, w * .3, w * .3), Z0.TONE[(tone + 1) % 4], "Basalt", (14, 32, 8))
-        P.pop()
-    for x, y, z, ln, w, yaw, tilt, tone in g("SPANS"):
-        P.push(x, y, z, yaw)
-        P.put("걸린 기둥", (w, w, ln), (0, 0, 0), Z0.TONE[tone], "Basalt", (tilt, 0, 4))
-        P.put("재", (w * .7, .5, ln * .8), (0, w / 2 + .1, 0), "cap", "Sand", (tilt, 0, 4), hit=False)
-        P.pop()
-    for x, z, h, w, yaw, lean in g("SHARDS"):
-        at(x, z, yaw)
-        O.shard(P, h, w, lean)
         P.pop()
     for group, table, fn in (("나무", "TREES", lambda h, yaw, kind: (yaw, lambda: O.tree(P, h, kind))),
                              ("김", "VENTS", lambda s: (int(s * 37) % 50, lambda: O.vent(P, s))),

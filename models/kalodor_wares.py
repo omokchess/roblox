@@ -2584,14 +2584,3 @@ def _herb_rack(g):
         torus(g, "Straw", mat(x, 0, -1.65, 0, PI / 2), .15, .03, 12, 5)
     for i, (x, h, m, t) in enumerate(((-3.35, 1.7, "Herb", None), (-2.6, 1.3, "Straw", "FabricGold"), (-1.75, 1.9, "Herb", "Porphyry"), (-.95, 1.3, "Straw", None), (0.1, 1.7, "Herb", "Linen"), (.85, 1.2, "Straw", "Porphyry"), (1.75, 1.85, "Herb", None), (2.55, 1.35, "Herb", "FabricGold"), (3.4, 1.6, "Straw", "Fabric"))):
         bunch(g, x, .08 * (i % 3 - 1), -1.7, h, m, t, i)
-
-
-@more("Armor_Stand")
-def _armor(g):
-    for s in (-1, 1):
-        for k in range(5):
-            ball(g, "Bronze", s * .4, -1.03 + .012 * k, 4.3 - .42 * k, .06, seg=8)
-    bx(g, "Leather", 0, -.98, 2.4, .5, .12, .3, .04)
-    for x in (-.55, .55):
-        boot(g, x, -.45, .3, .1 * x)
-

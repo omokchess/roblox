@@ -25,6 +25,11 @@ import bpy
 from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import hanok_lib as L  # noqa: E402
+import kalodor_relics as O  # noqa: E402  조각 장식(월계관·방패·주두·천)
+from kalodor_relics import RX, RY, RZ, S, front  # noqa: E402
+
 A = math.radians(11.25)
 T = math.tan(A / 2)
 # 재질 → (색, 로블록스 재질). tools/Colosseum_Kit.luau 와 같은 표(그 파일은 이 표로 만든다)
@@ -33,7 +38,7 @@ SKIN = {
     "MarbleWall": ((176, 168, 152), "Marble"), "Brick": ((118, 76, 60), "Brick"), "Concrete": ((97, 88, 80), "Concrete"),
     "BasaltLight": ((78, 72, 70), "Basalt"), "Bronze": ((132, 102, 60), "Metal"), "Verdigris": ((72, 108, 98), "CorrodedMetal"),
     "Iron": ((56, 54, 58), "CorrodedMetal"), "Wood": ((84, 62, 46), "WoodPlanks"), "Fabric": ((124, 44, 34), "Fabric"), "FabricL": ((150, 128, 98), "Fabric"),
-    "Ash": ((134, 125, 118), "Sand"),
+    "Ash": ((134, 125, 118), "Sand"), "Lava": ((255, 96, 32), "Neon"),
 }
 CORE = {"Brick", "Concrete"}
 KITS = {}
@@ -127,12 +132,40 @@ class Kit:
                 pts.append(p + Vector([math.copysign(min(abs(v) * .3, r.random() * w), v) for v in e]))
         self.add(mat, pts)
 
-    def drum(self, mat, cx, cz, r0, r1, y0, y1, n=10, turn=0.0, tilt=0.0):
-        t = turn + self.rng.uniform(-.06, .06)
+    def rich(self, fn, *a, **kw):
+        """조각 장식: fn(g, …) 은 블렌더 좌표(위 z, 앞 -y)로 짓는다. 지금 자리(at)에 돌려 심는다 — 블렌더 (x, y, z) → 게임 (-x, z, y)"""
+        class Bag(dict):
+            def __missing__(b, key):
+                assert key in SKIN, "모르는 재질 " + key
+                b[key] = L.Group(key, None)
+                return b[key]
+        g = Bag()
+        fn(g, *a, **kw)
+        for mat, q in g.items():
+            bmesh.ops.dissolve_degenerate(q.bm, dist=1e-4, edges=q.bm.edges)
+            bmesh.ops.recalc_face_normals(q.bm, faces=q.bm.faces)
+            left = set(q.bm.faces)                                                              # recalc 는 얇게 휜 조각을 뒤집을 때가 있다: 조각마다 부피 부호로 바로잡는다
+            while left:
+                one = [left.pop()]
+                for f in one:
+                    for e in f.edges:
+                        for n in e.link_faces:
+                            if n in left:
+                                left.remove(n)
+                                one.append(n)
+                o = one[0].verts[0].co.copy()
+                if sum((v[0].co - o).dot((v[i].co - o).cross(v[i + 1].co - o)) for f in one for v in [f.verts] for i in range(1, len(v) - 1)) < 0:
+                    bmesh.ops.reverse_faces(q.bm, faces=one)
+            q.bm.verts.index_update()
+            self.bags.setdefault(mat, []).append(([tuple(self.frame @ Vector((-v.co.x, v.co.z, v.co.y))) for v in q.bm.verts], [[v.index for v in f.verts] for f in q.bm.faces]))
+            q.bm.free()
+
+    def drum(self, mat, cx, cz, r0, r1, y0, y1, n=20, turn=0.0, tilt=0.0):
+        n, t = max(n, 20), turn + self.rng.uniform(-.06, .06)                                  # 둥근 것은 각이 안 보이게
         ring = [(math.cos(math.tau * i / n + t), math.sin(math.tau * i / n + t)) for i in range(n)]
         self.add(mat, [(cx + r0 * a, y0, cz + r0 * b) for a, b in ring] + [(cx + r1 * a, y1 + tilt * a, cz + r1 * b) for a, b in ring])
 
-    def rod(self, mat, p, q, r, n=5):
+    def rod(self, mat, p, q, r, n=8):
         """막대(창·쇠창살·밧줄)"""
         p, q = Vector(p), Vector(q)
         d = (q - p).normalized()
@@ -140,18 +173,18 @@ class Kit:
         v = d.cross(u)
         self.add(mat, [e + (u * math.cos(math.tau * i / n) + v * math.sin(math.tau * i / n)) * r for e in (p, q) for i in range(n)])
 
-    def loop(self, c, axis, r=.42, t=.09, n=7):
+    def loop(self, c, axis, r=.42, t=.09, n=14):
         """쇠고리: 막대 n 개로 두른 고리(axis = 고리 면의 법선)"""
         c, axis = Vector(c), Vector(axis).normalized()
         u = axis.cross(Vector((0, 1, 0)) if abs(axis.y) < .9 else Vector((1, 0, 0))).normalized()
         v = axis.cross(u)
         q = [c + (u * math.cos(math.tau * i / n) + v * math.sin(math.tau * i / n)) * r for i in range(n)]
         for a, b in zip(q, q[1:] + q[:1]):
-            self.rod("Iron", a, b, t, 4)
+            self.rod("Iron", a, b, t, 6)
 
-    def disc(self, mat, c, axis, r, t, n=10):
+    def disc(self, mat, c, axis, r, t, n=20):
         c, axis = Vector(c), Vector(axis).normalized()
-        self.rod(mat, c - axis * t / 2, c + axis * t / 2, r, n)
+        self.rod(mat, c - axis * t / 2, c + axis * t / 2, r, max(n, 20))                         # 둥근 것은 각이 안 보이게
 
 
 # ================================================================ 바깥벽. 땅 26 · 1층 26~41 도리아 · 2층 41~51 이오니아 · 다락 51~57.2 코린트
@@ -777,6 +810,205 @@ def gate(k):
         k.rod("Iron", (34.4, 18.2, z), (34.4, 20 - .2 * (i % 2), z), .13)
 
 
+# ================================================================ 귀빈석의 조각들(블렌더 좌표: 위 z, 앞 -y)
+STONE, TRIM, DARK = "MarbleWall", "TravertineL", "TravertineD"
+
+
+def throne(g):
+    """황제의 대리석 옥좌: 두 단 받침 · 사자 다리 넷 · 옆판 포도덩굴 · 등받이 청동 월계관과 조개 박공 · 사자 머리 팔걸이 · 눌린 방석 · 발받침 · 걸쳐 둔 망토"""
+    O.tier(g, STONE, 0, -.18, 0, 5.4, 3.5, [(.0, 0), (.02, .04), (.02, .24), (.09, .27), (.09, .33), (.05, .36)], [(1, -1, .36, .34), (-1, -1, .36, .12), (-1, 1, .36, .2)])
+    O.tier(g, TRIM, 0, .12, .36, 4.5, 2.8, [(0, 0), (0, .2), (.07, .23), (.07, .3), (.03, .33)], [(-1, -1, .33, .2), (1, 1, .33, .16)])
+    for i in range(9):                                                                     # 위 단 앞면의 세로 골
+        O.bx(g, DARK, -2.0 + i * .5, -1.29, .42, .14, .05, .13, .02)
+    z0 = .69
+    for s in (-1, 1):                                                                       # 다리: 앞은 사자 다리, 뒤는 각진 기둥
+        O.bx(g, STONE, s * 1.36, -1.0, z0, .62, .74, .12, .03)
+        O.paw(g, STONE, O.T(s * 1.36, -.86, z0 + .12) @ S(.52, .56, .62))
+        O.tier(g, STONE, s * 1.38, 1.0, z0, .56, .56, [(.05, 0), (.05, .12), (0, .17), (0, 1.3), (.04, 1.34), (.04, 1.5)])
+    O.bx(g, STONE, 0, .22, z0 + .1, 2.4, 1.75, 1.36, .03)                                    # 앉는 몸
+    M = front(0, -.66, z0 + .74)
+    O.frame(g, TRIM, M, 2.1, .95, .09, .07)
+    for s in (-1, 1):                                                                       # 앞판: 맞선 월계 가지와 가운데 꽃
+        O.branch(g, TRIM, M @ O.T(s * .16, -.02, .02) @ RY(0 if s > 0 else math.pi) @ S(1, 1, s), .78, 6, .26, .02)
+    for i in range(10):
+        O.leaf(g, TRIM, M @ O.T(0, 0, .02) @ RZ(math.tau * i / 10) @ RY(-.25), .2 if i % 2 else .15, .08, .012, .1, 4)
+    O.ball(g, TRIM, *(M @ Vector((0, 0, .05))), .05, seg=10)
+    zs = z0 + 1.46
+    O.tier(g, STONE, 0, .1, zs, 3.3, 2.5, [(-.08, 0), (-.06, .05), (.0, .09), (.02, .13), (.06, .15), (.06, .27), (.02, .31)], [(1, -1, .31, .13)])
+    O.bead(g, TRIM, (-1.6, -1.2, zs + .09), (1.6, -1.2, zs + .09), .035, 30)
+    zt = zs + .31                                                                           # 앉는 면 2.46
+    for s in (-1, 1):                                                                       # 옆판: 위는 팔걸이, 바깥면에 포도덩굴
+        O.bx(g, STONE, s * 1.46, .1, zt, .36, 1.95, .86, .03)
+        M = O.T(s * 1.64, .1, zt + .43) @ RZ(s * math.pi / 2) @ RX(math.pi / 2)
+        O.frame(g, TRIM, M, 1.78, .72, .06, .06)
+        O.vine(g, TRIM, M @ O.T(0, 0, .0), 1.55, .62, 4, .026)
+        M = O.T(s * 1.67, .22, z0 + .74) @ RZ(s * math.pi / 2) @ RX(math.pi / 2)              # 아래 옆면에도 덩굴 한 줄
+        O.bx(g, STONE, s * 1.36, .1, z0 + .1, .5, 1.5, 1.36, .03)
+        O.frame(g, TRIM, O.T(s * 1.61, .1, z0 + .74) @ RZ(s * math.pi / 2) @ RX(math.pi / 2), 1.25, .95, .07, .06)
+        O.vine(g, TRIM, O.T(s * 1.61, .1, z0 + .74) @ RZ(s * math.pi / 2) @ RX(math.pi / 2), 1.08, .8, 2, .032)
+        O.tier(g, STONE, s * 1.46, .06, zt + .86, .42, 2.1, [(-.02, 0), (.05, .05), (.07, .09), (.07, .15), (.03, .2)])
+        O.tube(g, STONE, O.T(0, 0, 0), [(s * 1.24, -.95, zt + .97), (s * 1.24, .95, zt + .97)], .07, seg=10)
+        M = front(s * 1.46, -.98, zt + .66)                                                   # 팔걸이 끝 소용돌이 원판
+        O.turn(g, STONE, M, [(.27, -.1), (.29, .05), (.25, .12), (.2, .09), (.06, .1), (.05, .15), (.01, .17)], 24)
+        O.tube(g, TRIM, M @ O.T(0, 0, .11), O.spiral(.21, .06, 2.2, 40, 0, s), .028, .014, 6)
+        O.torus(g, "Bronze", O.T(s * 1.46, -1.13, zt + .32) @ RX(math.pi / 2 - .15), .16, .03, 20, 8)
+        O.acanthus(g, TRIM, O.T(s * 1.46, -1.02, zt - .02) @ RX(math.pi / 2), .5, .34, .3, .03, 8, 8)
+    # 등받이: 기둥 둘 사이 판, 위에 둥근 박공
+    zb = zt
+    O.bx(g, STONE, 0, 1.18, zb - .1, 3.05, .42, 2.5, .03)
+    for s in (-1, 1):
+        O.fluted(g, STONE, s * 1.42, .95, zb + 1.1, zb + 2.02, .13, .12, 10)
+        O.lathe(g, STONE, s * 1.42, .95, zb + 1.02, [(.18, 0), (.18, .04), (.15, .07), (.14, .1)], 18)
+        O.corinth(g, STONE, s * 1.42, .95, zb + 2.0, .12, .3)
+    O.tier(g, STONE, 0, 1.08, zb + 2.3, 3.1, .62, O.cap(.12, .24), [(1, -1, .24, .16)])
+    O.bead(g, TRIM, (-1.5, .74, zb + 2.33), (1.5, .74, zb + 2.33), .032, 28)
+    n = 18                                                                                 # 둥근 박공(조개를 품은 활꼴)
+    for r0, r1, y0, y1, m in ((0, 1.02, .98, 1.36, STONE), (.98, 1.14, .86, 1.4, STONE), (1.1, 1.24, .78, 1.42, TRIM)):
+        for i in range(n):
+            a, b = math.pi * i / n, math.pi * (i + 1) / n
+            q = [(r * math.cos(t) * 1.16, zb + 2.52 + r * math.sin(t) * .82) for r, t in ((r0, a), (r1, a), (r1, b), (r0, b))]
+            if not r0:
+                q = [q[0], q[1], q[2]]
+            O.R.prism(g[m], q, y0, y1)
+    O.shell(g, TRIM, front(0, 1.0, zb + 2.56) @ S(1.12, .8, 1), .94, .24, 11, .05)
+    for a in (-1.15, -.75, -.38, 0, .38, .75, 1.15):                                        # 박공 꼭대기 종려 잎
+        O.leaf(g, TRIM, front(0, 1.05, zb + 3.5) @ RZ(math.pi / 2 + a) @ RY(-.12), .42 - .13 * abs(a), .13, .02, .15, 5)
+    for s in (-1, 1):                                                                       # 귀 장식(종려 잎)
+        for a in (-.8, -.4, 0, .4, .8):
+            O.leaf(g, TRIM, front(s * 1.5, 1.05, zb + 2.54) @ RZ(math.pi / 2 + a - s * .1) @ RY(-.15), .36 - .1 * abs(a), .12, .02, .15, 4)
+    M = front(0, .97, zb + 1.42)                                                             # 등판의 청동 월계관
+    O.turn(g, STONE, M, [(.86, -.02), (.86, .03), (.8, .06), (.76, .02), (.2, .02)], 36)
+    O.wreath(g, "Bronze", M @ O.T(0, .02, .06), .58, 15, .27, "Bronze", "Fabric")
+    for i in range(12):                                                                     # 관 속 꽃 원판
+        O.leaf(g, "Bronze", M @ O.T(0, 0, .05) @ RZ(math.tau * i / 12) @ RY(-.3), .3 if i % 2 else .2, .12, .015, .1, 4)
+    O.ball(g, "Bronze", *(M @ Vector((0, 0, .1))), .08, seg=12)
+    O.pillow(g, "Fabric", O.T(0, -.08, zt + .24) , 2.24, 2.0, .46, .42, "FabricL", "FabricL")
+    path = O.curve([Vector((y, z, 0)) for y, z in ((1.5, 1.35), (1.49, 2.1), (1.46, 2.56), (1.1, 2.62), (.72, 2.58), (.68, 2.2), (.6, 1.65), (.36, 1.2), (-.05, 1.12), (-.45, 1.13), (-.62, 1.08))], 4)
+
+    def cape(u, v):                                                                         # 등받이에서 한쪽 팔걸이로 걸쳐 흘러내린 망토
+        x = 1.0 + .62 * u + .1 * math.sin(v * 5)
+        i = min(int(v * (len(path) - 1)), len(path) - 2)
+        p = path[i].lerp(path[i + 1], v * (len(path) - 1) - i)
+        w = .05 * math.sin(u * 15 + v * 3) * (.5 + .7 * v)
+        return Vector((x + .3 * w, p.x - w, zb + p.y + abs(w) * .8))
+    O.sheet(g, "Fabric", cape, 20, 34, .05)
+    O.fringe(g, "FabricL", O.T(1.36, -.6, zb + 1.08) @ RX(-.5), .6, 12, .22, .022)
+    for s in (-1, 1):                                                                       # 발받침: 발톱 다리 넷 + 방석
+        for y in (-1.92, -1.5):
+            O.ball(g, "Bronze", s * .5, y, .44, .09, seg=12)
+    O.tier(g, "Bronze", 0, -1.7, .5, 1.24, .66, [(0, 0), (.03, .03), (.03, .1), (0, .13)])
+    O.pillow(g, "Fabric", O.T(0, -1.7, .72), 1.16, .58, .2, .15, "FabricL", None, False)
+
+
+def relief_panel(g, kind):
+    """단 앞면의 돋을새김 한 칸(원점 = 판 뒤 가운데): 두 겹 테 + 월계관 · 방패"""
+    M = front(0, -.02, 0)
+    O.bx(g, STONE, 0, 0, -1.08, 2.5, .24, 2.16, .04)
+    M = front(0, -.12, 0)
+    O.frame(g, TRIM, M, 2.3, 1.96, .12, .1)
+    if kind == "wreath":
+        O.wreath(g, "Bronze", M @ O.T(0, .02, .07), .62, 14, .29, "Bronze", "Bronze")
+        for i in range(12):
+            O.leaf(g, "Bronze", M @ O.T(0, 0, .04) @ RZ(math.tau * i / 12) @ RY(-.3), .26 if i % 2 else .18, .1, .015, .1, 4)
+        O.ball(g, "Bronze", *(M @ Vector((0, 0, .09))), .07, seg=12)
+    else:
+        for a in (math.pi / 4, -math.pi / 4) if kind == "shield" else ():                       # 방패 뒤로 엇갈린 창
+            O.rod(g, "Bronze", M @ RZ(a) @ Vector((0, -1.08, .06)), M @ RZ(a) @ Vector((0, .92, .06)), .035, seg=8)
+            for q in (.92,):
+                O.loft(g, "Bronze", M @ RZ(a) @ O.T(0, q, .06), [[(-.05, 0, 0), (0, 0, -.03), (.05, 0, 0), (0, 0, .03)], [(-.09, .1, 0), (0, .1, -.04), (.09, .1, 0), (0, .1, .04)], [(0, .32, 0)]])
+        O.clipeus(g, "Bronze", "Verdigris", M @ O.T(0, 0, .06), .74, 36, None)
+
+
+def standard(g):
+    """불꽃 깃대(높이 약 10.8): 창끝 물미 · 청동 원판 셋 · 월계관 · 술 달린 붉은 기 · 청동 불그릇"""
+    O.tier(g, STONE, 0, 0, 0, 1.1, 1.1, [(.1, 0), (.1, .16), (.04, .22), (0, .3), (0, .5), (-.12, .6)], [(1, -1, .6, .1)])
+    O.rod(g, "Wood", (0, 0, .4), (0, 0, 9.0), .13, .1, 14)
+    for z in (.62, 3.0, 5.9, 8.9):
+        O.lathe(g, "Bronze", 0, 0, z, [(.13, 0), (.19, .03), (.19, .08), (.15, .12), (.19, .16), (.19, .2), (.13, .23)], 18)
+    for z in (4.0, 4.75, 5.5):                                                                # 포상 원판(팔레라)
+        M = front(0, -.12, z)
+        O.turn(g, "Bronze", M, [(.33, -.03), (.35, .02), (.31, .07), (.27, .04), (.17, .05), (.14, .1), (.02, .12)], 24)
+        for i in range(8):
+            O.ball(g, "Bronze", *(M @ Vector((.22 * math.cos(math.tau * i / 8), .22 * math.sin(math.tau * i / 8), .05))), .03, seg=8)
+    O.rod(g, "Bronze", (-1.12, -.16, 8.35), (1.12, -.16, 8.35), .06, seg=12)                  # 가로대와 매단 기
+    for s in (-1, 1):
+        O.ball(g, "Bronze", s * 1.17, -.16, 8.35, .11, seg=12)
+        O.rope(g, "FabricL", O.sag((s * 1.05, -.16, 8.35), (0, -.12, 8.8), .02, 4), .025)
+    M = front(0, -.24, 8.27)
+    O.cloth(g, "Fabric", M, 1.9, 2.15, 0, .07, 3, 20, 10, .04, .1, 3)
+    for x in (-.8, -.4, 0, .4, .8):
+        O.torus(g, "Bronze", O.T(x, -.17, 8.34) @ RY(math.pi / 2), .09, .02, 12, 6)
+    O.sheet(g, "FabricL", lambda u, v: M @ Vector(((u - .5) * 1.86, -1.62 - v * .1, .1 + .09 * math.sin(u * 3 * math.tau + 3 + 1.0))), 20, 1, .03)
+    O.wreath(g, "FabricL", M @ O.T(0, -.85, .13), .42, 9, .22)
+    O.fringe(g, "FabricL", M @ O.T(0, -1.98, .03), 1.8, 22, .24, .02)
+    O.tier(g, "Bronze", 0, 0, 9.05, .5, .34, [(-.1, 0), (0, .05), (0, .16), (.06, .19), (.06, .25)])
+    O.lathe(g, "Bronze", 0, 0, 9.28, [(.1, 0), (.12, .1), (.34, .24), (.46, .46), (.52, .5), (.52, .56), (.42, .56), (.34, .44)], 24)
+    O.flame(g, 0, 0, 9.66, 1.1, .34, 5, "Lava")
+
+
+def tripod(g):
+    """귀빈석 화로(높이 3): 돋을새김 제단 받침 + 사자 다리 셋으로 받친 청동 그릇"""
+    O.tier(g, STONE, 0, 0, 0, 1.3, 1.3, O.foot(.16, .3))
+    O.bx(g, STONE, 0, 0, .3, 1.3, 1.3, 1.1, .02)
+    O.tier(g, STONE, 0, 0, 1.4, 1.3, 1.3, O.cap(.16, .28), [(1, -1, .28, .13)])
+    for k in range(4):                                                                        # 면마다 꽃줄
+        M = RZ(math.pi / 2 * k) @ front(0, -.65, .92)
+        O.frame(g, TRIM, M, 1.08, .86, .05, .04)
+        for i in range(13):
+            t = i / 12
+            O.leaf(g, TRIM, M @ O.T(-.4 + .8 * t, .2 - .34 * math.sin(math.pi * t), .03) @ RZ(-.5 + t + (.5 if i % 2 else -.5)) @ RY(-.3), .18, .1, .015, .1, 4)
+        for s in (-1, 1):
+            O.tube(g, TRIM, M, [(s * .42, .24, .03), (s * .45, .05, .03), (s * .42, -.2, .02)], .025, .01, 6)
+    for k in range(3):
+        a = math.tau * k / 3
+        O.paw(g, "Bronze", RZ(a) @ O.T(0, -.4, 1.68) @ S(.24, .24, .3), 1400)
+        O.rod(g, "Bronze", RZ(a) @ Vector((0, -.38, 2.34)), RZ(a) @ Vector((0, -.5, 2.6)), .07, .05, 10)
+    O.torus(g, "Bronze", O.T(0, 0, 1.95), .34, .035, 24, 6)
+    O.lathe(g, "Bronze", 0, 0, 2.3, [(.12, 0), (.4, .06), (.68, .22), (.8, .42), (.84, .5), (.94, .54), (.95, .62), (.84, .64), (.78, .54)], 32)
+    for i in range(20):                                                                       # 그릇 배의 불룩 골
+        a = math.tau * i / 20
+        O.tube(g, "Bronze", RZ(a), [(.42, 0, 2.36), (.68, 0, 2.5), (.79, 0, 2.7)], .045, .06, 6)
+    for i in range(24):
+        a = math.tau * i / 24
+        O.ball(g, "Bronze", .95 * math.cos(a), .95 * math.sin(a), 2.88, .04, seg=6)
+    O.coals(g, 0, 0, 2.86, .78, 14, None, "BasaltLight")
+
+
+def awning(g, m, w, ln, drop, tear, seed):
+    """지붕보에서 뒤(+y)로 늘어진 찢긴 차양 한 폭: 밧줄 고리 · 솔기 · 너덜한 끝"""
+    rnd = random.Random(seed)
+    nu, nv = 14, 14
+    cut = [1 - tear * rnd.random() for _ in range(nu + 1)]
+
+    def f(u, v):
+        k = v * cut[round(u * nu)]
+        return Vector(((u - .5) * w * (1 - .1 * k), k * ln, -drop * k - .42 * math.sin(math.pi * u) * (.35 + .5 * k) - .5 * k * k + .06 * math.sin(u * 19 + v * 6)))
+    O.sheet(g, m, f, nu, nv, .05)
+    for q in (.17, .5, .83):                                                                  # 솔기
+        O.tube(g, m, O.T(0, 0, .035), [f(q, i / 10) for i in range(11)], .035, .03, 5)
+    for i in range(5):
+        p = f(i / 4, 0)
+        O.torus(g, "FabricL", O.T(p.x, -.1, .06) @ RY(math.pi / 2) @ RX(.3), .13, .03, 12, 5)
+    for i in range(0, nu, 3):                                                                # 풀린 실
+        p = f(i / nu, 1)
+        O.tube(g, "FabricL", O.T(*p), [(0, 0, 0), (.04, .05, -.25), (-.02, .06, -.5 - .1 * (i % 4))], .02, .012, 4)
+
+
+def order_column(g, h, whole=True):
+    """귀빈석 기둥(반지름 .74): 네모 받침 · 아티카 밑 · 세로골 몸 · 코린트 머리"""
+    O.tier(g, STONE, 0, 0, 0, 1.9, 1.9, [(.08, 0), (.08, .3), (.03, .36), (0, .42)], [(1, -1, .42, .16)])
+    O.attic(g, STONE, 0, 0, .42, .74, .62, False)
+    z, i = 1.04, 0
+    top = h - 1.35 if whole else h
+    while z < top - .05:
+        e = min(top, z + 2.7)
+        r = .72 - .012 * z
+        O.fluted(g, STONE, 0, 0, z + .015, e - .015, r, r - .02, 18, 1.1 if not whole and e == top else 0, ph=.03 * ((i * 5) % 3 - 1))
+        z, i = e, i + 1
+    if whole:
+        O.corinth(g, TRIM, 0, 0, h - 1.35, .66, 1.35)
+
+
 def pulvinar(k):
     """귀빈석(세 칸 너비): 대리석 단 16.6 + 기둥 넷 + 부러진 지붕보 + 옥좌 + 독수리 깃대"""
     seat_rows(k, X1, D1, Y1, H1, 8, (-1, 0, 1), rows=(4, 5, 6, 7), missing={(7, 1), (6, -10)})
@@ -784,56 +1016,40 @@ def pulvinar(k):
     seat_rows(k, X1, D1, Y1, H1, 8, (-1, 0, 1), rows=(0, 1, 2, 3))
     k.regions = [[]]
     k.b("MarbleWall", 34.8, 43, 10, 16, -9, 9, w=0, chip=0)
-    for i in range(4):
+    for i in range(4):                                                                             # 바닥: 테 두른 네모 돌과 붉은 돌
         for j in range(7):
             k.b("MarbleWall" if (i + j) % 2 else "Brick", 34.9 + i * 2.02, 36.92 + i * 2.02, 16, 16.6, -8.9 + j * 2.54, -6.36 + j * 2.54, w=.03, chip=.1)
+            if (i + j) % 2 == 0:
+                k.at(math.pi / 4, 0, 0, 0)
+                k.at()
+                k.add("TravertineL", [(35.91 + i * 2.02 + a, y, -7.63 + j * 2.54 + c) for y in (16.5, 16.63) for a, c in ((-.55, 0), (0, -.7), (.55, 0), (0, .7))])
     for z0, z1 in ((-9.2, -3), (-3, 3.4), (3.4, 9.2)):
         k.b("MarbleWall", 34.4, 35.2, 15.7, 16.75, z0, z1, chip=.4)
+    for z in range(-17, 18):                                                                       # 처마 밑 이빨
+        k.b("TravertineL", 34.5, 34.9, 15.45, 15.7, z * .52 - .15, z * .52 + .15, chip=.05, w=.02)
     for z in (-6.6, -3.3, 0, 3.3, 6.6):                                                            # 앞 돋을새김(월계관·방패)
-        k.b("TravertineL", 34.55, 34.85, 13.3, 15.4, z - 1.2, z + 1.2, chip=.15)
-        k.disc("Bronze" if z else "Verdigris", (34.5, 14.35, z), (1, 0, 0), .78, .24, 10)
+        k.at(0, 34.72, 14.3, z, ry=90).rich(relief_panel, "shield" if abs(z) == 3.3 else "wreath")
     for x, z, top in ((36.2, -7.6, 26), (36.2, 7.6, 26), (41.8, -7.6, 26), (41.8, 7.6, 22.6)):
-        k.b("MarbleWall", x - 1, x + 1, 16.6, 17.1, z - 1, z + 1, chip=.3)
-        k.drum("MarbleWall", x, z, .95, .85, 17.1, 17.5)
-        y = 17.5
-        while y < top - 1.6:
-            e = min(top - 1.2, y + 2.6)
-            k.drum("MarbleWall", x, z, .74 - (y - 17) * .012, .72 - (y - 17) * .012, y, e - .03, 12, tilt=.25 if top < 26 and e >= top - 1.3 else 0)
-            y = e
-        if top == 26:
-            k.drum("TravertineL", x, z, .66, 1.05, 24.8, 25.5, 8)
-            for q in range(8):
-                a = math.tau * q / 8
-                k.add("TravertineL", [(x + math.cos(a + o) * r, y, z + math.sin(a + o) * r) for r, y, o in ((.66, 24.7, -.25), (.66, 24.7, .25), (.95, 25.3, -.12), (.95, 25.3, .12), (.7, 25.4, 0))])
-            k.b("MarbleWall", x - 1.1, x + 1.1, 25.5, 26, z - 1.1, z + 1.1, chip=.3)
+        k.at(0, x, 16.6, z, ry=90).rich(order_column, top - 16.6, top == 26)
+    k.at()
     for a, b in ((-8.8, -2.6), (-2.6, 3), (3, 8.8)):
         k.b("MarbleWall", 35.3, 37.1, 26, 27.1, a, b, chip=.3)
         k.b("TravertineL", 34.9, 37.4, 27.1, 27.9, a, b, chip=.5)
+        n = int((b - a) / .55)
+        for i in range(n):
+            z = a + (i + .5) * (b - a) / n
+            k.b("MarbleWall", 35.02, 35.4, 26.8, 27.1, z - .15, z + .15, chip=.1, w=.02)
     k.b("MarbleWall", 37.1, 42.6, 26, 27.1, -8.5, -6.8, chip=.3)
     k.b("TravertineL", 37.4, 42.9, 27.1, 27.8, -8.8, -6.5, chip=.6)
-    for z in (-7.4, -4.8, -2.2, .4, 3, 5.6):                                                       # 지붕 천(찢김): 앞 보에서 뒤로 처진다
-        ln = {-7.4: 5.4, -4.8: 5.6, -2.2: 4, .4: 2.4, 3: 3.4, 5.6: 1.8}[z]
-        for q in range(2):
-            x0, x1 = 37 + ln * q / 2, 37 + ln * (q + 1) / 2
-            y0, y1 = 27.4 - q * .9, 27.4 - (q + 1) * .9 - .3 * q
-            k.add("Fabric" if round(z * 5) % 2 == 0 else "FabricL", [(x, y + o, z + c) for x, y in ((x0, y0), (x1, y1)) for o in (0, .12) for c in (0, 2.5 - .5 * (q and ln < 5))])
-    k.b("MarbleWall", 38.6, 42, 16.6, 17.3, -2.8, 2.8, chip=.2)                                     # 옥좌
-    k.b("MarbleWall", 39.4, 41.8, 17.3, 18.9, -1.6, 1.6)
-    k.b("MarbleWall", 41, 41.9, 18.9, 22.4, -1.6, 1.6, chip=1)
-    for s in (-1, 1):
-        k.b("TravertineL", 39.3, 41.4, 18.9, 20.1, *sorted((s * 1.2, s * 1.75)), chip=.3)
-        k.disc("Bronze", (39.3, 20, s * 1.47), (1, 0, 0), .42, .3, 8)
-    k.b("Fabric", 39.3, 41.1, 18.9, 19.1, -1.15, 1.15, chip=0)
-    k.disc("Bronze", (40.95, 21.6, 0), (1, 0, 0), .8, .2, 12)
-    k.rod("Wood", (37.4, 16.6, 5.2), (37.4, 25.4, 5.2), .16)                                        # 독수리 깃대
-    k.b("Bronze", 37.2, 37.6, 24.3, 24.7, 4.1, 6.3, chip=0)
-    k.b("Fabric", 37.3, 37.5, 21.2, 24.3, 4.3, 6.1, w=.3, chip=1)
-    for s in (-1, 1):
-        k.add("Bronze", [(37.4 + a, 25.3 + b, 5.2 + s * c) for a, b, c in ((-.15, .2, 0), (.15, .2, 0), (0, .7, 0), (0, .9, 1.1), (0, 1.5, 1.2), (.1, .4, .7))])
-    k.disc("Bronze", (37.3, 26.2, 5.2), (0, 1, 0), .26, .6, 7)
-    for z in (-8.3, 8.3):                                                                             # 옆 화로 받침
-        k.b("MarbleWall", 38.2, 39.6, 16.6, 18.6, z - .7, z + .7)
-        k.drum("Bronze", 38.9, z, .5, .95, 18.6, 19.3, 9)
+    for i, (z, ln, dr, te) in enumerate(((-6.1, 5.6, 1.6, .25), (-3.5, 5.0, 1.9, .5), (-.9, 3.6, 2.0, .55), (1.7, 2.5, 1.9, .7), (4.3, 3.4, 2.1, .5), (6.8, 2.0, 1.6, .7))):   # 지붕 천(찢김)
+        k.at(0, 37.15, 27.0, z, ry=90).rich(awning, "FabricL" if i % 2 else "Fabric", 2.5, ln, dr, te, i + 3)
+    k.at()
+    k.rod("FabricL", (37.15, 27.05, -7.4), (37.15, 27.05, 7.9), .06)
+    k.at(0, 40.2, 16.6, 0, ry=90).rich(throne)
+    k.at(0, 37.4, 16.6, 5.2, ry=90).rich(standard)
+    for z in (-8.0, 8.0):                                                                             # 옆 화로(불은 놓는 표에서)
+        k.at(0, 39, 16.6, z, ry=90).rich(tripod)
+    k.at()
     podium(k, "P", (-1, 0, 1))
 
 
@@ -1005,18 +1221,6 @@ def mast(k):
             y0, y1 = y - ln * q / 2, y - ln * (q + 1) / 2
             s = .5 * q
             k.add("Fabric" if i % 2 else "FabricL", [(a - w / 2 + (.25 * q if v == 1 else 0) + u * (w - (.5 if v and q else 0)), yy, z + o + .35 * (q + v)) for v, yy in ((0, y0), (1, y1)) for u in (0, 1) for z, o in ((s * .7 - .06, 0), (s * .7 + .06, 0))])
-
-
-def statue(k):
-    """2층 아치 속 석상 자리: 받침 + 무릎 아래만 남은 옷자락 + 기대 놓인 돌방패"""
-    k.b("MarbleWall", 69.9, 71.9, 41, 42.6, -1.3, 1.3, chip=.3)
-    k.b("TravertineL", 69.7, 72.1, 42.6, 43, -1.5, 1.5, chip=.4)
-    k.add("MarbleWall", [(70.9 + a, y, z) for y, w, d in ((43, 1.05, .8), (44.6, .85, .7), (46, .6, .5)) for a in (-d, d) for z in (-w, w)] + [(70.9, 46.7, .3)])
-    for z in (-.75, -.25, .25, .75):
-        k.add("TravertineL", [(71.55, 43, z - .16), (71.55, 43, z + .16), (71.85, 43, z), (71.45, 45.6, z * .7)])
-    k.at(0, 71.8, 44, 1.5, 8, 0, 14)
-    k.disc("TravertineL", (0, 0, 0), (1, 0, 0), 1, .25, 10)
-    k.at()
 
 
 def bench(k):
@@ -1196,7 +1400,6 @@ def build_all():
     new("Colo_Palus", palus)
     new("Colo_ArenaCol", arena_col)
     new("Colo_Mast", mast)
-    new("Colo_Statue", statue)
     new("Colo_Bench", bench)
     new("Colo_Jars", jars)
     new("Colo_Barrier", barrier)
@@ -1207,22 +1410,53 @@ def build_all():
 
 
 # ================================================================ 메시로
+def islands(pts, faces):
+    """붙은 조각마다 나눠 준다(큰 덩어리만)"""
+    if len(faces) < 4000:
+        return [(pts, faces)]
+    up = list(range(len(pts)))
+
+    def root(i):
+        while up[i] != i:
+            up[i] = i = up[up[i]]
+        return i
+    for f in faces:
+        for i in f[1:]:
+            up[root(i)] = root(f[0])
+    by = {}
+    for f in faces:
+        by.setdefault(root(f[0]), []).append(f)
+    out = []
+    for fs in by.values():
+        ids = {i: n for n, i in enumerate(dict.fromkeys(i for f in fs for i in f))}
+        out.append(([pts[i] for i in ids], [[ids[i] for i in f] for f in fs]))
+    return out
+
+
 def meshes():
     """틀 → [(재질, 물체)]. 물체 이름 = 틀 이름 + '_' + 재질. 게임 (x, y, z) → 블렌더 (-x, z, y): FBX 를 거치면 게임에서 제자리(다른 로마 틀과 같은 방향)"""
     out = {}
     for name, k in KITS.items():
         for mat, bag in sorted(k.bags.items()):
-            v, f = [], []
-            for pts, faces in bag:
+            lots = [([], [], [0])]                                                                 # 메시 하나 1만 9천 삼각형까지, 넘으면 이름 뒤에 ~2
+            for pts, faces in (q for one in bag for q in islands(*one)):
+                t = sum(len(face) - 2 for face in faces)
+                if lots[-1][2][0] + t > 19000:
+                    lots.append(([], [], [0]))
+                v, f, c = lots[-1]
                 n = len(v)
                 v += [(-p[0], p[2], p[1]) for p in pts]
                 f += [[i + n for i in face] for face in faces]
-            me = bpy.data.meshes.new(name + "_" + mat)
-            me.from_pydata(v, [], f)
-            me.validate()
-            ob = bpy.data.objects.new(me.name, me)
-            bpy.context.scene.collection.objects.link(ob)
-            out.setdefault(name, []).append((mat, ob))
+                c[0] += t
+            for i, (v, f, _) in enumerate(lots):
+                me = bpy.data.meshes.new(name + "_" + mat + ("~%d" % (i + 1) if i else ""))
+                me.from_pydata(v, [], f)
+                me.validate()
+                me.shade_smooth()
+                me.set_sharp_from_angle(angle=math.radians(32))
+                ob = bpy.data.objects.new(me.name, me)
+                bpy.context.scene.collection.objects.link(ob)
+                out.setdefault(name, []).append((mat, ob))
     return out
 
 
@@ -1244,11 +1478,11 @@ def check(objs):
         for f0 in bm.faces:
             if f0 in seen:
                 continue
-            stack, vol = [f0], 0.0
+            stack, vol, o = [f0], 0.0, f0.verts[0].co.copy()                                    # 조각 자리에서 잰다(먼 원점이면 얇은 잎은 오차가 부피보다 크다)
             seen.add(f0)
             while stack:
                 f = stack.pop()
-                a, b, c = (v.co for v in f.verts)
+                a, b, c = (v.co - o for v in f.verts)
                 vol += a.dot(b.cross(c)) / 6
                 for e in f.edges:
                     for g in e.link_faces:

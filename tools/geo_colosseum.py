@@ -34,7 +34,6 @@ LOWER = {30: "Ruin1M", 31: "Seats1B", 1: "Aisle1", 3: "Seats1A", 4: "Seats1B", 6
 PODIUM = {30: "PodiumC", 31: "PodiumP", 0: "PodiumB", 1: "PodiumP", 2: "PodiumP", 3: "PodiumB", 4: "PodiumP", 5: "PodiumP", 6: "PodiumB", 7: "PodiumP", 8: "PodiumB", 18: "PodiumC", 19: "PodiumB", 20: "PodiumP", 24: "PodiumP"}
 WALKWAY = [i for i in range(32) if i not in GATES + (26, 27, 28)]
 MASTS = [2.5, 6.5, 8.5, 11.5, 13.5, 15.5, 17.5]                                                # 차양 돛대가 남은 칸 경계
-STATUES = [31, 3, 6, 9, 12, 15, 18, 21]                                                        # 2층 아치 속 석상 자리
 # 문이 아닌 아치 속에 놓은 것: (틀, 칸, 반지름, 둘레 쪽 치우침, 돌림)
 NOOKS = [("Barrier", 12, 71, 0, 0), ("Bench", 13, 71, 0, 0), ("Jars", 14, 70.9, 2.6, 20), ("Barrier", 18, 71, 0, 0), ("Jars", 8, 70.9, -2.8, 200), ("Bench", 7, 71, 0, 180), ("Barrier", 5, 71, 0, 0), ("Bench", 3, 71, 0, 0), ("Jars", 2, 70.9, 2.7, 40),
          ("Barrier", 0, 71, 0, 180), ("Bench", 20, 71, 0, 180), ("Jars", 21, 70.9, -2.6, 160), ("Barrier", 24, 71, 0, 0), ("Jars", 17, 71.3, 2.7, 80), ("Bench", 31, 71, 0, 0), ("Jars", 11, 70.9, 2.8, 0)]
@@ -233,8 +232,6 @@ def build(P, L):
         put("Walk", i)
     for q in MASTS:
         put("Mast", q)
-    for i in STATUES:
-        put("Statue", i)
     for i, n in ENDS:
         put(n, i)
     for i in DRAPES:
@@ -265,7 +262,7 @@ def build(P, L):
     P.group = "투기장 불"
     for i, r, y, z in LIGHTS:
         x, zz = spot(i, r, z)
-        P.put("횃불", (.7, .9, .7), (x, y, zz), "lavaH", "Neon", (0, 20, 0), hit=False, light=[255, 132, 58, 30, 1.6], fire=[2, 4])
+        P.put("횃불", (.7, .9, .7), (x, y, zz), "lavaH", "Neon", (0, 20, 0), t=1.0, hit=False, light=[255, 150, 84, 26, .9], fire=[2, 4])
     collide(P)
 
 

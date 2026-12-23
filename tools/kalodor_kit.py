@@ -25,6 +25,16 @@ LAMP = {   # 가구 틀마다 등불 (밝기, 거리). 없는 것은 1.3, 22. ge
 }
 BRIGHT.update({k: v[0] for k, v in LAMP.items()})
 RANGE.update({k: v[1] for k, v in LAMP.items()})
+UNDER_SKIN = """
+do   -- 지하 틀(models/kalodor_under.py COLORS)에만 쓰는 빛깔
+	local M = Enum.Material
+	SKIN.Steel, SKIN.Rust, SKIN.Brass = { RGB(119, 116, 122), M.Metal }, { RGB(110, 68, 48), M.CorrodedMetal }, { RGB(154, 120, 64), M.Metal }
+	SKIN.Slate, SKIN.SlateLight, SKIN.Scale = { RGB(98, 93, 91), M.Slate }, { RGB(125, 118, 114), M.Slate }, { RGB(163, 154, 130), M.Limestone }
+	SKIN.Wax, SKIN.ValveRed = { RGB(203, 189, 159), M.SmoothPlastic }, { RGB(126, 50, 38), M.Metal }
+	SKIN.Flame, SKIN.FlameCore, SKIN.Coal = { RGB(255, 150, 52), M.Neon }, { RGB(255, 210, 122), M.Neon }, { RGB(216, 80, 15), M.Neon }
+	NOCOLLIDE.Flame, NOCOLLIDE.FlameCore, NOCOLLIDE.Coal = true, true, true
+end
+"""
 BODY = """
 local HS = game:GetService("HttpService")
 local D = HS:JSONDecode([==[%s]==])
@@ -97,6 +107,27 @@ end
 imp:Destroy()
 return n .. "종 k=" .. k
 """
+POSES = """
+local D = game:GetService("HttpService"):JSONDecode([==[%s]==])
+local kit, n = game.ServerStorage.RomanKit, 0
+for name, parts in D do
+	local old = kit:FindFirstChild(name)
+	if old then old:Destroy() end
+	local m = Instance.new("Model")
+	m.Name = name
+	for part, cf in parts do
+		local q = kit[part]:Clone()
+		q:PivotTo(CFrame.new(table.unpack(cf)))
+		q.Parent = m
+	end
+	local bed = kit:FindFirstChild(name .. "_Bed")
+	if bed then bed:Clone().Parent = m end
+	m.WorldPivot = CFrame.new()
+	m.Parent = kit
+	n += 1
+end
+return "자세 " .. n
+"""
 DOORS = """
 local D = game:GetService("HttpService"):JSONDecode([==[%s]==])
 local out, seen = {}, 0
@@ -138,16 +169,20 @@ def main():
         head = src[:src.index("local function skin(")]
         pre = dict(re.findall(r'\("(\w+)", "(K\w+)", \w+\)', open(os.path.join(MODELS, "build_kalodor.py"), encoding="utf-8").read()))
         furn = {}
-        for f in ("KalodorFurn", "KalodorStreet", "KalodorDetail"):                                         # 가구 F00… · 길 구조물 S00…(부딪힘은 geo_props.HIT)
+        for f in ("KalodorFurn", "KalodorStreet", "KalodorDetail", "KalodorUnder", "KalodorGiants"):                                         # 가구 F00… · 길 구조물 S00…(부딪힘은 geo_props.HIT)
             rows = json.load(open(os.path.join(MODELS, f + ".json"), encoding="utf-8"))
+            poses = rows.pop("_poses", {})
+            rows.pop("_skin", 0)
             pre.update({n: "%s%02d" % (f[7], i) for i, n in enumerate(rows)})
             furn.update(rows)
         for n in furn:
             w = hit.get(n)
             furn[n]["parts"] = [["", 0, w[3], w[2] / 2, w[0], w[1], w[2], 0]] if w else []
-        for imp in [a for a in sys.argv[1:] if a.startswith("Kalodor")] or ["KalodorKit", "KalodorFurn", "KalodorStreet", "KalodorDetail"]:
+        for imp in [a for a in sys.argv[1:] if a.startswith("Kalodor")] or ["KalodorKit", "KalodorFurn", "KalodorStreet", "KalodorDetail", "KalodorGiants", *sorted(f[:-4] for f in os.listdir(MODELS) if re.fullmatch(r"KalodorUnder(_\d)?\.fbx", f))]:
             d = {"import": imp, "prefix": {v: k for k, v in pre.items()}, "range": RANGE, "bright": BRIGHT, "data": data if imp == "KalodorKit" else furn}
-            print(imp, st.run(head + BODY % json.dumps(d, ensure_ascii=False)))
+            print(imp, st.run(head + UNDER_SKIN + BODY % json.dumps(d, ensure_ascii=False)))
+            if imp == "KalodorGiants":                                                      # 부위 → 자세별 거인(부딪힘은 geo_giants.py)
+                print(st.run(POSES % json.dumps({"K_Giant" + k: v["parts"] for k, v in poses.items()})))
     finally:
         st.close()
 
