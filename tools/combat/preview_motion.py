@@ -140,12 +140,14 @@ def compile_motion(m):
     hid = [n for n in posecalc.HIDDEN.values() if any(n in k for k in keys)]
     prev = {n: [0, 0, 0, 0] if n in hid else [0, 0, 0] for n in J3 + hid}
     prev.update({n: [0] * 6 for n in J6})
+    mounts = [n for n in ("WAt", "OAt") if any(n in k for k in keys)]
+    prev.update({n: [0] for n in mounts})
     out = []
     for k in keys:
         pose = {}
-        for n in J3 + J6 + hid:
+        for n in J3 + J6 + hid + mounts:
             v = k.get(n)
-            size = 6 if n in J6 else 4 if n in hid else 3
+            size = 1 if n in mounts else 6 if n in J6 else 4 if n in hid else 3
             pose[n] = [(v[i] if i < len(v) else 0) for i in range(size)] if v else prev[n]
         prev = pose
         out.append((k.get("t", 0), k.get("e"), pose))
@@ -403,7 +405,8 @@ def build(pose, offset, weapon, yaw=90):
             if not piece or piece.get("Hand") == "Float":
                 continue
             # Turn = 조각 전체를 무기 축(+Y) 둘레로 돌림(츠바이핸더: 날이 손가락 마디 쪽을 보게 90 — CombatWeapons 와 같다)
-            wcf = base * weapon_cf(world, piece["Hand"], pose.get(slot, [0] * 6)) * orient(0, piece.get("Turn", 0), 0)
+            hand = (piece["Hand"], "Right", "Left", "Back")[round(pose.get(slot + "At", [0])[0])]  # 매단 곳(CombatRig 의 WAt·OAt)
+            wcf = base * weapon_cf(world, hand, pose.get(slot, [0] * 6)) * orient(0, piece.get("Turn", 0), 0)
             for part in piece["Parts"]:
                 at = part["At"]
                 pc = wcf * cfp(at[0], at[1], at[2]) * orient(at[3], at[4], at[5])

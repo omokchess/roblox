@@ -29,6 +29,7 @@ local GridBattle = require(ReplicatedStorage.Shared.GridBattle)
 local DebugBoss = require(script.Parent.Combat.DebugBoss)
 local QteDefinitions = require(ReplicatedStorage.Shared.QteDefinitions)
 local ClassResources = require(ReplicatedStorage.Shared.ClassResources)
+local WeaponDefinitions = require(ReplicatedStorage.Shared.Combat.WeaponDefinitions)
 local TowerDefinitions = require(ReplicatedStorage.Shared.TowerDefinitions)
 local Keywords = require(ReplicatedStorage.Shared.Keywords)
 -- 전투 연출(모션·무기·이펙트·슬라임). 판정은 하지 않고 서버 결과를 그린다.
@@ -1725,13 +1726,15 @@ function BattleClient:_renderUnits()
 	if character and me and me.X and me.Y and (me.Alive or not self.partyMode) and character:FindFirstChild("HumanoidRootPart") then
 		local home = self:_home("Ally", me.X, me.Y)
 		if director:Model("player") ~= character then
-			director:AddHumanoid("player", character, snapshot.AllyClassId or "Berserker", home)
+			local classId = snapshot.AllyClassId or "Berserker"
+			director:AddHumanoid("player", character, classId, home, WeaponDefinitions.ForState(classId, me.Stacks))
 			director:SetHome("player", home, true)
 		elseif not director:IsHeld("player") then
 			director:SetHome("player", home)
 		end
 		-- 결투사: 방어 태세면 대기 자세 GuardIdle
 		director:SetGuard("player", snapshot.Stance ~= nil and not snapshot.Stance.Attack)
+		self:_armWar("player", snapshot.AllyClassId, me)
 		-- 조율자: [칠성]을 준 별만 밝게(셉텐트리오네스로 꺼지면 다시 흐려진다)
 		if snapshot.AllyClassId == "Attuner" then
 			director:SetLit("player", snapshot.AllyStarLit or {})
@@ -3455,6 +3458,13 @@ function BattleClient:_makeUnitLook(unitId: string, _classId: string): Model?
 	return doll
 end
 
+-- 전쟁광: 질서 = 클레이모어, 폭동 = 버스터(2026-12-24). 참살이면 모션 안에서 벌써 바뀌어 있어 아무 일도 없다
+function BattleClient:_armWar(id: string, classId: string?, unit: any)
+	if classId == "Berserker" and self.director then
+		self.director:SwapWeapon(id, WeaponDefinitions.ForState(classId, unit.Stacks), true)
+	end
+end
+
 --[[
 	파티 아군 인형: 첫 유닛("player")은 _renderUnits 가 아바타로 세운다. 나머지는 직업 색 인형을 칸에 세우고 직업 무기를 든다
 	(CombatDirector.AddHumanoid). 쓰러진 유닛은 쓰러짐 연출 뒤 치운다.
@@ -3486,11 +3496,12 @@ function BattleClient:_renderPartyAllies()
 			if not director:IsHeld(id) then
 				director:SetHome(id, home)
 			end
+			self:_armWar(id, unit.ClassId, unit)
 		else
 			local doll = self.dolls[id] or self:_makeUnitLook(id, unit.ClassId)
 			if doll then
 				self.dolls[id] = doll
-				director:AddHumanoid(id, doll, unit.ClassId, home)
+				director:AddHumanoid(id, doll, unit.ClassId, home, WeaponDefinitions.ForState(unit.ClassId, unit.Stacks))
 				director:SetHome(id, home, true)
 				if unit.Summon then
 					self:_styleSummon(doll)

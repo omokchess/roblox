@@ -48,6 +48,8 @@ export type Piece = {
 	Trail: { number }?,
 	-- 팔에 붙은 채 모션의 W·O 값을 받지 않는다(팔 축 그대로 — 칼리스토 팔 검)
 	Fixed: boolean?,
+	-- 다른 무기의 Main 메시를 그대로 쓴다(WeaponMeshes.<Mesh>.Main — 전쟁광 두 대검). 없으면 제 Id 의 Main·Off
+	Mesh: string?,
 }
 export type Weapon = {
 	Id: string,
@@ -514,6 +516,39 @@ local weapons: { [string]: Weapon } = {
 			Trail = { 255, 60, 45 },
 		},
 	},
+	-- 전쟁광 '질서' 의 스코틀랜드 클레이모어(2026-12-23): 버스터보다 가늘고 길다. 날 쪽으로 처진 십자 날밑 끝에 네잎 고리, 긴 가죽 손잡이
+	-- (오른손 y 0 · 왼손 y -0.7), 바퀴꼴 폼멜, 날 0.6~6.1 폭 0.55, 가운데 짧은 홈. 블렌더 models/weapons/hq_Claymore.py
+	Claymore = {
+		Id = "Claymore",
+		Name = "클레이모어",
+		Type = "Great2H",
+		Main = {
+			Hand = "Right",
+			Parts = {
+				P("Grip", "Block", { 0.22, 1.46, 0.22 }, { 0, -0.28, 0, 0, 0, 0 }, { 112, 98, 82 }, "Fabric"),
+				P("Pommel", "Cylinder", { 0.17, 0.41, 0.41 }, { 0, -1.21, 0, 0, 0, 0 }, { 54, 54, 58 }, "Metal"),
+				P("Boss", "Block", { 0.3, 0.24, 0.46 }, { 0, 0.54, 0, 0, 0, 0 }, { 54, 54, 58 }, "Metal"),
+				P("ArmF", "Block", { 0.14, 0.15, 0.76 }, { 0, 0.72, -0.5, 27, 0, 0 }, { 54, 54, 58 }, "Metal"),
+				P("ArmB", "Block", { 0.14, 0.15, 0.76 }, { 0, 0.72, 0.5, -27, 0, 0 }, { 54, 54, 58 }, "Metal"),
+				P("LeafF", "Block", { 0.06, 0.2, 0.2 }, { 0, 0.92, -0.83, 27, 0, 0 }, { 54, 54, 58 }, "Metal"),
+				P("LeafB", "Block", { 0.06, 0.2, 0.2 }, { 0, 0.92, 0.83, -27, 0, 0 }, { 54, 54, 58 }, "Metal"),
+				P("Blade", "Block", { 0.12, 2.5, 0.42 }, { 0, 1.85, 0, 0, 0, 0 }, { 142, 146, 152 }, "Metal"),
+				P("Edge", "Block", { 0.05, 2.5, 0.53 }, { 0, 1.85, 0, 0, 0, 0 }, { 204, 208, 214 }, "Metal"),
+				P("Blade2", "Block", { 0.1, 2.6, 0.32 }, { 0, 4.4, 0, 0, 0, 0 }, { 142, 146, 152 }, "Metal"),
+				P("Edge2", "Block", { 0.045, 2.6, 0.42 }, { 0, 4.4, 0, 0, 0, 0 }, { 204, 208, 214 }, "Metal"),
+				P("PointF", "Wedge", { 0.045, 0.4, 0.21 }, { 0, 5.9, -0.105, 0, 0, 0 }, { 204, 208, 214 }, "Metal"),
+				P("PointB", "Wedge", { 0.045, 0.4, 0.21 }, { 0, 5.9, 0.105, 0, 180, 0 }, { 204, 208, 214 }, "Metal"),
+			},
+			Skins = {
+				ClayIron = S({ 54, 54, 58 }, "Metal"),
+				ClayBlade = S({ 142, 146, 152 }, "Metal"),
+				ClayEdge = S({ 204, 208, 214 }, "Metal"),
+				ClayLeather = S({ 112, 98, 82 }, "Leather"),
+			},
+			Sockets = { Base = { 0, 0.9, 0 }, Tip = { 0, 6.05, 0 } },
+			Trail = { 214, 222, 232 },
+		},
+	},
 	-- 퍼펫티어 무기(2026-12-16, 사양 "사용 무기: 실"): 실 꿴 큰 바늘 — 은 바늘 날(밑동 바늘귀에 실 세 바퀴), 날밑 = 마리오네트 조종 십자
 	-- (짙은 나무·놋쇠 고리 여섯·라벤더 보석, 고리 사이 늘어진 실), 손잡이 = 실패, 폼멜 = 은 골무. 레이피어 치수 그대로라
 	-- 결투사 찌르기 모션(Thrust1H)을 쓴다. 블렌더 models/weapons/hq_Needle.py
@@ -841,6 +876,22 @@ local weapons: { [string]: Weapon } = {
 	},
 }
 
+--[[
+	전쟁광의 두 대검(2026-12-23, 회사/지시/전쟁광_모션_1.md): 질서 = 오른손 클레이모어 + 등 버스터, 폭동 = 오른손 버스터 + 등 클레이모어.
+	등의 칼은 Hand = "Back"(O 값 = 몸통 공간). 종막 - 참살처럼 등의 칼을 뽑아 드는 모션은 자세의 OAt·WAt 로 매단 곳을 바꾼다
+	(0 = 제자리, 1 = 오른손, 2 = 왼손, 3 = 몸통 — CombatRig.Apply).
+]]
+local function dual(id: string, name: string, hand: Weapon, back: Weapon): Weapon
+	local main, off = table.clone(hand.Main), table.clone(back.Main)
+	main.Mesh, off.Mesh, off.Hand = hand.Id, back.Id, "Back"
+	-- 자취 색: 클레이모어 = 차가운 흰 회색 · 버스터 = 검붉음(지시서)
+	for _, piece in { main, off } do
+		piece.Trail = if piece.Mesh == "Bloodsword" then { 150, 20, 28 } else { 206, 216, 228 }
+	end
+	return { Id = id, Name = name, Type = id, Main = main, Off = off }
+end
+weapons.WarOrder = dual("WarOrder", "클레이모어", weapons.Claymore, weapons.Bloodsword)
+weapons.WarRiot = dual("WarRiot", "버스터 소드", weapons.Bloodsword, weapons.Claymore)
 
 -- 직업 → 기본 무기(탑에서는 이것을 자동으로 든다: 추가&수정.md `#### 탑 시스템`)
 local classWeapon: { [string]: string } = {
@@ -852,7 +903,7 @@ local classWeapon: { [string]: string } = {
 	WallMason = "MasonHammer",
 	WallBreaker = "PickStaff",
 	Alchemist = "Flask",
-	Berserker = "Bloodsword", -- 2026-12-16 데인 액스(Greataxe) → 피의 참마대검(같은 Axe2H 쥐는 법)
+	Berserker = "WarOrder", -- 2026-12-24 두 대검(질서로 시작 — 폭동이면 ForState 가 WarRiot)
 	Attuner = "SevenStars",
 	AzureBlade = "Odachi",
 	-- 플로리스트: 꽃다발(2026-12-16, 플라스크 치수 — 연금술사 던지기 모션)
@@ -871,6 +922,14 @@ end
 
 function WeaponDefinitions.ForClass(classId: string): Weapon
 	return weapons[classWeapon[classId] or "Rapier"] or weapons.Rapier
+end
+
+-- 지금 상태에 드는 무기 Id. 전쟁광만 상태(스냅샷 Stacks 의 Riot = ClassResources.RIOT)에 따라 다르고, 나머지는 직업 무기 그대로
+function WeaponDefinitions.ForState(classId: string, stacks: { [string]: number }?): string
+	if classId == "Berserker" and stacks and (stacks.Riot or 0) > 0 then
+		return "WarRiot"
+	end
+	return WeaponDefinitions.ForClass(classId).Id
 end
 
 function WeaponDefinitions.All(): { [string]: Weapon }

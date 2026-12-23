@@ -470,7 +470,7 @@ def keys(spec, smooth=False):
         ref, e0 = out[-1][3], e
         end = unwrap(Pb, ref)
         mids = []
-        if not smooth and (any(saya_clip(_blend(ref, end, x / 12)) for x in range(1, 12)) or max(_off(between(Pa, Pb, _ease(e, x)), _blend(ref, end, _ease(e, x))) for x in (0.2, 0.35, 0.5, 0.65, 0.8)) > TOL / 2):
+        if not smooth and e != "step" and (any(saya_clip(_blend(ref, end, x / 12)) for x in range(1, 12)) or max(_off(between(Pa, Pb, _ease(e, x)), _blend(ref, end, _ease(e, x))) for x in (0.2, 0.35, 0.5, 0.65, 0.8)) > TOL / 2):
             n = max(2, math.ceil((t - t0) / 0.05 - 1e-9))
             taus = [t0 + (t - t0) * j / n for j in range(n + 1)]
             at = lambda x: between(Pa, Pb, _ease(e, (x - t0) / (t - t0)))  # noqa: E731

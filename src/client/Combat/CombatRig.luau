@@ -135,6 +135,9 @@ end
 local WAIST = CFrame.new(0, -1, 0)
 local WAIST_BACK = CFrame.new(0, 1, 0)
 local ZERO = { 0, 0, 0, 0, 0, 0 }
+local GRIP = CFrame.new(0, -1, 0) * CFrame.Angles(-math.pi / 2, 0, 0) -- 팔 끝 쥠 자리(CombatWeapons.GRIP_C0)
+-- WAt·OAt 값 → 매달 파트의 관절(몸통 = 3)
+local MOUNT = { "RArm", "LArm" }
 
 -- 쿼터니언 채널 값(MotionMath 주석) → CFrame. 관절 {qx,qy,qz,qw}, Root·W·O {x,y,z,qx,qy,qz,qw}
 local function quatCf(q: { number }): CFrame
@@ -185,18 +188,37 @@ function CombatRig:Apply(pose: MotionMath.Pose)
 		end
 		ch.Motor.Transform = ch.ConjInv * r * ch.Conj
 	end
+	-- 몸통 공간에서 본 팔 끝 쥠 자리(R6: 두 팔 다 몸통에 달려 있다)
+	local function hold(limb: string): CFrame
+		local m = self.Channels[limb].Motor
+		return m.C0 * m.Transform * m.C1:Inverse() * GRIP
+	end
 	for slot, motor in self.WeaponMotors do
 		if not motor.Parent then
 			continue
 		end
 		local q = pose[slot .. "Q"]
 		local w = pose[slot]
+		local r: CFrame?
 		if q then
-			motor.Transform = quatCf(q)
+			r = quatCf(q)
 		elseif w then
 			-- 무기는 CFrame.Angles 순서(숙임 → 날 비틀기 → 기울기)로 돌린 뒤 **무기 자기 축**으로 민다: MotionMath 주석
-			motor.Transform = CFrame.Angles(w[4] * RAD, w[5] * RAD, w[6] * RAD) * CFrame.new(w[1], w[2], w[3])
+			r = CFrame.Angles(w[4] * RAD, w[5] * RAD, w[6] * RAD) * CFrame.new(w[1], w[2], w[3])
 		end
+		if not r then
+			continue
+		end
+		-- 매단 곳 바꾸기(2026-12-23, 전쟁광 — 등의 칼을 왼손으로 뽑고 든 칼을 등에 꽂는다): 값은 그 자리의 공간에서 적혀 있고,
+		-- 모터는 그대로 둔 채 원래 달린 파트에서 본 자리로 바꿔 넣는다. 0(없음) = 원래 자리
+		local at = pose[slot .. "At"]
+		local mount = if at and isR6 then math.round(at[1]) else 0
+		if mount > 0 then
+			local home = if motor.Part0 and motor.Part0.Name == "Torso" then CFrame.identity
+				else hold(if motor.Part0 and motor.Part0.Name == "Left Arm" then "LArm" else "RArm")
+			r = home:Inverse() * (if mount == 3 then CFrame.identity else hold(MOUNT[mount])) * r
+		end
+		motor.Transform = r
 	end
 end
 

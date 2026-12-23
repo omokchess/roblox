@@ -427,6 +427,8 @@ local function spectatePacket(player: Player, session: Session, snapshot: any): 
 			Health = u.Health, MaxHealth = u.MaxHealth, Stunned = u.Stunned,
 			-- 파티: 아군 유닛마다 직업(관전 화면이 유닛마다 인형을 세운다)
 			ClassId = u.ClassId,
+			-- 전쟁광: 폭동이면 버스터를 든다(WeaponDefinitions.ForState)
+			Stacks = u.Stacks and { Riot = u.Stacks.Riot },
 			-- 소환 유닛(퍼펫, 2026-11-29): 관전 화면도 같은 반투명 인형으로 그린다
 			Summon = u.Summon, Owner = u.Owner,
 			-- 보스 부위(디버그): 관전하는 쪽도 같은 몸을 그린다

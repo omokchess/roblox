@@ -529,6 +529,63 @@ for _, classId in CLASSES do
 			settle(director, "Quasar 특이점 " .. stage .. "단계", 6)
 		end
 	end
+	-- 전쟁광(2026-12-24): 참살이 모션 안에서 칼을 바꿔 쥔다(질서 → 폭동 → 질서) — 바뀌는 순간에도 두 칼은 제자리.
+	-- 탈류 → 헤베스 → 에스토카다를 바로 이어 쓰면 앞 스킬이 버티는 자세에서 이어진다
+	if classId == "Berserker" then
+		local a = director.Actors.player
+		-- 몸통 공간에서 본 그 칼(메시 이름)의 자리
+		local function blade(mesh: string): CFrame
+			local slot = if a.Weapons.Def.Main.Mesh == mesh then "W" else "O"
+			local m = a.Rig.WeaponMotors[slot]
+			local cf = m.C0 * m.Transform * m.C1:Inverse()
+			if m.Part0.Name ~= "Torso" then
+				local arm = a.Rig.Channels[if m.Part0.Name == "Left Arm" then "LArm" else "RArm"].Motor
+				cf = arm.C0 * arm.Transform * arm.C1:Inverse() * cf
+			end
+			return cf
+		end
+		for _, id in { "CarnageSwap", "Carnage", "Carnage", "CarnageSwap", "CarnageSwap" } do
+			local from = a.Weapons.Def.Id
+			try(classId .. " " .. id .. " " .. from, function()
+				local play = director:PlaySkill("player", id, { { "slime" } })
+				play:SetResult({ Hits = { { { Id = "slime", Damage = 1 } } } })
+				local at = { Claymore = blade("Claymore"), Bloodsword = blade("Bloodsword") }
+				for _ = 1, 60 * 8 do
+					local before = a.Weapons.Def.Id
+					step(1 / 60)
+					for mesh, was in at do
+						local cf = blade(mesh)
+						if a.Weapons.Def.Id ~= before then
+							local far = math.max((cf.Position - was.Position).Magnitude, (cf * Vector3.new(0, 5, 0) - was * Vector3.new(0, 5, 0)).Magnitude)
+							assert(far < 0.9, string.format("%s 이 바뀌는 순간 %.2f 스터드 튐", mesh, far))
+						end
+						at[mesh] = cf
+					end
+				end
+				assert(a.Weapons.Def.Id ~= from, "칼이 안 바뀜")
+				assert(play.HitsSeen == (if id == "Carnage" then 20 else 1), "본 타격 " .. tostring(play.HitsSeen))
+			end)
+			settle(director, classId .. " " .. id, 6)
+		end
+		try(classId .. " 이어 쓰기", function()
+			director:SwapWeapon("player", "WarOrder", true)
+			for i, id in { "Tajo", "Reves", "Estocada" } do
+				local play = director:PlaySkill("player", id, { { "slime" } })
+				play:SetResult({ Hits = { { { Id = "slime", Damage = 1 } } } })
+				local link = CombatMotions.Get(classId, "Skills", "WarOrder")[id .. "Link"]
+				local linked = link ~= nil and a.Animator.action.Motion == link._c
+				assert(linked == (i > 1), id .. " 이어짐 " .. tostring(linked))
+				for _ = 1, 120 do
+					if play.Soft or i == 3 then
+						break
+					end
+					step(1 / 60)
+				end
+				assert(play.Soft or i == 3, id .. " 이 풀리지 않음")
+			end
+		end)
+		settle(director, classId .. " 이어 쓰기", 6)
+	end
 	-- 내려놓임은 기다리지 않는다(2026-12-22 사용자: 내려놓고 턴을 열면 스킬 모션으로)
 	try(classId .. " 내려놓임 중 스킬", function()
 		director:Hold("player")

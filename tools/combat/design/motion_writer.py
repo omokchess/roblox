@@ -1,4 +1,4 @@
-"""모션 파일 생성기 공용 도구(quasar_motions.py · berserker_motions.py).
+"""모션 파일 생성기 공용 도구(quasar_motions.py).
 자세 표(…_out.txt 의 `local 이름 = { … }` 줄)를 읽고, 키를 Luau 줄로 적는다. 키마다 무기 W 회전을 앞 키에 가장 가까운
 표기로 감아 적어(성분마다 ±360) 키 사이가 늘 쿼터니언 최단 호로 돈다 — 뜻하지 않은 오일러 돌기가 없다(check_wrap.py)."""
 import re

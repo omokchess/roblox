@@ -404,8 +404,9 @@ end
 
 --[[
 	사람 배우의 무기를 바꿔 든다(칼리스토 2페이즈: 의체 칼날 → 북두칠성 망치). 대기 자세도 새 무기 종류(CombatMotions.ByType)로.
+	quiet: 번쩍임 없이, 연출 중이어도 바탕 자세까지 바꾼다(전쟁광 질서 ↔ 폭동 — 모션이 칼을 바꿔 쥐는 순간 Weapon 사건이 부른다)
 ]]
-function CombatDirector:SwapWeapon(id: string, weaponId: string)
+function CombatDirector:SwapWeapon(id: string, weaponId: string, quiet: boolean?)
 	local a = self.Actors[id]
 	if not a or a.Kind ~= "Humanoid" or (a.Weapons and a.Weapons.Def.Id == weaponId) then
 		return
@@ -417,6 +418,12 @@ function CombatDirector:SwapWeapon(id: string, weaponId: string)
 	a.WeaponType = a.Weapons.Type
 	a.Idle = idleFor(a)
 	a.Fidgets = CombatMotions.Get(a.ClassId, "Fidgets", a.WeaponType)
+	if quiet then
+		if not a.HoldId then
+			a.Animator:SetBase(if a.Held then self:_motion(a, "Held") else a.Idle)
+		end
+		return
+	end
 	if not a.Animator:IsBusy() then
 		a.Animator:SetBase(a.Idle)
 	end
@@ -534,7 +541,7 @@ function CombatDirector:_skillMotion(a: Actor, skillId: string): any
 		local skills = (a.Motions or SlimeMotions).Skills
 		return skills[skillId] or SlimeMotions.Skills[skillId] or select(2, next(skills))
 	end
-	return CombatMotions.Skill(a.ClassId, skillId)
+	return CombatMotions.Skill(a.ClassId, skillId, a.WeaponType)
 end
 
 --=== 이펙트 ===--
@@ -798,6 +805,12 @@ function CombatDirector:_event(play: any, ev: any)
 		if a.Weapons then
 			a.Weapons:Hide(ev.slot or "W", ev.on ~= false)
 		end
+	elseif k == "Weapon" then
+		-- 모션 안에서 칼이 손을 바꾸는 순간(전쟁광 참살): 이 뒤 키는 새 무기 묶음으로 적혀 있다
+		self:SwapWeapon(a.Id, ev.id, true)
+	elseif k == "Free" then
+		-- 친 자세로 버티는 끝자락: 여기부터는 새 연출이 끼어들어도 된다(이어 쓰는 스킬 — PlaySkill 의 Links)
+		play.Soft = true
 	end
 end
 
@@ -863,6 +876,9 @@ function CombatDirector:_dash(a: Actor, play: any, ev: any)
 			-- 큰 몸(보스 다면체)은 몸 반지름만큼 앞에서 멈추고, 뚫고 지나가는 돌진(gap < 0)은 그만큼 더 지나간다
 			local gap = ev.gap or 3
 			local pos = t.Pos.Position - toward * (gap + (if gap >= 0 then 1 else -1) * (t.Reach or 0))
+			if ev.ahead and (pos - a.Pos.Position):Dot(toward) < 0 then
+				pos = a.Pos.Position -- 벌써 그보다 가깝다: 물러서지 않는다
+			end
 			if ev.side then
 				pos += toward:Cross(Vector3.yAxis) * ev.side
 			end
@@ -966,7 +982,23 @@ function CombatDirector:PlaySkill(id: string, skillId: string, targetsByHit: { {
 	if not a then
 		return nil
 	end
-	return self:_play(a, self:_skillMotion(a, skillId), targetsByHit, { OnDone = self:_moodFor(a, skillId, onDone), Stage = stage })
+	-- 이어 쓰는 스킬(전쟁광 탈류 → 헤베스 → 에스토카다): 앞 스킬이 아직 버티는 중이면 그 자세에서 시작하는 모션으로
+	local links = a.Kind == "Humanoid" and self:_motion(a, "Links")
+	local link = links and links[skillId]
+	local chained = false
+	for _, play in self.Plays do
+		if link and play.Actor == a and play.Soft and not play.Done and play.SkillId == link.After then
+			chained = true
+		end
+	end
+	local motion = self:_skillMotion(a, if chained then link.Skill else skillId)
+	local play = self:_play(a, motion, targetsByHit, { OnDone = self:_moodFor(a, skillId, onDone), Stage = stage })
+	play.SkillId = skillId
+	if chained then
+		a.Dash = nil
+		a.Away = { Cf = a.Pos, Play = play }
+	end
+	return play
 end
 
 -- 스킬이 아닌 모션 하나를 이름으로 튼다(몹의 Grow·Born). 그 이름의 모션이 없으면 false

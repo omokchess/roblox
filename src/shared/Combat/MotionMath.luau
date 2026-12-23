@@ -31,6 +31,8 @@
 	      비틀기 = 날 길이 축으로 돌림(날이 향하는 쪽을 바꿈), 기울기 = 날 면 안에서 좌우로 젖힘
 	    자리(x,y,z)는 돌린 **뒤의 무기 자기 축**으로 민다: y- 면 무기를 길이 방향으로 손 쪽으로 당긴다
 	      (바이올린을 턱까지 끌어오기, 도끼 자루를 짧게 잡기 …)
+	  - WAt / OAt: {n} 그 무기를 매단 곳(없거나 0 = WeaponDefinitions 의 Hand, 1 = 오른손, 2 = 왼손, 3 = 몸통). W·O 값은 그 자리의 공간에서 읽는다.
+	    바뀌는 키는 e = "step" 으로 0.001초 앞 키와 짝지어 적는다(사이 값이 재생되지 않게) — 전쟁광 두 대검, CombatRig.Apply
 	  - RElbow·LElbow·RKnee·LKnee 는 R15 몸에만 먹는다(R6 에선 무시).
 	키에 없는 관절은 **앞 키 값을 그대로 이어 받는다**(첫 키에 없으면 0).
 
@@ -630,6 +632,14 @@ function MotionMath.Blend(a: Pose, b: Pose, w: number): Pose
 	for name, vb in b do
 		if a[name] == nil and pose[name] == nil and not quat[name] then
 			pose[name] = lerpArray(table.create(#vb, 0), vb, w)
+		end
+	end
+	-- 매단 곳(WAt·OAt)이 다른 두 자세: 값이 서로 다른 공간에 적혀 있어 섞으면 칼이 엉뚱한 데로 난다 → 가려는 쪽 것을 바로 쓴다
+	for _, slot in { "W", "O" } do
+		local at = slot .. "At"
+		local x, y = a[at], b[at]
+		if (x or y) and math.round(if x then x[1] else 0) ~= math.round(if y then y[1] else 0) then
+			pose[at], pose[slot], pose[slot .. "Q"] = b[at], b[slot], b[slot .. "Q"]
 		end
 	end
 	return pose

@@ -114,6 +114,14 @@ function CombatShowcase.Start()
 		return gen == generation
 	end
 
+	-- 전쟁광: 폭동 스킬이면 버스터를 들고 시작한다(참살은 든 칼 그대로 — 모션이 스스로 바꿔 쥔다)
+	local function arm(classId: string, skillId: string)
+		if classId == "Berserker" and skillId ~= "Carnage" and skillId ~= "CarnageSwap" then
+			local riot = skillId == "Slam" or skillId == "Upswing" or skillId == "Kaibyaku"
+			director:SwapWeapon("player", if riot then "WarRiot" else "WarOrder", true)
+		end
+	end
+
 	local function runClass(gen: number)
 		local classId = CLASSES[classIndex]
 		director:Remove("slime")
@@ -125,6 +133,7 @@ function CombatShowcase.Start()
 		if type(only) == "string" and only ~= "" then
 			local skill = BattleSkills.ById(only)
 			show(string.format("스킬: %s", if skill then skill.Name else only))
+			arm(classId, only)
 			director:PlaySkill("player", only, { { "slime" }, { "slime" }, { "slime" } })
 			if waitIdle(gen, 0.8) then
 				show("끝 — R 로 다시")
@@ -172,12 +181,16 @@ function CombatShowcase.Start()
 			-- [집중력] 변형 스킬(같은 칸에서 바뀌어 직업 목록에는 없다)
 			table.insert(skills, "FocusCut")
 			table.insert(skills, "SpaceCut")
+		elseif classId == "Berserker" then
+			-- 질서 → (약식 참살) → 폭동 → (참살) → 질서. 탈류·헤베스·에스토카다는 이어 쓴 모습으로 나온다
+			skills = { "Tajo", "Reves", "Estocada", "CarnageSwap", "Slam", "Upswing", "Kaibyaku", "Carnage", "Carnage" }
 		end
 		table.insert(skills, "Guard")
 		table.insert(skills, "Meditate")
 		for _, skillId in skills do
 			local skill = BattleSkills.ById(skillId)
 			show(string.format("스킬: %s", if skill then skill.Name else skillId))
+			arm(classId, skillId)
 			director:PlaySkill("player", skillId, { { "slime" }, { "slime" }, { "slime" } })
 			if not waitIdle(gen, 0.8) then
 				return

@@ -18,6 +18,7 @@ local RunService = game:GetService("RunService")
 local BattleArena = require(ReplicatedStorage.Shared.BattleArena)
 local BattleGrid = require(ReplicatedStorage.Shared.BattleGrid)
 local BattleStage = require(script.Parent.BattleStage)
+local WeaponDefinitions = require(ReplicatedStorage.Shared.Combat.WeaponDefinitions)
 local CombatDirector = require(script.Parent.Combat.CombatDirector)
 local CallistoSpace = require(script.Parent.Combat.CallistoSpace)
 
@@ -199,12 +200,16 @@ local function render(view: View)
 			if doll then
 				view.Dolls[key] = doll
 				local h = home(view, "Ally", me.X, me.Y)
-				director:AddHumanoid(key, doll, me.ClassId or packet.ClassId or "Berserker", h)
+				local classId = me.ClassId or packet.ClassId or "Berserker"
+				director:AddHumanoid(key, doll, classId, h, WeaponDefinitions.ForState(classId, me.Stacks))
 				director:SetHome(key, h, true)
 			end
 		end
 		if director:Has(key) and not director:IsHeld(key) then
 			director:SetHome(key, home(view, "Ally", me.X, me.Y))
+		end
+		if director:Has(key) and director.Actors[key].ClassId == "Berserker" then
+			director:SwapWeapon(key, WeaponDefinitions.ForState("Berserker", me.Stacks), true)
 		end
 		-- 머리 위 체력(복제한 캐릭터의 표시는 지우고 관전용으로 새로)
 		local root = doll and doll:FindFirstChild("HumanoidRootPart")

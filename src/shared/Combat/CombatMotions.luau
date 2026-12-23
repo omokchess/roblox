@@ -95,6 +95,8 @@ end
 CombatMotions.ByType = {
 	-- 칼리스토 2·3페이즈 북두칠성 망치(대기·맞음·막음·피함·쓰러짐·버릇)
 	StarHammer = CombatMotions.Sets.Callisto.Hammer,
+	-- 전쟁광 폭동(오른손 버스터 + 등 클레이모어). 질서(WarOrder)는 직업 묶음 그대로. 무기 = WeaponDefinitions.ForState
+	WarRiot = CombatMotions.Sets.Berserker.Riot,
 }
 
 --[[
@@ -132,11 +134,14 @@ function CombatMotions.Get(classId: string, name: string, weaponType: string?): 
 	return authored(classId, name, code) or code
 end
 
-function CombatMotions.Skill(classId: string, skillId: string): any
+-- 스킬 모션. 무기 종류 묶음에 그 스킬이 따로 있으면 그것(전쟁광 폭동의 가드·호흡·참살)
+function CombatMotions.Skill(classId: string, skillId: string, weaponType: string?): any
 	local set = CombatMotions.Sets[classId]
 	local common = CombatMotions.Sets.Common.Skills
 	local mine = CombatMotions.Authored[classId]
-	local code = if mine and mine.Skills and mine.Skills[skillId] then mine.Skills[skillId]
+	local typed = weaponType and CombatMotions.ByType[weaponType]
+	local code = if typed and typed.Skills and typed.Skills[skillId] then typed.Skills[skillId]
+		elseif mine and mine.Skills and mine.Skills[skillId] then mine.Skills[skillId]
 		elseif set and set.Skills and set.Skills[skillId] then set.Skills[skillId]
 		else (common[skillId] or common.Default)
 	return authored(classId, "Skill_" .. skillId, code) or code

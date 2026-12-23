@@ -53,7 +53,10 @@ local SHAPES = {
 }
 
 -- 블렌더 메시 묶음(없으면 nil)
-local function meshSource(weaponId: string, pieceName: string): Instance?
+local function meshSource(weaponId: string, pieceName: string, piece: WeaponDefinitions.Piece?): Instance?
+	if piece and piece.Mesh then -- 다른 무기의 Main 을 빌려 쓰는 조각(전쟁광 두 대검)
+		weaponId, pieceName = piece.Mesh, "Main"
+	end
 	local root = ReplicatedStorage:FindFirstChild("WeaponMeshes")
 	local weapon = root and root:FindFirstChild(weaponId)
 	local source = weapon and weapon:FindFirstChild(pieceName)
@@ -284,7 +287,7 @@ function CombatWeapons.Attach(character: Model, rig: any, weaponId: string?, cla
 		if not arm or not arm:IsA("BasePart") then
 			continue
 		end
-		local model = buildPiece(piece, slot, false, meshSource(def.Id, if slot == "O" then "Off" else "Main"))
+		local model = buildPiece(piece, slot, false, meshSource(def.Id, if slot == "O" then "Off" else "Main", piece))
 		local motor = Instance.new("Motor6D")
 		motor.Name = "CombatGrip" .. slot
 		motor.Part0 = arm
@@ -300,8 +303,8 @@ function CombatWeapons.Attach(character: Model, rig: any, weaponId: string?, cla
 		-- Fixed(칼리스토 팔 검)는 모션 W·O 값을 받지 않아 팔 축 그대로 남는다
 		if not piece.Fixed then
 			rig:SetWeaponMotor(slot, motor)
-			-- 등에 멘 검집: 모션이 넘어갈 때 칼을 검집 안에 붙들어 둔다(MotionMath.BlendSheathed, R6 팔 기준)
-			if piece.Hand == "Back" then
+			-- 등에 멘 검집: 모션이 넘어갈 때 칼을 검집 안에 붙들어 둔다(MotionMath.BlendSheathed, R6 팔 기준). 등에 다른 칼을 멘 전쟁광은 아님
+			if piece.Hand == "Back" and not piece.Mesh then
 				rig.Sheath = rig.IsR6
 			end
 		end
@@ -367,7 +370,7 @@ function CombatWeapons:ClonePiece(slot: string): Model?
 	if not piece then
 		return nil
 	end
-	local model = buildPiece(piece, "Thrown", true, meshSource(self.Def.Id, if slot == "O" then "Off" else "Main"))
+	local model = buildPiece(piece, "Thrown", true, meshSource(self.Def.Id, if slot == "O" then "Off" else "Main", piece))
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
