@@ -118,7 +118,9 @@ UiSkin.SkillArt = {
 
 -- 탑 능력 카드 그림 시트(1024, 칸 자리는 CardArtSheets — tools/card_art/pack_sheets.py). 시트가 없는 카드는 CardArt 도형으로 나온다
 UiSkin.CardSheets = {
-	Alchemist_1 = "rbxassetid://90800580333639",
+	Alchemist_1 = "rbxassetid://71639465942567",
+	Alchemist_2 = "rbxassetid://82392640035342",
+	Alchemist_3 = "rbxassetid://125218669562484",
 	Attuner_1 = "rbxassetid://73646818510560",
 	AzureBlade_1 = "rbxassetid://83694570664841",
 	AzureBlade_2 = "rbxassetid://102743110691211",
@@ -129,7 +131,9 @@ UiSkin.CardSheets = {
 	Duelist_1 = "rbxassetid://118368680469570",
 	Duelist_2 = "rbxassetid://104161932953025",
 	Duelist_3 = "rbxassetid://130598621839883",
-	Florist_1 = "rbxassetid://101598435344090",
+	Florist_1 = "rbxassetid://112369809259079",
+	Florist_2 = "rbxassetid://134398863631716",
+	Florist_3 = "rbxassetid://71190747390911",
 	Musician_1 = "rbxassetid://91365236585623",
 	Musician_2 = "rbxassetid://79988514131785",
 	Musician_3 = "rbxassetid://73251779869041",

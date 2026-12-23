@@ -3,6 +3,7 @@
 pack_sheets.py — 탑 능력 카드 그림(out/ability/<카드 Id>.png, 340x256)을 1024 시트로 묶고, 탑 카드 모양 미리보기를 만든다. (2026-12-22)
 
   python tools/card_art/pack_sheets.py                   # out/ability 의 모든 그림 → out/sheets/<직업>_<n>.png + src/shared/CardArtSheets.luau
+  python tools/card_art/pack_sheets.py Alchemist Florist # 이 직업만 다시 묶는다(다른 직업의 시트·표는 그대로)
   python tools/card_art/pack_sheets.py --one Pilot       # 직업을 나누지 않고 한 묶음(Pilot_1 …)으로 — 시범용
   python tools/card_art/pack_sheets.py --preview <파일 이름> <카드 Id> ...   # 탑 카드 실제 모양(폭 230 과 2배) → out/<파일 이름>
 시트는 3열×4행(칸 340x256, 오른쪽 4px 남음), 칸은 Id 이름순. X·Y 는 칸 왼쪽 위의 시트 픽셀(ImageRectOffset, 칸 크기는 340x256 고정).
@@ -28,10 +29,12 @@ def art(cid):
     return im
 
 
-def pack(one=None):
+def pack(one=None, only=()):
     groups = {}
     for p in sorted(glob.glob(os.path.join(OUT, "ability", "*.png"))):
         cid = os.path.basename(p)[:-4]
+        if only and cid.split("_")[0] not in only:
+            continue
         groups.setdefault(one or cid.split("_")[0], []).append(cid)
     os.makedirs(os.path.join(OUT, "sheets"), exist_ok=True)
     rows = {}
@@ -49,6 +52,11 @@ def pack(one=None):
     for cid, (name, x, y) in rows.items():
         cut = Image.open(os.path.join(OUT, "sheets", name + ".png")).crop((x, y, x + CW, y + CH))
         assert cut.tobytes() == art(cid).tobytes(), cid
+    if only:                                        # 나머지 직업은 지금 표 그대로(그리는 중인 그림이 섞이지 않게)
+        old = open(os.path.join(ROOT, "src", "shared", "CardArtSheets.luau"), encoding="utf-8").read()
+        for c, n, x, y in re.findall(r'\["(\w+)"\] = \{ Sheet = "(\w+)", X = (\d+), Y = (\d+)', old):
+            if c.split("_")[0] not in only:
+                rows[c] = (n, int(x), int(y))
     lines = ['\t["%s"] = { Sheet = "%s", X = %d, Y = %d },' % ((c,) + r) for c, r in sorted(rows.items())]
     with open(os.path.join(ROOT, "src", "shared", "CardArtSheets.luau"), "w", encoding="utf-8", newline="\n") as f:
         f.write("--!strict\n-- tools/card_art/pack_sheets.py 가 만든다(손으로 고치지 않는다). 탑 능력 카드 그림의 시트와 칸 자리(px), 칸 크기는 %dx%d.\n" % (CW, CH)
@@ -126,4 +134,4 @@ if __name__ == "__main__":
     if a and a[0] == "--preview":
         preview(a[1], a[2:])
     else:
-        pack(a[1] if a and a[0] == "--one" else None)
+        pack(a[1]) if a and a[0] == "--one" else pack(None, a)

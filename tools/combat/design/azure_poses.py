@@ -1,12 +1,11 @@
-"""청의 검사 자세 4판(2026-12-23 — 회사/지시/청의검사_모션_3.md). azure_gen.py 가 이 POSES 로 모션 파일을 쓴다(손으로 고치지 말 것).
+"""청의 검사 자세 5판(2026-12-23 — 회사/지시/청의검사_모션_4.md). azure_gen.py 가 이 POSES 로 모션 파일을 쓴다(손으로 고치지 말 것).
 
-사용자(3차를 보고): "모션이 너무 과해. 알아보기 힘들 정도야 … 다리와 몸의 거리를 너무 떨어뜨려놓지 마."
-→ 팔다리를 몸에 붙인다. 과장은 깊은 런지(두 다리의 벌림)·몸통 비틀기·큰 칼 궤적으로 낸다. 손으로 잡는 값은
-  · 몸통 높이·방향·숙임(월드), 고개가 보는 쪽(월드)
-  · 다리: 발이 가는 쪽(방위각)만 — 벌어지는 각은 엉덩이 높이에서 발바닥이 땅에 닿게 계산한다(낮출수록 크게 벌어진다)
-  · 팔: 어깨 → 손 방향, 또는 손이 닿을 한 점(어깨에서 떨어지는 길이는 ARM_HOLD / ARM_STRONG 안)
-  · 칼·검집: 오른손이 칼을 정하고, 꽂힌 검집은 칼을 따라간다(닿을 수 없는 자리에 검집을 두고 팔을 늘이지 않는다)
-좌표 = 캐릭터 공간: x 오른쪽 · y 위 · z 뒤(적은 −z). 한도(검사는 azure_gen 의 _check): LIMIT.
+사용자(4판을 보고): "너무 떨궈놓지 말라 했지 0으로 만들라 한적은 없어. 또 모션 철학을 어기기도 했고 … 내가 만든 모션들 수치를 보면 대부분 너무 떨어져있거나, 비현실적인 동작은 없어."
+→ 잣대는 사용자가 손으로 짠 모션의 분포(USER). 사용자의 팔다리는 무릎·팔꿈치가 크게 옮겨 가되 몸통 상자에 닿아 있다. 그래서
+  · 다리: 발이 디딘 자리(월드)를 먼저 정하고, 보이지 않는 허벅지(길이 g = 틈)가 무릎을 정한다 — 앞종아리는 서고 뒷종아리는 눕는다. 디딘 발은 미끄러지지 않는다
+  · 팔: 손이 갈 자리를 먼저 정하고, 보이지 않는 윗팔(g)이 팔꿈치를 정한다 — 팔꿈치는 허리 옆, 칼 쥔 손은 자루에 붙는다
+  · 칼·검집: 오른손이 칼을 정하고, 꽂힌 검집은 칼을 따라간다
+좌표 = 캐릭터 공간: x 오른쪽 · y 위 · z 뒤(적은 −z).
 
 칼은 오른팔에 붙어 있다 — 손이 칼자루에서 떨어져도(대기·도발) W 를 되맞춰 칼은 검집 안에 남는다(place_sword).
 """
@@ -107,7 +106,7 @@ def body(y, yaw, torso, look, x=0.0, z=0.0):
     전부 월드 기준. 다리·팔은 leg·arm 이 붙인다."""
     P = {"Root": (x, y, z, 0, yaw, 0), "RThigh": (0, 0, 0, 0), "LThigh": (0, 0, 0, 0)}
     # 쥔 자리·칼 상태(azure_gen 이 키 사이를 이을 때 본다): R·L = 손이 붙은 무기 자리(("W"/"O", y) 또는 없음),
-    # mode = in(칼이 검집에) / drawn(뽑아 듦), depth = 뽑힌 길이, RL·LL = 다리(방위각 - 골반, 벌림, 발 방향 - 골반, 늘임)
+    # mode = in(칼이 검집에) / drawn(뽑아 듦), depth = 뽑힌 길이, RL·LL = 다리(발 x, 발 z, 뜬 높이, 종아리 회전)
     P["_"] = dict(R=None, L=None, mode="in", depth=0.0)
     R = mm(mm(rx(-torso[1]), rz(-torso[2])), ry(torso[0]))
     P["Torso"] = rnd(to_orient(mm(tr(pelvis(yaw, 0)), R)))
@@ -124,9 +123,17 @@ def box_R(d, front):
     return frame(scale(d, -1), front)
 
 
-# 자세 한도(지시서 1~3): 팔다리 윗면 가운데와 어깨·엉덩이 점의 틈, 몸통이 세로에서 기운 각. (버팀, 센 박)
-LIMIT = {"Leg": (0.15, 0.3), "Arm": (0.25, 0.5), "Lean": (45, 60)}
-ARM_HOLD, ARM_STRONG = 0.22, 0.46
+# ── 한도: 사용자 손 모션(Motions/Authored 다섯 직업)의 분포 ─────────────────────────
+# tools/combat/limb_stats.luau 의 "== 사용자" 줄(2026-12-23) — (50%, 75%, 95%). 틈 = 팔다리 윗면 가운데 ↔ 몸통의 어깨·골반 자리(스터드),
+# 빈틈 = 팔다리 상자와 몸통 상자 사이의 빈 공간, Lean = 몸통이 세로에서 기운 각(도).
+# 사용자의 팔다리는 윗면이 어깨·골반에서 크게 옮겨 가도(무릎이 들리고 팔꿈치가 허리로 가도) 몸통 상자에는 거의 늘 닿아 있다.
+USER = {
+    "대기": {"Leg": (0.15, 0.28, 1.39), "Arm": (0.56, 1.26, 1.81), "LegAir": (0.0, 0.03, 0.18), "ArmAir": (0.0, 0.04, 0.21), "Lean": (5, 17, 51)},
+    "반응": {"Leg": (0.48, 0.89, 2.14), "Arm": (1.17, 1.62, 2.15), "LegAir": (0.0, 0.0, 0.22), "ArmAir": (0.0, 0.0, 0.53), "Lean": (17, 48, 57)},
+    "스킬": {"Leg": (0.41, 1.02, 2.07), "Arm": (1.17, 1.71, 2.17), "LegAir": (0.0, 0.05, 0.37), "ArmAir": (0.0, 0.0, 0.61), "Lean": (18, 41, 49)},
+}
+STRIKE_AIR = 1.17  # 사용자가 칼 든 팔을 뻗는 센 박(찔러찔러또찔러·검 끝을 쏘아라)의 팔 빈틈 — 준비 땐 0(접혀 있음)이다가 그 순간만 튀어나간다
+SLACK = {"Leg": 0.03, "Arm": 0.03, "LegAir": 0.06, "ArmAir": 0.12, "Lean": 1.5}  # 키 사이 보간이 넘는 만큼
 
 # 숨은 마디는 보이지 않으니 제 축 둘레로 돌려 둬도 같다 — 90° 돌려 두면 오일러 특이점(X ±90°)에 걸리지 않아 키 사이 보간이 튀지 않는다
 ROLL = {"Arm": 90, "Leg": 90}
@@ -154,88 +161,71 @@ def turn_to(R, d):
     return mm(M, R)
 
 
-def leg_R(az, tilt, face):
-    """다리 상자 회전: 방위각 az(0 앞 · + 왼쪽)로 tilt 만큼 벌어짐(0 = 곧추), 발등은 face 쪽"""
-    a, t = math.radians(az), math.radians(tilt)
-    return turn_to(ry(face), (-math.sin(a) * math.sin(t), -math.cos(t), -math.cos(a) * math.sin(t)))
+def joint2(base, end, a, pole):
+    """두 마디의 가운데(팔꿈치·무릎): base 에서 a, end 에서 2(보이는 상자), pole 쪽으로 튀어나온다. → (가운데, 실제 a)"""
+    v = sub(end, base)
+    d = math.sqrt(sum(x * x for x in v))
+    a = max(a, abs(d - FOREARM) + 0.02)  # 안 닿으면(너무 멀거나 가까우면) 숨은 마디가 늘어난다
+    n = scale(v, 1 / d)
+    x = (a * a - FOREARM * FOREARM + d * d) / (2 * d)
+    pp = norm(sub(pole, scale(n, sum(p * q for p, q in zip(pole, n)))))
+    return add(base, add(scale(n, x), scale(pp, math.sqrt(max(0.0, a * a - x * x))))), a
 
 
-def leg_low(R):
-    """엉덩이 점에서 본 발바닥의 가장 낮은 모서리(아래 +)"""
-    return -min(mv(R, (a, -2, b))[1] for a in (-0.5, 0.5) for b in (-0.5, 0.5))
+# ── 다리: 발이 디딘 자리(월드)가 먼저고, 보이지 않는 허벅지가 무릎을 정한다 ─────────────
+SINK = 0.05  # 발바닥 모서리가 땅에 잠겨도 되는 깊이(R6 다리는 모서리로 디딘다)
 
 
-SINK = 0.06  # 발바닥 모서리가 땅에 잠겨도 되는 깊이(R6 다리는 모서리로 디딘다)
+def hip_pt(P, side):
+    """몸통 아래 모서리의 골반 자리(월드) — 눈에 보이는 엉덩이"""
+    return T_of(P).pt(HIP[side + "Leg"])
 
 
-def stand(h, az, face, tilt=0.0):
-    """엉덩이 높이 h 에서 발이 땅(−3)에 잠기지 않는 가장 작은 벌림(tilt 이상)"""
-    deep = lambda t: leg_low(leg_R(az, t, face)) > h + SINK  # noqa: E731
-    if not deep(tilt):
-        return tilt
-    lo = tilt
-    while tilt < 100 and deep(tilt):
-        lo, tilt = tilt, tilt + 4
-    for _ in range(7):
-        m = (lo + tilt) / 2
-        lo, tilt = (m, tilt) if deep(m) else (lo, m)
-    return tilt
-
-
-def set_leg(P, side, az, tilt, face, g=0.0):
-    """다리 하나를 엉덩이에 붙인다. az·face = 골반에서 본 각, g = 늘임(엉덩이에서 다리 방향으로 — 센 박 한순간만)"""
+def put_leg(P, side, foot, up, R):
+    """종아리 상자를 놓는다: foot = 발바닥 가운데 (x, z), up = 가장 낮은 모서리가 땅에서 뜬 높이, R = 회전"""
     limb, r = side + "Leg", P["Root"]
+    f = (foot[0], -3 - SINK + up + 0.5 * (abs(R[1][0]) + abs(R[1][2])), foot[1])
     rc = CF(pelvis(r[4], 0), (r[0], r[1] + lift(P), r[2]))
-    R = leg_R(az + r[4], tilt, face + r[4])
-    joint = rc.pt(HIP[limb])
-    hidden(P, limb, joint, rc.R, add(joint, mv(R, (0, -g, 0))), R)
+    hidden(P, limb, rc.pt(HIP[limb]), rc.R, add(f, mv(R, (0, FOREARM, 0))), R)
     P["Root"] = (r[0], round(rc.p[1] - lift(P), 3), r[2], 0, r[4], 0)
-    P["_"][side + "L"] = (az, tilt, face, g)
+    P["_"][side + "L"] = (foot[0], foot[1], up, R)
 
 
-def leg(P, side, az, face=None, up=0.0, g=0.0, tilt=0.0):
-    """발을 az 쪽(월드: 0 앞 · + 왼쪽 · 180 뒤)으로 딛는다. up = 발이 땅에서 뜬 높이, face = 발등이 보는 쪽(월드), tilt = 적어도 이만큼 벌림"""
-    yaw = P["Root"][4]
-    h = P["Root"][1] + lift(P) + 2 - up - g * 0.5
-    face = (az if abs(az) < 100 else yaw * 0.5) if face is None else face
-    rel = az - yaw
-    lo = -250 if side == "R" else -110  # 오른발은 오른쪽으로, 왼발은 왼쪽으로 돌아 앞뒤를 오간다(몸 밑을 지나지 않게)
-    while rel < lo:
-        rel += 360
-    while rel > lo + 360:
-        rel -= 360
-    set_leg(P, side, rel, stand(h, az, face, tilt), face - yaw, g)
+def leg(P, side, foot, g=0.5, knee=(0, 0.1, -1), up=0.0, face=None, shin=None):
+    """발을 foot = (x, z)(월드, 앞 = −z)에 디딘다. g = 허벅지 길이(= 눈에 보이는 틈), knee = 무릎이 나가는 쪽(월드), up = 발이 뜬 높이.
+    shin = 종아리가 앞으로 기운 각(도, 0 = 곧추) — 주면 g 대신 이것이 무릎을 정한다(무게를 받치는 앞다리)"""
+    hip, R = hip_pt(P, side), ry(P["Root"][4] * 0.4 if face is None else face)
+    face0 = R
+    if shin is not None:
+        a = math.radians(shin)
+        put_leg(P, side, foot, up, turn_to(face0, (0, -math.cos(a), math.sin(a))))
+        return
+    for _ in range(12):
+        f = (foot[0], -3 - SINK + up + 0.5 * (abs(R[1][0]) + abs(R[1][2])), foot[1])
+        k, _g = joint2(hip, f, g, knee)
+        R = turn_to(face0, norm(sub(f, k)))
+    put_leg(P, side, foot, up, R)
 
 
-def drop(T, d):
-    """팔을 들수록 어깨 상자가 몸통 위로 솟지 않게 위 가운데를 조금 내린다(몸통 공간 아래로)"""
-    c = sum(a * b for a, b in zip(d, mv(T.R, (0, -1, 0))))
-    return 0.18 * min(1.0, 1 - c)
-
-
-def arm(P, side, d=None, at=None, front=None, g=0.0, s=False):
-    """팔: 어깨 → 손 방향 d(월드) 또는 손이 닿을 점 at(월드). g = 뻗음, s = 센 박(ARM_STRONG 까지 늘어난다)"""
-    limb = side + "Arm"
-    T, sh = T_of(P), shoulder_pt(P, side)
-    lim = ARM_STRONG if s else ARM_HOLD
-    if at is not None:
-        d = norm(sub(at, sh))
-    for _ in range(6 if at is not None else 1):
-        d = norm(d)
-        e = mv(T.R, (0, -drop(T, d), 0))
-        if at is not None:
-            g = dist(at, add(sh, e)) - FOREARM
-        b = sum(x * y for x, y in zip(e, d))
-        c = math.sqrt(max(0.0, lim * lim - sum(x * x for x in e) + b * b))
-        g = max(-b - c, min(-b + c, g))
-        if at is not None:
-            d = sub(at, add(sh, e))
+def dangle(P, side, d, g=0.15):
+    """늘어진 다리: 엉덩이에서 d(월드) 쪽으로 g 떨어져 매달린다"""
     d = norm(d)
-    top = add(sh, add(e, scale(d, g)))
-    R = box_R(d, front or ((0, 0, -1) if abs(d[2]) < 0.8 else (0, 1, 0)))
-    hidden(P, limb, sh, T.R, top, R)
-    if at is not None:
-        P["_"]["miss" + side] = dist(at, add(top, scale(d, FOREARM)))
+    R = turn_to(ry(P["Root"][4] * 0.4), d)
+    f = add(hip_pt(P, side), scale(d, g + FOREARM))
+    put_leg(P, side, (f[0], f[2]), f[1] + 3 + SINK - 0.5 * (abs(R[1][0]) + abs(R[1][2])), R)
+
+
+# ── 팔: 손이 갈 자리가 먼저고, 보이지 않는 윗팔이 팔꿈치를 정한다 ─────────────
+ELBOW = {"R": (0.3, -1.0, 0.25), "L": (-0.3, -1.0, 0.25)}  # 팔꿈치가 나가는 쪽(몸통 공간): 허리 옆 아래 조금 뒤
+
+
+def arm(P, side, d=None, reach=1.9, g=0.6, elbow=None, at=None, front=None):
+    """손을 어깨에서 d(월드) 쪽으로 reach 떨어진 곳(또는 at)에. g = 윗팔 길이(= 눈에 보이는 틈), elbow = 팔꿈치가 나가는 쪽(몸통 공간)"""
+    T, sh = T_of(P), shoulder_pt(P, side)
+    want = at or add(sh, scale(norm(d), reach))
+    k, _g = joint2(sh, want, g, mv(T.R, elbow or ELBOW[side]))
+    d = norm(sub(want, k))
+    hidden(P, side + "Arm", sh, T.R, k, box_R(d, front or ((0, 0, -1) if abs(d[2]) < 0.8 else (0, 1, 0))))
 
 
 def shoulder_pt(P, side):
@@ -244,7 +234,8 @@ def shoulder_pt(P, side):
 
 # ── 칼·검집 ─────────────────────────────────────────
 # 등에 멘 자리(몸통 공간): 오른 어깨 너머 위로 칼자루, 검집은 등 뒤로 비스듬히
-ON_BACK = dict(d=(0.16, 0.86, -0.42), s=(-0.36, -0.42, 0.83), y=-0.6)
+ON_BACK = dict(d=(0.18, 0.9, -0.4), s=(-0.36, -0.42, 0.83), y=-0.6)
+OVER = (0.5, -0.4, -1)  # 어깨 너머로 뻗은 팔의 팔꿈치: 앞 바깥
 
 
 def saya_at(P, ref_w, dir_w, edge_w=(0, 1, 0)):
@@ -273,10 +264,10 @@ def on_back(P, held=False, lower=0.0, **kw):
     """대태도를 등에 멘다. held = 오른손이 칼자루를 쥠, 아니면 손은 lower(도)만큼 앞 아래로 떨어져 떠 있다"""
     T = T_of(P).R
     d, s = mv(T, norm(ON_BACK["d"])), mv(T, norm(ON_BACK["s"]))
-    grip(P, d, s, 0.0, ON_BACK["y"], mv(T, (0, 0.9, 0.42)), **kw)
+    grip(P, d, s, 0.0, ON_BACK["y"], mv(T, (0, 0.9, 0.42)), **{"reach": 1.45, "g": 0.75, "elbow": OVER, **kw})
     if not held:
         wc = weapon_cf(P, "W")
-        arm(P, "R", mv(T, mv(rx(-lower), norm(ON_BACK["d"]))))
+        arm(P, "R", mv(T, mv(rx(-lower), norm(ON_BACK["d"]))), 1.45, 0.7, OVER)
         P["W"] = aim(P, "W", wc.R, wc.p)
         P["_"]["R"] = None
 
@@ -296,21 +287,21 @@ def sword(P, dir_w, edge_w, y=0.0):
     P["_"].update(R=("W", y), mode="drawn")
 
 
-def left_on(P, lo=-1.25, hi=-0.45, front=None, s=False):
+def left_on(P, lo=-1.25, hi=-0.45, g=0.95, elbow=None):
     """왼손을 칼에 — 무기 y 가 lo~hi 인 자리 중 팔이 가장 잘 닿는 곳(낮은 쪽 먼저)"""
     sh = shoulder_pt(P, "L")
     at = lambda y: wpoint(P, "W", (0, y, sori(y)))  # noqa: E731
-    y = min([lo + (hi - lo) * i / 16 for i in range(17)], key=lambda y: (round(max(0.0, abs(dist(at(y), sh) - FOREARM) - 0.1), 3), y))
-    arm(P, "L", at=at(y), front=front, s=s)
+    y = min([lo + (hi - lo) * i / 16 for i in range(17)], key=lambda y: (round(max(0.0, abs(dist(at(y), sh) - FOREARM) - g), 3), y))
+    arm(P, "L", at=at(y), g=g, elbow=elbow)
     P["_"]["L"] = ("W", y)
 
 
-def left_saya(P, lo=0.3, hi=3.2, front=None, s=False):
+def left_saya(P, lo=0.3, hi=3.2, g=0.9, elbow=None):
     """왼손을 검집에 — 입에서 끝 쪽 lo~hi 중 팔이 닿는 가장 입 가까운 자리"""
     sh = shoulder_pt(P, "L")
     ys = [lo + (hi - lo) * i / 30 for i in range(31)]
-    y = min(ys, key=lambda y: (max(0.0, abs(dist(saya_point(P, y), sh) - FOREARM) - (0.3 if s else 0.1)), y))
-    arm(P, "L", at=saya_point(P, y), front=front, s=s)
+    y = min(ys, key=lambda y: (max(0.0, abs(dist(saya_point(P, y), sh) - FOREARM) - g), y))
+    arm(P, "L", at=saya_point(P, y), g=g, elbow=elbow)
     P["_"]["L"] = ("O", y)
 
 
@@ -325,7 +316,8 @@ def turn(P, a):
     """온몸을 a도 돌린다(잔상 변주)"""
     Q = dict(P)
     r = P["Root"]
-    Q["Root"] = (r[0], r[1], r[2], r[3], r[4] + a, r[5])
+    c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+    Q["Root"] = (c * r[0] + s * r[2], r[1], c * r[2] - s * r[0], r[3], r[4] + a, r[5])
     return Q
 
 # ── 검사: 몸 파고듦 · 땅 · 떨어진 거리 ─────────────────────────────────────────
@@ -354,8 +346,29 @@ def body_low(P):
                      for k in ("Torso", "RArm", "LArm", "RLeg", "LLeg") for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)), 2)
 
 
-def detach(P):
-    return tuple(round(seg_len(P, k), 2) for k in ("RUp", "LUp", "RThigh", "LThigh"))
+def gaps(P):
+    """팔·다리마다 (틈, 빈틈): 틈 = 윗면 가운데 ↔ 몸통의 어깨·골반 자리, 빈틈 = 두 상자 사이(tools/combat/limb_stats.luau 와 같은 잣대)"""
+    w = solve(P)
+    T, out = w["Torso"], {}
+    for limb, j in list(SHOULDER.items()) + list(HIP.items()):
+        L = w[limb]
+        C = CF(mm(tr(T.R), L.R), mv(tr(T.R), sub(L.p, T.p)))  # 몸통 공간의 팔다리
+        Ci = C.inv()
+        far = dist(C.pt((0, 1, 0)), j)
+        a = (0, 0, 0)
+        for _ in range(14):
+            q = Ci.pt(a)
+            b = C.pt((max(-0.5, min(0.5, q[0])), max(-1, min(1, q[1])), max(-0.5, min(0.5, q[2]))))
+            a = (max(-1, min(1, b[0])), max(-1, min(1, b[1])), max(-0.5, min(0.5, b[2])))
+        out[limb] = (far, dist(a, b))
+    return out
+
+
+def measure(P):
+    """한 순간의 잣대 다섯(USER 와 같은 이름)"""
+    g = gaps(P)
+    return {"Leg": max(g["RLeg"][0], g["LLeg"][0]), "Arm": max(g["RArm"][0], g["LArm"][0]),
+            "LegAir": max(g["RLeg"][1], g["LLeg"][1]), "ArmAir": max(g["RArm"][1], g["LArm"][1]), "Lean": lean(P)}
 
 
 def lean(P):
@@ -376,212 +389,222 @@ POSES, NOTES, REPORT = {}, {}, []
 def keep(name, note, P):
     POSES[name], NOTES[name] = P, note
     n, low = hits(P)
-    m = P["_"]
-    REPORT.append("%-11s 틈 팔 %.2f/%.2f 다리 %.2f/%.2f  기울기 %2.0f  벌림 %2.0f/%2.0f  칼·검집 아래 %5.2f  몸 아래 %5.2f  손 놓침 %.2f/%.2f  파고듦 %s" % (
-        (name,) + detach(P) + (lean(P), m["RL"][1], m["LL"][1], low, body_low(P), m.get("missR", 0), m.get("missL", 0), n or "-")))
+    g = gaps(P)
+    REPORT.append("%-11s 틈 팔 %.2f/%.2f 다리 %.2f/%.2f  빈틈 %.2f/%.2f %.2f/%.2f  기울기 %2.0f  칼·검집 아래 %5.2f  몸 아래 %5.2f  파고듦 %s" % (
+        (name,) + tuple(g[k][0] for k in ("RArm", "LArm", "RLeg", "LLeg")) + tuple(g[k][1] for k in ("RArm", "LArm", "RLeg", "LLeg")) + (lean(P), low, body_low(P), n or "-")))
 
 
 # ── 자세 ─────────────────────────────────────────
 # 함수의 k: 0 = 그 순간, 1 = 버팀에서 무게가 가장 깊이 실린 순간(후딜레이 앞 1/3). 센 박 자세는 r 도 받는다: 1 = 힘이 빠져 팔이 몸 쪽으로 끌려온 순간(뒤 2/3 끝)
-# 스킬마다 큰 자세는 하나(센 박)뿐이고, 준비·버팀은 몸통 45° 안에서 차분하게
+# 사용자 자세의 뼈대: 앞무릎은 몸통 앞에 붙어 서고(종아리 거의 수직), 뒷무릎은 엉덩이 밑에서 뒤로 눕는다. 팔꿈치는 허리 옆, 팔뚝이 몸을 스쳐 앞으로.
+RF, LB = (0.5, -0.95), (-0.55, 1.25)  # 디딘 자리: 앞에 선 오른발, 뒤의 왼발 — 제자리 동작은 전부 이 두 자리를 밟는다(발 미끄러짐 없음)
+BACKARM = (-0.35, -0.6, -0.8)  # 뒤로 흘린 왼팔의 팔꿈치: 숙인 몸의 갈비뼈 옆(월드 아래)
+KNEEL = (0, -0.75, -0.65)  # 뒷무릎이 나가는 쪽: 아래 앞(종아리가 땅으로 눕는다)
 
 
 def mix(a, b, r):
     return tuple(x + (y - x) * r for x, y in zip(a, b))
 
 
-# 대기: 옆으로 튼 런지. 오른손은 어깨 너머 칼자루 밑에 떠 있고, 왼손은 앞으로 뻗어 거리를 잰다
+# 대기: 옆으로 튼 낮은 런지. 오른손은 어깨 너머 칼자루 밑에 떠 있고, 왼손은 앞에 두고 거리를 잰다
 def stance(k=0.0, h=None):
     """k = 들숨(몸이 0.06 뜨고 가슴이 펴진다), h = 뜬 두 손의 들숨(몸보다 늦게 — azure_gen 의 Idle)"""
     h = k if h is None else h
-    P = body(-0.3 + 0.06 * k, 30, (44, 14 - 4 * k, 0), (4, 2 + 2 * k, 0))
-    leg(P, "R", -4)
-    leg(P, "L", 176)
-    on_back(P, lower=20 - 6 * h)
-    arm(P, "L", (0.35, -0.5 + 0.1 * h, -0.8))
+    P = body(-0.18 + 0.06 * k, 30, (40, 13 - 4 * k, 0), (4, 2 + 2 * k, 0))
+    leg(P, "R", RF, 0.2)
+    leg(P, "L", LB, 0.22, (0, 0, -1))
+    on_back(P, lower=22 - 6 * h)
+    arm(P, "L", (0.3, -0.62 + 0.08 * h, -0.72), 1.75, 0.6)
     return P
 
 
-keep("STANCE", "대기 — 옆으로 튼 런지, 등의 대태도를 뒤로 눕히고 오른손은 칼자루 밑에 떠서 잡을 듯 말 듯, 왼손은 앞으로 뻗어 거리를 잰다", stance())
+keep("STANCE", "대기 — 옆으로 튼 런지, 등의 대태도를 뒤로 눕히고 오른손은 칼자루 밑에 떠서 잡을 듯 말 듯, 왼손은 앞에 두고 거리를 잰다", stance())
 
 
-def grab(depth=0.0, look=(4, 0, 0)):
-    P = body(-0.42, 32, (48, 20, 0), look)
-    leg(P, "R", -4)
-    leg(P, "L", 176)
+def grab(depth=0.0, look=(4, 0, 0), y=-0.31):
+    P = body(y, 32, (43, 16, 0), look)
+    leg(P, "R", RF, 0.24)
+    leg(P, "L", LB, 0.24, (0, -0.3, -1))
     on_back(P, True)
     if depth:
         T = T_of(P).R
-        grip(P, mv(T, norm(mix(ON_BACK["d"], (0.2, 0.75, -0.65), min(1, depth / 1.5)))), mv(T, norm(ON_BACK["s"])), depth, ON_BACK["y"], mv(T, (0, 0.9, 0.42)))
-    arm(P, "L", (0.35, -0.6, -0.7))
+        u = min(1, depth / 1.5)
+        grip(P, mv(T, norm(mix(ON_BACK["d"], (0.25, 0.7, -0.75), u))), mv(T, norm(ON_BACK["s"])), depth, ON_BACK["y"], mv(T, (0, 0.9, 0.42)), reach=1.45 + 0.45 * u, g=0.8, elbow=OVER)
+    arm(P, "L", (0.3, -0.7, -0.6), 1.7, 0.7)
     return P
 
 
 keep("GRAB", "칼자루를 쥔다 — 대기에서 한 뼘 더 가라앉으며 떠 있던 손이 칼자루를 문다", grab())
 
 
-# ── 검집 타격: 뒤로 감아 끌고 → 옆으로 훑어 → 아래에서 위로
+# ── 검집 타격: 뒤로 감아 끌고 → 옆으로 훑어 → 아래에서 위로. 오른발이 물러났다가 치면서 크게 내딛는다
+COIL_L, COIL_R = (-0.5, -0.3), (0.55, 1.75)
+
+
 def coil(k=0.0):
-    P = body(-0.66 - 0.1 * k, -25 - 4 * k, (-58 - 8 * k, 26 + 6 * k, 0), (-6, 4, -4), z=0.5 + 0.2 * k)
-    leg(P, "L", 8)
-    leg(P, "R", -172)
-    arm(P, "R", (0.25, -0.45 - 0.05 * k, 0.86))
-    sword(P, (-0.12, -0.08, 0.99), (0, -1, 0), y=1.3)
-    arm(P, "L", (0.25, -0.15, -0.95))
+    P = body(-0.5 - 0.07 * k, -25 - 4 * k, (-52 - 8 * k, 24 + 6 * k, 0), (-6, 4, -4), z=0.55 + 0.15 * k)
+    leg(P, "L", COIL_L, shin=0)
+    leg(P, "R", COIL_R, 0.55, KNEEL)
+    arm(P, "R", (0.3, -0.5 - 0.05 * k, 0.8), 2.0, 0.8, (0.6, 0.0, 0.8))
+    sword(P, (-0.12, -0.06, 0.99), (0, -1, 0), y=1.3)
+    arm(P, "L", (0.3, -0.35, -0.9), 1.9, 0.75)
     carry(P)
     return P
 
 
-keep("COIL", "검집 타격 준비 — 몸을 뒤로 감아 검집을 뒤로 길게 끌고, 왼손은 적을 겨눈다", coil())
+keep("COIL", "검집 타격 준비 — 오른발을 물리며 몸을 뒤로 감아 검집을 뒤로 길게 끌고, 왼손은 적을 겨눈다", coil())
 
-P = body(-0.6, -8, (-10, 20, 0), (0, 8, 0), z=-0.1)
-leg(P, "L", 60)
-leg(P, "R", -120)
-arm(P, "R", (0.9, -0.4, 0.1))
+P = body(-0.56, -8, (-10, 22, 0), (0, 8, 0), z=-0.1)
+leg(P, "L", COIL_L, shin=4)
+leg(P, "R", (0.6, 0.3), 0.7, up=0.3)
+arm(P, "R", (0.9, -0.45, -0.1), 2.2, 1.1)
 sword(P, (0.8, -0.38, -0.46), (0, 0.2, -1), y=1.3)
-arm(P, "L", (-0.35, -0.6, -0.7))
+arm(P, "L", (-0.2, -0.7, -0.6), 1.7, 0.8)
 carry(P)
-keep("SCOOP", "검집 타격 사이 — 검집이 오른쪽을 낮게 훑어 돈다(뒤 → 옆 → 앞)", P)
+keep("SCOOP", "검집 타격 사이 — 뒷발이 앞으로 나가며 검집이 오른쪽을 낮게 훑는다(뒤 → 옆 → 앞)", P)
 
 
 def upper(k=0.0, r=0.0):
-    P = body(-0.2 - 0.36 * k + 0.1 * r, 20, (50 + 6 * k - 8 * r, -16 + 24 * k + 2 * r, 0), (4, 16 - 10 * k - 10 * r, 4), z=-0.8 + 0.3 * r)
-    leg(P, "R", 0)
-    leg(P, "L", 178)
-    arm(P, "R", (-0.15, 0.62 - 0.32 * k - 0.35 * r, -0.77), g=0.4 * (1 - k) * (1 - r), s=k + r == 0)
+    P = body(-0.3 - 0.24 * k + 0.08 * r, 20, (46 + 6 * k - 8 * r, -10 + 22 * k + 2 * r, 0), (4, 14 - 10 * k - 8 * r, 4), z=-0.85 - 0.32 * k - 0.08 * r)
+    leg(P, "R", (0.5, -2.1), shin=5)
+    leg(P, "L", COIL_L, 0.5, (0, -0.4, -1))
+    arm(P, "R", (-0.3, 0.36 - 0.24 * k - 0.12 * r, -0.85), 2.5 - 0.35 * k - 0.3 * r, 1.3 - 0.15 * k - 0.15 * r)
     sword(P, (0.0, 0.86 - 0.14 * k - 0.2 * r, -0.5 - 0.15 * k - 0.15 * r), (0, 0.5, 0.86), y=1.3)
-    arm(P, "L", (-0.25, -0.6 - 0.25 * r, 0.75 - 0.3 * r))
+    arm(P, "L", (-0.35, -0.6 - 0.1 * r, 0.7 - 0.3 * r), 1.9, 0.8, (-0.6, -0.2, 0.9))
     carry(P)
     return P
 
 
-keep("UPPER", "검집 타격 — 앞발로 파고들며 아래에서 위로 턱을 올려친다. 오른팔과 검집이 앞 하늘로 한 줄, 왼팔은 뒤로", upper())
+keep("UPPER", "검집 타격 — 오른발로 파고들며 아래에서 위로 턱을 올려친다. 앞무릎이 솟고 오른팔과 검집이 앞 하늘로 한 줄, 왼팔은 뒤로", upper())
 
 
 # ── 집중 베기
 def cheek(depth=0.0, k=0.0):
     """k = 돌진하는 몸(앞으로 더 숙인다)"""
-    P = body(-0.6 - 0.1 * k, 42, (62 - 4 * k, 34 + 9 * k, 0), (4, 0, 6), z=0.4 - 0.7 * k)
-    leg(P, "R", -6)
-    leg(P, "L", 174)
-    grip(P, (0.12, 0.35 - 0.1 * k, -0.93), (-0.02, 0.12 + 0.06 * k, 0.99), depth, 0.0)
-    arm(P, "L", (0.4, -0.75, -0.5))
+    P = body(-0.5 - 0.06 * k, 42, (58 - 4 * k, 30 + 8 * k, 0), (4, 0, 6), z=0.03 - 0.2 * k)
+    leg(P, "R", RF, shin=0)
+    leg(P, "L", LB, 0.5, KNEEL)
+    grip(P, (0.12, 0.2 - 0.1 * k, -0.93), (-0.02, 0.12 + 0.06 * k, 0.99), depth, 0.0, reach=1.6 + 0.2 * min(1, depth), g=0.95 + 0.1 * k, elbow=(0.25, -1, 0.1))
+    arm(P, "L", (0.4, -0.7, -0.5), 1.6, 0.85)
     return P
 
 
 keep("CHEEK", "집중 베기 준비 — 웅크려 칼자루를 얼굴 앞에 겨누고 검집은 등 위로 눕혀 끝을 뒤로 치켜든다. 조금 뽑혀 있다", cheek(0.8))
 
-P = body(-0.62, 42, (68, 32, 0), (2, 2, 4), z=-0.3)
-leg(P, "R", -4)
-leg(P, "L", 174)
-grip(P, (0.18, 0.0, -0.98), (0.02, 0.06, 0.99), FULL, 0.3, s=True, g=0.4)
-left_saya(P, -0.3, 1.5, s=True)
+P = body(-0.6, 42, (62, 30, 0), (2, 2, 4), z=-0.45)
+leg(P, "R", (0.5, -1.45), shin=0)
+leg(P, "L", (-0.55, 1.0), 0.6, KNEEL, up=0.1)
+grip(P, (0.1, 0.0, -0.98), (0.02, 0.06, 0.99), FULL, 0.3, reach=2.5, g=1.4, elbow=(0.3, -1, 0.1))
+left_saya(P, -0.3, 1.5, g=1.2)
 keep("BARE", "집중 베기 뽑은 순간 — 오른손은 앞으로, 왼손은 검집을 뒤로 잡아채 칼끝이 막 빠진다", P)
 
-P = body(-0.6, 15, (20, 24, 0), (6, 4, 0), z=-0.4)
+P = body(-0.62, 15, (20, 26, 0), (6, 4, 0), z=0.1)
 keep_back(P)
-leg(P, "R", -20)
-leg(P, "L", 160)
-arm(P, "R", (0.2, 0.05, -0.98), g=0.2, s=True)
+leg(P, "R", (0.55, -0.3), 0.95, up=0.2)
+leg(P, "L", (-0.55, 0.8), 0.7, (0, 0, -1), up=0.3)
+arm(P, "R", (-0.1, -0.1, -0.98), 2.45, 1.3)
 sword(P, (0.25, 0.1, -0.96), (0.9, 0.2, 0.2))
-arm(P, "L", (-0.5, -0.7, 0.3))
-keep("LEAD", "집중 베기 사이 — 칼이 앞을 겨눈다(베기 시작)", P)
+arm(P, "L", (-0.5, -0.7, 0.2), 1.8, 0.85)
+keep("LEAD", "집중 베기 사이 — 두 발이 엇갈려 지나가며 칼이 앞을 겨눈다(베기 시작)", P)
 
-P = body(-0.6, -5, (-22, 22, 0), (10, 4, 0), z=-0.5)
+P = body(-0.64, -5, (-22, 27, 0), (10, 4, 0), z=0.1)
 keep_back(P)
-leg(P, "R", -110)
-leg(P, "L", 70)
-arm(P, "R", (0.97, -0.1, -0.2), g=0.3, s=True)
+leg(P, "R", (0.6, 1.1), 0.8, (0, -0.2, -1), up=0.2)
+leg(P, "L", (-0.5, -0.5), 1.0, up=0.2)
+arm(P, "R", (0.97, -0.25, -0.15), 2.4, 1.3)
 sword(P, (0.97, 0.02, -0.2), (0.2, 0.0, 0.98))
-arm(P, "L", (-0.4, -0.5, -0.75))
+arm(P, "L", (-0.2, -0.5, -0.75), 1.7, 0.9)
 keep("FLANK", "집중 베기 사이 — 칼이 오른쪽을 수평으로 가른다", P)
+
+PASS_L = (-0.5, -1.25)
 
 
 def cut_pass(k=0.0, r=0.0):
-    P = body(-0.64 - 0.16 * k + 0.12 * r, -25, (-64 - 8 * k + 14 * r, 28 + 8 * k - 4 * r, 0), (0, 4 - 8 * k - 8 * r, 0), z=-0.6 + 0.3 * r)
+    P = body(-0.54 - 0.07 * k + 0.1 * r, -25, (-56 - 8 * k + 14 * r, 34 + 6 * k - 6 * r, 0), (0, 4 - 8 * k - 8 * r, 0), z=0.05 - 0.45 * k - 0.12 * r)
     keep_back(P)
-    leg(P, "L", 5)
-    leg(P, "R", -174)
-    arm(P, "R", (0.25, 0.12 - 0.25 * k - 0.4 * r, 0.95), g=0.35 * (1 - k) * (1 - r), s=k + r == 0)
-    sword(P, (0.1, 0.3 - 0.2 * k - 0.35 * r, 0.95), (0.6, 0.6, -0.4))
-    arm(P, "L", (0.15, -0.3 - 0.25 * r, -0.93))
+    leg(P, "L", PASS_L, shin=4 - 6 * k - 6 * r)
+    leg(P, "R", (0.6, 1.75), 0.75, KNEEL)
+    arm(P, "R", (0.25, 0.0 - 0.2 * k - 0.35 * r, 0.95), 2.5 - 0.35 * k - 0.3 * r, 1.35 - 0.2 * k - 0.15 * r, (0.6, -1, 0.3))
+    sword(P, (0.1, 0.24 - 0.14 * k - 0.28 * r, 0.95), (0.6, 0.6, -0.4))
+    arm(P, "L", (0.2, -0.45 - 0.2 * r, -0.9), 1.85 - 0.2 * r, 0.95)
     return P
 
 
-keep("PASS", "집중 베기 — 앞무릎으로 파고들어 지나가며 한 손으로 가로 베어 오른팔과 칼이 뒤로 길게 한 줄, 왼손은 앞으로", cut_pass())
+keep("PASS", "집중 베기 — 왼무릎으로 파고들어 지나가며 한 손으로 가로 베어 오른팔과 칼이 뒤로 길게 한 줄, 왼손은 앞으로", cut_pass())
 
 
 # ── 진 발도술
 def kneel(depth=0.0, k=0.0):
-    P = body(-0.86 - 0.05 * k, 28, (40, 20 + 6 * k, 0), (4, -28 + 28 * min(1, depth), 0))
-    leg(P, "R", 0)
-    leg(P, "L", 178)
+    P = body(-0.7 - 0.06 * k, 28, (36, 20 + 6 * k, 0), (4, -24 + 24 * min(1, depth), 0), z=-0.08 - 0.08 * k)
+    leg(P, "R", RF, shin=0)
+    leg(P, "L", LB, 0.55, KNEEL)
     T = T_of(P).R
-    grip(P, mv(T, norm(mix(ON_BACK["d"], (0.2, 0.85, -0.55), min(1, depth / 2)))), mv(T, norm(mix(ON_BACK["s"], (-0.3, -0.5, 0.8), min(1, depth / 2)))), depth, ON_BACK["y"],
-         mv(T, (0, 0.9, 0.42)))
-    arm(P, "L", (0.3, -0.72, -0.62))
+    u = min(1, depth / 2)
+    grip(P, mv(T, norm(mix(ON_BACK["d"], (0.25, 0.75, -0.65), u))), mv(T, norm(mix(ON_BACK["s"], (-0.3, -0.45, 0.83), u))), depth, ON_BACK["y"],
+         mv(T, (0, 0.9, 0.42)), reach=1.45 + 0.6 * u, g=0.85 + 0.15 * u, elbow=OVER)
+    arm(P, "L", (0.35, -0.75, -0.55), 1.5, 0.9)
     return P
 
 
-keep("KNEEL", "진 발도술 준비 — 앞뒤로 깊이 벌려 주저앉아 고개를 숙이고, 어깨 너머 칼자루를 머리 위에서 쥔다. 왼손은 앞무릎 위", kneel())
+keep("KNEEL", "진 발도술 준비 — 뒷무릎을 땅에 대고 주저앉아 고개를 숙이고, 어깨 너머 칼자루를 쥔다. 왼팔은 앞무릎 위", kneel())
 
-P = body(-0.4, 38, (64, 8, 0), (0, 10, 0))
-leg(P, "R", 0)
-leg(P, "L", 176)
-grip(P, (0.1, 0.62, -0.78), (0.02, -0.4, 0.92), FULL + 0.15, 0.3, s=True, g=0.4)
-left_saya(P, -0.3, 1.5, s=True)
+P = body(-0.42, 38, (60, 6, 0), (0, 10, 0))
+leg(P, "R", RF, shin=0)
+leg(P, "L", LB, 0.45, (0, -0.4, -1))
+grip(P, (0.05, 0.46, -0.82), (0.02, -0.35, 0.93), FULL + 0.15, 0.3, reach=2.6, g=1.4, elbow=(0.6, -1, -0.2))
+left_saya(P, -0.3, 1.5, g=1.2)
 keep("UNSHEATHE", "진 발도술 뽑은 순간 — 일어서며 오른손은 앞 하늘로, 왼손은 검집을 뒤로 끌어내려 칼끝이 빠진다", P)
 
 
 def arch(k=0.0):
-    P = body(-0.08, 10, (14, -23 - 7 * k, 0), (0, 10, 0), z=0.3 + 0.2 * k)
+    P = body(-0.12, 10, (14, -18 - 7 * k, 0), (0, 10, 0), z=0.25 + 0.15 * k)
     keep_back(P)
-    leg(P, "R", 0, up=0.25 + 0.2 * k, tilt=36 + 4 * k)
-    leg(P, "L", 180)
-    arm(P, "R", (-0.72, 0.68, 0.02 + 0.1 * k))
+    leg(P, "R", (0.5, -0.95 - 0.1 * k), 0.8 + 0.12 * k, up=0.3 + 0.25 * k)
+    leg(P, "L", LB, 0.3, (0, -0.2, -1))
+    arm(P, "R", (-0.42, 0.85, 0.1 + 0.12 * k), 1.75, 0.85, (0.7, 0.2, -1))
     sword(P, (0.0, 0.3 - 0.12 * k, 0.95), (0, 0.95, -0.3))
-    left_on(P)
+    left_on(P, elbow=(-0.7, 0.2, -1))
     return P
 
 
-keep("ARCH", "진 발도술 — 몸이 활처럼 젖혀지며 두 손으로 머리 위로 치켜든다. 앞발이 뜬다", arch())
+keep("ARCH", "진 발도술 — 앞무릎이 들리고 몸이 활처럼 젖혀지며, 팔꿈치를 앞으로 굽힌 두 손이 칼을 머리 뒤로 넘긴다", arch())
 
-P = body(-0.4, 8, (10, 18, 0), (0, 4, 0), z=-0.4)
+P = body(-0.44, 8, (10, 16, 0), (0, 4, 0), z=-0.4)
 keep_back(P)
-leg(P, "R", 0)
-leg(P, "L", 180)
-arm(P, "R", (-0.68, 0.5, -0.54), s=True, g=0.3)
+leg(P, "R", (0.5, -1.6), 1.0, up=0.2)
+leg(P, "L", LB, 0.6, (0, -0.4, -1))
+arm(P, "R", (-0.4, 0.62, -0.6), 2.4, 1.0, (0.7, -0.2, -0.8))
 sword(P, (0.0, 0.92, -0.4), (0, 0.4, 0.92))
-left_on(P, s=True)
-keep("CREST", "진 발도술 사이 — 칼이 머리 위 꼭대기를 넘는다", P)
+left_on(P, elbow=(-0.7, -0.2, -0.8))
+keep("CREST", "진 발도술 사이 — 앞발이 나가며 칼이 머리 위 꼭대기를 넘는다", P)
 
 
 def cleave(k=0.0, r=0.0):
-    P = body(-0.62 - 0.14 * k + 0.1 * r, 20, (44 - 10 * k - 6 * r, 48 - 10 * k - 2 * r, 0), (0, 4 - 6 * k - 8 * r, 0), z=-0.9 + 0.3 * r)
+    P = body(-0.64 - 0.07 * k + 0.1 * r, 20, (36 - 8 * k - 6 * r, 44 - 5 * k - 4 * r, 0), (0, 4 - 6 * k - 8 * r, 0), z=-0.8 - 0.48 * k - 0.1 * r)
     keep_back(P)
-    leg(P, "R", -22)
-    leg(P, "L", 174)
-    arm(P, "R", (-0.64 - 0.06 * k, -0.06 - 0.08 * k - 0.1 * r, -0.78 + 0.05 * k), g=0.35 * (1 - k) * (1 - r), s=k + r == 0)
-    sword(P, (0.0, -0.36 + 0.04 * k + 0.04 * r, -0.93), (0, -0.93, 0.36))
-    left_on(P, s=k + r == 0)
+    leg(P, "R", (0.55, -2.0), shin=5 - 7 * k - 5 * r)
+    leg(P, "L", LB, 0.85, KNEEL)
+    arm(P, "R", (-0.5, -0.28 - 0.12 * k - 0.12 * r, -0.8), 2.5 - 0.3 * k - 0.3 * r, 1.4 - 0.2 * k - 0.15 * r)
+    sword(P, (0.0, -0.3 + 0.02 * k + 0.02 * r, -0.95), (0, -0.95, 0.3))
+    left_on(P, g=1.1)
     return P
 
 
-keep("CLEAVE", "진 발도술 — 앞뒤로 깊이 벌려 내려앉으며 두 손으로 내리벤다. 칼은 앞으로 길게 땅과 나란히", cleave())
+keep("CLEAVE", "진 발도술 — 오른발을 크게 내딛어 뒷무릎을 끌며 내려앉고 두 손으로 내리벤다. 칼은 앞으로 길게 땅과 나란히", cleave())
 
 
 # ── 발도술의 절정
 def prowl(depth=0.0, k=0.0, x=0.0):
     """k = 더 깔림, x = 떨림(좌우)"""
-    P = body(-0.72 - 0.08 * k, 45, (70, 40 + 3 * k, 0), (6, 2, 0), x=x, z=0.4 + 0.2 * k)
-    leg(P, "R", -6)
-    leg(P, "L", 172)
+    P = body(-0.58 - 0.06 * k, 45, (64, 36 + 3 * k, 0), (6, 2, 0), x=x, z=-0.02 - 0.08 * k)
+    leg(P, "R", RF, shin=0)
+    leg(P, "L", (-0.6, 1.6), 0.6, KNEEL)
     d = min(1, depth / 3)
-    grip(P, (0.15, 0.25 - 0.1 * d, -0.95), (0.0, 0.2 - 0.05 * d, 0.98), depth, 0.0)
+    grip(P, (0.15, 0.12 - 0.05 * d, -0.95), (0.0, 0.2 - 0.05 * d, 0.98), depth, 0.0, reach=1.5 + 0.3 * d, g=0.9 + 0.15 * d, elbow=(0.25, -1, 0.1))
     if depth > 1:
-        left_saya(P, 0.0, 3.0)
+        left_saya(P, 0.0, 3.0, g=0.9)
     else:
-        arm(P, "L", (-0.1, -0.35, 0.93))
+        arm(P, "L", (-0.2, -0.45, 0.8), 1.8, 0.85, BACKARM)
     return P
 
 
@@ -589,70 +612,76 @@ keep("PROWL", "발도술의 절정 준비 — 낮게 웅크려 등 위에서 칼
 
 
 def zan(k=0.0, r=0.0):
-    P = body(-0.76 - 0.08 * k + 0.14 * r, 24, (54, 52 - 18 * k, 0), (0, 4 - 6 * k - 10 * r, 0), z=-0.6 + 0.3 * r)
+    P = body(-0.63 - 0.08 * k + 0.1 * r, 24, (48, 47 - 9 * k - 2 * r, 0), (0, 4 - 6 * k - 10 * r, 0), z=-0.62 - 0.55 * k - 0.12 * r)
     keep_back(P)
-    leg(P, "R", 0)
-    leg(P, "L", 180)
-    arm(P, "R", (-0.1, -0.42 - 0.1 * r, -0.9), g=0.35 * (1 - k) * (1 - r), s=k + r == 0)
-    sword(P, (0.0, 0.0, -1.0), (1.0, -0.15, 0.0))
-    arm(P, "L", (-0.1, -0.48 - 0.1 * k - 0.3 * r, 0.88))
+    leg(P, "R", (0.55, -1.85), shin=6 - 8 * k - 6 * r)
+    leg(P, "L", (-0.6, 1.35), 0.9, KNEEL)
+    arm(P, "R", (-0.38, -0.42 - 0.1 * r, -0.85), 2.6 - 0.62 * k - 0.2 * r, 1.5 - 0.45 * k - 0.1 * r)
+    sword(P, (0.0, 0.02, -1.0), (1.0, -0.15, 0.0))
+    arm(P, "L", (-0.25, -0.85 - 0.1 * k - 0.1 * r, 0.6), 1.95 - 0.2 * r, 0.95, BACKARM)
     return P
 
 
-keep("ZAN", "베고 지나간 끝(사용자 그림) — 아주 낮게, 앞발 깊이·뒷다리 길게, 칼은 땅 가까이 앞으로 수평. 왼팔은 뒤로", zan())
+keep("ZAN", "베고 지나간 끝(사용자 그림) — 아주 낮게, 앞무릎은 가슴에 붙고 뒷다리는 땅을 끌며, 칼은 땅 가까이 앞으로 수평. 왼팔은 뒤로", zan())
+
 
 # ── 납도(뽑은 칼을 되돌리는 공통 꼬리)
-P = body(-0.2, 28, (36, 2, 0), (6, -4, 0))
-keep_back(P)
-leg(P, "R", -4)
-leg(P, "L", 176)
-arm(P, "R", (0.35, 0.75, -0.55))
-sword(P, (0.3, 0.93, 0.2), (0.0, -0.2, 1.0))
-arm(P, "L", (-0.1, -0.7, 0.7))
-keep("FLIP", "납도 사이 — 일어서며 칼을 오른 어깨 위로 세워 넘긴다", P)
+def flip(right=RF, left=LB, z=0.0):
+    """right·left = 이때 디딘 발(친 자세에서 한 발씩 돌아온다)"""
+    P = body(-0.24, 28, (32, 2, 0), (6, -4, 0), z=z)
+    keep_back(P)
+    leg(P, "R", right, 0.45)
+    leg(P, "L", left, 0.4, (0, -0.3, -1))
+    arm(P, "R", (0.4, 0.45, -0.6), 1.8, 0.9)
+    sword(P, (0.3, 0.93, 0.2), (0.0, -0.2, 1.0))
+    arm(P, "L", (-0.2, -0.7, 0.5), 1.7, 0.7)
+    return P
 
-P = body(-0.12, 38, (66, 2, 0), (30, -10, 0))
-leg(P, "R", -4)
-leg(P, "L", 176)
-grip(P, (0.1, 0.5, -0.86), (0.02, -0.32, 0.95), FULL, 0.3)
-left_saya(P, -0.35, 2.0)
-keep("MOUTH", "납도 — 왼손이 검집을 뒤로 끌어내리고 오른손이 앞 하늘에서 칼끝을 검집 입에 맞춘다", P)
+
+keep("FLIP", "납도 사이 — 일어서며 칼을 오른 어깨 위로 세워 넘긴다", flip())
+
+P = body(-0.22, 38, (60, 4, 0), (30, -10, 0))
+leg(P, "R", RF, 0.42)
+leg(P, "L", LB, 0.35, (0, -0.3, -1))
+grip(P, (0.05, 0.42, -0.86), (0.02, -0.28, 0.96), FULL, 0.3, reach=2.05, g=1.0, elbow=(0.3, -1, 0.1))
+left_saya(P, -0.35, 2.0, g=1.0)
+keep("MOUTH", "납도 — 왼손이 검집을 뒤로 끌어내리고 오른손이 앞에서 칼끝을 검집 입에 맞춘다", P)
 
 
 def noto(k=0.0):
-    P = body(-0.08 - 0.14 * k, 32, (48, 2 + 10 * k, 0), (14, -26 - 6 * k, 0))
-    leg(P, "R", -4)
-    leg(P, "L", 176)
+    P = body(-0.2 - 0.12 * k, 32, (44, 4 + 8 * k, 0), (14, -24 - 6 * k, 0))
+    leg(P, "R", RF, 0.4)
+    leg(P, "L", LB, 0.35, (0, -0.3, -1))
     on_back(P, True)
-    arm(P, "L", (0.1, -0.95, -0.3))
+    arm(P, "L", (0.1, -0.95, -0.35), 1.8, 0.6)
     return P
 
 
 keep("NOTO", "납도 끝(딸깍) — 등 뒤로 꽂고 고개를 숙인다", noto())
 
 # ── 공간의 이해
-P = body(-0.32, 34, (44, 8, 0), (0, -26, 0))
-leg(P, "R", 0, up=0.75, tilt=58)
-leg(P, "L", 176)
+SET_R = (0.5, -1.5)
+P = body(-0.3, 34, (40, 8, 0), (0, -26, 0), z=0.1)
+leg(P, "R", (0.5, -1.35), up=0.6, shin=-4)
+leg(P, "L", LB, 0.35, (0, -0.3, -1))
 on_back(P, lower=12)
-arm(P, "L", (0.2, -0.85, -0.4))
-keep("FOOTLIFT", "내딛기 전 — 앞다리를 들고 고개를 숙여 발끝을 본다(뒷발은 제자리)", P)
+arm(P, "L", (0.2, -0.85, -0.4), 1.8, 0.7)
+keep("FOOTLIFT", "내딛기 전 — 앞무릎을 들고 고개를 숙여 발끝을 본다(뒷발은 제자리)", P)
 
-P = body(-0.6, 32, (44, 24, 0), (0, -14, 0), z=-0.5)
-leg(P, "R", 0)
-leg(P, "L", 176)
+P = body(-0.54, 32, (40, 22, 0), (0, -14, 0), z=-0.45)
+leg(P, "R", SET_R, shin=0)
+leg(P, "L", LB, 0.6, (0, -0.5, -1))
 on_back(P, lower=22)
-arm(P, "L", (0.2, -0.9, -0.3))
+arm(P, "L", (0.2, -0.85, -0.35), 1.7, 0.8)
 keep("FOOTDOWN", "또옥 — 든 발을 크게 내디뎌 무게를 싣는다", P)
 
 
 def sprint(k=0.0):
-    P = body(-0.62 - 0.12 * k, 20, (30, 42 + 2 * k, 0), (0, 6, 0), z=-1.0 + 0.15 * k)
-    leg(P, "R", 0)
-    leg(P, "L", 180)
-    T = T_of(P).R
-    grip(P, mv(T, norm((0.2, 0.9, -0.3))), mv(T, norm((-0.36, -0.5, 0.78))), 0.0, ON_BACK["y"], mv(T, (0, 0.9, 0.42)))
-    arm(P, "L", (0.1, -0.97, -0.15))
+    P = body(-0.62 - 0.07 * k, 20, (28, 37 + 2 * k, 0), (0, 6, 0), z=-0.75 - 0.08 * k)
+    leg(P, "R", SET_R, shin=0)
+    leg(P, "L", LB, 0.7, KNEEL)
+    on_back(P, True)
+    arm(P, "L", (0.1, -0.97, -0.25), 2.2, 0.9)
     return P
 
 
@@ -661,27 +690,27 @@ keep("SET", "달리기 준비 — 앞으로 숙인 스프린트 출발. 왼손�
 
 def run(step, z):
     """step 0 = 오른발로 땅을 밀며 왼 무릎을 당김 · 1 = 오른다리가 앞으로"""
-    P = body(-0.3, 10, (16 - 20 * step, 42, 0), (0, 4, 0), z=z)
+    P = body(-0.35, 10, (14 - 20 * step, 38, 0), (0, 4, 0), z=z)
     front, back = ("L", "R") if step == 0 else ("R", "L")
-    leg(P, back, -178 if back == "R" else 178, up=0.2 * step)
-    leg(P, front, 0, up=0.6, tilt=52)
-    T = T_of(P).R
-    grip(P, mv(T, norm((0.2, 0.9, -0.3))), mv(T, norm((-0.36, -0.5, 0.78))), 0.0, ON_BACK["y"], mv(T, (0, 0.9, 0.42)))
-    arm(P, "L", (0.1, -0.3, -0.95) if step else (-0.15, -0.3, 0.95))
+    x = 0.5 if front == "R" else -0.5
+    leg(P, back, (-x, z + 1.7), 0.7, (0, -0.4, -1), up=0.1)
+    leg(P, front, (x, z - 0.9), 1.1, (0, 0.3, -1), up=0.6)
+    on_back(P, True)
+    arm(P, "L", (0.1, -0.45, -0.85) if step else (-0.2, -0.45, 0.85), 1.7, 0.9, None if step else BACKARM)
     return P
 
 
-keep("RUNOFF", "박차고 나감 — 앞발로 땅을 밀며 왼다리를 당기고 왼팔은 뒤로", run(0, -4.0))
+keep("RUNOFF", "박차고 나감 — 앞발로 땅을 밀며 왼무릎을 당기고 왼팔은 뒤로", run(0, -3.4))
 
 
 def emerge(k=0.0, r=0.0):
-    P = body(-0.7 - 0.14 * k + 0.12 * r, 34, (66 + 4 * k - 12 * r, 36 + 6 * k - 4 * r, 0), (0, 6 - 8 * k - 10 * r, 0), z=-0.6 + 0.3 * r)
+    P = body(-0.6 - 0.05 * k + 0.1 * r, 34, (58 + 4 * k - 12 * r, 38 + 3 * k - 6 * r, 0), (0, 6 - 8 * k - 10 * r, 0), z=-0.68 - 0.6 * k - 0.15 * r)
     keep_back(P)
-    leg(P, "R", 0)
-    leg(P, "L", 176)
-    arm(P, "R", (-0.12, 0.36 - 0.28 * k - 0.3 * r, -0.93), g=0.4 * (1 - k) * (1 - r), s=k + r == 0)
+    leg(P, "R", (0.55, -2.05), shin=6 - 8 * k - 6 * r)
+    leg(P, "L", (-0.6, 1.2), 0.9, KNEEL)
+    arm(P, "R", (-0.42, 0.1 - 0.2 * k - 0.35 * r, -0.9), 2.55 - 0.85 * k - 0.15 * r, 1.55 - 0.5 * k - 0.1 * r)
     sword(P, (-0.2, 0.4 - 0.22 * k - 0.2 * r, -0.88), (-0.9, 0, 0.3))
-    arm(P, "L", (-0.1, -0.52 - 0.1 * k - 0.3 * r, 0.85))
+    arm(P, "L", (-0.25, -0.8 - 0.1 * k - 0.15 * r, 0.65), 2.0 - 0.2 * r, 0.95, BACKARM)
     return P
 
 
@@ -690,35 +719,35 @@ keep("EMERGE", "공간의 이해 — 뒷발 끝에서 칼끝까지 한 대각선
 
 # 블링크 잔상(Fx.Phantom) — 새 자세 언어의 베기 끝들
 def kesa():
-    P = body(-0.62, 26, (46, 34, 0), (4, 0, 0))
+    P = body(-0.74, 26, (42, 36, 0), (4, 0, 0), z=-0.4)
     keep_back(P)
-    leg(P, "R", 0)
-    leg(P, "L", 178)
-    arm(P, "R", (-0.6, -0.45, -0.65), g=0.3, s=True)
+    leg(P, "R", (0.55, -1.65), shin=5)
+    leg(P, "L", LB, 0.7, KNEEL)
+    arm(P, "R", (-0.5, -0.45, -0.65), 2.5, 1.4)
     sword(P, (-0.55, -0.22, -0.8), (-0.4, -0.8, 0.0))
-    arm(P, "L", (-0.15, -0.35, 0.93))
+    arm(P, "L", (-0.2, -0.4, 0.9), 1.95, 0.95, BACKARM)
     return P
 
 
 def rise(air=False):
-    P = body(0.9 if air else -0.3, -15, (-42, -14, 0), (0, 14, 0))
+    P = body(1.0 if air else -0.35, -15, (-38, -10, 0), (0, 14, 0))
     keep_back(P)
-    leg(P, "L", 0, up=1.6 if air else 0, tilt=40)
-    leg(P, "R", -176, up=1.0 if air else 0, tilt=52 if air else 0)
-    arm(P, "R", (0.3, 0.8, -0.5), g=0.35, s=True)
+    leg(P, "L", (-0.5, -1.05), up=1.5 if air else 0, shin=3)
+    leg(P, "R", (0.55, 1.4), 0.7, (0, -0.4, -1), up=0.9 if air else 0)
+    arm(P, "R", (0.25, 0.6, -0.6), 2.5, 1.35)
     sword(P, (0.3, 0.82, -0.48), (0.5, -0.1, 0.85))
-    arm(P, "L", (-0.25, -0.7, 0.65))
+    arm(P, "L", (-0.3, -0.7, 0.55), 1.9, 0.85)
     return P
 
 
 def sweep():
-    P = body(-0.66, 34, (72, 22, 0), (6, 2, 0))
+    P = body(-0.76, 34, (62, 27, 0), (6, 2, 0), z=-0.4)
     keep_back(P)
-    leg(P, "R", 0)
-    leg(P, "L", 176)
-    arm(P, "R", (-0.62, -0.1, -0.78), g=0.35, s=True)
+    leg(P, "R", (0.55, -1.65), shin=5)
+    leg(P, "L", LB, 0.7, KNEEL)
+    arm(P, "R", (-0.7, -0.25, -0.65), 2.5, 1.4)
     sword(P, (-0.8, 0.04, -0.6), (-0.45, 0, 0.88))
-    arm(P, "L", (0.1, -0.4, 0.92))
+    arm(P, "L", (0.0, -0.45, 0.9), 1.95, 0.95, BACKARM)
     return P
 
 
@@ -731,13 +760,13 @@ keep("BACKSWEEP", "잔상 — 뒤돌아 휩쓸기", turn(sweep(), 165))
 
 
 # ── 검집을 등에서 앞으로 옮기는 길: 오른쪽 옆을 돌린다(몸을 뚫지 않게)
-def aside(y=-0.38, z=0.0, d=(0.75, -0.55, 0.3), edge=(0, 0.3, -1)):
-    P = body(y, 24, (26, 2, 0), (4, -4, 0), z=z)
-    leg(P, "R", -6)
-    leg(P, "L", 174)
-    arm(P, "R", (0.6, 0.6, -0.5))
+def aside(y=-0.38, z=0.0, d=(0.75, -0.55, 0.3), edge=(0, 0.3, -1), right=RF, left=LB, up=0.0):
+    P = body(y, 24, (24, 6, 0), (4, -4, 0), z=z)
+    leg(P, "R", right, 0.55, up=up)
+    leg(P, "L", left, 0.45, (0, -0.3, -1))
+    arm(P, "R", (0.6, 0.2, -0.65), 1.75, 0.9)
     sword(P, d, edge, y=0.0)
-    arm(P, "L", (0.2, -0.6, -0.75))
+    arm(P, "L", (0.25, -0.65, -0.65), 1.7, 0.75)
     carry(P)
     return P
 
@@ -748,18 +777,18 @@ keep("ASIDE", "검집을 앞으로 돌리는 사이 — 오른손이 검집째 �
 # ── 도발·가드·호흡
 def show(depth=0.0, k=0.0, hand_free=1.0):
     """k = 턱짓(턱을 들고 고개를 기울인다)"""
-    P = body(-0.1, 12, (6 - 4 * k, -8 - 5 * k, 0), (4 - 6 * k, 12 + 12 * k, 8 + 8 * k))
-    leg(P, "R", -6)
-    leg(P, "L", 172)
-    saya_at(P, (-0.25, 1.68, -1.3), (0, -0.88, -0.47), (0, 0.43, -0.9))
+    P = body(-0.1, 12, (6 - 4 * k, -6 - 5 * k, 0), (4 - 6 * k, 12 + 12 * k, 8 + 8 * k), z=0.1 * k)
+    leg(P, "R", RF, 0.42)
+    leg(P, "L", (-0.55, 0.55), 0.3, (0, -0.2, -1))
+    saya_at(P, (-0.25, 1.68, -1.45), (0, -0.9, -0.42), (0, 0.42, -0.9))
     place_sword(P, depth)
     P["_"]["depth"] = depth
-    left_saya(P, 0.2, 1.4)
+    left_saya(P, 0.2, 1.4, g=0.95)
     if hand_free:
-        arm(P, "R", (0.25, -0.95, 0.15))
+        arm(P, "R", (0.3, -0.95, 0.1), 1.8, 0.6)
         place_sword(P, depth)
     else:
-        arm(P, "R", at=wpoint(P, "W", (0, -0.2, 0)))
+        arm(P, "R", at=wpoint(P, "W", (0, -0.2, 0)), g=0.9)
         place_sword(P, depth)
         P["_"]["R"] = ("W", -0.2)
     return P
@@ -769,33 +798,33 @@ keep("SHOW", "도발 — 검집을 앞에 세워 짚고 엄지로 두 마디만 
 
 
 def block(k=0.0):
-    P = body(-0.4 - 0.08 * k, 0, (-18, -8 - 5 * k, 0), (-4, -4, 0), z=0.3 * k)
-    leg(P, "R", -4)
-    leg(P, "L", 176)
-    arm(P, "R", (-0.42, -0.3 - 0.05 * k, -0.86))
+    P = body(-0.5 - 0.08 * k, 0, (-18, -6 - 5 * k, 0), (-4, -4, 0), z=-0.05 + 0.2 * k)
+    leg(P, "R", RF, 0.6)
+    leg(P, "L", LB, 0.5, (0, -0.5, -1))
+    arm(P, "R", (-0.35, -0.32 - 0.05 * k, -0.88), 1.95, 1.15)
     sword(P, (-0.18, 0.97, -0.16 + 0.1 * k), (0, 0.16, -0.97), y=-0.2)
-    left_on(P, 0.9, 3.0)
+    left_on(P, 0.9, 3.0, g=1.05)
     carry(P)
     return P
 
 
-keep("BLOCK", "가드 — 검집을 몸 앞에 세우고 오른손은 칼자루, 왼손은 검집을 받친다", block())
+keep("BLOCK", "가드 — 검집을 몸 앞에 세우고 오른손은 칼자루, 왼손은 검집을 받친다. 팔꿈치는 허리에 붙인다", block())
 
 
 def seiza(k=0.0, laid=True):
     """k = 숨(들숨 +). laid=False: 오른손이 칼자루를 쥐고 내려놓는 중"""
-    P = body(-1.44 + 0.05 * k, 8, (8, 4 - 4 * k if laid else 34, 0), (6, -18 + 10 * k, 0))
-    leg(P, "R", -170, face=8)
-    leg(P, "L", -174, face=8)
-    saya_at(P, (1.1, -2.8, -2.1), (-0.9, 0, -0.43), (0.43, 0, -0.9))
+    P = body(-1.4 + 0.05 * k, 8, (8, 4 - 4 * k if laid else 32, 0), (6, -18 + 10 * k, 0), z=0.3)
+    leg(P, "R", (0.55, 1.6), 0.7, (0, 0.1, -1), up=0.12, face=0)
+    leg(P, "L", (-0.55, 1.6), 0.7, (0, 0.1, -1), up=0.12, face=0)
+    saya_at(P, (1.1, -2.8 if laid else -2.45, -2.1), (-0.9, 0, -0.43), (0.43, 0, -0.9))
     place_sword(P)
     if laid:
-        arm(P, "R", (-0.15, -0.82, -0.55 - 0.03 * k))
+        arm(P, "R", (-0.12, -0.75, -0.5 - 0.03 * k), 1.75, 0.6)
     else:
-        arm(P, "R", at=wpoint(P, "W", (0, 0, 0)))
+        arm(P, "R", at=wpoint(P, "W", (0, 0, 0)), g=0.9)
         P["_"]["R"] = ("W", 0.0)
     place_sword(P)
-    arm(P, "L", (0.15, -0.82, -0.55 - 0.03 * k))
+    arm(P, "L", (0.12, -0.75, -0.5 - 0.03 * k), 1.75, 0.6)
     return P
 
 
@@ -805,16 +834,16 @@ keep("SEIZA", "호흡 — 정좌. 대태도는 무릎 앞에 눕히고 두 손�
 # ── 반응
 def recoil(k=1.0, limb=1.0):
     """k = 몸이 접힌 몫, limb = 팔다리가 튕겨 나간 몫(몸보다 늦다)"""
-    P = body(-0.42 + 0.1 * k, 28, (40, 16 + 26 * k, 0), (14 * k, 2 - 32 * k, 0), z=0.9 * k)
-    leg(P, "R", -2, up=0.45 * limb, tilt=20 + 34 * limb)
-    leg(P, "L", 176)
+    P = body(-0.36 - 0.06 * k, 28, (38, 15 + 25 * k, 0), (14 * k, 2 - 32 * k, 0), z=0.75 * k)
+    leg(P, "R", (0.5, -0.95 + 0.3 * limb), 0.45 + 0.35 * limb, up=0.3 * limb)
+    leg(P, "L", (-0.55, 1.25 + 0.55 * k), 0.5, (0, -0.4, -1))
     on_back(P)
     wc = weapon_cf(P, "W")
     T = T_of(P).R
     # 오른팔은 바깥 아래로, 왼팔은 가슴 앞으로 — 얼굴을 가리지 않는다
-    arm(P, "R", mix(mv(T, norm((0.15, 0.7, -0.75))), (0.3, -0.35, -0.9), limb))
+    arm(P, "R", mix(mv(T, norm((0.15, 0.7, -0.75))), (0.05, -0.5, -0.88), limb), 1.7 + 0.2 * limb, 0.8 + 0.37 * limb, (0.2, -1, 0.2))
     P["W"] = aim(P, "W", wc.R, wc.p)
-    arm(P, "L", mix((0.3, -0.5, -0.8), (-0.3, -0.4, -0.87), limb))
+    arm(P, "L", mix((0.3, -0.6, -0.7), (-0.1, -0.5, -0.85), limb), 1.75 + 0.25 * limb, 0.65 + 0.45 * limb)
     return P
 
 
@@ -822,29 +851,29 @@ keep("RECOIL", "피격 — 배를 맞아 앞으로 접히고, 두 팔과 앞다�
 
 
 def limbo(k=0.0):
-    P = body(-0.8 - 0.06 * k, 14, (24, -36 - 4 * k, 0), (0, 4, 0), z=1.6 + 0.3 * k)
-    leg(P, "R", 0)
-    leg(P, "L", 178)
-    arm(P, "R", (-0.1, 0.35, -0.93))
-    sword(P, (-0.05, -0.56 + 0.01 * k, -0.83), (0, 0.8, -0.6), y=0.0)
+    P = body(-0.7 - 0.05 * k, 14, (22, -30 - 4 * k, 0), (0, 4, 0), z=1.3 + 0.25 * k)
+    leg(P, "R", (0.5, 0.3), 0.8)
+    leg(P, "L", (-0.55, 2.7 + 0.1 * k), 0.75, KNEEL)
+    arm(P, "R", (-0.05, 0.25, -0.95), 2.15, 1.0)
+    sword(P, (-0.05, -0.47, -0.86), (0, 0.84, -0.53), y=0.0)
     carry(P)
-    arm(P, "L", (-0.35, -0.75, 0.55))
+    arm(P, "L", (-0.35, -0.75, 0.45), 1.9, 0.9)
     return P
 
 
-keep("LIMBO", "회피 — 검집 끝을 땅에 찍고 그 축으로 몸이 낮게 뒤로 누워 흐른다", limbo())
+keep("LIMBO", "회피 — 검집 끝을 땅에 찍고 그 축으로 몸이 낮게 뒤로 누워 흐른다. 앞무릎은 접혀 몸을 받친다", limbo())
 
 
 def hang(s=0.0, l=0.0):
     """s = 몸 시계추(−1 왼 ~ 1 오른), l = 늘어진 팔다리의 시계추(몸보다 늦다)"""
-    P = body(0.7, 26 + 4 * s, (30 + 7 * s, 30, 4 - 12 * s), (14, -34, -6 - 4 * s), x=0.5 * s)
-    set_leg(P, "R", -40 - 50 * l, 14 + 4 * l, 0)
-    set_leg(P, "L", 120 + 40 * l, 20 - 4 * l, 0)
+    P = body(0.7, 26 + 4 * s, (28 + 6 * s, 14, 3 - 8 * s), (12, -30, -6 - 4 * s), x=0.35 * s)
+    dangle(P, "R", (0.06 + 0.13 * l, -0.97, -0.2), 0.2)
+    dangle(P, "L", (-0.06 + 0.13 * l, -0.97, 0.22), 0.2)
     on_back(P)
     wc = weapon_cf(P, "W")
-    arm(P, "R", (0.1 + 0.22 * l, -0.97, -0.15))
+    arm(P, "R", (0.12 + 0.2 * l, -0.97, -0.2), 2.2, 0.35)
     P["W"] = aim(P, "W", wc.R, wc.p)
-    arm(P, "L", (-0.1 + 0.22 * l, -0.97, 0.1))
+    arm(P, "L", (-0.12 + 0.2 * l, -0.97, 0.0), 2.2, 0.35)
     return P
 
 
@@ -852,19 +881,19 @@ keep("HANG", "들림 — 뒷덜미를 잡힌 듯 두 팔과 두 다리가 축 �
 
 
 def land(k=0.0):
-    """k 0 = 발이 닿은 순간(다리가 옆으로 벌어지고 두 손은 아직 위) · 1 = 가장 깊이(앞뒤로 앉고 왼손이 땅 쪽)"""
-    P = body(-0.25 - 0.55 * k, 32, (42, 8 + 26 * k, 0), (8, -10 + 8 * k, 0))
-    leg(P, "R", -35 + 33 * k)
-    leg(P, "L", 145 + 31 * k)
+    """k 0 = 발이 닿은 순간(다리가 옆으로 벌어지고 두 손은 아직 위) · 1 = 가장 깊이(앞무릎을 세우고 왼손이 땅 쪽)"""
+    P = body(-0.3 - 0.14 * k, 32, (38, 8 + 22 * k, 0), (8, -10 + 8 * k, 0), z=-0.1 * k)
+    leg(P, "R", RF, 0.45 + 0.4 * k)
+    leg(P, "L", LB, 0.4 + 0.2 * k, mix((0, -0.2, -1), KNEEL, k))
     on_back(P)
     wc = weapon_cf(P, "W")
-    arm(P, "R", mix((0.55, 0.75, -0.4), (0.2, -0.75, -0.6), k))
+    arm(P, "R", mix((0.2, 0.15, -0.9), (0.1, -0.75, -0.6), k), 2.0 - 0.1 * k, 0.75 + 0.2 * k)
     P["W"] = aim(P, "W", wc.R, wc.p)
-    arm(P, "L", mix((-0.55, 0.75, -0.3), (0.15, -0.95, -0.3), k))
+    arm(P, "L", mix((-0.2, 0.15, -0.9), (0.15, -0.95, -0.3), k), 2.0 + 0.3 * k, 0.75 + 0.2 * k)
     return P
 
 
-keep("LAND", "내려놓임 — 닿는 순간 두 다리가 벌어지고 두 손은 아직 위에 떠 있다", land())
+keep("LAND", "내려놓임 — 닿는 순간 무릎이 받고 두 손은 아직 위에 떠 있다", land())
 
 
 if __name__ == "__main__":
