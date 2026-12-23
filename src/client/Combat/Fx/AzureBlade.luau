@@ -772,7 +772,7 @@ end
 	6 × 3 진영이면 적 칸과 같다) 칸 순서를 섞어 블링크마다 한 칸씩, 칸 가운데 50% 안의 무작위 자리를 쓴다.
 	→ 모든 구역에 고르게 하나씩(비는 구역 없음) · 이웃 잔상은 칸의 절반 이상 떨어진다(겹침 없음) · 순서는 무작위라 이리저리 튄다.
 ]]
-local PHANTOMS = 17 -- 모션의 Phantom 사건 수(SpaceCut HitWeights 17 과 같다)
+local PHANTOMS = 17 -- 모션의 Phantom 사건 수(SpaceCut HitDamage 17 과 같다)
 local function phantomSlots(box: any, rng: Random): { Vector3 }
 	local u0, v0 = box.U0 + 1, box.V0 + 1
 	local lu, lv = box.U1 - 1 - u0, box.V1 - 1 - v0

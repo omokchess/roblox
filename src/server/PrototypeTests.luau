@@ -678,13 +678,18 @@ local function runStatusAndSkillEffects()
 	expect(math.abs(BattleStatus.TakenRatio(pilgrim, "Physical") - 0.8) < 1e-9, "pilgrim: the cap leaves other debuffs alone")
 	-- 맹독성 물질: 저항을 ignore 만큼 깎는다
 	expect(math.abs(BattleStatus.TakenRatio(BattleStatus.New(), "Fire", 0.9, 0.3) - (-0.6)) < 1e-9, "def: ignore lowers resist")
-	-- 다단히트: 보정 0 에서 총합은 옛 한 방 × 1.2
+	-- 다단히트: 타마다의 피해를 그대로 적고 합 = Damage(1.2배 환산 없음)
 	local BattleSkills = require(ReplicatedStorage.Shared.BattleSkills)
-	local sum = 0
-	for _, share in BattleSkills.HitShares({ HitWeights = { 4, 6 } } :: any) do
-		sum += share
+	for _, id in { "Merak", "Alioth", "TrueIaido", "IaidoPeak", "Daphne", "RevelDance", "SpaceCut", "Septentriones", "Carnage" } do
+		local skill = BattleSkills.ById(id) :: any
+		local sum = 0
+		for i, share in BattleSkills.HitShares(skill) do
+			sum += skill.HitDamage[i]
+			expect(math.abs(skill.Damage * share - skill.HitDamage[i]) < 1e-6, id .. ": each hit deals its own HitDamage")
+		end
+		expect(math.abs(sum - skill.Damage) < 1e-6, id .. ": HitDamage must add up to Damage")
 	end
-	expect(math.abs(sum - 1.2) < 1e-9, "multi-hit shares must total 1.2")
+	expect(#(BattleSkills.ById("Carnage") :: any).HitDamage == 20, "Carnage strikes 20 times")
 	expect(#BattleSkills.HitShares({} :: any) == 1, "a plain skill is one hit")
 	-- 화상·융해 (2026-11-06)
 	expect(math.abs(BattleStatus.BurnRatio(1) - 0.021) < 1e-9 and BattleStatus.BurnRatio(0) == 0, "burn: 2.1% at one stack")

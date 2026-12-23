@@ -148,13 +148,13 @@ export type Skill = {
 		2026-10-25 조건부 직업(조율자·청의 검사)이 쓰는 칸.
 		  Stamina           스테미나(비우면 1·2·3번 10·15·20, 강화 25)
 		  HealthForStamina  스테미나가 모자라면 모자란 만큼 체력으로 낸다(이 효과로는 죽지 않음 — 셉텐트리오네스)
-		  HitWeights        한 대상을 이 비율로 나눠 연타(진 발도술 4/6). 타마다 독립 타격, 타당 skill_base = Damage × 1.2 × 몫(HitShares)
+		  HitDamage         한 대상을 여러 번 때릴 때 타마다의 피해(진 발도술 16 · 24). 타마다 독립 타격. 합 = Damage(시험이 확인)
 		  MaxTargets        범위 안에서 가까운 적부터 이만큼만 벤다(진 발도술 1, 발도술의 절정 4)
 		  Element           피해 속성. "True" = 받는 피해 보정·저항 무시(공간의 이해)
 	]]
 	Stamina: number?,
 	HealthForStamina: boolean?,
-	HitWeights: { number }?,
+	HitDamage: { number }?,
 	MaxTargets: number?,
 	Element: string?,
 	--[[
@@ -1334,12 +1334,12 @@ local classSkills: { [string]: { Skill } } = {
 				.. "- 대상의 [융해] 1당 이 스킬의 피해량 +10%(최대 200%)\n"
 				.. "- 적중 시 [화상] 3 부여\n"
 				.. "- `셉텐트리오네스`를 쓰기 전까지 이 스킬로는 [칠성]을 더 얻지 못함.\n"
-				.. "- 행을 꿰뚫은 별의 궤적이 터지며 6연타(10 / 2 / 2 / 2 / 2 / 4 비율, 합은 한 방의 1.2배)",
-			Damage = 9,
+				.. "- 행을 꿰뚫은 별의 궤적이 터지며 6연타(5 + 1 × 4 + 2)",
+			Damage = 11,
 			Range = "Ranged",
 			Shape = { Kind = "Row" },
 			-- 2026-10-31 사용자: "선이 터지며 5회 다단히트, 보이는 비율은 별이 지나갔을 때가 가장 높음(10 - 2 - 2 - 2 - 2 - 4)"
-			HitWeights = { 10, 2, 2, 2, 2, 4 },
+			HitDamage = { 5, 1, 1, 1, 1, 2 },
 			Cooldown = 3,
 			Stamina = 20,
 		},
@@ -1351,12 +1351,12 @@ local classSkills: { [string]: { Skill } } = {
 				.. "- 대상마다 그 대상의 [융해] 1당 이 스킬의 피해량 +15%(최대 300%)\n"
 				.. "- 적중 시 [화상] 5 부여\n"
 				.. "- `셉텐트리오네스`를 쓰기 전까지 이 스킬로는 [칠성]을 더 얻지 못함.\n"
-				.. "- 진형을 가로지르는 별이 10연타(갈수록 빨라짐, 합은 한 방의 1.2배)",
-			Damage = 12,
+				.. "- 진형을 가로지르는 별이 10연타(1.4 × 10, 갈수록 빨라짐)",
+			Damage = 14,
 			Range = "Ranged",
 			Shape = { Kind = "All" },
 			-- 2026-10-31 사용자: "자유자재로 허공에 팔을 휘두르며 적 전체에 10회 다단히트"
-			HitWeights = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
+			HitDamage = { 1.4, 1.4, 1.4, 1.4, 1.4, 1.4, 1.4, 1.4, 1.4, 1.4 },
 			Cooldown = 5,
 			Stamina = 15,
 		},
@@ -1382,14 +1382,14 @@ local classSkills: { [string]: { Skill } } = {
 			Id = "TrueIaido",
 			Name = "진 발도술",
 			Description = "- 대상 행 전체를 벰.\n"
-				.. "- 4 / 6 비율로 2연타(합은 한 방의 1.2배)",
-			Damage = 33, -- 2026-10-30 사용자: 청의 검사 기본 피해 +50%(옛 22)
+				.. "- 2연타(16 + 24)",
+			Damage = 40, -- 2026-10-30 사용자: 청의 검사 기본 피해 +50%(옛 22)
 			Range = "Melee",
 			-- 2026-10-30 사용자: 검기 1차 + 납도 때 선 2차(옛 앞 1~5칸 × 3줄 중 가장 앞 하나 · 4/3/3).
 			-- 범위는 처음에 "대상 열 전체"였다가 같은 날 "행 전체 타격으로 … 실수했나보네" → 대상 행(내 라인) 전체(Row).
 			-- 2연타 비율은 옛 4/3/3 의 첫 타 4 와 나머지 3+3 을 그대로 묶었다.
 			Shape = { Kind = "Row" },
-			HitWeights = { 4, 6 },
+			HitDamage = { 16, 24 },
 			Cooldown = 2,
 			Stamina = 15,
 		},
@@ -1397,12 +1397,12 @@ local classSkills: { [string]: { Skill } } = {
 			Id = "IaidoPeak",
 			Name = "발도술의 절정",
 			Description = "- `진 발도술`처럼 베지만 앞에 있는 적부터 최대 4명을 벰.\n"
-				.. "- 6 / 4 / 4 비율로 3연타(합은 한 방의 1.2배)\n"
+				.. "- 3연타(25 + 16 + 16)\n"
 				.. "- [집중력]이 있으면 `공간의 이해`로 바뀜.",
-			Damage = 48, -- 2026-10-30 사용자: 청의 검사 기본 피해 +50%(옛 32)
+			Damage = 57, -- 2026-10-30 사용자: 청의 검사 기본 피해 +50%(옛 32)
 			Range = "Melee",
 			Shape = { Kind = "Square", Cells = box(0, 4, -1, 1) },
-			HitWeights = { 6, 4, 4 },
+			HitDamage = { 25, 16, 16 },
 			MaxTargets = 4,
 			Cooldown = 4,
 			Stamina = 20,
@@ -1417,13 +1417,13 @@ local classSkills: { [string]: { Skill } } = {
 			Id = "Daphne",
 			Name = "Daphne",
 			Description = "- 대상 둘레 3×3 범위\n"
-				.. "- 5연타(합은 한 방의 1.2배)\n"
+				.. "- 5연타(2.4 × 5)\n"
 				.. "- 적중 시 범위 내 모든 적에게 [꽃가루], 2턴 동안 [가하는 피해량] −30%, [그로기] 게이지 +10%\n"
 				.. "- 사용 후 `flos - Daphne` 획득",
-			Damage = 10,
+			Damage = 12,
 			Range = "Ranged",
 			Shape = { Kind = "Square", Radius = 1 },
-			HitWeights = { 1, 1, 1, 1, 1 },
+			HitDamage = { 2.4, 2.4, 2.4, 2.4, 2.4 },
 			Cooldown = 0,
 			Stamina = 0,
 		},
@@ -1459,7 +1459,7 @@ local classSkills: { [string]: { Skill } } = {
 	},
 	--[[
 		퍼펫티어(2026-11-29 `직업사양_플로리스트_퍼펫티어.md` 2절). 실과 본능은 물리, 나머지는 저주(사양 4-1).
-		9×2 · 7×2 처럼 같은 몫을 여러 번 때리는 것은 Motions(모션마다 Damage 만큼 따로), 3×12 는 HitWeights 12 개(합 = 한 방의 1.2배 → Damage 30).
+		9×2 · 7×2 처럼 같은 몫을 여러 번 때리는 것은 Motions(모션마다 Damage 만큼 따로), 3×12 는 HitDamage 12 개(합 36 = Damage).
 		[실]당 +25%·+30%·+50% 와 [마리오네트] 몫은 BattleSkillEffects(puppeteerEffects).
 	]]
 	Puppeteer = {
@@ -1497,10 +1497,10 @@ local classSkills: { [string]: { Skill } } = {
 				.. "- [실] 1당 이 스킬의 피해량 +50%\n"
 				.. "- 최종 피해 = 필드의 [마리오네트] 1당 +12.5%. 그 증가분의 절반만큼 자신과 퍼펫의 체력을 회복함\n"
 				.. "- 퍼펫이 있으면 퍼펫이 추가로 두 번 더 공격함",
-			Damage = 30,
+			Damage = 36,
 			Range = "Melee",
 			Shape = { Kind = "All" },
-			HitWeights = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
+			HitDamage = { 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3 },
 			Cooldown = 4,
 			Stamina = 25,
 		},
@@ -1576,16 +1576,16 @@ local focusSkills: { Skill } = {
 		Id = "SpaceCut",
 		Name = "공간의 이해",
 		Description = "- [집중력]이 있을 때 `발도술의 절정`이 바뀌는 스킬\n"
-			.. "- 필드 전체를 17번 벰.\n"
+			.. "- 필드 전체를 17번 벰(3.6 × 17).\n"
 			.. "- 적의 방어와 상관없는 고정 피해(트루 피해)\n"
 			.. "- 이 스킬의 피해량 +200%\n"
 			.. "- [집중력]을 전부 소모",
-		Damage = 51, -- 2026-10-30 사용자: 청의 검사 기본 피해 +50%(옛 34). 2026-11-06 스킬 피해 증가 +200%는 BattleSkillEffects.SpaceCut
+		Damage = 61.2, -- 2026-10-30 사용자: 청의 검사 기본 피해 +50%(옛 34). 2026-11-06 스킬 피해 증가 +200%는 BattleSkillEffects.SpaceCut
 		Range = "Melee",
 		-- 2026-10-26 사용자: 필드 전체 타격기로(전엔 적 칸 기준 앞뒤 2칸 × 3줄)
 		Shape = { Kind = "All" },
-		-- 2026-10-30 사용자: 검흔 17개가 "파바바박" 하나씩 터지는 17연타(합은 한 방의 1.2배 — 다른 연타와 같은 규칙)
-		HitWeights = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
+		-- 2026-10-30 사용자: 검흔 17개가 "파바바박" 하나씩 터지는 17연타
+		HitDamage = { 3.6, 3.6, 3.6, 3.6, 3.6, 3.6, 3.6, 3.6, 3.6, 3.6, 3.6, 3.6, 3.6, 3.6, 3.6, 3.6, 3.6 },
 		Element = "True",
 		Cooldown = 6,
 		Stamina = 20,
@@ -1606,6 +1606,7 @@ local upgradeSkills: { Skill } = {
 		Id = "Carnage", Cooldown = 2,
 		Name = "종막 - 참살",
 		Description = "- 조건: [규율]·[혼돈] 둘 다 10\n"
+			.. "- 적 진형 전체를 20번 벰(2 × 19 + 12).\n"
 			.. "- [규율]·[혼돈]을 모두 소모.\n"
 			.. "- 가진 [분노]를 모두 소모.\n"
 			.. "  - 소모 1당 이 스킬 [가하는 피해량] +10%.\n"
@@ -1615,6 +1616,8 @@ local upgradeSkills: { Skill } = {
 		Stamina = 30,
 		ClassId = "Berserker",
 		Shape = { Kind = "All" },
+		-- 2026-12-23 사용자: "타수는 20타"
+		HitDamage = { 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 12 },
 	},
 	{
 		Id = "CarnageSwap", Cooldown = 2,
@@ -1789,12 +1792,12 @@ local upgradeSkills: { Skill } = {
 			.. "- 적중 시 [핵융합 반응] 1 획득\n"
 			.. "- 사용 후 [칠성] 초기화\n"
 			.. "- 사용 후 3턴 동안 [칠성]을 얻을 수 없음.\n"
-			.. "- 별 일곱이 차례로 레이저 7발을 쏜 뒤 북두칠성 꼴로 진형 전체를 강타함(1 × 7 / 14 비율, 합은 한 방의 1.2배).",
-		Damage = 20,
+			.. "- 별 일곱이 차례로 레이저 7발을 쏜 뒤 북두칠성 꼴로 진형 전체를 강타함(1.1 × 7 + 16).",
+		Damage = 23.7,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
 		-- 2026-10-31 사용자 컷신: 별이 하나씩 레이저(7) → 북두칠성 꼴로 강타(마지막이 가장 세다)
-		HitWeights = { 1, 1, 1, 1, 1, 1, 1, 14 }, -- 같은 날 질문 답: 강타가 2/3
+		HitDamage = { 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 16 }, -- 같은 날 질문 답: 강타가 2/3
 		Cooldown = 0,
 		Stamina = 60,
 		HealthForStamina = true,
@@ -1999,23 +2002,21 @@ end
 --[[
 	다단히트(2026-11-06 사용자: "각 타마다 피해량 증가를 받게 하자. 각각이 개별된 타격인거지"):
 	한 대상을 여러 번 때리는 스킬은 타 하나하나가 **독립 타격**이다 — 타마다 피해 공식 전체(버프·스킬·받는 피해·치명)를 따로 받는다.
-	대신 타 하나의 skill_base 를 낮춘다: 보정 0 에서 총합이 옛 규칙(한 방 × 1.2)과 같도록 `Damage × MULTI_HIT_TOTAL × (그 타의 몫)`.
-	  HitWeights   타 수 = 항목 수, 몫 = 비율 / 합 (진 발도술 4:6 · 메라크 10:2:2:2:2:4 …)
+	타마다의 피해를 HitDamage 에 그대로 적는다(합 = Damage). 옛 "합 = 한 방 × 1.2" 환산은 2026-12-23 없앰(사용자).
+	  HitDamage    타 수 = 항목 수, 몫 = 그 타의 피해 / 합(카드의 기본 피해 +N 도 이 몫대로 나뉜다)
 	  그 밖         한 타, 몫 1 (모션 여러 개인 스킬은 모션마다 `Damage`·`MotionDamage` 가 그 모션 한 타의 몫)
 ]]
-BattleSkills.MULTI_HIT_TOTAL = 1.2
-
 -- 타마다 skill_base 에 곱할 몫 목록(길이 = 타 수)
 function BattleSkills.HitShares(skill: Skill): { number }
 	local shares = {}
-	local weights = skill.HitWeights
+	local weights = skill.HitDamage
 	if weights then
 		local sum = 0
 		for _, w in weights do
 			sum += w
 		end
 		for _, w in weights do
-			table.insert(shares, BattleSkills.MULTI_HIT_TOTAL * w / sum)
+			table.insert(shares, w / sum)
 		end
 	else
 		shares[1] = 1

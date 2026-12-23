@@ -607,7 +607,7 @@ end
 
 -- 결정적 난수(카드·치명타). 선형 합동 — 같은 씨앗이면 같은 수열
 -- Park–Miller. 곱이 2^53 안에 머문다(예전 1103515245 곱은 double 정밀도를 넘어 수열이 무너졌다).
--- 다단히트 규칙은 BattleSkills.HitShares (타마다 독립 타격, 타당 skill_base 를 낮춤)
+-- 다단히트 규칙은 BattleSkills.HitShares (타마다 독립 타격, 타마다의 피해 = HitDamage)
 
 -- 조율자(FaithOnlyDamage)가 세는 [가하는 피해량] 출처 — 직업 자체 효과뿐(보정값 Source 이름)
 local FAITH_ONLY_SOURCES = { ["칠성"] = true, ["알카이드"] = true, ["미자르"] = true, ["핵융합 반응"] = true }
@@ -3576,7 +3576,7 @@ function GridBattle.ResolveSkill(
 			같은 대상이 두 모션에 다 걸리면 두 번 맞는다(앞 모션에 쓰러졌으면 건너뛴다).
 		]]
 		-- 다단히트(2026-11-06 사용자): 타 하나하나가 독립 타격 — 타마다 공식 전체와 치명타를 따로 받는다. 타 하나의 skill_base 는
-		-- 낮아져 있다(BattleSkills.HitShares: 보정 0 에서 총합 = 한 방 × 1.2). 모션 여러 개가 같은 대상을 때려도 나누지 않는다(모션마다 따로).
+		-- HitDamage 에 적은 그 타의 피해다(BattleSkills.HitShares). 모션 여러 개가 같은 대상을 때려도 나누지 않는다(모션마다 따로).
 		-- 치명타도 타마다 따로 굴리고 Hit 훅도 타마다 쏜다
 		local shares = BattleSkills.HitShares(skill)
 		local repeats = #shares
