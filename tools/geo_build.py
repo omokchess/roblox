@@ -283,7 +283,10 @@ def main():
         z.build(P)
         print("%s 부품 %d 틀 %d" % (z.NAME, len(P.rows) - at, sum(k[0] == z.NAME for k in P.kits)))
         views += z.VIEWS
+    import geo_sides
     import geo_traps
+    if not only:
+        geo_sides.widen(P, [(z.NAME, w[0], w[1]) for z in zones if z.NAME != "지하" for w in z.WALKS])
     traps = geo_traps.seal(P, views, [b for z in zones for b in getattr(z, "VOIDS", [])], [(w[1], z.NAME == "지하") for z in zones for w in z.WALKS]) if not only else []
     unflicker(P.rows)
     lo, hi, _ = world_boxes(P.rows)

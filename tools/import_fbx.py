@@ -3,9 +3,11 @@
 
   python tools/import_fbx.py models/StatuesA.fbx [더 …]   → Workspace.<파일 이름> 으로 들어온다(그다음 틀로 가르는 스크립트를 돌린다)
 한 번만 할 일(2026-12-23 사용자가 끝냄; get_permissions 의 upload_directories 는 비어 보여도 올라간다): Studio 어시스턴트 설정 → MCP 권한 → 로컬 파일 접근에 C:\\claude\\up 폴더를 넣는다. 거기 든 것만 올라간다. 막히면 오류 글에 그렇게 나온다.
+큰 파일(약 10MB 부터 로블록스가 'Unknown Error')은 models/split_fbx.py 로 나눠 X_1.fbx X_2.fbx … 를 함께 주면 Workspace.X 하나로 합친다.
 파일은 C:\\claude\\up\\fbx 로 복사해 올린다. 하나 20MB 까지. 올린 모델은 본인 계정의 비공개 애셋이 된다."""
 import json
 import os
+import re
 import shutil
 import sys
 import time
@@ -14,6 +16,30 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from studio_run import Studio  # noqa: E402
 
 UP = r"C:\claude\up"
+
+
+JOIN = """
+local name, want = %s, %d
+assert(not workspace:FindFirstChild(name), name .. " 이 이미 있다")
+local all, first, at, n = Instance.new("Model"), nil, nil, 0
+for i = 1, want do
+	local m = assert(workspace:FindFirstChild(name .. "_" .. i), "조각이 없다 " .. i)
+	local k
+	for _, d in m:GetDescendants() do if d:IsA("BasePart") and d.Name:find("Origin_Marker") then k = d end end
+	at = at or k.Position
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") and (d ~= k or i == 1) then
+			if d ~= k then n += 1 end
+			d.CFrame += at - (if i == 1 then at else k.Position)
+			d.Parent = all
+		end
+	end
+	m:Destroy()
+end
+all.Name = name
+all.Parent = workspace
+return name .. " 합침: 메시 " .. n
+"""
 
 
 def text(r):
@@ -37,7 +63,7 @@ def find(o, key):
             return r
 
 
-def bring(st, path, creator):
+def send(st, path, creator):
     name = os.path.splitext(os.path.basename(path))[0]
     assert os.path.getsize(path) < 20e6, "20MB 를 넘는다: " + path
     os.makedirs(os.path.join(UP, "fbx"), exist_ok=True)
@@ -48,11 +74,15 @@ def bring(st, path, creator):
     op = find(r, "operationId") or (find(r, "path") or "").split("/")[-1]
     if not op:
         raise SystemExit("올리기 실패 %s: %s" % (name, r[:600]))
+    return name, op
+
+
+def take(st, name, op):
     for _ in range(60):
         r = text(st.tool("open_cloud_invoke", method="GET", endpoint="/assets/v1/operations/" + op, scopes=["asset:read"]))
         if find(r, "done"):
             break
-        time.sleep(4)
+        time.sleep(2)
     aid = find(r, "assetId")
     if not aid:
         raise SystemExit("애셋이 안 만들어짐 %s: %s" % (name, r[:600]))
@@ -69,8 +99,10 @@ def main():
     try:
         t, i = st.run("return game.CreatorType.Name .. ' ' .. game.CreatorId").split()
         creator = {"groupId" if t == "Group" else "userId": i}
-        for p in sys.argv[1:]:
-            bring(st, p, creator)
+        for name, op in [send(st, p, creator) for p in sys.argv[1:]]:                      # 다 보내 놓고 차례로 받는다(처리는 저쪽에서 함께 돈다)
+            take(st, name, op)
+        for name in {m.group(1) for p in sys.argv[1:] if (m := re.match(r"(.+)_\d+\.fbx$", os.path.basename(p)))}:   # 조각을 원점 표지에 맞춰 하나로
+            print(st.run(JOIN % (json.dumps(name), len([p for p in sys.argv[1:] if os.path.basename(p).startswith(name + "_")]))))
     finally:
         st.close()
 

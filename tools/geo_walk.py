@@ -15,9 +15,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get("GEO_DATA") or os.path.join(HERE, "geo_out")
 KIT = os.environ.get("KAL_JSON") or os.path.join(HERE, "..", "models", "KalodorKit.json")
 CELL, BODY, STEP, HEAD, IN = .5, 2.0, 1.5, 5.0, 2.6
-FREE = {"Table_Long", "Table_Round", "Altar", "Basin", "Sacks", "Anvil", "Bed", "Desk", "Oil_Lamp", "Grindstone", "Armor_Stand", "Chest", "Strongbox", "Alchemy_Table"}   # 어느 쪽에서든 닿으면 되는 것
+FREE = {"Table_Long", "Table_Round", "Altar", "Basin", "Sacks", "Anvil", "Bed", "Desk", "Oil_Lamp", "Grindstone", "Armor_Stand", "Chest", "Strongbox", "Alchemy_Table",
+        "Smith_Bench", "Coal_Bin", "Quench_Tub", "Blade_Stand", "Tavern_A", "Tavern_B", "Herb_Bench", "Still", "Stall_Food", "Stall_Goods", "Grain_Barrels", "Tool_Barrel", "Cargo_Pile", "Beam_Scale", "Chart_Table", "Anchor_Coil",
+        "Pack_Heap", "Laundry", "Hearth_Seats", "Foot_Tub", "Coin_Table", "Rope_Posts", "Wait_Bench", "Dough_Table"}   # 어느 쪽에서든 닿으면 되는 것
 UPPER = {"Watchtower": (1.2, -.6, 14.6)}                                  # 사다리로 오르는 층: 내려서는 자리와 바닥 높이
-FLAT = {*("Door_" + d for d in ("Smithy", "Inn", "Herb", "Store", "Bank", "Shelter", "House")), "Rug", "Tapestry", "Chandelier", "Herb_Rack", "Oil_Lamp"}                               # 앞에 설 일이 없는 것(부딪힘은 그대로 센다)
+FLAT = {*("Door_" + d for d in ("Smithy", "Inn", "Herb", "Store", "Bank", "Shelter", "House")), "Rug", "Tapestry", "Chandelier", "Herb_Rack", "Oil_Lamp", "Flour_Bins"}                               # 앞에 설 일이 없는 것(부딪힘은 그대로 센다)
 
 
 class Room:
@@ -82,7 +84,7 @@ class Room:
             return ["문 안쪽에 설 자리가 없다"]
         pts = np.array([self.at(c) for c in self.reach])
         for n, u, v, fu, fv, w, d in self.items:                                     # (fu, fv) = 가구 앞 방향, (u, v) = 부딪힘 상자 가운데
-            if n in FLAT:
+            if n in FLAT or not w:                                                    # 부딪힘 없는 벽·바닥·천장 꾸밈
                 continue
 
             def near(a, b, t=.75):                                                    # 상자 면에서 몸 하나 떨어진 자리에 설 수 있나

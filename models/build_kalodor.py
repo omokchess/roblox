@@ -22,6 +22,7 @@ from mathutils import Matrix  # noqa: E402
 
 import hanok_lib as L  # noqa: E402
 import kalodor_furn as F  # noqa: E402
+import kalodor_wares as W  # noqa: E402
 import roman_lib as R  # noqa: E402
 from kalodor_furn import ball, bx, candle, jar, lathe, log, rod  # noqa: E402
 
@@ -34,6 +35,7 @@ HIT = {"Counter": (11.4, 3, 3.4, 0), "Shelf_Goods": (8.2, 1.8, 9, -.85), "Scroll
        "Wardrobe": (4.6, 2, 8.6, -.95), "Fireplace": (7.4, 2.9, 5.9, -1.4), "Bread_Oven": (6.2, 5.8, 5, 0), "Oil_Lamp": (1, 1, 5.4, 0), "Lararium": (4.6, 2, 8, -.95),
        "Altar": (6, 4, 3.9, 0), "Alchemy_Table": (6.6, 2.8, 3, 0), "Basin": (5, 5, 3.6, 0), "Sacks": (6.6, 2.6, 2.4, 0), "Notice": (6, .6, 7.4, 0), "Loom": (5, 1.6, 7, -.7),
        "Counter_Small": (4.4, 2.05, 3.4, 0), **{"Door_" + n: (w, .8, 10, 0) for n, w in (("Smithy", 8), ("Inn", 8), ("Herb", 8), ("Store", 8), ("Bank", 8), ("Shelter", 8), ("House", 10))}}
+HIT.update(W.HITS)
 
 
 # ---------------------------------------------------------------- 부품
@@ -93,12 +95,8 @@ def pane(g, x, y, z, w, h, axis="x", shut=0, lit=True):
     def D(m, u, v, zz, ww, d, hh, rz=0.0):
         bx(g, m, x + u, y + v, zz, ww, d, hh, .04, rz=rz) if axis == "x" else bx(g, m, x + v, y + u, zz, d, ww, hh, .04, rz=-rz)
     hit(x, y, z, *((w, .6) if axis == "x" else (.6, w)), h)                                 # 창으로는 못 드나든다(들어가는 길은 문뿐)
-    if lit:
-        D("Glow", 0, 0, z + .05, w - .1, .12, h - .1)
-    for u in (-w / 6, w / 6) if w > 3.4 else (0,):
-        D("Wood", u, 0, z, .2, .3, h)
-    for k in (.36, .72):
-        D("Wood", 0, 0, z + h * k, w, .28, .18)
+    kind = "rect" if h > 6 else "dia"                                                        # 납틀 창(앞뒤 두 면). 네온 불빛 판은 쓰지 않는다
+    L.transformed(g, Matrix.Translation((x, y, z)) @ Matrix.Rotation(0 if axis == "x" else PI / 2, 4, "Z"), W.glazing, w, h, kind, int(abs(x + y * 3)) % 7)
     if shut:
         for s in (-1, 1):
             D("Wood", s * (w * .75 + .3), shut * .95, z - .1, w * .48, .2, h + .2)
@@ -838,7 +836,7 @@ def _win(g, u, v, z, s, axis, kind):
     """벽에 붙인 창(벽면 v, 바깥 s). kind 0 = 덧문 열림·불빛, 1 = 화분, 2 = 덧문 닫힘"""
     def D(m, du, dv, zz, w, d, h, rz=0.0):
         bx(g, m, u + du, v + s * dv, z + zz, w, d, h, .04) if axis == "x" else bx(g, m, v + s * dv, u + du, z + zz, d, w, h, .04)
-    D("Soot" if kind == 2 else "Glow", 0, .02, 0, 2.6, .1, 4)
+    D("Soot" if kind == 2 else "Lead", 0, .02, 0, 2.6, .1, 4)
     for du in (-1.5, 1.5):
         D("Travertine", du, .1, -.2, .45, .5, 4.4)
     D("Travertine", 0, .15, 4, 3.8, .6, .5)
@@ -851,6 +849,9 @@ def _win(g, u, v, z, s, axis, kind):
     else:
         D("Wood", 0, .1, 0, .18, .16, 4)
         D("Wood", 0, .1, 1.9, 2.6, .16, .18)
+        for i in range(4):                                                                   # 네온 대신 어두운 호박빛 조각
+            for j in range(6):
+                D(W.TONES[(i * 3 + j * 5 + int(abs(u) + z)) % len(W.TONES)], (-.98, -.4, .4, .98)[i], .08, .05 + j * .65 + (.08 if j > 2 else 0), .52, .06, .58)
         for du in (-2.4, 2.4):
             D("Wood", du, .2, -.05, 1.2, .16, 4.1)
             for zz in (.5, 3.1):
@@ -906,15 +907,28 @@ def insula_a(g):
     hit(-8, -14.2, 3.9, 9, .6, 5.4)                                                          # 트인 창구(물건은 보이고 몸은 못 넘는다)
     put(g, "Counter", -1.5, -8.5, z, -90, .85)                                               # 손님(문 쪽)과 빵 굽는 쪽을 가른다. 끝은 앞벽에, 안쪽 끝은 트임
     put(g, "Bread_Oven", -9.7, 9.9, z, 0, 1.15)
-    put(g, "Shelf_Goods", -1.2, 13.3, z, 0, .95)
-    put(g, "Shelf_Goods", -13.3, -7.6, z, -90, .95)
+    put(g, "Shelf_Pantry", -1.2, 13.3, z, 0, .95)
+    put(g, "Bread_Rack", -13.3, -8.2, z, -90, 1.0)
+    put(g, "Dough_Table", -9, -1.6, z, 90, 1.0)                                                # 반죽 상과 그 옆 밀가루 함
+    put(g, "Flour_Bins", -12.2, -1.6, z, -90, .95)
+    put(g, "Pan_Rail", -9, -1.6, 10.7, 90, .9)
+    put(g, "Food_Hang", 9.4, 11.4, 10.7, 0, .8)
+    put(g, "Wall_Shelf", 13.3, 3.6, z + .9, 90, .9)
+    put(g, "Wall_Pegs", 6.6, 13.3, z, 0, .8)
+    put(g, "Sconce", 13.3, -5.6, z + 6, 90, .9)
+    put(g, "Sconce", -13.3, 5.4, z + 6, -90, .8)
+    put(g, "Lantern_Hang", 9, 6, 10.7, 0, .9)
+    put(g, "Mat", 6.5, -11.4, z, 0, 1.1)
+    put(g, "Floor_Wear_A", 1.6, 6.2, z, 0, 1.0)
+    put(g, "Floor_Ash", -8.4, 6.2, z, 0, .8)
+    for s, y, n in ((-1, -6, "Sill_Bottles"), (-1, 5, "Sill_Herbs"), (1, -4, "Sill_Candle")):
+        put(g, n, s * 13.5, y, 4.35, 90, .8)
     put(g, "Sacks", 9.2, 12, z, 0, 1.0)
     put(g, "Table_Long", 5.6, 1.6, z, 90, .95)
     put(g, "Lararium", 13.2, 8.8, z, 90, .8)
     put(g, "Table_Round", 11.4, -11.4, z, 0, .9)
     put(g, "Rug", 4.6, -6.4, z + .04, 90, .7)
     put(g, "Tapestry", 13.3, -2, z + 1.4, 90, .9)
-    put(g, "Wardrobe", -13.3, 1.6, z, -90, .85)
     put(g, "Chandelier", 4, -3, 10.7, 0, .85)
     put(g, "Chandelier", -7.6, -3, 10.7, 0, .85)
     for x in (-11.9, -9.2):                                                             # 창구 밑 식힘판: 갓 구운 빵이 밖에서 보인다
@@ -973,7 +987,27 @@ def insula_b(g):
     put(g, "Table_Round", 1.0, -14.4, z, 0, .95)
     put(g, "Table_Long", -5.6, -6.2, z, 90, .9)
     put(g, "Counter", 6.8, -6.8, z, 0, .8)                                                    # 부엌 계산대: 오른끝은 벽, 왼끝 트임, 찬장까지 4.55
-    put(g, "Shelf_Goods", 7.2, .4, z, 0, .82)
+    put(g, "Shelf_Pantry", 7.2, .4, z, 0, .82)
+    put(g, "Pan_Rail", 6.8, -6.9, 10.1, 0, .85)
+    put(g, "Wall_Pegs", -7.9, .4, z, 0, .9)
+    put(g, "Key_Board", -11.3, -18.6, z + .6, -90, .7)
+    put(g, "Sconce", -11.3, -5.2, z + 6, -90, .8)
+    put(g, "Lantern_Hang", -5.6, -6.2, 10.1, 0, .9)
+    put(g, "Mat", -5, -18.4, z, 0, 1.1)
+    put(g, "Floor_Wear_A", -.6, -9.6, z, 0, .9)
+    put(g, "Floor_Ash", 7.2, -12.6, z, 90, .8)
+    put(g, "Broom_Corner", 10.7, -2.2, z, 90, .8)
+    put(g, "Plaster_Patch", -8.4, .42, z + 6.8, 0, .8)
+    put(g, "Sill_Candle", 7, -20.6, 4.35, 0, .8)
+    for s, y, n in ((-1, -14, "Sill_Herbs"), (-1, -2, "Sill_Bottles"), (-1, 11, "Sill_Candle"), (1, -6, "Sill_Bottles"), (1, 12, "Sill_Herbs")):
+        put(g, n, s * 11.6, y, 4.35, 90, .8)
+    put(g, "Wall_Shelf", 11.3, 6.4, z + 1.4, 90, .8)
+    put(g, "Sconce", -5.4, 1.6, z + 6, 180, .8)
+    put(g, "Sconce", 5.4, 1.6, z + 6, 180, .8)
+    put(g, "Lantern_Hang", 0, 16.6, 10.1, 0, .9)
+    put(g, "Mat", -7.2, 13.4, z, 0, .7)
+    put(g, "Mat", 7.2, 13.4, z, 0, .7)
+    put(g, "Floor_Wear_B", 0, 5, z, 90, .9)
     put(g, "Sacks", 7, -19.3, z, 180, .9)
     for k in range(4):                                                                        # 화덕 옆 장작 더미(마구리가 방 쪽)
         for i in range(5 - k):
@@ -988,7 +1022,7 @@ def insula_b(g):
         put(g, "Chest", s * 10.4, 10.9, z, 90 * s, .62)
         put(g, "Oil_Lamp", s * 10.7, 7.2, z, 0, .9)
     put(g, "Wardrobe", -2.2, 20.3, z, 0, .8)
-    put(g, "Loom", 2.2, 20.3, z, 0, .8)
+    put(g, "Wash_Stand", 2.2, 20.3, z, 0, .95)
     put(g, "Rug", 0, 10.4, z + .04, 90, .75)
     for y in (-11, 10.6):
         put(g, "Chandelier", 0, y, 10.1, 0, .75)
@@ -1030,7 +1064,12 @@ def taberna_row(g):
         for u in (-.9, .9):
             rod(g, "Leather", (w + u - .06, -1.5, 7.85), (w + u + .06, -1.5, 7.85), .24, seg=12)
     zs = 3.52                                                                              # 좌판 윗면
-    put(g, "Shelf_Goods", -15, 13.1, z, 0, .95)                                                # 그릇
+    for n, x, y, zz, r, k in (("Sconce", -10.55, 6, 6, 90, .7), ("Sconce", -9.45, 2, 6, -90, .7), ("Sconce", 9.45, 6, 6, 90, .7), ("Sconce", 10.55, 3, 6, -90, .7), ("Mat", -17.1, .2, .4, 0, .8), ("Mat", -2.9, .2, .4, 0, .8), ("Mat", 2.9, .2, .4, 0, .8), ("Mat", 17.1, .2, .4, 0, .8),
+                              ("Wall_Shelf", -10.55, 10.4, 1.6, 90, .8), ("Wall_Shelf", -19.45, 3.4, 1.9, -90, .8), ("Wall_Pegs", -9.45, -.0, 2.4, -90, .6), ("Wall_Shelf", .55, 2.2, 1.6, -90, .8), ("Wall_Pegs", 9.45, 1.6, 1.0, 90, .8), ("Tool_Wall", .55, 9, .2, -90, .8), ("Wall_Map", 9.45, 10.2, 1.6, 90, .7),
+                              ("Wall_Shelf", 19.45, 9.6, 1.6, 90, .8), ("Food_Hang", 15, 10.9, 9.2, 0, .9), ("Food_Hang", 13.2, 1.8, 9.2, 90, .7), ("Floor_Wear_A", -15, 3.2, .4, 0, .7), ("Floor_Wear_B", 5.2, 2.6, .4, 0, .8), ("Floor_Wear_A", 15.2, 9.4, .4, 0, .7),
+                              ("Plaster_Patch", 19.45, 3, 6.4, 90, .7)):
+        put(g, n, x, y, zz, r, k)
+    put(g, "Shelf_Ware", -15, 13.1, z, 0, .95)                                                 # 그릇
     for x, y, s, m in ((-13.6, -.75, 1.5, "Terracotta"), (-12.5, -.6, 1.2, "Travertine"), (-11.3, -.7, 1.6, "Terracotta"), (-19.1, 9.6, 1.4, "Terracotta"), (-19.05, 10.7, 1.1, "Travertine")):
         jar(g, x, y, z, s, m)
     hit(-12.4, -.65, z, 3.6, 1.4, 2.2)
@@ -1038,8 +1077,7 @@ def taberna_row(g):
         jar(g, x, -2.9, zs, s, m)
     F.plate(g, -13.0, -2.1, zs, .36)
     F.plate(g, -12.1, -2.1, zs, .36, "Bronze")
-    put(g, "Loom", -7.1, 13.1, z, 0, .8)                                                        # 옷감
-    put(g, "Wardrobe", -2.7, 13.1, z, 0, .85)
+    put(g, "Shelf_Cloth", -5, 13.1, z, 0, .95)                                                  # 옷감
     put(g, "Tapestry", -.55, 1.6, z + .8, 90, .95)
     put(g, "Rug", -4.6, 9, z + .04, 0, .55)
     put(g, "Chest", -7.7, -.5, z, 180, .7)
@@ -1053,26 +1091,22 @@ def taberna_row(g):
         bx(g, "Silver", x, -2.95, zs, .16, l * .62, .06, .02)
         bx(g, "Bronze", x, -2.95 + l * .33, zs, .5, .12, .1, .02)
         rod(g, "Leather", (x, -2.95 + l * .33, zs + .07), (x, -2.95 + l * .56, zs + .07), .07, seg=8)
-    put(g, "Shelf_Goods", 15, 13.1, z, 0, .95)                                                  # 먹거리
+    put(g, "Shelf_Pantry", 15, 13.1, z, 0, .95)                                                 # 먹거리
     put(g, "Sacks", 12.5, -.6, z, 180, .6)
     for i in range(6):
         F.loaf(g, 11.5 + .78 * (i % 3), -3.1 + .75 * (i // 3), zs, .34)
-    for k, x in enumerate((15.6, 16.8, 18.0)):
-        rod(g, "Leather", (x, 11, H - .6), (x, 11, H - 2), .04, seg=5)
-        lathe(g, "PlasterRed" if k % 2 else "Leather", x, 11, H - 4, [(.1, 0), (.4, .5), (.34, 1.3), (.1, 2)], 14)
 
 
 def watchtower(g):
     """망루: 아래는 초소, 사다리로 망대에 오른다"""
-    W = 14.0
     part("BasaltLight", -8, 8, -8, 8, -1, .3)
     wall(g, "BasaltLight", -7, 7, -6, .3, 13.7, 2, [(0, 7.6, 0, 9.4)])
     door(g, 0, -6, .3, 7.6, 9.4, "-y", 2, "망루", (-7, 7, -7, 7, -.7, 24), "heavy", sill="BasaltLight")
     part("BasaltLight", -7, 7, 5, 7, .3, 14)
     for s in (-1, 1):
         wall(g, "BasaltLight", -5, 5, s * 6, .3, 13.7, 2, [(0, 1.6, 5, 9)], axis="y")
-        g["Glow"].box(s * 6, 0, 7.3, .2, 1.5, 3.9)
-    quoins(g, W, W, .3, 14, "Travertine", 1.75)
+        L.transformed(g, Matrix.Translation((s * 6, 0, 5.3)) @ Matrix.Rotation(PI / 2, 4, "Z"), W.glazing, 1.6, 4, "rect", 1)
+    quoins(g, 14.0, 14.0, .3, 14, "Travertine", 1.75)
     floor(g, -5, 5, -7, 5, .35, "slab")
     for x0, x1, y0, y1 in ((-7.6, 7.6, -7.6, 2.1), (-7.6, 2.1, 2.1, 7.6), (5.7, 7.6, 2.1, 7.6), (2.1, 5.7, 5.7, 7.6)):   # 사다리 구멍 뺀 마루
         part("WoodLight", x0, x1, y0, y1, 14, 14.6)
@@ -1098,7 +1132,7 @@ def watchtower(g):
             bx(g, "Wood", sx * 7, -5.6 + 1.4 * k, 14.6, .2, .2, 3, .02)
         hit(0, sx * 7.1, 14.6, 14, .5, 3.4)
         hit(sx * 7.1, 0, 14.6, .5, 14, 3.4)
-    hip(g, 0, 0, 23.8, W, W, 5.4)
+    hip(g, 0, 0, 23.8, 14.0, 14.0, 5.4)
     rod(g, "Wood", (0, 0, 29), (0, 0, 36), .16, seg=6)
     for k in range(4):
         g["Fabric"].box(.9 + k * .9, .1 * math.sin(k * 1.4), 34.6 - .08 * k, .92, .12, 2.2)

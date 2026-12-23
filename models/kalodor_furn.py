@@ -25,6 +25,8 @@ import roman_lib as R  # noqa: E402
 R.PALETTE.update({
     "WoodLight": "#7A5C40", "Linen": "#B9AD97", "Leather": "#6A4630", "Herb": "#5E7040", "Bread": "#A97B45", "GlassGreen": "#5F9A86",
     "Parchment": "#C2AE86", "FabricBlue": "#3F4A5C", "FabricGold": "#9A7A3C", "Soot": "#232022", "Silver": "#9C9FA3",
+    # 납틀 창(네온 아님)과 살림: Roman_Kit.luau SKIN 과 같은 이름
+    "Amber": "#6E4A22", "AmberDeep": "#4C3218", "AmberPale": "#8E6A36", "AmberGreen": "#565C38", "Lead": "#2E2F33", "Ash": "#6A6560", "Copper": "#8A5236", "Straw": "#9A844E", "Cheese": "#B8944A", "WoodDark": "#2A201A",
 })
 PI = math.pi
 
@@ -72,54 +74,83 @@ def at(g, name, x, y, z=0.0, yaw=0.0, s=1.0):
 
 # ---------------------------------------------------------------- 작은 살림
 def jar(g, x, y, z, s=1.0, m="Terracotta"):
-    lathe(g, m, x, y, z, [(.22 * s, 0), (.42 * s, .35 * s), (.46 * s, .7 * s), (.3 * s, 1.05 * s), (.16 * s, 1.2 * s), (.24 * s, 1.36 * s), (.24 * s, 1.44 * s)], 10)
+    """항아리: 굽, 어깨의 띠 둘, 벌어진 전과 어두운 속"""
+    lathe(g, m, x, y, z, [(.25 * s, 0), (.26 * s, .05 * s), (.22 * s, .08 * s), (.42 * s, .38 * s), (.47 * s, .7 * s), (.4 * s, .93 * s), (.19 * s, 1.14 * s), (.17 * s, 1.24 * s), (.25 * s, 1.37 * s), (.26 * s, 1.42 * s), (.19 * s, 1.42 * s), (.14 * s, 1.34 * s)], 16)
+    for h, r, w in ((.7, .472, .05), (.82, .445, .03)):
+        lathe(g, "Travertine" if m == "Terracotta" else "PlasterRed", x, y, z + h * s, [(r * s - .01, 0), (r * s + .008, .01 * s), (r * s + .004, w * s), (r * s - .02, w * s + .01)], 16)
 
 
 def amphora(g, x, y, z, s=1.0, m="Terracotta", lean=0.0):
-    lathe(g, m, x, y, z, [(.08 * s, 0), (.3 * s, .5 * s), (.52 * s, 1.2 * s), (.5 * s, 1.8 * s), (.2 * s, 2.3 * s), (.17 * s, 2.8 * s), (.27 * s, 2.86 * s), (.27 * s, 3 * s)], 10)
+    lathe(g, m, x, y, z, [(.08 * s, 0), (.12 * s, .16 * s), (.3 * s, .5 * s), (.47 * s, .9 * s), (.53 * s, 1.35 * s), (.49 * s, 1.8 * s), (.32 * s, 2.12 * s), (.19 * s, 2.34 * s), (.17 * s, 2.78 * s), (.27 * s, 2.86 * s), (.28 * s, 2.98 * s), (.2 * s, 2.98 * s), (.15 * s, 2.86 * s)], 16)
+    lathe(g, "Travertine" if m == "Terracotta" else "PlasterRed", x, y, z + 1.72 * s, [(.49 * s, 0), (.515 * s, .02 * s), (.5 * s, .09 * s), (.46 * s, .1 * s)], 16)
     for k in (-1, 1):
-        rod(g, m, (x + k * .2 * s, y, z + 2.75 * s), (x + k * .52 * s, y, z + 2.45 * s), .06 * s, seg=6)
-        rod(g, m, (x + k * .52 * s, y, z + 2.48 * s), (x + k * .44 * s, y, z + 1.85 * s), .06 * s, seg=6)
+        p = [(x + k * u * s, y, z + h * s) for u, h in ((.17, 2.72), (.42, 2.72), (.55, 2.55), (.56, 2.28), (.46, 1.86))]
+        for a, b in zip(p, p[1:]):
+            rod(g, m, a, b, .055 * s, seg=8)
+        for q in p[1:-1]:
+            ball(g, m, *q, .055 * s, seg=8)
 
 
 def flask(g, x, y, z, m="GlassGreen", s=1.0):
-    lathe(g, m, x, y, z, [(.2 * s, 0), (.3 * s, .12 * s), (.28 * s, .4 * s), (.09 * s, .62 * s), (.09 * s, .9 * s), (.13 * s, .94 * s)], 8)
-    lathe(g, "Leather", x, y, z + .92 * s, [(.08 * s, 0), (.1 * s, .14 * s)], 8)
+    lathe(g, m, x, y, z, [(.2 * s, 0), (.29 * s, .08 * s), (.31 * s, .2 * s), (.28 * s, .38 * s), (.15 * s, .53 * s), (.085 * s, .62 * s), (.085 * s, .88 * s), (.13 * s, .9 * s), (.13 * s, .95 * s)], 14)
+    lathe(g, "Leather", x, y, z + .92 * s, [(.075 * s, 0), (.095 * s, .12 * s), (.07 * s, .15 * s)], 10)
 
 
 def cup(g, x, y, z, m="Bronze"):
-    lathe(g, m, x, y, z, [(.17, 0), (.05, .06), (.05, .2), (.17, .3), (.2, .52)], 8)
+    lathe(g, m, x, y, z, [(.17, 0), (.17, .03), (.05, .07), (.075, .13), (.05, .19), (.16, .29), (.21, .5), (.215, .54), (.18, .54), (.13, .36)], 14)
 
 
 def plate(g, x, y, z, r=.42, m="Terracotta"):
-    lathe(g, m, x, y, z, [(r * .55, 0), (r, .09), (r, .12)], 12)
+    """접시: 굽, 돋은 테, 안쪽 돌림 줄"""
+    lathe(g, m, x, y, z, [(r * .55, 0), (r * .6, .02), (r * .95, .08), (r, .11), (r * .97, .13), (r * .72, .09)], 18)
+    lathe(g, "Bronze" if m != "Bronze" else "Gold", x, y, z + .085, [(r * .7, 0), (r * .7, .012), (r * .62, .014)], 18)
 
 
 def loaf(g, x, y, z, r=.4):
-    lathe(g, "Bread", x, y, z, [(r * .9, 0), (r, .14), (r * .75, .32), (r * .2, .4)], 10)
-    for k in range(4):
-        a = PI * k / 4
-        g["Leather"].obox(x, y, z + .37, r * 1.2, .035, .08, rz=a)
+    lathe(g, "Bread", x, y, z, [(r * .88, 0), (r, .1), (r * .96, .2), (r * .72, .32), (r * .3, .4)], 14)
+    for k in range(3):                                                           # 칼집: 등을 따라 셋
+        a, q = .5, (k - 1) * r * .42
+        g["Linen"].obox(x - q * math.sin(a), y + q * math.cos(a), z + (.395 if k == 1 else .34), r * (.9 if k == 1 else .6), .05, .03, rz=a)
 
 
 def candle(g, x, y, z, h=.6):
-    lathe(g, "Bronze", x, y, z, [(.24, 0), (.24, .05), (.08, .09), (.08, .14)], 8)
-    lathe(g, "Linen", x, y, z + .14, [(.075, 0), (.07, h)], 8)
-    lathe(g, "Glow", x, y, z + .14 + h, [(.03, 0), (.06, .09), (.01, .24)], 6)
+    """초: 받침 접시, 흘러내린 촛농, 심지, 불"""
+    lathe(g, "Bronze", x, y, z, [(.22, 0), (.27, .05), (.24, .06), (.1, .05), (.08, .14)], 14)
+    lathe(g, "Linen", x, y, z + .12, [(.1, 0), (.085, .06), (.078, h - .03), (.09, h), (.05, h + .01)], 10)
+    for a, f in ((.4, .55), (2.3, .3), (4.2, .72)):
+        rod(g, "Linen", (x + .08 * math.cos(a), y + .08 * math.sin(a), z + .1 + h), (x + .085 * math.cos(a), y + .085 * math.sin(a), z + .1 + h * (1 - f)), .02, .03, 5)
+    rod(g, "Soot", (x, y, z + .12 + h), (x + .01, y, z + .2 + h), .012, seg=5)
+    lathe(g, "Glow", x, y, z + .16 + h, [(.02, 0), (.055, .08), (.035, .16), (.005, .28)], 8)
+
+
+def oil_pot(g, x, y, z, a, m="Terracotta"):
+    """작은 기름등: 배 부른 몸, 주둥이(a 쪽), 검게 그을린 끝, 심지와 불"""
+    c, s = math.cos(a), math.sin(a)
+    lathe(g, m, x, y, z, [(.13, 0), (.13, .03), (.26, .11), (.27, .17), (.2, .25), (.09, .27), (.08, .23)], 14)
+    rod(g, m, (x + .18 * c, y + .18 * s, z + .13), (x + .38 * c, y + .38 * s, z + .2), .09, .07, 8)
+    rod(g, "Soot", (x + .36 * c, y + .36 * s, z + .195), (x + .41 * c, y + .41 * s, z + .215), .075, .06, 8)
+    rod(g, "Linen", (x + .38 * c, y + .38 * s, z + .21), (x + .42 * c, y + .42 * s, z + .3), .018, seg=5)
+    lathe(g, "Glow", x + .42 * c, y + .42 * s, z + .27, [(.02, 0), (.06, .08), (.035, .18), (.005, .3)], 8)
 
 
 def scroll(g, x, y, z, ln=1.0, rz=0.0, m="Parchment"):
     c, s = math.cos(rz) * ln / 2, math.sin(rz) * ln / 2
-    rod(g, m, (x - c, y - s, z + .13), (x + c, y + s, z + .13), .13, seg=8)
-    rod(g, "WoodLight", (x - c * 1.22, y - s * 1.22, z + .13), (x + c * 1.22, y + s * 1.22, z + .13), .045, seg=6)
-    rod(g, "Fabric", (x - c * .1, y - s * .1, z + .13), (x + c * .1, y + s * .1, z + .13), .145, seg=8)
+    rod(g, m, (x - c, y - s, z + .13), (x + c, y + s, z + .13), .13, seg=12)
+    rod(g, "WoodLight", (x - c * 1.22, y - s * 1.22, z + .13), (x + c * 1.22, y + s * 1.22, z + .13), .045, seg=8)
+    for q in (-1.22, 1.22):
+        ball(g, "Bronze", x + c * q, y + s * q, z + .13, .065, seg=8)
+    rod(g, "Fabric", (x - c * .1, y - s * .1, z + .13), (x + c * .1, y + s * .1, z + .13), .14, seg=12)
 
 
 def stool(g, x, y, z=0.0):
-    lathe(g, "WoodLight", x, y, z + 1.5, [(.62, 0), (.7, .06), (.7, .2), (.62, .26)], 12)
+    lathe(g, "WoodLight", x, y, z + 1.5, [(.62, 0), (.7, .06), (.7, .2), (.64, .26), (.3, .235)], 16)
+    for q in (-.23, .23):                                                          # 앉은 자리의 널 이음과 나무못
+        g["WoodDark"].box(x + q, y, z + 1.752, .02, 1.1, .012)
+    for a in (.4, 2.5, 4.6):
+        ball(g, "Wood", x + .44 * math.cos(a), y + .44 * math.sin(a), z + 1.745, .055, .03, 8)
     for k in range(3):
         a = 2 * PI * k / 3 + .4
-        rod(g, "Wood", (x + .62 * math.cos(a), y + .62 * math.sin(a), z), (x + .4 * math.cos(a), y + .4 * math.sin(a), z + 1.52), .1, .09, 6)
+        rod(g, "Wood", (x + .62 * math.cos(a), y + .62 * math.sin(a), z), (x + .4 * math.cos(a), y + .4 * math.sin(a), z + 1.52), .1, .09, 10)
     for k in range(3):
         a, b = 2 * PI * k / 3 + .4, 2 * PI * (k + 1) / 3 + .4
         rod(g, "Wood", (x + .54 * math.cos(a), y + .54 * math.sin(a), z + .55), (x + .54 * math.cos(b), y + .54 * math.sin(b), z + .55), .05, seg=6)
@@ -131,6 +162,8 @@ def bench(g, x, y, ln, rz=0.0, z=0.0):
         bx(g, "WoodLight", x - s * k, y + c * k, z + 1.45, ln, w, .22, .05, rz=rz)
     for u in (-ln / 2 + .7, ln / 2 - .7):
         bx(g, "Wood", x + c * u, y + s * u, z, .24, 1.2, 1.45, .04, rz=rz)
+        for k in (-.36, .36):
+            nail(g, "Iron", x + c * u - s * k, y + s * u + c * k, z + 1.67, .055)
     bx(g, "Wood", x, y, z + .55, ln - 1.4, .16, .26, .03, rz=rz)
 
 
@@ -158,7 +191,7 @@ def log(g, a, b, r=.24):
 def counter(g):
     """테르모폴리움 판매대: 대리석 판에 항아리 셋을 심고, 앞은 붉은 회벽 칸 그림. 폭 11 깊이 2.8 높이 3.5"""
     bx(g, "BasaltLight", 0, 0, 0, 11, 2.7, .4, .06)
-    bx(g, "Brick", 0, .05, .4, 10.6, 2.3, 2.6, .04)
+    bx(g, "Brick", 0, -.5, .4, 10.6, 1.2, 2.6, .04)                               # 뒤(+y)는 주인 쪽 선반칸(kalodor_wares 가 채운다)
     for x in (-3.55, 0, 3.55):                                                   # 앞판 칸
         bx(g, "PlasterRed", x, -1.16, .62, 3.1, .12, 2.1, .03)
         for z in (.55, 2.62):
@@ -601,8 +634,9 @@ def fireplace(g):
     log(g, (-1.3, -1.7, .95), (1.2, -1.2, 1.0))
     log(g, (-1.0, -1.0, 1.0), (1.35, -1.75, 1.05), .22)
     log(g, (-.5, -1.55, 1.35), (.6, -1.15, 1.5), .2)
-    for x, y, h in ((-.5, -1.4, 1.2), (0, -1.35, 1.7), (.45, -1.45, 1.0)):
-        lathe(g, "Glow", x, y, 1.1, [(.2, 0), (.3, h * .3), (.12, h * .7), (.01, h)], 6)
+    for x, y, h, r in ((-.75, -1.5, .8, .15), (-.4, -1.3, 1.25, .22), (0, -1.4, 1.7, .25), (.38, -1.25, 1.15, .2), (.7, -1.5, .75, .14)):
+        lathe(g, "Lava", x, y, 1.0, [(r * .8, 0), (r * 1.25, h * .22), (r * .8, h * .5), (r * .25, h * .72), (.01, h * .8)], 9)
+        lathe(g, "Glow", x + .05, y - .14, 1.05, [(r * .4, 0), (r * .8, h * .2), (r * .42, h * .45), (.01, h * .66)], 8)
     g["LampPt"].box(0, -3.4, 2.4, .5, .5, .5)
     for s in (-1, 1):                                                              # 장작 받침쇠
         rod(g, "Iron", (s * 1.2, -2.5, .4), (s * 1.2, -2.5, 1.7), .09, seg=6)
@@ -656,14 +690,16 @@ def oil_lamp(g):
         c, s = math.cos(a), math.sin(a)
         rod(g, "Bronze", (0, 0, 5.7), (.95 * c, .95 * s, 5.95), .06, seg=6)
         rod(g, "Bronze", (.95 * c, .95 * s, 5.95), (.95 * c, .95 * s, 5.3), .025, seg=5)
-        lathe(g, "Terracotta", .95 * c, .95 * s, 5.02, [(.12, 0), (.26, .12), (.24, .24), (.08, .28)], 8)
-        lathe(g, "Glow", 1.2 * c, 1.2 * s, 5.2, [(.03, 0), (.08, .1), (.01, .3)], 6)
+        oil_pot(g, .95 * c, .95 * s, 5.02, a)
     g["LampPt"].box(0, 0, 6.3, .4, .4, .4)
 
 
 def chandelier(g):
     """천장 등(천장 = z 0): 쇠고리에 기름등 여덟. 지름 5"""
-    rod(g, "Iron", (0, 0, 0), (0, 0, -1.6), .07, seg=6)
+    for k in range(8):                                                               # 사슬: 고리가 엇갈린다
+        ring(g, "Iron", 0, 0, -.2 - .19 * k, .085, .028, 10) if k % 2 else bx(g, "Iron", 0, 0, -.31 - .19 * k, .055, .17, .22, .025)
+    lathe(g, "Ash", 0, 0, -.015, [(.72, 0), (.72, .015)], 11)                          # 천장의 옅은 그을음 두 겹
+    lathe(g, "WoodDark", .06, .04, -.03, [(.45, 0), (.45, .02)], 9)
     lathe(g, "Bronze", 0, 0, -1.9, [(.06, 0), (.24, .14), (.24, .26), (.06, .4)], 8)
     lathe(g, "Bronze", 0, 0, -.12, [(.3, 0), (.3, .12)], 8)
     R.ring_band(g["Iron"], 0, 0, -3.9, 2.15, 2.4, .3, 20)
@@ -674,8 +710,9 @@ def chandelier(g):
     for k in range(8):
         a = PI * k / 4
         x, y = 2.55 * math.cos(a), 2.55 * math.sin(a)
-        lathe(g, "Terracotta", x, y, -3.86, [(.12, 0), (.26, .12), (.24, .24), (.08, .28)], 8)
-        lathe(g, "Glow", x * 1.07, y * 1.07, -3.62, [(.03, 0), (.08, .1), (.01, .3)], 6)
+        oil_pot(g, x, y, -3.86, a)
+        rod(g, "Iron", (2.3 * math.cos(a), 2.3 * math.sin(a), -3.84), (2.62 * math.cos(a), 2.62 * math.sin(a), -3.88), .05, seg=6)
+        nail(g, "Bronze", 2.42 * math.cos(a + .39), 2.42 * math.sin(a + .39), -3.75, .06)
     g["LampPt"].box(0, 0, -4.4, .5, .5, .5)
 
 
@@ -689,7 +726,7 @@ def rug(g):
                           [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
     for s in (-1, 1):
         for k in range(17):
-            g["Linen"].box(s * 5.2, -3.2 + .4 * k, .03, .45, .14, .05)
+            g["Straw"].box(s * 5.2, -3.2 + .4 * k, .03, .45, .1, .05)
 
 
 def tapestry(g):
@@ -760,11 +797,6 @@ def herb_rack(g):
     for x in (-3.6, 3.6):
         rod(g, "Leather", (x, 0, 0), (x, 0, -1.6), .05, seg=5)
     rod(g, "Wood", (-4, 0, -1.65), (4, 0, -1.65), .12, seg=7)
-    for k, (x, m, h) in enumerate(((-3.3, "Herb", 1.9), (-2.5, "Bread", 1.5), (-1.7, "Herb", 2.2), (-.8, "FabricGold", 1.4), (0.1, "Herb", 1.8), (1.0, "Porphyry", 1.5), (1.8, "Herb", 2.1), (2.6, "Linen", 1.6), (3.3, "Herb", 1.7))):
-        rod(g, "Leather", (x, 0, -1.6), (x, 0, -2.0), .1, seg=6)
-        for j in range(5):
-            a = 2 * PI * j / 5 + k
-            rod(g, m, (x + .05 * math.cos(a), .05 * math.sin(a), -1.95), (x + .3 * math.cos(a), .3 * math.sin(a), -1.95 - h * (.8 + .05 * j)), .07, .17, 5)
 
 
 def alchemy_table(g):
@@ -813,14 +845,14 @@ def basin(g):
 def sacks(g):
     """자루·통·암포라 더미. 폭 7"""
     x, y = -2.3, .2                                                                  # 통
-    for k in range(12):
-        a = 2 * PI * k / 12
-        for z, r, h, t in ((0, 1.0, 1.35, .12), (1.3, 1.0, 1.35, -.12)):
-            g["Wood" if k % 2 else "WoodLight"].obox(x + 1.02 * math.cos(a), y + 1.02 * math.sin(a), z + h / 2, .14, .56, h, rz=a, ry=t)
-    for z, r in ((.3, 1.06), (1.25, 1.18), (2.2, 1.06)):
-        R.ring_band(g["Iron"], x, y, z, r - .06, r + .03, .16, 12)
-    lathe(g, "WoodLight", x, y, 2.45, [(.95, 0), (.95, .1)], 12)
-    lathe(g, "Wood", x, y, .02, [(.9, 0), (.9, .1)], 12)
+    lathe(g, "WoodLight", x, y, 0, [(.92, 0), (1.12, .6), (1.18, 1.3), (1.12, 2.0), (.95, 2.6), (.85, 2.6), (.88, 2.45)], 20)
+    for k in range(11):
+        a = 2 * PI * k / 11
+        q = [(x + r * math.cos(a), y + r * math.sin(a), h) for r, h in ((.925, .02), (1.123, .6), (1.183, 1.3), (1.123, 2.0), (.955, 2.58))]
+        for u, v in zip(q, q[1:]):
+            rod(g, "WoodDark", u, v, .014, seg=4)
+    for z, r in ((.2, .99), (.85, 1.14), (1.65, 1.15), (2.25, 1.05)):
+        lathe(g, "Iron", x, y, z, [(r - .04, 0), (r + .025, .01), (r + .025, .15), (r - .04, .16)], 20)
     for x, y, s, m in ((.1, .4, 1.0, "Linen"), (1.4, .1, 1.1, "Leather"), (.7, -1.1, .85, "Linen")):
         lathe(g, m, x, y, 0, [(.62 * s, 0), (.86 * s, .4 * s), (.8 * s, 1.1 * s), (.45 * s, 1.6 * s), (.2 * s, 1.78 * s), (.42 * s, 2.1 * s)], 10)
         lathe(g, "Wood", x, y, 1.7 * s, [(.25 * s, 0), (.25 * s, .1)], 8)
@@ -1047,7 +1079,7 @@ def door_leaf(g, w, h, kind="plank", a="Wood", b="WoodLight", t=1.6, sill="Trave
             zz = z0 + H * .66
             for f in (-1, 1):
                 y = f * (T / 2 + .03)
-                bx(g, "Glow", cx, y - f * .02, zz - .5, 1.1, .05, 1.0, .01)
+                bx(g, "Amber", cx, y - f * .02, zz - .5, 1.1, .05, 1.0, .01)
                 for q in (-1, 1):
                     bx(g, b, cx + q * .62, y + f * .04, zz - .66, .18, .14, 1.32, .03)
                     bx(g, b, cx, y + f * .04, zz + q * .58 - .09, 1.1, .14, .18, .03)
@@ -1077,7 +1109,7 @@ def counter_small(g):
     bx(g, "Basalt", 0, .05, 0, 4.2, 1.7, .3, .04)
     for i in range(6):
         bx(g, "Wood" if i % 3 else "WoodLight", -1.75 + .7 * i, -.8, .3, .67, .14, 2.7, .03)
-    bx(g, "Brick", 0, .06, .3, 4.16, 1.56, 2.7, .03)
+    bx(g, "Brick", 0, -.39, .3, 4.16, .66, 2.7, .03)
     for z in (.42, 2.5):
         bx(g, "Wood", 0, -.92, z, 4.24, .12, .34, .03)
         for i in range(6):
@@ -1227,6 +1259,8 @@ FURN = {
     "Show_Shut": _show, "Show_Smith": lambda g: _show(g, show_smith), "Show_Iron": lambda g: _show(g, show_iron), "Show_Herb": lambda g: _show(g, show_herb), "Show_Store": lambda g: _show(g, show_store),
     "Door_House": lambda g: door_leaf(g, 10, 9.9, a="Leather", b="WoodLight", t=2, peep=True),
 }
+if __name__ != "__main__":
+    import kalodor_wares  # noqa: E402,F401  세세한 살림(kalodor_wares.py)이 FURN 에 이어 붙는다
 PREFIX = {"F%02d" % i: "F_" + n for i, n in enumerate(FURN)}         # Roman_Kit.luau 의 앞머리 표와 같다
 
 
@@ -1363,4 +1397,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import kalodor_furn
+    kalodor_furn.main()

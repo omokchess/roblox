@@ -20,6 +20,7 @@ RANGE = {"Temple_Ignus": 40, "Palatium": 46, "Basilica": 32, "Thermae": 32}     
 BRIGHT = {"Temple_Ignus": .5, "Palatium": .5, "Basilica": .45, "Thermae": .4, "Temple_Small": .5, "Temple_Archive": .9}      # 흰 대리석은 되비쳐 하얗게 날아간다(그 밖 1.3)
 LAMP = {   # 가구 틀마다 등불 (밝기, 거리). 없는 것은 1.3, 22. geo_rooms.py 도 이 줄을 읽는다
     "F_Window_Rect": (.32, 12), "F_Window_Rect_B": (.32, 12), "F_Window_Round": (.32, 12), "F_Window_Round_B": (.32, 12), "F_Window_Dia": (.32, 12), "F_Window_Dia_B": (.32, 12), "F_Window_H7": (.32, 13), "F_Window_H8": (.32, 13),
+    "Taberna_Row": (.4, 16), "Insula_A": (.8, 20), "Insula_B": (.55, 18), "Watchtower": (.6, 18), "F_Oil_Lamp": (.5, 12),      # 작은 방은 약하게(하얗게 날아감)
     "F_Lantern_Hang": (1.2, 20), "F_Sconce": (.75, 14), "F_Still": (.9, 14), "F_Chart_Table": (.7, 12),
 }
 BRIGHT.update({k: v[0] for k, v in LAMP.items()})
