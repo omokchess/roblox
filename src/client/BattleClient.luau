@@ -3458,7 +3458,7 @@ function BattleClient:_makeUnitLook(unitId: string, _classId: string): Model?
 	return doll
 end
 
--- 전쟁광: 질서 = 클레이모어, 폭동 = 버스터(2026-12-24). 참살이면 모션 안에서 벌써 바뀌어 있어 아무 일도 없다
+-- 전쟁광: 질서 = 클레이모어, 폭동 = 버스터(2026-12-24). 난무면 모션 안에서 벌써 바뀌어 있어 아무 일도 없다
 function BattleClient:_armWar(id: string, classId: string?, unit: any)
 	if classId == "Berserker" and self.director then
 		self.director:SwapWeapon(id, WeaponDefinitions.ForState(classId, unit.Stacks), true)

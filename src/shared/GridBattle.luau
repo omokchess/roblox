@@ -3270,7 +3270,7 @@ function GridBattle.ResolveSkill(
 		end
 		if cooldown > 0 and not noCost then
 			ally.Cooldowns[skill.Id] = cooldown
-			-- 전쟁광 참살: 진짜·약식이 쿨을 함께 쓴다
+			-- 전쟁광 난무: 진짜·약식이 쿨을 함께 쓴다
 			local twin = BattleSkillEffects.COOLDOWN_TWIN[skill.Id]
 			if twin then
 				ally.Cooldowns[twin] = cooldown

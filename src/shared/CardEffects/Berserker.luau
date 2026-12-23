@@ -6,7 +6,7 @@
 	  질서(Precision) 연계·치명으로 [규율]
 	  폭동(Frenzy)    제 살·되풀이·[출혈]로 [혼돈]
 	  전환(Chain)     칼을 바꿔 쥐는 순간, [빈틈]·[출혈] 다리
-	  참살(Rage)      넘친 증표·[분노]를 참살 한 방에
+	  난무(Rage)      넘친 증표·[분노]를 난무 한 방에
 
 	[분노] 상한 8(`RageCap` 질의 — 피의 맹약 +3, 끝없는 전쟁 −4). 카드가 묻는 질의: RageCap·RageGain·FuryGain·SelfHarmScale,
 	그리고 BattleSkillEffects 에 더한 WarChainCap(헤베스 연계 최대치)·KaibyakuRageSpend(천지개벽 분노 소모 비율).
@@ -164,7 +164,7 @@ M.Berserker_Bloodlust = {
 --[[
 	전장의 법도(2판, 2026-12-22 사용자 문구): "`출혈` 상태이상을 보유중인 적을 `질서` 상태에서 공격시 [규율] +1."
 	폭동 쪽은 거울: [폭동] 상태에서 [빈틈] 있는 적을 공격하면 그 [빈틈] 1을 지우고 [혼돈] +1. 공격(스킬 한 번)마다 1번.
-	상태는 스킬 직전 것으로 본다(약식 참살은 치고 나서 상태를 바꾼다).
+	상태는 스킬 직전 것으로 본다(스왑은 치고 나서 상태를 바꾼다).
 ]]
 M.Berserker_Law = {
 	BeforeSkill = function(c: Card)
@@ -199,7 +199,7 @@ M.Berserker_Law = {
 
 --[[
 	여세(2판, 2026-12-22 사용자 문구): "`폭동 / 질서` 상태가 변할 때, 변하기 전 상태의 `혼돈 / 질서`가 5 이상이면 모든 상태의 `혼돈 / 질서` +1."
-	→ 바뀌기 전 상태의 증표(질서면 [규율], 폭동이면 [혼돈])가 5 이상이면 [규율]·[혼돈] 둘 다 +1. (진짜 참살은 다 비운 뒤라 안 걸린다)
+	→ 바뀌기 전 상태의 증표(질서면 [규율], 폭동이면 [혼돈])가 5 이상이면 [규율]·[혼돈] 둘 다 +1. (난무는 다 비운 뒤라 안 걸린다)
 ]]
 M.Berserker_Momentum = {
 	Gain = function(c: Card, id: string)
@@ -219,7 +219,7 @@ local function inOrder(c: Card): boolean
 	return H.Stack(c, R.ORDER) > 0
 end
 
--- 스킬 직전 상태. 약식 참살·자동 전환이 스킬 **뒤에** 상태를 바꾸므로 스킬 앞에서 적어 둔다
+-- 스킬 직전 상태. 스왑·자동 전환이 스킬 **뒤에** 상태를 바꾸므로 스킬 앞에서 적어 둔다
 local function stanceNow(c: Card): string?
 	return if inOrder(c) then "Order" elseif inRiot(c) then "Riot" else nil
 end
@@ -321,7 +321,7 @@ M.Berserker_E_BloodPrice = {
 }
 
 --[[
-	두 자루의 검(자동 전환): 에스토카다를 쓰면 폭동으로, 천지개벽을 쓰면 질서로 — 약식 참살에 턴을 안 쓴다.
+	두 자루의 검(자동 전환): 에스토카다를 쓰면 폭동으로, 천지개벽을 쓰면 질서로 — 스왑에 턴을 안 쓴다.
 	대신 상태의 기본 가하는 피해(+20%·+40%)가 +{1}%·+{2}% 로 준다(키트 보정은 그대로 두고 빼는 보정을 따로 건다).
 ]]
 local function twinRefresh(c: Card)
@@ -349,7 +349,7 @@ M.Berserker_E_Brink = {
 	end,
 }
 
--- 끝없는 전쟁(연속 참살): 진짜 참살이 다 비운 뒤 [규율]·[혼돈] +{1}. [분노] 상한 −{2}
+-- 끝없는 전쟁(연속 난무): 난무가 다 비운 뒤 [규율]·[혼돈] +{1}. [분노] 상한 −{2}
 M.Berserker_E_Undying = {
 	Rules = {
 		RageCap = function(c: Card, value: number): number
@@ -471,7 +471,7 @@ M.Berserker_R_SecondWind = {
 	end,
 }
 
--- 종막의 메아리: 진짜 참살이 잡은 적 1명당 [규율]·[혼돈] +1(최대 {1}). 참살이 비운 **뒤에** 준다
+-- 종막의 메아리: 난무가 잡은 적 1명당 [규율]·[혼돈] +1(최대 {1}). 난무가 비운 **뒤에** 준다
 M.Berserker_R_Sweep = {
 	AfterSkill = function(c: Card, info: any)
 		if not isSkill(info, "Carnage") or (info.Kills or 0) <= 0 then
@@ -496,7 +496,7 @@ M.Berserker_R_PainTolerance = {
 	end,
 }
 
--- 칼 바꾸는 틈: 약식 참살이 맞힌 적에게 — 질서에서 쓰면 [빈틈] +{1}, 폭동에서 쓰면 [출혈] +{2}(다음 상태가 법도로 거둘 재료)
+-- 칼 바꾸는 틈: 스왑이 맞힌 적에게 — 질서에서 쓰면 [빈틈] +{1}, 폭동에서 쓰면 [출혈] +{2}(다음 상태가 법도로 거둘 재료)
 M.Berserker_R_Momentum = {
 	BeforeSkill = function(c: Card)
 		c.Mem.stance = stanceNow(c)
@@ -691,7 +691,7 @@ M.Berserker_C_Headbutt = {
 	end,
 }
 
--- 앙금: 천지개벽이 [분노]를 쓰지 않는다(소모 비율 0 → 피해 증가도 없음). 참살까지 아낀다
+-- 앙금: 천지개벽이 [분노]를 쓰지 않는다(소모 비율 0 → 피해 증가도 없음). 난무까지 아낀다
 M.Berserker_C_RageFuel = {
 	Rules = {
 		KaibyakuRageSpend = function(_c: Card, _value: number): number
@@ -777,7 +777,7 @@ M.Berserker_C_Stubborn = {
 	end,
 }
 
--- 과잉 살상: 진짜 참살이 [분노] 1당 가하는 +{1}% 더(참살 Before 가 분노를 쓰기 전에 잰다)
+-- 과잉 살상: 난무가 [분노] 1당 가하는 +{1}% 더(난무 Before 가 분노를 쓰기 전에 잰다)
 M.Berserker_C_Overkill = {
 	BeforeSkill = function(c: Card, info: any)
 		if isSkill(info, "Carnage") and rage(c) > 0 then

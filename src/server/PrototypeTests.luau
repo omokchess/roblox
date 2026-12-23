@@ -1801,7 +1801,7 @@ local function runSkillDraw()
 	local state = build(11)
 	local hero, axe = idOf(state, "Protagonist"), idOf(state, "WallMason")
 	local per = GridBattle.HAND_PER_UNIT
-	-- 늘 열린 4번(전쟁광 참살)은 특수 카드로 따로 든다
+	-- 늘 열린 4번(전쟁광 난무)은 특수 카드로 따로 든다
 	expect(count(state, hero) == per and count(state, axe) == per and #state.Hand == 2 * per + count(state, hero, true) + count(state, axe, true), "every unit gets its own hand")
 	expect(GridBattle.ActionMax(state) == 4, "always four action slots (user C1)")
 	for i = 1, #state.Hand - 1 do

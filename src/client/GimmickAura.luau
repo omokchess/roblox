@@ -2,7 +2,7 @@
 --[[
 	GimmickAura — 기믹이 켜진 아군을 한눈에 세 보이게 한다.
 	2026-12-22 사용자: "기믹 발동중에 눈에 딱 봐도 강해보이도록 보이는 효과를 넣어야 할듯."
-	켜짐 = shared/GimmickState.Active(그 직업의 강한 순간 — 별 7·핵융합, flos 14·만개, 음표 가득, 병 3, 질량 600·차징, 공명 3, 참살 준비…).
+	켜짐 = shared/GimmickState.Active(그 직업의 강한 순간 — 별 7·핵융합, flos 14·만개, 음표 가득, 병 3, 질량 600·차징, 공명 3, 난무 준비…).
 	보임 = 몸 윤곽선(Highlight) + 몸 둘레에서 오르는 불티(ParticleEmitter). 색은 직업 색. 꺼지면 바로 치운다.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

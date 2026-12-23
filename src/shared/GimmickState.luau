@@ -60,7 +60,7 @@ local RULES: { [string]: (Stacks) -> boolean } = {
 	WallMason = function(s)
 		return n(s, R.WALL) >= 3
 	end,
-	-- 규율·혼돈 둘 다 10(참살 준비)
+	-- 규율·혼돈 둘 다 10(난무 준비)
 	Berserker = function(s)
 		return n(s, R.DISCIPLINE) >= 10 and n(s, R.CHAOS) >= 10
 	end,

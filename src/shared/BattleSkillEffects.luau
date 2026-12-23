@@ -1355,7 +1355,7 @@ local function selfHarm(ctx: Context, amount: number)
 end
 
 --[[
-	전쟁광 증표 [규율]·[혼돈]. 10 을 넘겨 얻는 만큼은 [분노]로 바뀐다(2026-12-22 2판 — 넘친 증표가 참살 피해로).
+	전쟁광 증표 [규율]·[혼돈]. 10 을 넘겨 얻는 만큼은 [분노]로 바뀐다(2026-12-22 2판 — 넘친 증표가 난무 피해로).
 	`gain` 은 ctx.Gain 이나 카드 H.Gain — 직업 규칙(상한·카드 배율)을 탄다.
 ]]
 function BattleSkillEffects.GainMark(gain: (string, number) -> number, id: string, amount: number): number
@@ -1488,11 +1488,11 @@ local berserkerEffects: { [string]: Effect } = {
 			end
 		end,
 	},
-	-- 종막 - 참살: [분노] 전부 소모 1당 +10%. 규율·혼돈을 비우고 상태 변경
+	-- 난무: [분노] 전부 소모 1당 +10%. 규율·혼돈을 비우고 상태 변경
 	Carnage = {
 		Before = function(ctx)
 			local spent = BattleStatus.SpendAll(ctx.Status, R.RAGE)
-			ctx.Log(string.format("종막 - 참살 — 분노 %d 소모 (피해 +%d%%)", spent, spent * 10))
+			ctx.Log(string.format("난무 — 분노 %d 소모 (피해 +%d%%)", spent, spent * 10))
 			return 1 + 0.1 * spent
 		end,
 		After = function(ctx)
@@ -1501,7 +1501,7 @@ local berserkerEffects: { [string]: Effect } = {
 			BattleSkillEffects.WarSwap(ctx.Status)
 		end,
 	},
-	-- 약식 참살: 칼을 바꿔 쥔다. [분노] +1
+	-- 스왑: 칼을 바꿔 쥔다. [분노] +1
 	CarnageSwap = {
 		After = function(ctx)
 			local toRiot = BattleSkillEffects.WarSwap(ctx.Status)
@@ -2304,7 +2304,7 @@ function BattleSkillEffects.UpgradeFor(classId: string, status: BattleStatus.Sta
 			+ BattleStatus.Stack(status, R.OIL_BOTTLE)
 		return if bottles >= 3 then "Poisoning" else nil
 	elseif classId == "Berserker" then
-		-- 종막 - 참살: 늘 열려 있다. 규율·혼돈 둘 다 10 이면 진짜, 아니면 약식(상태만 바꿈)
+		-- 난무: 늘 열려 있다. 규율·혼돈 둘 다 10 이면 진짜, 아니면 약식(상태만 바꿈)
 		local full = BattleStatus.Stack(status, R.DISCIPLINE) >= 10 and BattleStatus.Stack(status, R.CHAOS) >= 10
 		return if full then "Carnage" else "CarnageSwap"
 	elseif classId == "WallBreaker" then

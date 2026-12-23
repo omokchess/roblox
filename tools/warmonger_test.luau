@@ -1,5 +1,5 @@
 --[[
-	warmonger_test.luau — 전쟁광(Id Berserker) 질서·폭동·규율·혼돈·참살과 2판 예열 길(회사/전쟁광_사양.md).
+	warmonger_test.luau — 전쟁광(Id Berserker) 질서·폭동·규율·혼돈·난무와 2판 예열 길(회사/전쟁광_사양.md).
 	lune run tools/warmonger_test.luau
 ]]
 local loadShared = require("./lune_env")
@@ -49,11 +49,11 @@ local function cast(state: any, skillId: string, keepCooldowns: boolean?)
 	GridBattle.EndTurn(state)
 end
 
--- 시작 = 질서, 질서 셋 + 약식 참살, 질서 보정
+-- 시작 = 질서, 질서 셋 + 스왑, 질서 보정
 do
 	local state, me = party()
 	check(st(me, R.ORDER) == 1 and st(me, R.RIOT) == 0, "전투 시작은 질서")
-	check(string.find(ids(state), "^Tajo,Reves,Estocada,CarnageSwap,") ~= nil, "질서 스킬 + 약식 참살: " .. ids(state))
+	check(string.find(ids(state), "^Tajo,Reves,Estocada,CarnageSwap,") ~= nil, "질서 스킬 + 스왑: " .. ids(state))
 	check(math.abs(BattleStatus.Total(me.Status, "DamageDealt") - 0.2) < 1e-6, "질서 가하는 +20%")
 	check(math.abs(BattleStatus.Total(me.Status, "DamageTaken") + 0.1) < 1e-6, "질서 받는 −10%")
 end
@@ -83,16 +83,16 @@ do
 	end
 end
 
--- 약식 참살 → 폭동(여세: 규율 5당 혼돈 +1), 분노 +1, 폭동 셋·보정, 참살 쿨 공유
+-- 스왑 → 폭동(여세: 규율 5당 혼돈 +1), 분노 +1, 폭동 셋·보정, 난무 쿨 공유
 do
 	local state, me = party()
 	me.Status.Stacks[R.DISCIPLINE] = 5
 	cast(state, "CarnageSwap")
-	check(st(me, R.RIOT) == 1 and st(me, R.ORDER) == 0, "약식 참살이 폭동으로")
-	check(st(me, R.RAGE) == 1, "약식 참살 분노 +1, 실제 " .. st(me, R.RAGE))
+	check(st(me, R.RIOT) == 1 and st(me, R.ORDER) == 0, "스왑이 폭동으로")
+	check(st(me, R.RAGE) == 1, "스왑 분노 +1, 실제 " .. st(me, R.RAGE))
 	check(st(me, R.CHAOS) == 1 and st(me, R.DISCIPLINE) == 6, "여세: 규율 5 이상 → 규율·혼돈 +1, 실제 " .. st(me, R.DISCIPLINE) .. "/" .. st(me, R.CHAOS))
 	check(string.find(ids(state), "^Slam,Upswing,Kaibyaku,CarnageSwap,") ~= nil, "폭동 스킬: " .. ids(state))
-	check((me.Cooldowns.Carnage or 0) > 0 and me.Cooldowns.Carnage == me.Cooldowns.CarnageSwap, "참살 진짜·약식 쿨 공유")
+	check((me.Cooldowns.Carnage or 0) > 0 and me.Cooldowns.Carnage == me.Cooldowns.CarnageSwap, "난무 진짜·약식 쿨 공유")
 	local dealt = BattleStatus.Total(me.Status, "DamageDealt")
 	check(math.abs(dealt - (0.4 + 0.03 * 1 + 0.05 * 1)) < 1e-6, "폭동 +40%·혼돈 1 +3%·분노 1 +5%, 실제 " .. dealt)
 	check(math.abs(BattleStatus.Total(me.Status, "DamageTaken") - 0.32) < 1e-6, "폭동 받는 +30%·혼돈 +2%")
@@ -117,7 +117,7 @@ do
 	cast(state, "Upswing")
 	check(st(me, R.CHAOS) == 10 and st(me, R.RAGE) == rage + 1, "혼돈 10 넘친 1 → 분노")
 	-- 다시 질서로: 출혈 있는 적에게 질서 스킬 → 규율 +1(법도), 여세 혼돈 10 → 규율 +2
-	-- 약식 참살도 공격: 폭동 상태에서 친 적에 빈틈이 없으니 법도는 안 걸린다
+	-- 스왑도 공격: 폭동 상태에서 친 적에 빈틈이 없으니 법도는 안 걸린다
 	cast(state, "CarnageSwap")
 	check(st(me, R.ORDER) == 1 and st(me, R.DISCIPLINE) == 1, "여세 혼돈 10 → 규율 +1, 실제 " .. st(me, R.DISCIPLINE))
 	cast(state, "Tajo")
@@ -125,7 +125,7 @@ do
 	me.Status.Stacks[R.DISCIPLINE] = 4
 	foe.Status.Bleed = 3
 	cast(state, "CarnageSwap")
-	check(st(me, R.RIOT) == 1 and st(me, R.DISCIPLINE) == 6 and st(me, R.CHAOS) == 10, "출혈 적을 질서에서 친 약식 참살: 법도 +1 → 규율 5 → 여세 규율·혼돈 +1, 실제 " .. st(me, R.DISCIPLINE) .. "/" .. st(me, R.CHAOS))
+	check(st(me, R.RIOT) == 1 and st(me, R.DISCIPLINE) == 6 and st(me, R.CHAOS) == 10, "출혈 적을 질서에서 친 스왑: 법도 +1 → 규율 5 → 여세 규율·혼돈 +1, 실제 " .. st(me, R.DISCIPLINE) .. "/" .. st(me, R.CHAOS))
 end
 
 -- 광기: 체력 50% 이하에서 폭동 스킬 혼돈 +1 · 천지개벽 분노 절반·체력 10%(안 죽음)
@@ -142,19 +142,19 @@ do
 	check(me.Alive and me.Health >= 1, "천지개벽 체력 소모로는 죽지 않는다")
 end
 
--- 진짜 참살: 규율·혼돈 10 → 전체 50, 분노 전부 +10%/1, 비우고 상태 변경
+-- 난무: 규율·혼돈 10 → 전체 50, 분노 전부 +10%/1, 비우고 상태 변경
 do
 	local state, me = party({ { 1, 1 }, { 2, 3 } })
 	me.Status.Stacks[R.DISCIPLINE] = 10
 	me.Status.Stacks[R.CHAOS] = 10
 	me.Status.Stacks[R.RAGE] = 4
-	check(string.find(ids(state), "Carnage,") ~= nil and string.find(ids(state), "CarnageSwap") == nil, "둘 다 10 이면 진짜 참살")
+	check(string.find(ids(state), "Carnage,") ~= nil and string.find(ids(state), "CarnageSwap") == nil, "둘 다 10 이면 난무")
 	local foes = GridBattle.AliveEnemies(state)
 	local before = { foes[1].Health, foes[2].Health }
 	cast(state, "Carnage")
 	check(before[1] > foes[1].Health and before[2] > foes[2].Health, "적 진영 전체")
 	check(st(me, R.DISCIPLINE) == 0 and st(me, R.CHAOS) == 0 and st(me, R.RAGE) <= 1, "규율·혼돈·분노를 비운다")
-	check(st(me, R.RIOT) == 1, "참살 뒤 상태 변경")
+	check(st(me, R.RIOT) == 1, "난무 뒤 상태 변경")
 end
 
 -- 격분: 질서 스킬 치명타 → 규율 +1(턴당 1번)

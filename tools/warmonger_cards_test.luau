@@ -141,7 +141,7 @@ do
 	check(st(me, R.ORDER) == 1, "두 자루의 검: 탈류는 안 바꾼다")
 end
 
--- 끝없는 전쟁: 분노 최대치 8 → 4(`RageCap`), 진짜 참살 뒤 규율·혼돈 +4
+-- 끝없는 전쟁: 분노 최대치 8 → 4(`RageCap`), 난무 뒤 규율·혼돈 +4
 do
 	local state, me = party({ Berserker_E_Undying = 1 }, { { 1, 1 }, { 2, 1 } })
 	GridBattle.GainResource(state, me, R.RAGE, 99)
@@ -149,9 +149,9 @@ do
 	set(me, R.DISCIPLINE, 10)
 	set(me, R.CHAOS, 10)
 	cast(state, "Carnage")
-	check(st(me, R.RIOT) == 1, "참살 뒤 상태 변경")
-	check(st(me, R.DISCIPLINE) == 4 and st(me, R.CHAOS) == 4, "끝없는 전쟁: 참살 뒤 규율·혼돈 4 남김, 실제 " .. st(me, R.DISCIPLINE) .. "/" .. st(me, R.CHAOS))
-	-- 2레벨 +5 → 여세(5 이상)가 이어서 +1: 6/6 — 다음 참살까지 길이 짧아진다
+	check(st(me, R.RIOT) == 1, "난무 뒤 상태 변경")
+	check(st(me, R.DISCIPLINE) == 4 and st(me, R.CHAOS) == 4, "끝없는 전쟁: 난무 뒤 규율·혼돈 4 남김, 실제 " .. st(me, R.DISCIPLINE) .. "/" .. st(me, R.CHAOS))
+	-- 2레벨 +5 → 여세(5 이상)가 이어서 +1: 6/6 — 다음 난무까지 길이 짧아진다
 	local s2, me2 = party({ Berserker_E_Undying = 2 }, { { 1, 1 }, { 2, 1 } })
 	set(me2, R.DISCIPLINE, 10)
 	set(me2, R.CHAOS, 10)
@@ -231,7 +231,7 @@ do
 	check(me.Health == 1249 and st(me, R.RIOT) == 1, "물러설 때: 전투당 1번")
 end
 
--- 종막의 메아리: 진짜 참살 처치 1명당 규율·혼돈 +1(최대 2)
+-- 종막의 메아리: 난무 처치 1명당 규율·혼돈 +1(최대 2)
 do
 	local state, me = party({ Berserker_R_Sweep = 1 }, { { 1, 1 }, { 2, 1 }, { 1, 2 } })
 	set(me, R.DISCIPLINE, 10)
@@ -239,7 +239,7 @@ do
 	foe(state, 1).Health = 1
 	foe(state, 2).Health = 1
 	cast(state, "Carnage")
-	check(#GridBattle.AliveEnemies(state) == 1, "참살이 둘을 잡는다")
+	check(#GridBattle.AliveEnemies(state) == 1, "난무가 둘을 잡는다")
 	check(st(me, R.DISCIPLINE) == 2 and st(me, R.CHAOS) == 2, "종막의 메아리: 처치 2 → 2/2, 실제 " .. st(me, R.DISCIPLINE) .. "/" .. st(me, R.CHAOS))
 end
 
@@ -254,7 +254,7 @@ do
 	check(st(foe(s2), R.OPENING) == 0, "급소: 치명이 아니면 없음")
 end
 
--- 칼 바꾸는 틈: 약식 참살 — 질서에서 빈틈 +1, 폭동에서 출혈 +2
+-- 칼 바꾸는 틈: 스왑 — 질서에서 빈틈 +1, 폭동에서 출혈 +2
 do
 	local state, me = party({ Berserker_R_Momentum = 1 })
 	cast(state, "CarnageSwap")

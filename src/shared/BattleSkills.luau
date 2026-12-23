@@ -1259,7 +1259,7 @@ local classSkills: { [string]: { Skill } } = {
 	--[[
 		전쟁광(옛 광전사, Id Berserker 그대로) — 2026-12-21 사용자 원안 + 총괄 설계(회사/전쟁광_사양.md).
 		기본 셋 = 질서(츠바이핸더). [폭동]이면 BattleSkillEffects.SwapFor 가 같은 자리를 폭동 셋(riotSkills)으로 바꾼다.
-		4번 `종막 - 참살` 은 늘 열려 있다(UpgradeFor) — [규율]·[혼돈] 둘 다 10 이면 Carnage, 아니면 약식 CarnageSwap.
+		4번 `난무`는 늘 열려 있다(UpgradeFor) — [규율]·[혼돈] 둘 다 10 이면 Carnage, 아니면 약식 CarnageSwap.
 		Cells 의 X = 깊이(적 진영 안쪽 +), Y = 행.
 	]]
 	Berserker = {
@@ -1601,10 +1601,10 @@ local focusSkills: { Skill } = {
 	건지도 헷갈렸다.
 ]]
 local upgradeSkills: { Skill } = {
-	-- 전쟁광 `종막 - 참살`(늘 열림). [규율]·[혼돈] 둘 다 10 이면 진짜, 아니면 약식(사용자: "그 전에 사용하면 단순히 소량의 피해만 가하고 상태를 변경해")
+	-- 전쟁광 `난무`(늘 열림). [규율]·[혼돈] 둘 다 10 이면 진짜, 아니면 약식(사용자: "그 전에 사용하면 단순히 소량의 피해만 가하고 상태를 변경해")
 	{
 		Id = "Carnage", Cooldown = 2,
-		Name = "종막 - 참살",
+		Name = "난무",
 		Description = "- 조건: [규율]·[혼돈] 둘 다 10\n"
 			.. "- 적 진형 전체를 20번 벰(2 × 19 + 12).\n"
 			.. "- [규율]·[혼돈]을 모두 소모.\n"
@@ -1621,8 +1621,8 @@ local upgradeSkills: { Skill } = {
 	},
 	{
 		Id = "CarnageSwap", Cooldown = 2,
-		Name = "종막 - 참살",
-		Description = "- [규율]·[혼돈]이 둘 다 10이 아니면 약하게 나감.\n"
+		Name = "스왑",
+		Description = "- [규율]·[혼돈]이 둘 다 10이 되면 `난무`로 바뀜.\n"
 			.. "- 사용 후 상태 변경([질서]↔[폭동]).\n"
 			.. "- [분노] +1.",
 		Damage = 10,
@@ -2006,7 +2006,7 @@ end
 	  HitDamage    타 수 = 항목 수, 몫 = 그 타의 피해 / 합(카드의 기본 피해 +N 도 이 몫대로 나뉜다)
 	  그 밖         한 타, 몫 1 (모션 여러 개인 스킬은 모션마다 `Damage`·`MotionDamage` 가 그 모션 한 타의 몫)
 ]]
--- 강화 스킬로 나가는가(그로기가 타당 4, 아니면 1). [집중력] 변형도 강화다. 약식 참살은 조건을 못 채워 약하게 나가는 것이라 아니다
+-- 강화 스킬로 나가는가(그로기가 타당 4, 아니면 1). [집중력] 변형도 강화다. 스왑은 조건을 못 채워 약하게 나가는 것이라 아니다
 function BattleSkills.IsEnhanced(id: string): boolean
 	if id == "CarnageSwap" then
 		return false

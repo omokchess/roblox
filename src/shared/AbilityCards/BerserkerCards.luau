@@ -2,8 +2,8 @@
 --[[
 	BerserkerCards — 전쟁광(옛 광전사, Id Berserker 그대로) 능력 카드 34종. (2026-12-22 2판 엔진에 맞춰 새로 짬)
 
-	기본 정체성: [질서](`탈류`·`헤베스`·`에스토카다`) ↔ [폭동](`내려찍기`·`올려치기`·`천지개벽`), 4번 `종막 - 참살`.
-	[규율]·[혼돈] 둘 다 10 이면 진짜 참살, 넘친 증표는 [분노]. 패시브 다섯(다혈질·광기·격분·전장의 법도·여세)이 예열 길.
+	기본 정체성: [질서](`탈류`·`헤베스`·`에스토카다`) ↔ [폭동](`내려찍기`·`올려치기`·`천지개벽`), 4번 `난무`.
+	[규율]·[혼돈] 둘 다 10 이면 난무, 넘친 증표는 [분노]. 패시브 다섯(다혈질·광기·격분·전장의 법도·여세)이 예열 길.
 	효과 코드는 CardEffects/Berserker, 설계 표는 회사/전쟁광_카드_설계.md, 엔진 사양은 회사/전쟁광_사양.md.
 
 	카드의 일은 **예열 길을 더 늘리고 서로 엮는 것**이다. 한 카드가 만든 것([빈틈]·[출혈]·치명타·체력 소모·[분노]·상태 변경)을
@@ -16,7 +16,7 @@
 	  Precision  **질서**. 연계·치명으로 [규율]을 쌓는다.
 	  Frenzy     **폭동**. 제 살·되풀이·[출혈]로 [혼돈]을 쌓는다.
 	  Chain      **전환**. 칼을 바꿔 쥐는 순간, [빈틈]·[출혈] 다리.
-	  Rage       **참살**. 넘친 증표·[분노]를 참살 한 방에.
+	  Rage       **난무**. 넘친 증표·[분노]를 난무 한 방에.
 
 	필수 네 장은 2×2 판이다. 칼(데스트레사 ↔ 피의 대가) × 박자(두 자루의 검 ↔ 끝없는 전쟁), 같은 줄끼리 호환 불가.
 ]]
@@ -66,7 +66,7 @@ local cards: { Card } = {
 		Id = "Berserker_E_Undying",
 		Art = "Berserker_E_Undying",
 		Name = "끝없는 전쟁",
-		Description = "- 진짜 `종막 - 참살` 사용 후 [규율]·[혼돈] +{4}.\n- [분노] 최대치 −{4}.",
+		Description = "- `난무` 사용 후 [규율]·[혼돈] +{4}.\n- [분노] 최대치 −{4}.",
 		Levels = { { 4, 5 }, { 4, 3 } },
 		Excludes = { "Berserker_E_Brink" },
 		Grade = "Essential",
@@ -130,7 +130,7 @@ local cards: { Card } = {
 		Id = "Berserker_R_Sweep",
 		Art = "Berserker_R_Sweep",
 		Name = "종막의 메아리",
-		Description = "- 진짜 `종막 - 참살`로 처치 시 1명당 [규율]·[혼돈] +1.\n  - 최대 +{2}.",
+		Description = "- `난무`로 처치 시 1명당 [규율]·[혼돈] +1.\n  - 최대 +{2}.",
 		Levels = { { 2, 2, 3, 3, 4, 4 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
@@ -150,7 +150,7 @@ local cards: { Card } = {
 		Id = "Berserker_R_Momentum",
 		Art = "Berserker_R_Momentum",
 		Name = "칼 바꾸는 틈",
-		Description = "- 약식 `종막 - 참살` 적중 시 적에게 [빈틈] +{1}.\n  - [폭동]에서 썼으면 대신 [출혈] +{2}.",
+		Description = "- `스왑` 적중 시 적에게 [빈틈] +{1}.\n  - [폭동]에서 썼으면 대신 [출혈] +{2}.",
 		Levels = { { 1, 1, 2, 2, 2, 3 }, { 2, 2, 3, 3, 4, 4 } },
 		Grade = "Rare",
 		ClassId = CLASS_ID,
@@ -344,7 +344,7 @@ local cards: { Card } = {
 		Id = "Berserker_C_Overkill",
 		Art = "Berserker_C_Overkill",
 		Name = "과잉 살상",
-		Description = "- 진짜 `종막 - 참살`: [분노] 1당 [가하는 피해량] +{3}% 더.",
+		Description = "- `난무`: [분노] 1당 [가하는 피해량] +{3}% 더.",
 		Levels = { { 3, 4, 5, 6, 7, 8 } },
 		Grade = "Common",
 		ClassId = CLASS_ID,

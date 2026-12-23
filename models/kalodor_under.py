@@ -22,7 +22,8 @@ from mathutils import Matrix, Vector  # noqa: E402
 import hanok_lib as L  # noqa: E402
 import roman_lib as R  # noqa: E402
 from kalodor_furn import bx, check, finish, points  # noqa: E402
-from kalodor_street import bar, chunk, fr, hexa, loft  # noqa: E402
+from kalodor_relics import front  # noqa: E402
+from kalodor_street import bar, blaze, chunk, fr, hexa, loft  # noqa: E402
 
 COLORS = {   # 새 빛깔. tools/kalodor_kit.py UNDER_SKIN 과 같은 이름
     "OldIron": "#7A6C62", "Steel": "#77747A", "Rust": "#6E4430", "Brass": "#9A7840", "Wax": "#CBBD9F", "Flame": "#FF9634", "FlameCore": "#FFD27A", "Coal": "#D8500F",
@@ -946,18 +947,28 @@ def anvil(g):
             a = 2 * PI * (i + .5) / n
             rivet(g, (14.68 * math.cos(a), 10.48 * math.sin(a), z + .6), (math.cos(a) * 10, math.sin(a) * 14, 0), .26, "Steel")
     lay = lambda *rows: [[(x0 + x, y, z) for x, y in rrect(wd, dp, c)] for x0, wd, dp, z, c in rows]
-    loft(g, "Iron", lay((0, 23, 13, 6.95, .8), (0, 23, 13, 8.2, .8), (0, 21.5, 11.6, 8.9, 1.2), (0, 15, 8.6, 10.2, 1.6), (0, 12, 7.2, 11.6, 1.6), (0, 11.8, 7.2, 13, 1.4), (0, 14.5, 8.6, 14.4, 1.2), (-.5, 22, 11.2, 15.7, .8), (-.5, 25, 12, 16.4, .6)))
-    loft(g, "Iron", lay((-.5, 25, 12, 16.35, .6), (-.5, 25.2, 12.2, 18.6, .5)))
-    loft(g, "Steel", lay((-.5, 25.3, 12.3, 18.55, .5), (-.5, 25.3, 12.3, 19.8, .5), (-.5, 24.9, 11.9, 20, .5)))
-    # 뿔: 턱을 지나 위로 휘며 가늘어진다
-    loft(g, "Iron", [[(x, r * math.cos(2 * PI * k / 24), zc + (r * .82) * math.sin(2 * PI * k / 24)) for k in range(24)] for x, r, zc in ((11.4, 4.9, 15.6), (13.4, 4.7, 15.8), (16, 4.1, 16.2), (18.6, 3.2, 16.9), (21, 2.1, 17.7), (22.8, 1.0, 18.3), (23.6, .3, 18.6))])
-    bx(g, "Iron", 12.6, 0, 16.2, 2.2, 9, 2.6, .3)
+    loft(g, "Iron", lay((0, 23, 13, 6.95, .8), (0, 23, 13, 8.2, .8), (0, 21.5, 11.8, 8.9, 1.2), (0, 17.6, 9.8, 9.5, 1.6), (0, 14.6, 8.4, 10.3, 1.8), (0, 12.6, 7.4, 11.3, 1.8), (0, 12, 7.2, 12.3, 1.8), (0, 12.6, 7.4, 13.3, 1.8), (0, 14.2, 8, 14.1, 1.8), (0, 17, 9, 14.9, 1.8), (0, 19, 9.8, 15.6, 1.8)))
+    # 머리: 뒤꿈치부터 뿔 끝까지 한 덩어리로 두드린 꼴(2026-12-24 사용자: "머리 부분을 그냥 몸통에 붙여놓은 것 같아"). 네모난 등이 턱에서 둥글게 바뀌고, 밑은 허리로 휘어 내려간다
+    # (x, 반폭, 위, 밑, 네모진 정도, 밑의 좁아짐)
+    head = ((-13, 5.7, 18.8, 17.2, 9, .92), (-12.7, 6.0, 19, 16.8, 9, .9), (-10, 6.0, 19, 15.9, 9, .84), (-7, 6.0, 19, 14.7, 8, .74), (-4, 6.0, 19, 13.4, 7, .64), (0, 6.0, 19, 12.7, 7, .58), (4, 6.0, 19, 12.6, 6, .56), (7, 6.0, 19, 12.8, 5.5, .6), (9.4, 5.95, 19, 13.1, 5, .68),
+            (11.4, 5.85, 19, 13.4, 4.4, .78), (12.8, 5.65, 18.98, 13.6, 3.7, .88), (14.2, 5.3, 18.96, 13.85, 3.1, .95), (15.8, 4.75, 18.95, 14.25, 2.6, 1), (17.6, 3.95, 18.97, 14.9, 2.3, 1), (19.4, 3.05, 19.02, 15.75, 2.1, 1), (21, 2.15, 19.1, 16.75, 2, 1), (22.4, 1.25, 19.2, 17.8, 2, 1), (23.3, .6, 19.27, 18.6, 2, 1), (23.6, .2, 19.2, 18.95, 2, 1))
+    rings, sg = [], lambda v, e: math.copysign(abs(v) ** e, v)
+    for x, w_, hi, lo, sq, tp in head:
+        ring = []
+        for k in range(36):
+            a = 2 * PI * (k + .5) / 36
+            z = (hi + lo) / 2 + (hi - lo) / 2 * sg(math.sin(a), 2 / sq)
+            ring.append((x, w_ * sg(math.cos(a), 2 / sq) * (tp + (1 - tp) * min(1, max(0, (z - lo) / max(.1, 16.4 - lo)))), z))
+        rings.append(ring)
+    loft(g, "Iron", rings)
+    loft(g, "Steel", lay((-.5, 25.0, 12.1, 18.7, .5), (-.5, 25.3, 12.3, 18.95, .5), (-.5, 25.3, 12.3, 19.8, .5), (-.5, 24.9, 11.9, 20, .5)))
     bx(g, "Soot", -10.6, 2.4, 19.96, 1.5, 1.5, .07, 0)                                           # 네모 구멍·둥근 구멍
     rev(g, "Soot", (-10.4, -1.6, 19.97), Z, [(.55, 0), (.55, .06)], 16)
     for i, (x, y, a, ln) in enumerate(((-3, 3.9, .3, 2.6), (3.6, -4, -.5, 2.2), (6.6, 3.2, 1.1, 1.6), (-6.4, -3.7, .1, 3))):     # 망치 자국
         bx(g, "Lead", x, y, 19.97, ln, .12, .06, 0, rz=a)
     for s in (-1, 1):                                                                            # 옆면의 돋은 표: 화로와 불꽃
-        plate(g, "Bronze", [(s * a, b) for a, b in ((-2.6, 16.2), (2.6, 16.2), (2.6, 18.2), (-2.6, 18.2))][::s], s * 6.1 - .16 if s < 0 else 6.0, -6.0 if s < 0 else 6.26, .06)
+        plate(g, "Bronze", [(s * a, b) for a, b in ((-2.6, 16.2), (2.6, 16.2), (2.6, 18.2), (-2.6, 18.2))][::s], -6.26 if s < 0 else 5.8, -5.8 if s < 0 else 6.26, .06)
+        blaze(g, "Brass", front(0, s * 6.26, 16.36, 0 if s < 0 else PI), .86, .1)
     # 달군 쇠막대: 가운데만 벌겋다
     M = T((-2.2, 0, 20.02)) @ ROT(.12, 4, "Z")
     L.transformed(g, M, lambda t: (bx(t, "Coal", 0, 0, 0, 6.4, 2.6, 1.0, .16), bx(t, "Iron", -5.4, 0, 0, 4.6, 2.5, .96, .16), bx(t, "Rust", 4.0, 0, 0, 1.7, 2.5, .9, .16)))
@@ -1506,6 +1517,19 @@ def crown(g):
         flame(g, x, y, .9, h, h * .26, x)
 
 
+def gate_sign(g):
+    """입구 들보에 거는 칼로도르 표: 쇠테 두른 청동판에 돋을새김 불꽃. 등 = y 0, 가운데가 원점, 폭 7 높이 3.4"""
+    out = lambda w, h, c: [(-w, -h + c), (-w + c, -h), (w - c, -h), (w, -h + c), (w, h - c), (w - c, h), (-w + c, h), (-w, h - c)]
+    plate(g, "Iron", out(3.5, 1.7, .5), -.34, .1, .1)
+    plate(g, "Bronze", out(3.14, 1.36, .42), -.46, -.3, .06)
+    blaze(g, "Brass", front(0, -.46, -1.02), 1.0, .16)
+    for s in (-1, 1):                                                                            # 양옆 소용돌이와 끝 잎
+        tube(g, "Brass", [(s * (2.1 + .52 * (1 - i / 22) * math.cos(i * .5)), -.5, -.1 + .52 * (1 - i / 22) * math.sin(i * .5)) for i in range(20)], [.085 - .0028 * i for i in range(20)], 8, nrm=Y)
+        for z in (-1.52, 1.52):
+            rivet(g, (s * 2.7, -.34, z), -Y, .13, "Steel")
+        rivet(g, (s * 3.32, -.34, 0), -Y, .13, "Steel")
+
+
 # ---------------------------------------------------------------- 표와 내보내기
 UNDER = {
     **{"Chain_%s_%d" % (k, n): (lambda g, k=k, n=n: chain(g, k, n, n)) for k in CH for n in (12, 6, 2)},
@@ -1518,7 +1542,7 @@ UNDER = {
     "Gladius": gladius, "Quench": quench, "Anvil": anvil, "Hammer": hammer, "Crucible": crucible, "Tool_Rack": tool_rack, "Ingots": ingots, "Hearth_Coals": hearth_coals, "Lever": lever,
     "Gears": gears, "Sluice": sluice, "Grate": grate, "Scrap": scrap, "Mast": mast, "Tie": tie, "Lift_Head": lift_head, "Lift_Cab": lift_cab, "Mine_Cart": mine_cart,
     **{"Cage_%d" % w: (lambda g, w=w: cage_front(g, w, 0)) for w in (34, 40)}, **{"Cage_%d_Bent" % w: (lambda g, w=w: cage_front(g, w, 1)) for w in (32, 42)},
-    "Grave_A": lambda g: grave(g, 1), "Grave_B": lambda g: grave(g, 2), "Grave_C": lambda g: grave(g, 3), "Crown": crown,
+    "Grave_A": lambda g: grave(g, 1), "Grave_B": lambda g: grave(g, 2), "Grave_C": lambda g: grave(g, 3), "Crown": crown, "Gate_Sign": gate_sign,
 }
 PREFIX = {"U%02d" % i: "U_" + n for i, n in enumerate(UNDER)}
 
