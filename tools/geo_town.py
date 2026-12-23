@@ -5,6 +5,7 @@ geo_town.py — 지열지대 4·5구역 칼로도르 아랫도시와 윗도시(2
 아랫도시(60): 남문 → 가게 줄 → 화덕 광장(대장간·여관·약방·잡화점·금고) → 호숫가 난간. 윗도시(78): 큰 계단 → 개선문 → 포룸 → 이그너스 신전.
 신전 동쪽 마당(-812~-690 × -3338~-3270)은 지하 입구 자리라 비워 둔다(geo_under.py).
 """
+import math
 import sys
 
 import geo_lib as K
@@ -31,16 +32,17 @@ VIEWS = [
 ]
 # 로마 틀: (틀, x, z, 바닥, yaw). 폐허가 된 판을 그대로 쓴다
 KITS = [
-    ("Temple_Ignus", -860, -3345, 78, 180), ("Basilica", -773, -3220, 78, 90), ("Thermae", -998, -3266, 78, -90), ("Temple_Small", -934, -3255, 78, -90), ("Temple_Small", -934, -3185, 78, -90),
-    ("Triumphal_Arch", -860, -3118, 78, 0), ("Victory_Column", -886, -3222, 78, 0), ("Fountain", -892, -3276, 78, 0), ("Fountain", -828, -3150, 78, 0),
+    ("Temple_Ignus", -860, -3345, 78, 180), ("Basilica", -773, -3220, 78, 90), ("Thermae", -998, -3266, 78, -90), ("Temple_Small", -934, -3255, 78, -90), ("Temple_Archive", -934, -3185, 78, -90),
+    ("S_Arch_Triumph", -860, -3118, 78, 0), ("Victory_Column", -886, -3222, 78, 0), ("S_Fountain", -892, -3276, 78, 0), ("S_Fountain", -828, -3150, 78, 0),
     ("Statue_Human", -903, -3296, 78, -90), ("Statue_Human", -817, -3182, 78, 90), ("Statue_Human", -900, -3146, 78, -90), ("Statue_Human", -880, -3052, 78, 0), ("Statue_Human", -840, -3052, 78, 0),
     ("Brazier", -888, -3300, 78, 0), ("Brazier", -832, -3300, 78, 0), ("Aquila", -806, -3196, 78, 90), ("Aquila", -806, -3244, 78, 90),
     ("Aqueduct_Span", -998, -3320, 78, 90), ("Aqueduct_Span", -998, -3360, 78, 90), ("Aqueduct_Span", -998, -3400, 78, 90),
-    ("Ruin_Temple", -644, -3112, 78, 90), ("Column_Drums", -676, -3088, 78, 40), ("Column_Drums", -944, -3098, 78, -20), ("Giant_Foot", -1052, -3080, 78, -40), ("Column_Drums", -926, -3352, 78, 70),
-    ("Colossus", -1050, -2725, 60, -48), ("Wall_Tower", -660, -2710, 60, 0), ("Wall_Tower", -558, -2870, 60, 90),
+    ("Ruin_Temple", -644, -3112, 78, 90), ("S_Column_Fallen", -676, -3088, 78, 40), ("S_Column_Fallen", -944, -3098, 78, -20), ("S_Column_Fallen", -926, -3352, 78, 70),
+    ("S_Well", -902, -2868, 60, 24),
+    ("Colossus", -1050, -2725, 60, -48),
     ("Taberna_Row", -674, -2752, 60, -90), ("Taberna_Row", -674, -2826, 60, -90), ("Insula_B", -600, -2798, 60, 90), ("Insula_A", -598, -2748, 60, 90), ("Insula_A", -600, -3022, 60, 90), ("Insula_B", -694, -3022, 60, 180),
     ("Watchtower", -556, -2846, 60, 90), ("Market_Stall", -826, -2908, 60, 90), ("Market_Stall", -826, -2926, 60, 80), ("Market_Stall", -806, -2852, 60, 0),
-    ("Amphorae", -818, -2938, 60, 30), ("Amphorae", -946, -2838, 60, 0), ("Amphorae", -662, -2784, 60, 60), ("Giant_Hand", -1030, -2990, 60, 200),
+    ("S_Amphora_Group", -818, -2938, 60, 30), ("S_Amphora_Group", -946, -2838, 60, 0), ("S_Amphora_Group", -662, -2784, 60, 60),
 ]
 # ---------------------------------------------------------------- 벽(바위와 바다 벼랑)
 WALLS = [
@@ -99,7 +101,7 @@ RUINS = [
     ("대장간 뒤 창고", -984, -2976, -8, [("x", 16, [(-18, -8, 14), (-8, 2, 19), (2, 10, 12), (10, 18, 6)]), ("z", 18, [(-12, -2, 5), (-2, 8, 12), (8, 16, 16)])], [(-10, -8, 12), (2, -10, 6), (-10, 4, 4)], [(4, 2, 8, 3, 4, -16, 7), (-4, 8, 6, 2.6, 4, 36, -8)]),
     ("계단 옆 집", -796, -3022, 5, [("x", -16, [(-18, -10, 17), (-10, -2, 21), (-2, 7, 13), (7, 18, 8)]), ("z", -18, [(-16, -6, 18), (-6, 3, 12), (3, 14, 5)])], [(10, 8, 8), (-4, 10, 11)], [(8, -4, 7, 3, 5, 18, -7), (-8, 2, 5, 2.6, 4, 50, 8)]),
     ("동쪽 집터", -594, -2968, -4, [("x", 12, [(-18, -8, 9), (-8, 4, 14), (4, 16, 6)]), ("z", 18, [(-14, -4, 4), (-4, 6, 10), (6, 12, 13)])], [(-8, -6, 10), (6, -8, 4)], [(2, 2, 7, 3, 4, 30, 6), (-10, 4, 6, 2.4, 4, -12, -8)]),
-    ("골목 집", -640, -3024, 6, [("x", -14, [(-16, -6, 16), (-6, 4, 12), (4, 14, 18)]), ("z", 16, [(-14, -4, 17), (-4, 6, 8), (6, 14, 3)])], [(-8, 6, 7)], [(-2, 0, 7, 3, 4, -24, 8), (6, 8, 5, 2.4, 4, 14, -6)]),
+    ("골목 집", -640, -3024, 6, [("x", -14, [(-16, -6, 16), (-6, 4, 12), (4, 14, 18)]), ("z", 16, [(-14, -4, 17), (-4, 3, 8)])], [(-8, 6, 7)], [(-2, 0, 7, 3, 4, -24, 8), (6, 8, 5, 2.4, 4, 14, -6)]),
     ("윗도시 정원", -776, -3094, -3, [("x", -10, [(-18, -10, 5), (-10, 0, 9), (0, 8, 4)]), ("z", 18, [(-10, 0, 7), (0, 10, 11)])], [(-12, 6, 13), (0, 6, 16), (12, 6, 9), (-12, 14, 4)], [(4, -2, 6, 2.6, 4, 28, 7)]),
     ("목욕장 뒤뜰", -1048, -3372, 4, [("x", -14, [(-16, -8, 12), (-8, 2, 7), (2, 12, 3)]), ("z", -16, [(-14, -4, 14), (-4, 8, 9)])], [(4, 4, 14), (4, 14, 10), (-6, 14, 5)], [(8, -4, 7, 3, 4, -20, 8), (-2, 2, 5, 2.4, 4, 42, -6)]),
     ("신전 서쪽 회랑", -926, -3392, 0, [("x", -14, [(-16, -6, 8), (-6, 6, 12), (6, 16, 5)])], [(-12, -4, 18), (-4, -4, 14), (4, -4, 18), (12, -4, 8), (-12, 8, 6), (4, 8, 11)], [(-2, 4, 8, 2.8, 4, 16, 6), (12, 6, 6, 2.6, 4, -34, -8)]),
@@ -148,6 +150,8 @@ def terrace(P):
         P.box("축대_밑단", x0 - .2, x1 + .2, y0 - 2, y0 + 3 + (i * 7 % 3) * .3, z, z + 4.4, "stoneD", "Slate")
         P.box("축대_기둥", x0 - 1.7, x0 + 1.7, y0 - 2, min(top + 2, y1), z, z + 5.2, "stone", "Slate")
         if top == y1:
+            if i % 3 == 1:
+                P.kit("S_Lamp_Wall", x0, y0 + 10.6, z + 5.18, 180)
             P.box("축대_갓돌", x0 - .3, x1 + .3, y1 - 1.7, y1 + .3, z - 1, z + 4.6, "stoneL", "Slate")
         c = (x0 + x1) / 2
         if k == "a":
@@ -170,45 +174,32 @@ def terrace(P):
 
 
 def rail(P, ax, at, y, pieces):
-    def bx(name, a, b, y0, y1, g, *c):
-        r = (a, b, y0, y1, at - g, at + g)
-        P.box(name, *(r if ax == "x" else (at - g, at + g, y0, y1, a, b)), *c)
+    """돌 난간. 살 칸은 길이 12·9 틀 가운데 배율이 1 에 가까운 것으로 잇는다"""
+    yaw = 0 if ax == "x" else 90
+    spot = lambda q: (q, y, at) if ax == "x" else (at, y, q)
+
+    def block(a, b, y1):
+        r = (a, b, y - 1, y1, at - .9, at + .9)
+        P.box("막이", *(r if ax == "x" else (*r[4:], y - 1, y1, a, b)), "stone", "SmoothPlastic", t=1.0)
     for i, (a, b, h) in enumerate(pieces):
-        bx("난간_기둥", a - 1.1, a + 1.1, y - 1, y + (4.4 if h > 3 else 2.2 + i % 2), 1.2, "stone", "Slate")
+        O.street(P, "S_Rail_Post" if h > 3 else "S_Rail_Post_Broken", *spot(a), yaw + 90 * (i % 4))
+        if not h:
+            continue
+        ln = b - a - 2.2
         if h > 3:
-            bx("난간_기둥머리", a - 1.5, a + 1.5, y + 4.4, y + 5, 1.6, "stoneL", "Slate")
-        if h:
-            bx("난간_밑", a + 1.1, b - 1.1, y - 1, y + .9, .9, "stoneD", "Slate")
-        if h > 3:
-            bx("난간_갓", a + 1.1, b - 1.1, y + 2.9, y + h, .9, "stone", "Slate")
-            n = max(2, round((b - a - 2.2) / 4.4))
-            for j in range(n):
-                q = a + 1.1 + (b - a - 2.2) * (j + .5) / n
-                bx("난간_살", q - .55, q + .55, y + .9, y + 2.9, .5, "stoneL", "Slate")
-        elif h:
-            bx("난간_부서진 살", a + 1.4, a + (b - a) * .55, y + .9, y + h, .7, "stone", "Slate")
+            n, k, name = min(((n, ln / n / q, name) for q, name in ((12, "S_Rail_Span"), (9, "S_Rail_Span_Short")) for n in (1, 2, 3, 4)), key=lambda v: abs(v[1] - 1))
+        else:
+            n = max(1, round(ln / 9))
+            k, name = ln / n / 9, "S_Rail_Broken"
+        for j in range(n):
+            P.kit(name, *spot(a + 1.1 + ln * (j + .5) / n), yaw + 180 * ((i + j) % 2), round(k, 3))
+        block(a + 1.1, b - 1.1, y + (h if h > 3 else 1))
 
 
 def hearth(P):
-    """화덕 광장의 큰 화덕: 네모 단 넷, 청동 화로, 네 귀의 모루 기둥. 돌아온 사람들이 다시 피운 첫 불"""
-    for w, y, c in ((17, 1, "stoneD"), (13.6, 2, "stone"), (10.4, 3, "stoneD")):
-        P.box("화덕_단", -w, w, -1, y, -w, w, c, "Slate")
-    P.box("화덕_몸", -7.6, 7.6, 3, 8, -7.6, 7.6, "basaltL", "Basalt")
-    P.box("화덕_몸", -6.4, 6.4, 8, 9.4, -6.4, 6.4, "stoneD", "Slate")
-    for s_ in (-1, 1):
-        P.box("화덕_입", -3, 3, 3.4, 6.6, *sorted((s_ * 7.6, s_ * 7.9)), "lava", "Neon", hit=False)
-        P.box("화덕_입", *sorted((s_ * 7.6, s_ * 7.9)), 3.4, 6.6, -3, 3, "lava", "Neon", hit=False)
-        P.box("화덕_입돌", -4.2, 4.2, 6.6, 7.8, *sorted((s_ * 7.6, s_ * 8.6)), "bronzeD", "Metal")
-        P.box("화덕_입돌", *sorted((s_ * 7.6, s_ * 8.6)), 6.6, 7.8, -4.2, 4.2, "bronzeD", "Metal")
-        P.box("화덕_접시테", -8.6, 8.6, 9.4, 12, *sorted((s_ * 7, s_ * 8.6)), "bronze", "Metal")
-        P.box("화덕_접시테", *sorted((s_ * 7, s_ * 8.6)), 9.4, 12, -7, 7, "bronze", "Metal")
-        for t in (-1, 1):
-            P.box("화덕_귀기둥", s_ * 12 - 1.8, s_ * 12 + 1.8, 2, 13 + (s_ + t), t * 12 - 1.8, t * 12 + 1.8, "col1")
-            P.box("화덕_귀머리", s_ * 12 - 2.4, s_ * 12 + 2.4, 13 + (s_ + t), 14.4 + (s_ + t), t * 12 - 2.4, t * 12 + 2.4, "bronzeD", "Metal")
-            P.put("화덕_사슬", (.5, .5, 8), (s_ * 9.6, 12.6, t * 9.6), "iron", "Metal", (0, 45 * s_ * t, 0), hit=False)
-    P.box("화덕_숯", -7, 7, 9.4, 11.2, -7, 7, "lavaD", "Neon", hit=False)
-    for x, y, z, w, h, yaw in ((0, 14.6, 0, 5, 8, 14), (2.8, 13, 1.6, 3.4, 5, 42), (-2.8, 12.8, -1.6, 3.4, 5.2, -20), (-1.6, 12.4, 3, 2.8, 4, 60)):
-        P.put("화덕_불", (w, h, w), (x, y, z), "lavaH", "Neon", (0, yaw, 5), hit=False, **(dict(light=[255, 150, 64, 60, 3], fire=[14, 14], steam=1.2) if x == 0 else {}))
+    """화덕 광장의 큰 화덕: 돌아온 사람들이 다시 피운 첫 불"""
+    O.street(P, "S_Hearth")
+    P.put("화덕_불", (1, 1, 1), (0, 14.6, 0), "lavaH", "Neon", hit=False, t=1.0, light=[255, 150, 64, 60, 3], fire=[14, 14], steam=1.2)
 
 
 def chimney(P):
@@ -234,124 +225,74 @@ def chimney(P):
         P.box("굴뚝_쇠턱", 9, 15.4 - y * .04, y, y + .6, -2, 2, "iron", "Metal")
 
 
-def column(P, h):
-    P.box("열주_주춧돌", -2, 2, -1, 1.2, -2, 2, "stone", "Slate")
-    P.put("열주", (h, 2.6, 2.6), (0, h / 2 + 1, 0), "stoneL", "Slate", (0, 0, 90), shape="Cylinder")
-    if h > 12:
-        P.box("열주_머리", -1.9, 1.9, h + .9, h + 2.4, -1.9, 1.9, "stone", "Slate")
-    elif h > 5:
-        P.put("열주_도막", (5.4, 2.5, 2.5), (3.4, 1.1, 1.6), "stoneL", "Slate", (0, 38, 3), shape="Cylinder")
+def column(P, h, yaw=0):
+    O.roman_column(P, h + (2.4 if h > 12 else 1), h > 12, yaw)
 
 
 def colonnade(P, L, cols, beams):
-    for x, z, h in cols:
+    for i, (x, z, h) in enumerate(cols):
         P.push(x, L.at(x, z), z)
-        column(P, h)
+        column(P, h, 90 * (i % 4) if h > 12 or h < 7 else 0)
         P.pop()
     for i, j in beams:
-        (ax, az, h), (bx, bz, _) = cols[i], cols[j]
-        y = L.at(ax, az) + h + 2.4
-        P.box("열주_들보", min(ax, bx) - 1.8, max(ax, bx) + 1.8, y, y + 1.9, min(az, bz) - 1.8, max(az, bz) + 1.8, "stone", "Slate")
-        P.box("열주_재", min(ax, bx) - 1.2, max(ax, bx) + .6, y + 1.9, y + 2.3, min(az, bz) - 1.2, max(az, bz) + .9, "cap", "Sand", hit=False)
+        (ax, az, h), (bx, bz, k) = cols[i], cols[j]
+        if min(h, k) > 12:                                                                # 두 기둥 위에 온전히 남은 들보
+            O.street(P, "S_Column_Beam", (ax + bx) / 2, L.at(ax, az) + h + 2.4, (az + bz) / 2, math.degrees(math.atan2(az - bz, bx - ax)), math.dist((ax, az), (bx, bz)) / 14)
+        else:                                                                              # 한쪽이 부러졌다: 성한 기둥에 반만
+            (x, z, h), (u, v, _) = sorted((cols[i], cols[j]), key=lambda c: -c[2])
+            O.street(P, "S_Beam_Half", x, L.at(x, z) + h + 2.4, z, math.degrees(math.atan2(v - z, x - u)))
 
 
 def tent(P, w, d, c):
-    for x in (-w / 2, w / 2):
-        for z, h in ((-d / 2, 7.4), (d / 2, 9.4)):
-            P.box("천막_기둥", x - .35, x + .35, -.5, h, z - .35, z + .35, "woodD", "Wood")
-    P.put("천막", (w + 1.6, .4, d + 2.6), (0, 8.7, 0), c, "Fabric", (-11.3, 0, 0), hit=False)
-    for x in (-w * .28, w * .28):
-        P.put("천막_줄", (1.5, .46, d + 2.62), (x, 8.72, 0), "marble", "Fabric", (-11.3, 0, 0), hit=False)
-    P.box("천막_탁자", -w * .36, w * .3, 2.4, 3, -1.4, 1.4, "woodL", "WoodPlanks")
-    P.box("천막_탁자다리", -w * .3, w * .24, -.5, 2.4, -.8, .8, "woodD", "Wood")
-    for x, a, b, g in ((-w * .26, 1.6, 1.2, "brickL"), (-w * .06, 1.2, 1.8, "bronze"), (w * .14, 2, 1, "sulfur")):
-        P.box("천막_물건", x - a / 2, x + a / 2, 3, 3 + b, -.8, .7, g, "Slate", hit=False)
-    P.push(w * .3, 0, d * .28, 24)
-    O.crate(P, 2.8)
-    P.pop()
+    O.street(P, "S_Tent_Gold" if c == "sulfurD" else "S_Tent", s=w / 12.5)
+    O.street(P, "S_Crate_Stack", w * .3, 0, d * .28 + .8, 24, .7)
 
 
 def pile(P):
-    for x, y, z, L, c in ((-1.4, .7, 0, 9, "wood"), (.2, .7, .3, 8.4, "woodL"), (1.8, .7, -.3, 9.4, "woodD"), (-.6, 2, .2, 8.6, "woodL"), (1, 2, -.2, 9, "wood"), (.2, 3.3, 0, 8, "woodD")):
-        P.box("나무더미", x - .7, x + .7, y - .65, y + .6, z - L / 2, z + L / 2, c, "Wood")
+    O.street(P, "S_Woodpile")
 
 
 def bed(P, w, d):
-    P.box("화단", -w / 2, w / 2, -.5, 1.6, -d / 2, d / 2, "stoneD", "Slate")
-    P.box("화단_흙", -w / 2 + .8, w / 2 - .8, 1.6, 1.9, -d / 2 + .8, d / 2 - .8, "charL", "Slate")
-    for i, (x, z, a, h) in enumerate(((-.28, -.2, 2.4, 2.2), (.05, .16, 3, 3), (.3, -.14, 2.2, 1.7), (-.1, -.05, 1.8, 3.8))):
-        P.box("화단_풀", x * w - a / 2, x * w + a / 2, 1.6, 1.8 + h, z * d - a / 2, z * d + a / 2, ("herbD", "herb")[i % 2], "Grass", hit=False)
+    a, b = max(w, d), min(w, d)
+    name, k = ("S_Planter_Long", 14 * 7.6) if a / b > 1.65 else ("S_Planter", 12 * 8)
+    O.street(P, name, yaw=90 if d > w else 0, s=math.sqrt(w * d / k))
 
 
 def scaffold(P, w):
-    """비계: 기둥 셋 줄, 발판 두 층, 비스듬한 버팀. 앞 = -z, 벽은 +z 쪽"""
-    for x in (-w / 2, 0, w / 2):
-        for z in (-3.4, 0):
-            P.box("비계_기둥", x - .35, x + .35, -.5, 16 if z else 18, z - .35, z + .35, "woodD", "Wood")
-        P.box("비계_가로", x - .3, x + .3, 6.4, 6.9, -3.8, .6, "wood", "Wood")
-    P.box("비계_발판", -w / 2 - 1.4, w / 2 + .8, 6.9, 7.3, -3.7, .4, "woodL", "WoodPlanks")
-    P.box("비계_발판", -w / 2 - .6, w * .1, 13, 13.4, -3.7, .4, "woodL", "WoodPlanks")
-    P.put("비계_버팀", (.4, 14, .4), (w / 4, 6.6, -3.8), "wood", "Wood", (0, 0, 60), hit=False)
-    P.put("비계_사다리", (2, 13.6, .5), (-w / 2 + 3, 6.4, -5.2), "woodL", "Wood", (-14, 0, 0), hit=False)
-    P.box("비계_벽돌", w * .2, w * .36, 7.3, 8.8, -2.6, -.8, "brick", "Brick")
+    """비계. 앞 = -z, 벽은 +z 쪽"""
+    O.street(P, "S_Scaffold", s=w / 23)
 
 
 def gate(P, side):
-    """성문: 트인 폭 18·높이 19. side = 탑이 무너진 쪽(±1). 반대쪽 탑은 로마 틀"""
-    for s_ in (-1, 1):
-        P.box("성문_기둥", *sorted((s_ * 9, s_ * 13)), -2, 15, -5, 5, "stoneL", "Slate")
-        P.box("성문_밑돌", *sorted((s_ * 8.6, s_ * 13.4)), -2, 2.6, -5.8, 5.8, "stone", "Slate")
-        P.box("성문_아치", *sorted((s_ * 7.4, s_ * 13)), 15, 18, -5, 5, "stone", "Slate")
-        P.box("성문_아치", *sorted((s_ * 4.6, s_ * 13)), 18, 20.4, -5, 5, "stoneL", "Slate")
-    P.box("성문_아치", -13, 13, 20.4, 24, -5, 5, "stone", "Slate")
-    P.box("성문_쐐기돌", -1.8, 1.8, 19, 24.6, -5.8, 5.8, "bronzeD", "CorrodedMetal")
-    P.box("성문_윗벽", *sorted((-13 * side, 2 * side)), 24, 28.4, -4.4, 4.4, "stoneL", "Slate")
-    P.box("성문_윗벽", *sorted((2 * side, 7 * side)), 24, 26, -4.4, 4.4, "stone", "Slate")
-    for x, h in ((-11, 31), (-6.4, 31.4), (-1.8, 30)):
-        P.box("성문_총안", x * side - 1.3, x * side + 1.3, 28.4, h, -4.4, 4.4, "stone", "Slate")
-    for x in (-6, -3, 0, 3, 6):                                                              # 걷어 올린 쇠창살 끝
-        P.box("성문_쇠창살", x - .35, x + .35, 14.6 + abs(x) * .1, 18.8, -.4, .4, "iron", "Metal", hit=False)
-    P.box("성문_쇠창살", -7.2, 7.2, 16.6, 17.2, -.5, .5, "iron", "Metal", hit=False)
-    for x0, x1, z0, z1, y, c in ((13, 20, -7.6, 1, 14, "stoneD"), (20, 27, -7.6, 0, 9, "stone"), (13, 21, 1, 7.6, 18, "stone"), (21, 27.6, 0, 7.6, 5, "stoneD")):
-        P.box("성문_무너진 탑", *sorted((side * x0, side * x1)), -2, y, z0, z1, c, "Slate")
-    for x, z, w, yaw in ((30, -4, 5, 20), (25, -11, 4, 50), (31, 4, 3.4, -20), (17, 10.4, 3, 34)):
-        P.put("성문_조각", (w, w * .6, w * .7), (side * x, w * .22, z), "stoneD", "Slate", (8, yaw, 6))
-    for s_ in (-1, 1):
-        P.box("성문_깃발", *sorted((s_ * 9.6, s_ * 12.4)), 5, 14, -5.3, -5.05, "cloth", "Fabric", hit=False)
-        P.box("성문_깃발 끝", *sorted((s_ * 10.2, s_ * 11.8)), 3.6, 5, -5.3, -5.05, "sulfur", "Fabric", hit=False)
+    """성문: 트인 폭 17·높이 19. 성한 탑(-x)과 무너진 탑(+x)까지 한 틀(side = 1 만 있다)"""
+    assert side == 1
+    O.street(P, "S_Gate")
 
 
 def bench(P):
-    P.box("의자", -4, 4, 1.7, 2.4, -1.1, 1.1, "stoneL", "Slate")
-    for x in (-2.9, 2.9):
-        P.box("의자다리", x - .7, x + .7, -.5, 1.7, -.9, .9, "stoneD", "Slate")
+    O.street(P, "S_Bench")
 
 
 def cart(P, full):
-    P.box("수레", -4, 4, 2.6, 3.2, -2.6, 2.6, "wood", "WoodPlanks")
-    for a in (-1, 1):
-        P.box("수레_옆", -4, 4, 3.2, 4.8, *sorted((a * 2.3, a * 2.6)), "woodL", "WoodPlanks")
-        P.put("수레_바퀴", (.6, 4.4, 4.4), (.6, 2.2, a * 3.1), "woodD", "Wood", (0, 90, 0), shape="Cylinder")
-        P.put("수레_바퀴통", (.9, 1.2, 1.2), (.6, 2.2, a * 3.2), "iron", "Metal", (0, 90, 0), shape="Cylinder")
-        P.put("수레_채", (6, .4, .4), (-6.4, 2.2, a * 1.6), "woodD", "Wood", (0, 0, 10))
-    if full:
-        for x, z, w, h, c in ((-2, -.6, 2.6, 2, "basaltL"), (.6, .8, 3, 2.6, "charL"), (2.4, -.8, 2.2, 1.7, "basaltM"), (-1.2, 1.2, 1.8, 1.4, "char")):
-            P.put("수레_돌", (w, h, w * .9), (x, 3.2 + h / 2, z), c, "Slate", (0, x * 20, 4))
+    O.street(P, "S_Cart_Full" if full else "S_Cart")
 
 
 def line(P, L, a, b, h):
-    import math
+    """깃대 둘 사이 처진 줄에 깃발"""
     ax, az, bx, bz = *a, *b
     n, yaw = math.dist(a, b), math.degrees(math.atan2(bx - ax, bz - az))
-    y = L.at(ax, az)
-    P.push(ax, y, az, yaw)
+    P.push(ax, L.at(ax, az), az, yaw)
+    sag = lambda q: h - 4.4 * (q / n) * (1 - q / n)
     for q in (0, n):
-        P.box("깃대", -.5, .5, -1, h + 1, q - .5, q + .5, "woodD", "Wood")
-    P.put("깃줄", (.2, .2, n), (0, h, n / 2), "rope", "Fabric", hit=False)
+        O.street(P, "S_Banner_Pole", 0, 0, q, s=(h + .5) / 15.5)
+    for i in range(6):
+        q0, q1 = n * i / 6, n * (i + 1) / 6
+        y0, y1 = sag(q0), sag(q1)
+        P.put("깃줄", (.2, .2, math.hypot(q1 - q0, y1 - y0) + .1), (0, (y0 + y1) / 2, (q0 + q1) / 2), "rope", "Fabric", (-math.degrees(math.atan2(y1 - y0, q1 - q0)), 0, 0), hit=False)
     k = int(n // 5.4)
     for i in range(k):
         q = n * (i + .5) / k
-        P.box("깃", -.12, .12, h - 3.4 - (i % 3) * .5, h - .1, q - 1.5, q + 1.5, ("cloth", "sulfur", "marble", "clothD")[(i * 3) % 4], "Fabric", hit=False)
+        P.kit("S_Banner_" + ("Red", "Gold", "White", "Red")[(i * 3) % 4], 0, round(sag(q), 2), q, 180 * (i % 2))
     P.pop()
 
 
@@ -383,7 +324,7 @@ def build(P):
     K.road(P, L, [(-1080, -3128, 78), (-1040, -3124, 78), (-960, -3122, 78), (-870, -3165, 78)], 12, 1)
     P.group = "건물"
     for k, x, z, y, yaw in KITS:
-        P.kit(k, x, y, z, yaw)
+        O.street(P, k, x, y, z, yaw)
     P.push(-1000, UP, -3160)
     chimney(P)
     P.pop()

@@ -1,0 +1,148 @@
+# -*- coding: utf-8 -*-
+"""kalodor_kit.py — 블렌더 칼로도르 건물·가구를 스튜디오 틀(ServerStorage.RomanKit)로 가른다. (2026-12-23)
+
+  1) blender -b -P models/build_kalodor.py · models/kalodor_furn.py · models/kalodor_street.py → *.fbx · *.json
+  2) 스튜디오 3D 가져오기로 KalodorKit.fbx · KalodorFurn.fbx · KalodorStreet.fbx 를 Workspace 에 넣는다(크기 그대로)
+  3) python tools/kalodor_kit.py [KalodorKit KalodorFurn KalodorStreet]   → 이름 앞머리로 가르고, 벽·바닥 부품과 안 보이는 상자·등불을 채운다
+  python tools/kalodor_kit.py doors  → 섬에 놓인 건물의 문마다 R6 가 지나갈 길(폭 5·높이 6, 밖 12 ~ 안 6)이 막혔는지 잰다
+재질 빛깔은 Roman_Kit.luau 의 SKIN 표를 같이 쓴다. 블렌더 (x, y, z) = 로블록스 (-x, z, y)."""
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from studio_run import Studio  # noqa: E402
+
+MODELS = os.path.join(HERE, "..", "models")
+RANGE = {"Temple_Ignus": 40, "Palatium": 46, "Basilica": 32, "Thermae": 32}         # 등불이 닿는 거리(그 밖 22)
+BODY = """
+local HS = game:GetService("HttpService")
+local D = HS:JSONDecode([==[%s]==])
+local kit = game.ServerStorage.RomanKit
+local imp = assert(workspace:FindFirstChild(D.import), "가져온 모델이 없다 " .. D.import)
+local marker = assert(imp:FindFirstChild("RomanOrigin_Marker", true), "원점 표지가 없다")
+local k = 0.8 / marker.Size.X
+local o = marker.Position
+local groups = {}
+for _, p in imp:GetDescendants() do
+	if p:IsA("BasePart") and p ~= marker then
+		local pre, key = p.Name:match("^([^_]+)_([%%a]+)")
+		local name = assert(D.prefix[pre], "모르는 앞머리 " .. p.Name)
+		groups[name] = groups[name] or {}
+		table.insert(groups[name], { p, key })
+	end
+end
+local function spot(m, v, name)
+	local p = Instance.new("Part")
+	p.Name, p.Size, p.Transparency, p.Anchored = name, Vector3.one * 0.4, 1, true
+	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+	p.Position = Vector3.new(-v[1], v[3], v[2])
+	p.Parent = m
+	return p
+end
+local n = 0
+for name, list in groups do
+	local d = D.data[name]
+	local old = kit:FindFirstChild(name)
+	if old then old:Destroy() end
+	local m = Instance.new("Model")
+	m.Name = name
+	for _, e in list do
+		local p, s = e[1], assert(SKIN[e[2]], "모르는 재질 " .. e[1].Name)
+		p.Size *= k
+		p.CFrame = CFrame.new((p.Position - o) * k) * p.CFrame.Rotation
+		p.Color, p.Material, p.Anchored = s[1], s[2], true
+		p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+		p.DoubleSided = true
+		p.CollisionFidelity = Enum.CollisionFidelity.Box
+		p.CastShadow = not NOCOLLIDE[e[2]]
+		if e[2] == "HotWater" then p.Transparency = 0.25 end
+		p.Name = e[2]
+		p.Parent = m
+	end
+	for _, b in d.parts do
+		local p = Instance.new(if b[1] == "TRUSS" then "TrussPart" else "Part")
+		p.Anchored = true
+		p.Size = Vector3.new(b[5], b[7], b[6])
+		p.CFrame = CFrame.new(-b[2], b[4], b[3]) * CFrame.Angles(0, math.rad(b[8]), 0)
+		p.TopSurface, p.BottomSurface = 0, 0
+		local s = SKIN[if b[1] == "TRUSS" then "Wood" else b[1]]
+		if s then
+			p.Name, p.Color, p.Material = b[1], s[1], s[2]
+		else
+			p.Name, p.Transparency, p.CastShadow, p.CanTouch = "막이", 1, false, false
+		end
+		p.Parent = m
+	end
+	for _, v in d.LampPt do
+		local l = Instance.new("PointLight")
+		l.Color, l.Brightness, l.Range, l.Shadows = RGB(255, 184, 110), 1.3, D.range[name] or 22, false
+		l.Parent = spot(m, v, "등불")
+	end
+	for _, v in d.Vent do steam(spot(m, v, "김")) end
+	m.WorldPivot = CFrame.new()
+	m.Parent = kit
+	n += 1
+end
+imp:Destroy()
+return n .. "종 k=" .. k
+"""
+DOORS = """
+local D = game:GetService("HttpService"):JSONDecode([==[%s]==])
+local out, seen = {}, 0
+local face = { ["-y"] = Vector3.new(0, 0, -1), ["+y"] = Vector3.new(0, 0, 1) }
+for _, m in workspace:GetDescendants() do
+	local ds = m:IsA("Model") and m:FindFirstAncestor("화산섬") and D[m.Name]
+	if ds then
+		for _, d in ds do
+			seen += 1
+			local f = face[d[6]]
+			local cf = m:GetPivot() * CFrame.new(-d[1], d[3] + 3.7, d[2])
+			local mid = cf * CFrame.new(f * 3)
+			local op = OverlapParams.new()
+			op.RespectCanCollide = true
+			local names = {}
+			for _, p in workspace:GetPartBoundsInBox(mid, Vector3.new(5, 5.4, 18), op) do
+				if p.CanCollide and p.Transparency < 2 then names[p.Parent.Name .. "." .. p.Name] = true end
+			end
+			local t = {}
+			for k in names do t[#t + 1] = k end
+			if #t > 0 then out[#out + 1] = m.Name .. " @" .. tostring(mid.Position) .. " ← " .. table.concat(t, ", ") end
+		end
+	end
+end
+return "문 " .. seen .. "곳, 막힌 곳 " .. #out .. "\\n" .. table.concat(out, "\\n")
+"""
+
+
+def main():
+    data = json.load(open(os.path.join(MODELS, "KalodorKit.json"), encoding="utf-8"))
+    hit = data.pop("_hit")
+    st = Studio()
+    try:
+        if "doors" in sys.argv:
+            print(st.run(DOORS.replace("\\\\n", "\\n") % json.dumps({k: v["doors"] for k, v in data.items()}, ensure_ascii=False)))
+            return
+        sys.path.insert(0, MODELS)
+        src = open(os.path.join(HERE, "Roman_Kit.luau"), encoding="utf-8").read()
+        head = src[:src.index("local function skin(")]
+        pre = dict(re.findall(r'\("(\w+)", "(K\w+)", \w+\)', open(os.path.join(MODELS, "build_kalodor.py"), encoding="utf-8").read()))
+        furn = {}
+        for f in ("KalodorFurn", "KalodorStreet"):                                         # 가구 F00… · 길 구조물 S00…(부딪힘은 geo_props.HIT)
+            rows = json.load(open(os.path.join(MODELS, f + ".json"), encoding="utf-8"))
+            pre.update({n: "%s%02d" % (f[7], i) for i, n in enumerate(rows)})
+            furn.update(rows)
+        for n in furn:
+            w = hit.get(n)
+            furn[n]["parts"] = [["", 0, w[3], w[2] / 2, w[0], w[1], w[2], 0]] if w else []
+        for imp in [a for a in sys.argv[1:] if a.startswith("Kalodor")] or ["KalodorKit", "KalodorFurn", "KalodorStreet"]:
+            d = {"import": imp, "prefix": {v: k for k, v in pre.items()}, "range": RANGE, "data": data if imp == "KalodorKit" else furn}
+            print(imp, st.run(head + BODY % json.dumps(d, ensure_ascii=False)))
+    finally:
+        st.close()
+
+
+if __name__ == "__main__":
+    main()

@@ -40,6 +40,18 @@ local SKIN = {
 	Garden = { RGB(90, 90, 58), M.Ground },
 	Sand = { RGB(138, 126, 102), M.Sand },
 	Terracotta = { RGB(122, 80, 64), M.SmoothPlastic },
+	-- 2026-12-23 칼로도르 가구(models/kalodor_furn.py)
+	WoodLight = { RGB(122, 92, 64), M.WoodPlanks },
+	Linen = { RGB(185, 173, 151), M.Fabric },
+	Leather = { RGB(106, 70, 48), M.Leather },
+	Herb = { RGB(94, 112, 64), M.Grass },
+	Bread = { RGB(169, 123, 69), M.Sand },
+	GlassGreen = { RGB(95, 154, 134), M.Glass },
+	Parchment = { RGB(194, 174, 134), M.SmoothPlastic },
+	FabricBlue = { RGB(63, 74, 92), M.Fabric },
+	FabricGold = { RGB(154, 122, 60), M.Fabric },
+	Soot = { RGB(35, 32, 34), M.Slate },
+	Silver = { RGB(156, 159, 163), M.Metal },
 	Vent = { RGB(255, 255, 255), M.SmoothPlastic },
 	LampPt = { RGB(255, 255, 255), M.SmoothPlastic },
 }

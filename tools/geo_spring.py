@@ -10,6 +10,7 @@ geo_spring.py — 지열지대 9구역 온천 단구 + 10구역 증기 협곡(20
 import sys
 
 import geo_lib as K
+import geo_props as O
 import geo_shops as S
 
 NAME = "온천과 증기 협곡"
@@ -185,8 +186,8 @@ COLUMNS = [
     (-1822, -2232, 0, 15, 1), (-1770, -2230, 0, 7, 0), (-1710, -2234, 0, 15, 1), (-1822, -2308, 6, 9, 0), (-1938, -2520 + 8, 0, 6, 0), (-1974, -2992, 0, 12, 1), (-1930, -2990, 5, 7, 0), (-1928, -2946, 0, 12, 1),
 ]
 BEAMS = [(-1868, -2609, 81.9, 19, 0), (-1813.6, -2625, 81.4, 20, 90)]                                    # 기둥 위에 남은 들보
-KITS = [("Aqueduct_Span", -1764, 50, -2329, 0, 1), ("Aqueduct_Span", -1723, 50, -2329, 0, 1), ("Watchtower", -1916, 53, -2242, 180, 1), ("Statue_Human", -1846, 66.2, -2676, 180, 1.5), ("Column_Drums", -1822, 64.4, -2590, 20, 1.2), ("Column_Drums", -1960, 50.2, -2336, 100, 1), ("Aquila", -1722, 93, -2926, 60, 1.3), ("Giant_Hand", -1682, 78, -3118, 160, .8), ("Brazier", -1940, 85, -2936, 0, 1.2), ("Giant_Foot", -1850, 45, -3080, 24, 1.1),
-        ("Statue_Human", -1870, 53.6, -2246, 0, 1.4), ("Column_Drums", -1902, 53.4, -2262, -30, 1.1), ("Giant_Head", -1960, 45, -2800, 60, 1)]
+KITS = [("Aqueduct_Span", -1764, 50, -2329, 0, 1), ("Aqueduct_Span", -1723, 50, -2329, 0, 1), ("Watchtower", -1916, 53, -2242, 180, 1), ("Statue_Human", -1846, 66.2, -2676, 180, 1.5), ("S_Column_Fallen", -1822, 64.4, -2590, 20, 1.2), ("S_Column_Fallen", -1969.5, 50, -2337, 94, .85), ("Aquila", -1722, 93, -2926, 60, 1.3), ("Brazier", -1940, 85, -2936, 0, 1.2), 
+        ("Statue_Human", -1870, 53.6, -2246, 0, 1.4), ("S_Column_Fallen", -1902, 53.4, -2262, -30, 1.1), ("Giant_Head", -1960, 45, -2800, 60, 1)]
 
 # ---------------------------------------------------------------- 간헐천: (x, z, 땅, 올려 보낼 높이, 몇 초마다, 어긋남)
 GEYSERS = [(-1683, -2950, 44, 33, 7, 0), (-1932, -2904, 44, 27, 6, .35), (-1722, -3084, 44, 40, 8, .7)]
@@ -317,17 +318,7 @@ def fall(P, L, ax, at, out, low, rows):
 
 
 def column(P, h, whole):
-    P.put("로마기둥_받침", (5, 1.4, 5), (0, .5, 0), "stoneD", "Slate")
-    P.put("로마기둥_받침", (4.2, .9, 4.2), (0, 1.6, 0), "marble", "Slate")
-    P.put("로마기둥", (3, h - 2, 3), (0, 1 + h / 2, 0), "marble", "Slate")
-    for w, d in ((3.5, 1.3), (1.3, 3.5)):
-        P.put("로마기둥_골", (w, h - 3, d), (0, 1 + h / 2, 0), "stone", "Slate")
-    if whole:
-        P.put("로마기둥_머리", (4.2, 1, 4.2), (0, h + .5, 0), "stoneL", "Slate")
-        P.put("로마기둥_머리", (5.2, 1, 5.2), (0, h + 1.4, 0), "marble", "Slate")
-    else:
-        P.put("로마기둥_부러진 끝", (2.2, 1.6, 1.8), (.3, h + .5, -.4), "stone", "Slate", (8, 14, -6))
-        P.put("로마기둥_토막", (4.6, 2.8, 2.8), (4.8, 1, 2.6), "marble", "Slate", (12, 38, 0))
+    O.roman_column(P, h + (1.9 if whole else 1), whole)
 
 
 def chimney(P, H, k):
@@ -351,16 +342,8 @@ def geyser(P, lift, every, phase):
 
 def gatepost(P, s):
     """서문 기둥 하나. s = 길 쪽(+1/-1), 원점 = 기둥 밑 가운데. 앞뒤(x)에 칼로도르 표"""
-    for y0, y1, w, c, m in ((-6, 5, 8.6, "stoneD", "Slate"), (5, 7.4, 7.6, "stone", "Slate"), (7.4, 34, 5.8, "col1", "Basalt"), (34, 36, 6.6, "bronzeD", "Metal"), (36, 58, 5.5, "col0", "Basalt"), (58, 60.4, 7, "stone", "Slate"), (60.4, 63, 8.4, "stoneL", "Slate")):
-        P.box("서문_기둥", -w, w, y0, y1, -w, w, c, m)
-    for x in (-1, 1):
-        P.box("서문_골", *sorted((x * 5.4, x * 6.7)), 8, 33.4, -2.6, 2.6, "col0")
-        P.box("서문_골", -2.6, 2.6, 8, 33.4, *sorted((x * 5.4, x * 6.7)), "col0")
-        P.box("서문_방패", *sorted((x * 6.4, x * 7.3)), 20, 28.6, -3.6, 3.6, "bronze", "Metal")
-        P.put("서문_불꽃", (.4, 3.6, 3.6), (x * 7.5, 24.6, 0), "bronzeD", "Metal", (45, 0, 0), hit=False)
-        P.box("서문_깃발", *sorted((x * 6.7, x * 7)), 9, 19, -2.2, 2.2, "clothD", "Fabric", hit=False)
-    P.box("서문_화로", -5.6, 5.6, 63, 65, -5.6, 5.6, "bronze", "Metal")
-    P.put("서문_불", (6, 5, 6), (0, 67, 0), "lavaH", "Neon", (0, 24, 6), hit=False, light=[255, 150, 70, 60, 2], fire=[9, 12])
+    O.street(P, "S_Gatepost")
+    P.put("서문_불", (1, 1, 1), (0, 67.5, 0), "lavaH", "Neon", hit=False, t=1.0, light=[255, 150, 70, 60, 2], fire=[9, 12])
 
 
 def stain(P):
@@ -441,11 +424,11 @@ def build(P):
         P.push(x, L.at(x, z), z, yaw)
         column(P, h, whole)
         P.pop()
-    for x, z, y, ln, yaw in BEAMS:
-        P.put("들보", (ln, 2.2, 4), (x, y + 2.2, z), "marble", "Slate", (0, yaw, 0))
-        P.put("들보", (ln - 1.4, 1, 5), (x, y + 3.7, z), "stoneL", "Slate", (0, yaw, 0))
+    for x, z, y, ln, yaw in BEAMS:                                                         # 성한 기둥(가까운 것) 위에 반만 남았다
+        cx, cz, _, h, _ = min((v for v in COLUMNS if v[4]), key=lambda v: abs(v[0] - x) + abs(v[1] - z))
+        O.street(P, "S_Beam_Half", cx, L.at(cx, cz) + h + 1.9, cz, yaw + 180)
     for name, x, y, z, yaw, s in KITS:
-        P.kit(name, x, y, z, yaw, s)
+        O.street(P, name, x, y, z, yaw, s)
     P.group = "쉼터"
     P.push(-1970, 78, -2600, -90)
     S.shelter(P)

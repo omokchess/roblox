@@ -57,11 +57,18 @@ def main():
                 h = ob["hex"].lstrip("#")
                 ob.data.materials.clear()
                 ob.data.materials.append(V.material([int(h[i:i + 2], 16) for i in (0, 2, 4)], "Neon" if ob["key"] in ("Lava", "Rune", "Glow") else "Slate", 1, mood))
+        lampof = {}
+        for f in ("KalodorKit", "KalodorFurn"):
+            j = json.load(open(os.path.join(HERE, "..", "models", f + ".json"), encoding="utf-8"))
+            lampof.update({n: d["LampPt"] for n, d in j.items() if "LampPt" in d})
         for _, name, x, y, z, yaw, k in kits:
             e = bpy.data.objects.new(name, None)
             e.instance_type, e.instance_collection = "COLLECTION", cols["KIT_" + name]
             e.location, e.rotation_euler, e.scale = V.bl((x, y, z)), (0, 0, math.radians(180 + yaw)), (k, k, k)
             sc.collection.objects.link(e)
+            for v in lampof.get(name, ()):                             # 틀 안 등불(블렌더 자리 → 로블록스)
+                c, si = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+                lights.append(((x + k * (-c * v[0] + si * v[1]), y + k * v[2], z + k * (si * v[0] + c * v[1])), (255, 184, 110, 22, 1.3)))
     world = bpy.data.worlds.new("w")
     sc.world = world
     world.use_nodes = True

@@ -1,16 +1,73 @@
 # -*- coding: utf-8 -*-
 """geo_shops.py — 아랫도시에 돌아온 사람들이 고쳐 쓰는 집 다섯(대장간·여관·약방·잡화점·금고)과 쉼터(2026-12-23). 앞 = -z, 원점 = 바닥 가운데(땅 높이 0).
 로마 벽돌 폐허를 널빤지·쇠로 때운 모습. 문 폭 8·높이 10, 안은 R6 둘이 엇갈린다. 집마다 윤곽이 다르다."""
+import math
+
 from geo_props import FIRE, amphora, barrel, crate
 
 
-def shell(P, W, D, H, doors=(0,), wins=(), wall="brick", back_wins=(), T=2.0, floor="woodD"):
+WALLED = {"Tapestry", "Notice", "Scroll_Rack", "Weapon_Rack", "Wardrobe", "Lararium", "Shelf_Goods", "Fireplace", "Loom", "Herb_Shelf"}      # 벽에 등을 대는 것: 덧댄 벽판만큼 띄운다
+
+
+def lining(P, W, D, top, front, side, beams, tone, T=2.0, cross=()):
+    """방 안쪽: 징두리 널 + 띠, 회벽, 벽기둥, 창틀과 창살, 들보와 받침. front·side = 구멍 [(처음, 끝, 아래, 위)], beams = 앞뒤로 건너는 들보 x, cross = [(좌우로 건너는 굵은 들보 z, 받치는 기둥 x …)]"""
+    w, d = W - T, D - T
+    for ax, at, s, r, holes in (("x", -d, 1, w, front), ("x", d, -1, w, []), ("z", -w, 1, d, side), ("z", w, -1, d, side)):
+        def bx(name, a, b, y0, y1, t0, t1, color, mat="WoodPlanks"):
+            p, q = sorted((at + s * t0, at + s * t1))
+            P.box(name, *((a, b, y0, y1, p, q) if ax == "x" else (p, q, y0, y1, a, b)), color, mat, hit=False)
+        x = -r
+        for a, b, lo, hi in sorted(holes) + [(r, r, 0, 0)]:
+            a, b = max(a, -r), min(b, r)
+            if a - x > .3:
+                bx("안_징두리", x, a, 1.1, 4.2, 0, .3, "woodD")
+                n = max(1, round((a - x) / 3.2))
+                for i in range(n):                                                          # 널 사이 살
+                    bx("안_징두리 살", x + i * (a - x) / n, x + i * (a - x) / n + .35, 1.1, 4.2, .3, .5, "wood")
+                bx("안_걸레받이", x, a, 1.1, 1.7, .3, .62, "wood")
+                bx("안_벽띠", x, a, 4.2, 4.6, 0, .6, "woodL")
+                bx("안_회벽", x, a, 4.6, top - 1.2, 0, .14, tone, "Concrete")
+            if b > a:
+                if hi < top - 1.6:
+                    bx("안_회벽", a, b, hi + .5, top - 1.2, 0, .14, tone, "Concrete")
+                if lo > 2:
+                    bx("안_징두리", a, b, 1.1, 4.2, 0, .3, "woodD")
+                    bx("안_벽띠", a - .8, b + .8, 4.2, 4.75, 0, 1.0, "woodL")
+                    for y in (lo + (hi - lo) * .36, lo + (hi - lo) * .7):
+                        bx("안_창살", a, b, y - .14, y + .14, -.3, .1, "woodD", "Wood")
+                    for i in (1, 2, 3):
+                        bx("안_창살", a + i * (b - a) / 4 - .13, a + i * (b - a) / 4 + .13, lo, hi, -.3, .1, "woodD", "Wood")
+                for e in (a - .7, b):
+                    bx("안_창틀", e, e + .7, 1.1 if lo < 2 else 4.75, hi, 0, .5, "wood", "Wood")
+                bx("안_창틀", a - 1, b + 1, hi, hi + .8, 0, .62, "wood", "Wood")
+            x = b
+        bx("안_벽머리", -r, r, top - 1.2, top - .5, 0, .7, "wood", "Wood")
+        bx("안_벽머리", -r, r, top - .5, top, 0, 1.1, "woodD", "Wood")
+    for sx in (-1, 1):
+        for sz in (-1, 1):                                                                  # 구석 기둥
+            P.box("안_기둥", *sorted((sx * w, sx * (w - .95))), 1.1, top, *sorted((sz * d, sz * (d - .95))), "wood", "Wood", hit=False)
+    for x in beams:
+        P.box("안_들보", x - .55, x + .55, top - 1.1, top + .05, -d, d, "woodD", "Wood", hit=False)
+        for sz in (-1, 1):
+            P.put("안_받침목", (.7, .7, 3.4), (x, top - 2.1, sz * (d - 1.3)), "wood", "Wood", (sz * 45, 0, 0), hit=False)
+    for z, *xs in cross:                                                                    # 큰 들보와 그 밑을 받치는 기둥들
+        P.box("안_큰들보", -w, w, top - 1.9, top - .9, z - .7, z + .7, "wood", "Wood", hit=False)
+        for x in xs:
+            P.box("안_받침기둥", x - .65, x + .65, 1.1, top - 1.9, z - .65, z + .65, "wood", "Wood")
+            P.box("안_받침기둥 밑", x - 1, x + 1, 1.1, 1.9, z - 1, z + 1, "stoneD", "Slate", hit=False)
+            P.box("안_받침기둥 머리", x - 1.6, x + 1.6, top - 2.6, top - 1.9, z - .8, z + .8, "woodD", "Wood", hit=False)
+            for q in (-1, 1):
+                P.put("안_버팀목", (.6, 3.4, .6), (x + q * 1.7, top - 3.5, z), "woodD", "Wood", (0, 0, -q * 45), hit=False)
+
+
+def shell(P, W, D, H, doors=(0,), wins=(), wall="brick", back_wins=(), T=2.0, floor="woodD", beams=(), cross=(), tone="stoneL", top=None, gap=()):
     """벽 상자: W·D = 반 폭·반 깊이. doors/wins = 앞벽의 가운데 x (문 폭 8, 창 폭 6)"""
     P.box("집_기단", -W - 2, W + 2, -2, .9, -D - 2, D + 2, "stoneD", "Slate")
     for d in doors:
         P.box("집_디딤", d - 7, d + 7, -2, .45, -D - 5.5, -D - 1.6, "stone", "Slate")
     P.box("집_바닥", -W + T, W - T, .5, 1.1, -D + T, D - T, floor, "WoodPlanks")
-    holes = sorted([(d - 4, d + 4, 1, 11) for d in doors] + [(w - 3, w + 3, 4.6, 10.2) for w in wins])
+    holes = sorted([(d - 4, d + 4, 1, 11) for d in doors] + [(w - 3, w + 3, 4.6, 10.2) for w in wins] + [(*g, 1, 11.4) for g in gap])
+    lining(P, W, D, top or H, holes, [(w - 3, w + 3, 4.6, 10.2) for w in back_wins], beams, tone, T, cross)
     x = -W
     for a, b, lo, hi in holes + [(W, W, 0, 0)]:
         if a - x > .1:
@@ -64,52 +121,53 @@ def sign(P, x, z, y=11.5):
     P.put("간판", (.7, 4.8, 4.8), (x, y, z - 3), "woodD", "WoodPlanks")
 
 
+def furn(P, *rows):
+    """블렌더 가구(models/kalodor_furn.py)를 놓는다: (이름, x, z[, 돌림, 배율, 바닥]). 돌림 -90 = 왼벽(-x)에 등, 90 = 오른벽, 0 = 뒷벽"""
+    for n, x, z, *a in rows:
+        yaw, s, y = [*a, *(0, 1, 1.1)[len(a):]]
+        if n in WALLED:
+            x, z = x - .45 * math.sin(math.radians(yaw)), z - .45 * math.cos(math.radians(yaw))
+        P.kit("F_" + n, x, y, z, yaw, s)
+
+
 def lampi(P, x, y, z, top):
-    P.put("안_등", (1.4, 1.8, 1.4), (x, y, z), "glass", "Neon", hit=False, light=[255, 190, 120, 30, 1.2])
-    P.box("안_등줄", x - .1, x + .1, y + .9, top, z - .1, z + .1, "iron", "Metal", hit=False)
+    """천장에서 내려온 쇠고리 등"""
+    h = min(top, y + 3)
+    if top - h > .2:
+        P.box("안_등줄", x - .1, x + .1, h, top, z - .1, z + .1, "iron", "Metal", hit=False)
+    P.kit("F_Chandelier", x, h, z, 0, .85)
 
 
 def counter(P, x0, x1, z, d=2.6):
-    P.box("안_카운터", x0, x1, 1, 4.2, z, z + d, "wood", "WoodPlanks")
-    P.box("안_카운터판", x0 - .5, x1 + .5, 4.2, 4.8, z - .5, z + d + .5, "woodL", "WoodPlanks")
+    P.kit("F_Counter", (x0 + x1) / 2, 1.1, z + 1.4, 0, round(min(1.25, (x1 - x0) / 11.4), 2))
 
 
-def shelf(P, x0, x1, z, goods, dz=2.4):
-    for y in (3.6, 6.8, 10):
-        P.box("안_선반", x0, x1, y, y + .45, z - dz, z, "woodD", "Wood")
-    for x in (x0, x1):
-        P.box("안_선반 기둥", x - .3, x + .3, 1, 11, z - dz, z, "woodD", "Wood")
-    for x, lv, w, h, c in goods:
-        P.box("안_물건", x - w / 2, x + w / 2, (4.05, 7.25, 10.45)[lv], (4.05, 7.25, 10.45)[lv] + h, z - dz + .4, z - .4, c, "Slate", hit=False)
+def shelf(P, x0, x1, z, goods=()):
+    """뒷벽 선반: 폭 8 짜리를 들어가는 만큼"""
+    n = max(1, int((x1 - x0) / 8))
+    for i in range(n):
+        P.kit("F_Shelf_Goods", x0 + (i + .5) * (x1 - x0) / n, 1.1, z + .3, 0, .95)
 
 
 def smithy(P):
     """대장간 46×40: 앞의 오른쪽 반은 벽이 없는 대장 마당, 굵은 굴뚝 하나"""
-    shell(P, 23, 20, 14, doors=(-13,), wins=(-4.5,), back_wins=(2,))
+    shell(P, 23, 20, 14, doors=(-13,), wins=(-4.5,), back_wins=(2,), beams=(-17, -8.6, 0, 8.4), cross=((-9, -8.6),), tone="brickL", gap=((3.4, 21.6),))
     P.box("집_벽", 2, 23.4, 11.4, 14.2, -20.3, -17.8, "brickD", "Brick")
     top = roof(P, 23, 20, 14, [(22, 19), (20, 14.6), (17.6, 9.8), (15, 4.8)])
     P.box("굴뚝", 9, 20, .9, 34, 9, 19, "brickD", "Brick")
     P.box("굴뚝", 10, 19, 34, 40, 10, 18, "brick", "Brick")
     P.box("굴뚝갓", 8.6, 20.4, 40, 41.6, 8.6, 19.4, "stoneD", "Slate", steam=1.4)
     P.box("굴뚝불", 11, 18, 41.6, 42, 11, 17, "lavaD", "Neon", hit=False)
-    P.box("화덕", 6, 21, 1, 5.4, 6, 12, "stoneD", "Slate")
-    P.box("화덕숯", 8, 19, 5.3, 5.9, 7, 11.4, "lava", "Neon", hit=False, light=FIRE + [40, 2.2], fire=[7, 8])
-    P.box("화덕갓", 5, 22, 10.4, 12, 5, 13, "stone", "Slate")
-    P.box("모루밑", 4, 7.4, 1, 3.4, -4, -1, "woodD", "Wood")
-    P.box("모루", 3, 8.4, 3.4, 5, -3.6, -1.4, "iron", "Metal")
-    P.put("모루뿔", (2.6, 1, 1.4), (1.9, 4.6, -2.5), "iron", "Metal")
-    P.box("담금통", 11, 15.4, 1, 4, -8, -4, "wood", "WoodPlanks")
-    P.box("담금물", 11.5, 14.9, 3.4, 3.9, -7.5, -4.5, "sea", "Glass", hit=False)
-    P.box("숫돌", 17, 19, 1, 5.2, -12, -7, "stone", "Slate")
+    furn(P, ("Forge", 14.4, 9, 0, 1.25), ("Anvil", 4.6, -3, 0, 1.2), ("Grindstone", 18.6, -10, 90, 1.1), ("Weapon_Rack", -20.9, -8, -90, 1.0), ("Weapon_Rack", -20.9, 5.4, -90, 1.0),
+         ("Armor_Stand", -17.6, -15.4, 180, 1.0), ("Chest", -2.6, 16, 0, 1.0), ("Sacks", 19.4, 1, 90, .85), ("Table_Round", -5, -12.6, 0, .9), ("Rug", -14.4, -3.4, 90, .8), ("Desk", -14.6, 9.6, 180, .9))
+    P.box("화덕숯", 13.9, 14.9, 4.6, 4.9, 5.6, 6.6, "lava", "Neon", hit=False, light=FIRE + [40, 2.2], fire=[7, 8])
     for x in (4, 13, 22):
         P.box("처마 기둥", x - .8, x + .8, .5, 11.6, -27.4, -25.8, "woodD", "Wood")
     P.put("차양", (24, .6, 9.4), (12.4, 12.5, -23.4), "clothD", "Fabric", (-10, 0, 0), hit=False)
     counter(P, -20, -9, 3)
     shelf(P, -20, -6, 17.6, [(-18, 0, 2.6, 1.6, "iron"), (-13, 0, 3.4, 1.2, "bronze"), (-8, 0, 2, 2, "iron"), (-17, 1, 4, 1, "bronzeD"), (-10, 1, 3, 1.8, "iron"), (-15, 2, 3, 1.6, "bronze"), (-9, 2, 2.4, 1.4, "bronzeD")])
-    for i, (x, h, c) in enumerate(((-21.4, 7, "iron"), (-21.4, 6, "bronze"), (-21.4, 7.6, "iron"), (-21.4, 5.4, "bronzeD"))):       # 벽에 건 칼
-        P.put("걸린 날", (.3, h, .9), (x + .8, 7.2, -11 + i * 3.4), c, "Metal", (0, 0, 0), hit=False)
-        P.put("걸린 날 손잡이", (.4, .5, 2.4), (x + .8, 7.2 + h / 2 - 1.4, -11 + i * 3.4), "woodD", "Wood", hit=False)
     lampi(P, -13, 10, -6, 14)
+    lampi(P, 8, 10, -9, 14)
     sign(P, -20.5, -20)
     P.put("간판 모루", (.3, 1.2, 3), (-20.95, 11.8, -23), "bronze", "Metal", hit=False)
     P.put("간판 모루", (.3, 1.4, 1.2), (-20.95, 10.6, -23), "bronze", "Metal", hit=False)
@@ -124,7 +182,7 @@ def smithy(P):
 
 def inn(P):
     """여관 48×40: 두 층, 앞에 나무 발코니, 지붕 위 물통"""
-    shell(P, 24, 20, 27, doors=(0,), wins=(-15, -8.5, 8.5, 15), back_wins=(-6, 8))
+    shell(P, 24, 20, 27, doors=(0,), wins=(-15, -8.5, 8.5, 15), back_wins=(-6, 8), top=13.4, beams=(-18, -11.6, -4.6, 4.6, 11.6, 18), cross=((-1, -8, 8),), tone="arena")
     P.box("집_층띠", -25, 25, 13.2, 14.6, -21, 21, "stone", "Slate")
     P.box("안_천장", -22, 22, 13.4, 14.2, -18, 18, "woodD", "WoodPlanks")
     for x in (-15, -8.5, 0, 8.5, 15):
@@ -148,14 +206,9 @@ def inn(P):
     P.box("굴뚝갓", 13.4, 19.6, top + 5, top + 6.2, 12.4, 18.6, "stoneD", "Slate", steam=1)
     counter(P, -20, -8, 8)
     shelf(P, -20, -7, 17.6, [(-18, 0, 1.6, 2.2, "brickL"), (-15, 0, 1.6, 2, "bronzeD"), (-11, 0, 2, 1.6, "marble"), (-17, 1, 1.6, 2, "cloth"), (-13, 1, 1.4, 2.4, "brickL"), (-9, 1, 2, 1.6, "bronze"), (-16, 2, 3, 1.6, "woodL"), (-10, 2, 1.8, 1.4, "brick")])
-    P.box("난로", 12, 21, 1, 10, 13, 18, "stoneD", "Slate")
-    P.box("난로불", 14, 19, 1.4, 4.2, 12.6, 15, "lavaH", "Neon", hit=False, light=FIRE + [34, 1.6], fire=[4, 6])
-    for x, z in ((-13, -9), (11, -9), (12, 3)):
-        P.box("안_탁자", x - 3.6, x + 3.6, 4, 4.7, z - 2.6, z + 2.6, "woodL", "WoodPlanks")
-        P.box("안_탁자다리", x - .8, x + .8, 1, 4, z - .8, z + .8, "woodD", "Wood")
-        for s in (-1, 1):
-            P.box("안_긴의자", x - 3.4, x + 3.4, 1, 2.6, z + s * 4.2 - .8, z + s * 4.2 + .8, "wood", "WoodPlanks")
-        P.box("안_잔", x - 1.4, x - .6, 4.7, 5.7, z - .6, z + .2, "bronze", "Metal", hit=False)
+    furn(P, ("Fireplace", 16.5, 13.2, 0, 1.2), ("Table_Long", -13, -8.6, 0, 1.0), ("Table_Long", 13, -9, 0, 1.0), ("Table_Round", 9.4, 3.4, 0, 1.0), ("Rug", 0, -6, 90, 1.0), ("Lararium", -21.9, 1, -90, .95),
+         ("Tapestry", 21.9, 0, 90, 1.0, 2), ("Tapestry", -3, 17.9, 0, 1.0, 2.6), ("Sacks", 5.6, 15.6, 0, .95), ("Bread_Oven", -18.4, -14, -90, .75), ("Oil_Lamp", 4.6, -16.4, 0, 1.0), ("Oil_Lamp", -4.6, -16.4, 0, 1.0))
+    P.box("난로불", 16, 17, 2.4, 2.7, 11, 12, "lavaH", "Neon", hit=False, light=FIRE + [34, 1.6], fire=[4, 6])
     lampi(P, -8, 10, -4, 13.4)
     lampi(P, 12, 10, -3, 13.4)
     sign(P, 6.4, -20.6, 9.4)
@@ -165,7 +218,7 @@ def inn(P):
 
 def herb(P):
     """약방 40×36: 낮은 집, 지붕에 유리 온실"""
-    shell(P, 20, 18, 13, doors=(4,), wins=(-12, -4.6, 13), wall="brickL", back_wins=(0,))
+    shell(P, 20, 18, 13, doors=(4,), wins=(-12, -4.6, 13), wall="brickL", back_wins=(0,), beams=(-14, -6, 1, 8, 14.4), tone="marble")
     P.box("집_처마", -22, 22, 13, 14.4, -20, 20, "stone", "Slate")
     P.box("온실 밑", -13, 13, 14.4, 16, -10, 12, "brickD", "Brick")
     for x in (-12.6, -4.2, 4.2, 12.6):
@@ -179,11 +232,8 @@ def herb(P):
     P.put("차양", (13, .5, 7), (4, 12, -21.4), "herbD", "Fabric", (-14, 0, 0), hit=False)
     counter(P, -16, -2, 2)
     shelf(P, -17, 6, 15.6, [(-15, 0, 1.4, 2, "herb"), (-12.6, 0, 1.4, 1.8, "sulfur"), (-10, 0, 1.4, 2.2, "marble"), (-6, 0, 2, 1.6, "brickL"), (-2, 0, 1.4, 2, "abyss"), (2, 0, 1.6, 1.8, "herb"), (-14, 1, 1.4, 2, "cloth"), (-9, 1, 2, 1.8, "herbD"), (-4, 1, 1.4, 2.2, "sulfur"), (1, 1, 1.4, 2, "bronze"), (-12, 2, 3, 1.4, "woodL"), (-3, 2, 2, 1.8, "herb")])
-    P.box("약절구대", 8, 16, 1, 4, 6, 11, "stoneD", "Slate")
-    P.put("약절구", (2.6, 2, 2), (12, 5, 8.4), "stoneL", "Slate", (0, 0, 90), shape="Cylinder")
-    for x in (-13, -9, -5, 9, 13):                                                                                     # 매달린 약초
-        P.box("매단 약초", x - .7, x + .7, 8.4, 11.6, -3.4, -2, "herbD" if x % 2 else "herb", "Grass", hit=False)
-    P.box("약초 줄", -16, 16, 11.6, 11.9, -2.8, -2.6, "rope", "Fabric", hit=False)
+    furn(P, ("Alchemy_Table", 11, 11.4, 180, 1.1), ("Scroll_Rack", 17.9, 1.6, 90, .95), ("Alchemy_Table", -14.6, -9, -90, 1.0), ("Desk", 13, -10, 0, .95), ("Rug", 4, -5, 90, .85), ("Herb_Rack", -8, -3, 0, 1.0, 12.9), ("Herb_Rack", 11, 3.6, 0, 1.0, 12.9),
+         ("Herb_Rack", -8, -12.6, 0, .9, 12.9), ("Table_Round", -4.4, -8.6, 0, .8), ("Sacks", 14, -14, 180, .8), ("Fireplace", -17.9, 9.6, -90, .75), ("Basin", 16, 14, 0, .55))
     lampi(P, 5, 9.6, 3, 13)
     sign(P, -8.3, -18, 10.2)
     P.put("간판 병", (.3, 2, 1.8), (-8.75, 9.8, -21), "herb", "SmoothPlastic", hit=False)
@@ -195,7 +245,7 @@ def herb(P):
 
 def store(P):
     """잡화점 40×36: 지붕 위에 짐을 쌓은 납작 집, 앞에 가판 줄"""
-    shell(P, 20, 18, 13, doors=(-8,), wins=(4, 12.6), back_wins=(-2,))
+    shell(P, 20, 18, 13, doors=(-8,), wins=(4, 12.6), back_wins=(-2,), beams=(-15, -8, -1, 6, 13), cross=((-7, 0),))
     P.box("집_처마", -22, 22, 13, 14.2, -20, 20, "woodD", "Wood")
     P.box("옥상", -20, 20, 14.2, 15, -18, 18, "wood", "WoodPlanks")
     for x0, x1, y, z0, z1, c in ((-17, -8, 6, -6, 4, "wood"), (-7, 1, 4.4, -3, 5, "woodL"), (3, 14, 7, 2, 12, "wood"), (-15, -9, 10.4, -4, 2, "woodL"), (5, 12, 11, 4, 10, "woodD"), (2, 7, 3.4, -10, -4, "wood")):
@@ -223,14 +273,17 @@ def store(P):
     P.push(-15, 1.1, 1)
     barrel(P)
     P.pop()
+    furn(P, ("Shelf_Goods", 17.9, -4, 90, .95), ("Sacks", 3.6, -13.6, 180, .95), ("Chest", 13, -14.2, 180, .95), ("Rug", -4, -4, 90, .95), ("Loom", -17.9, -3.4, -90, .9), ("Notice", -13.6, -15.4, 180, .7), ("Table_Round", 8, -4.4, 0, .9),
+         ("Wardrobe", -7, 15.9, 0, .95), ("Tapestry", -17.9, 3.4, -90, .9, 1.8))
     lampi(P, 0, 9.6, -4, 13)
+    lampi(P, 10, 9.6, -6, 13)
     sign(P, -14.5, -18, 10)
     P.put("간판 자루", (.3, 2.4, 2.4), (-14.95, 9.6, -21), "rope", "Fabric", hit=False)
 
 
 def bank(P):
     """금고 40×40: 창이 없는 두꺼운 네모 덩이, 쇠 띠와 붙임벽"""
-    shell(P, 20, 20, 22, doors=(0,), wall="stoneD")
+    shell(P, 20, 20, 22, doors=(0,), wall="stoneD", beams=(-13, -4.4, 4.4, 13))
     for x in (-20, -11, 11, 20):
         P.box("붙임벽", x - 2.2, x + 2.2, -1, 18, -22.6, -19.6, "basaltL", "Basalt")
         P.box("붙임벽 머리", x - 2.7, x + 2.7, 18, 19.6, -23, -19.6, "stone", "Slate")
@@ -247,15 +300,19 @@ def bank(P):
     P.put("금고 문짝", (1, 10, 7.4), (-5.4, 6, -24), "iron", "Metal", (0, 12, 0))
     for y in (3, 6, 9):
         P.put("금고 문짝 띠", (1.3, .8, 7.6), (-5.4, y, -24), "bronzeD", "Metal", (0, 12, 0), hit=False)
-    P.box("안_카운터", -15, 15, 1, 4.4, 0, 2.8, "stone", "Slate")
+    P.box("안_카운터", -15, 15, 1, 4.4, 0, 2.8, "stoneD", "Slate")
+    P.box("안_카운터 밑", -15.4, 15.4, 1, 1.7, -.4, 3.2, "basaltL", "Slate", hit=False)
+    P.box("안_카운터 판", -15.6, 15.6, 4.1, 4.6, -.6, 3.2, "marble", "Marble", hit=False)
+    for x in (-12, -6, 0, 6, 12):
+        P.box("안_카운터 칸", x - 2.3, x + 2.3, 1.95, 3.85, -.16, 0, "bronzeD", "Metal", hit=False)
+        P.box("안_카운터 칸", x - 1.9, x + 1.9, 2.25, 3.55, -.3, -.1, "clothD", "Fabric", hit=False)
+        P.put("안_카운터 징", (.8, .8, .3), (x, 2.9, -.34), "bronze", "Metal", (0, 0, 45), hit=False)
     for x in range(-14, 15, 4):
         P.box("안_쇠살", x - .25, x + .25, 4.4, 10, 1.2, 1.7, "iron", "Metal")
     P.box("안_쇠살대", -15, 15, 10, 10.7, .9, 2, "bronzeD", "Metal")
     P.box("금고방 벽", -18, 18, 1, 20, 10, 11.6, "basaltL", "Basalt")
-    P.put("금고방 문", (1.2, 9, 9), (0, 6, 9.6), "bronze", "Metal", (0, 90, 0), shape="Cylinder")
-    P.put("금고방 문", (1.6, 3, 3), (0, 6, 9.2), "iron", "Metal", (0, 90, 0), shape="Cylinder")
-    for a in (0, 60, 120):
-        P.put("금고방 손잡이", (6.4, .6, .6), (0, 6, 8.4), "sulfur", "Metal", (0, 0, a), hit=False)
+    furn(P, ("Vault_Door", 0, 10, 0, 1.15), ("Desk", -9.6, 5.4, 180, 1.0), ("Desk", 9.6, 5.4, 180, 1.0), ("Strongbox", -14.6, 8, 0, 1.0), ("Strongbox", 14.6, 8, 0, 1.0), ("Tapestry", -13, 9.9, 0, 1.25, 5), ("Tapestry", 13, 9.9, 0, 1.25, 5),
+         ("Rug", 0, -9, 90, 1.15), ("Oil_Lamp", -6.6, -14.6, 0, 1.15), ("Oil_Lamp", 6.6, -14.6, 0, 1.15), ("Scroll_Rack", -17.9, -8, -90, 1.0), ("Scroll_Rack", 17.9, -8, 90, 1.0), ("Chest", -14.4, -14.4, 180, .95), ("Armor_Stand", 14.6, -15, 180, 1.1), ("Lararium", 17.9, -15.4 + 14, 90, .85))
     lampi(P, -10, 13, -8, 20)
     lampi(P, 10, 13, -8, 20)
     for s in (-1, 1):
@@ -266,7 +323,7 @@ def bank(P):
 
 def shelter(P):
     """쉼터 44×36(온천 윗단): 온천 돌집. 앞이 트인 넓은 처마와 발 담그는 못"""
-    shell(P, 22, 18, 13, doors=(0,), wins=(-12, 12), wall="brickL", back_wins=(0,))
+    shell(P, 22, 18, 13, doors=(0,), wins=(-12, 12), wall="brickL", back_wins=(0,), beams=(-16, -9, -2, 5, 12, 18), cross=((4, 4),), tone="arena")
     top = roof(P, 22, 18, 13, [(21, 17), (18.6, 12.6), (16, 8), (13, 3.4)], ("woodD", "wood"))
     for x in (-20, -7, 7, 20):
         P.box("처마 기둥", x - .9, x + .9, .4, 13, -30, -28.2, "woodD", "Wood")
@@ -275,12 +332,9 @@ def shelter(P):
     P.box("앞마루", 8, 21, .4, 1.6, -30, -20.6, "woodL", "WoodPlanks")
     P.box("굴뚝", 14, 18.6, .9, top + 5, 11, 15.6, "brickD", "Brick")
     P.box("굴뚝갓", 13.4, 19.2, top + 5, top + 6.2, 10.4, 16.2, "stoneD", "Slate", steam=1)
-    for x in (-15, -6, 6):
-        P.box("안_침상", x - 2.8, x + 2.8, 1, 2.8, 6, 15, "woodD", "WoodPlanks")
-        P.box("안_담요", x - 2.6, x + 2.6, 2.8, 3.4, 6.2, 12.4, "clothD" if x < 0 else "cloth", "Fabric")
-        P.box("안_베개", x - 2, x + 2, 2.8, 3.8, 12.8, 14.6, "marble", "Fabric", hit=False)
-    P.box("안_화덕", 11, 18, 1, 3, -4, 3, "stoneD", "Slate")
-    P.box("안_화덕불", 12.6, 16.4, 2.9, 3.5, -2.4, 1.4, "lavaH", "Neon", hit=False, light=FIRE + [32, 1.6], fire=[4, 6])
+    furn(P, ("Bed", -16.4, 11.6, 0, 1.0), ("Bed", -9.4, 11.6, 0, 1.0), ("Bed", -2.4, 11.6, 0, 1.0), ("Chest", 4.4, 14.4, 0, .8), ("Fireplace", 15, 11, 0, 1.0), ("Table_Long", 11.4, -3, 90, .95), ("Rug", -9, 3.4, 0, 1.0), ("Wardrobe", -19.9, -1, -90, .95),
+         ("Tapestry", -19.9, -9, -90, .95, 2), ("Shelf_Goods", 19.9, -9, 90, .9), ("Basin", -12.4, -8, 0, .75), ("Sacks", 7, -13.6, 180, .85), ("Oil_Lamp", 6.4, 8, 0, 1.0))
+    P.box("안_화덕불", 14.5, 15.5, 2.2, 2.5, 9.2, 10.2, "lavaH", "Neon", hit=False, light=FIRE + [32, 1.6], fire=[4, 6])
     lampi(P, -8, 9.6, -6, 13)
     sign(P, 6, -18.4, 9.6)
     P.put("간판 김", (.3, 2.4, .5), (5.55, 10.4, -21.8), "marble", "SmoothPlastic", hit=False)
