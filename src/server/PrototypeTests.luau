@@ -690,6 +690,9 @@ local function runStatusAndSkillEffects()
 		expect(math.abs(sum - skill.Damage) < 1e-6, id .. ": HitDamage must add up to Damage")
 	end
 	expect(#(BattleSkills.ById("Carnage") :: any).HitDamage == 20, "Carnage strikes 20 times")
+	for id, want in { Carnage = true, SpaceCut = true, Septentriones = true, CarnageSwap = false, TrueIaido = false, Tajo = false, Slam = false } do
+		expect(BattleSkills.IsEnhanced(id) == want, id .. ": enhanced skill flag (groggy 4 per hit, otherwise 1)")
+	end
 	expect(#BattleSkills.HitShares({} :: any) == 1, "a plain skill is one hit")
 	-- 화상·융해 (2026-11-06)
 	expect(math.abs(BattleStatus.BurnRatio(1) - 0.021) < 1e-9 and BattleStatus.BurnRatio(0) == 0, "burn: 2.1% at one stack")

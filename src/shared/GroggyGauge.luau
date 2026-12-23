@@ -21,7 +21,7 @@
 	  스턴이 끝나면 게이지를 0으로 되돌린다(계속 스턴에 걸리는 것을 막기 위함).
 ]]
 
-export type Source = "Parry" | "Hit" | "CriticalHit" | "Counter" | "Skill" | "Break"
+export type Source = "Parry" | "Hit" | "EnhancedHit" | "CriticalHit" | "Counter" | "Skill" | "Break"
 
 export type State = {
 	Value: number,
@@ -42,7 +42,8 @@ local STUN_TURNS = 1
 ]]
 local GAIN: { [Source]: number } = {
 	Parry = 15, -- 사양 확정값
-	Hit = 4, -- 잠정
+	Hit = 1, -- 2026-12-24 사용자: "강화스킬로 나가는 경우가 아니면 타당 그로기가 1씩"
+	EnhancedHit = 4, -- 강화 스킬(BattleSkills.IsEnhanced)의 한 타
 	CriticalHit = 8, -- 잠정
 	Counter = 10, -- 잠정
 	Skill = 6, -- 잠정

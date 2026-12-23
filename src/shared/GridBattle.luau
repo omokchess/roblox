@@ -3635,7 +3635,7 @@ function GridBattle.ResolveSkill(
 					sum += dealt
 					hitCount += 1
 					-- 맞으면 그로기가 찬다. 패리만큼은 아니지만 누적되면 스턴이 난다.
-					GroggyGauge.AddFrom(target.Groggy, "Hit")
+					GroggyGauge.AddFrom(target.Groggy, if BattleSkills.IsEnhanced(skill.Id) then "EnhancedHit" else "Hit")
 					dealtBy[target.Id] = (dealtBy[target.Id] or 0) + dealt
 					fire(state, "Hit", { Target = target, Damage = dealt, Crit = crit, Skill = skill, Attr = attr, IsSkill = true, Main = main })
 					if effect and effect.EachHit then

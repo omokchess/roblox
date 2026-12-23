@@ -2006,6 +2006,21 @@ end
 	  HitDamage    타 수 = 항목 수, 몫 = 그 타의 피해 / 합(카드의 기본 피해 +N 도 이 몫대로 나뉜다)
 	  그 밖         한 타, 몫 1 (모션 여러 개인 스킬은 모션마다 `Damage`·`MotionDamage` 가 그 모션 한 타의 몫)
 ]]
+-- 강화 스킬로 나가는가(그로기가 타당 4, 아니면 1). [집중력] 변형도 강화다. 약식 참살은 조건을 못 채워 약하게 나가는 것이라 아니다
+function BattleSkills.IsEnhanced(id: string): boolean
+	if id == "CarnageSwap" then
+		return false
+	end
+	for _, list in { upgradeSkills, focusSkills } do
+		for _, skill in list do
+			if skill.Id == id then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- 타마다 skill_base 에 곱할 몫 목록(길이 = 타 수)
 function BattleSkills.HitShares(skill: Skill): { number }
 	local shares = {}
