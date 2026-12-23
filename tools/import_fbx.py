@@ -2,8 +2,7 @@
 """import_fbx.py — FBX 를 화면 조작 없이 Studio 로 가져온다(공식 Studio MCP). (2026-12-23)
 
   python tools/import_fbx.py models/StatuesA.fbx [더 …]   → Workspace.<파일 이름> 으로 들어온다(그다음 틀로 가르는 스크립트를 돌린다)
-  python tools/import_fbx.py --check                       → 올리기가 허용됐는지만 본다
-한 번만 할 일: Studio 어시스턴트 설정 → MCP 권한 → 로컬 파일 접근에 C:\\claude\\up 폴더를 넣는다. 거기 든 것만 올라간다.
+한 번만 할 일(2026-12-23 사용자가 끝냄; get_permissions 의 upload_directories 는 비어 보여도 올라간다): Studio 어시스턴트 설정 → MCP 권한 → 로컬 파일 접근에 C:\\claude\\up 폴더를 넣는다. 거기 든 것만 올라간다. 막히면 오류 글에 그렇게 나온다.
 파일은 C:\\claude\\up\\fbx 로 복사해 올린다. 하나 20MB 까지. 올린 모델은 본인 계정의 비공개 애셋이 된다."""
 import json
 import os
@@ -25,7 +24,7 @@ def find(o, key):
     """겹친 json(글자로 싼 것까지)에서 key 를 찾는다."""
     if isinstance(o, str):
         try:
-            o = json.loads(o)
+            o = json.loads(o[o.index("{"):])                                      # 앞에 'POST … -> 200 OK' 줄이 붙어 온다
         except ValueError:
             return None
         if isinstance(o, str):
@@ -36,11 +35,6 @@ def find(o, key):
         r = find(v, key)
         if r is not None:
             return r
-
-
-def allowed(st):
-    dirs = json.loads(text(st.tool("get_permissions"))).get("upload_directories") or []
-    return any(os.path.normcase(UP).startswith(os.path.normcase(str(d if isinstance(d, str) else d.get("path"))).rstrip("\\")) for d in dirs), dirs
 
 
 def bring(st, path, creator):
@@ -65,18 +59,14 @@ def bring(st, path, creator):
     if st.run("return workspace:FindFirstChild(%s) ~= nil" % json.dumps(name)).strip() == "true":
         raise SystemExit("Workspace.%s 이 이미 있다 — 먼저 치울 것(애셋 %s 는 올라감)" % (name, aid))
     st.tool("insert_asset", assetId=str(aid), assetName=name, assetType="Model", datamodel_type="Edit")
+    # 넣을 때 편집 카메라 쪽으로 돌려 놓는다(2026-12-23 5.5도 돌아 들어옴) → 원점 표지가 똑바르게 되돌린다
+    st.run("local m = workspace:FindFirstChild(%s) for _, k in if m then m:GetDescendants() else {} do if k:IsA('BasePart') and k.Name:find('Origin_Marker') then local o = CFrame.new(k.Position) m:PivotTo(o * k.CFrame.Rotation:Inverse() * o:Inverse() * m:GetPivot()) return 1 end end return 0" % json.dumps(name))
     print(name, "애셋", aid, st.run("local m, n = workspace:FindFirstChild(%s), 0 if not m then return '안 들어옴' end for _, d in m:GetDescendants() do if d:IsA('MeshPart') then n += 1 end end return '메시 ' .. n" % json.dumps(name)))
 
 
 def main():
     st = Studio()
     try:
-        ok, dirs = allowed(st)
-        print("올리기 허용 폴더:", dirs or "없음")
-        if "--check" in sys.argv:
-            return
-        if not ok:
-            raise SystemExit("Studio 어시스턴트 설정 → MCP 권한 → 로컬 파일 접근에 %s 를 넣어야 한다" % UP)
         t, i = st.run("return game.CreatorType.Name .. ' ' .. game.CreatorId").split()
         creator = {"groupId" if t == "Group" else "userId": i}
         for p in sys.argv[1:]:
@@ -86,5 +76,5 @@ def main():
 
 
 if __name__ == "__main__":
-    assert find('{"a":"{\\"operationId\\":\\"x\\"}"}', "operationId") == "x"
+    assert find('POST x -> 200 OK\n\n{"a":"{\\"operationId\\":\\"x\\"}"}', "operationId") == "x"
     main()

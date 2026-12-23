@@ -101,6 +101,22 @@ MODELS = HEAD + """for _, m in HS:JSONDecode(%s) do
 	for _, t in m[3] do g:AddTag(t) end
 end"""
 
+# 드나드는 문(2026-12-23 사용자 "건물 입장은 문이랑 상호작용 해서 들어간 후 1인칭"): 안 보이는 막이. 나머지는 src/client/BuildingDoors.luau
+DOORS = HEAD + """zone("문"):ClearAllChildren()
+for _, d in HS:JSONDecode(%s) do
+	local p = Instance.new("Part")
+	p.Name, p.Anchored, p.Transparency, p.CastShadow, p.CanTouch = "Door", true, 1, false, false
+	p.Size = Vector3.new(d[6], d[7], math.max(0.8, d[8]))
+	p.CFrame = CFrame.new(d[2], d[3] + d[7] / 2, d[4]) * CFrame.Angles(0, math.rad(d[5]), 0)
+	local r = d[9]
+	p:SetAttribute("Label", d[1])
+	p:SetAttribute("RoomCF", CFrame.new(r[1], r[2], r[3]) * CFrame.Angles(0, math.rad(r[7]), 0))
+	p:SetAttribute("RoomSize", Vector3.new(r[4], r[5], r[6]))
+	p:AddTag("BuildingDoor")
+	p.Parent = zone("문")
+end
+return #zone("문"):GetChildren()"""
+
 KEEP = """local SS = game:GetService("ServerStorage")
 local box = SS:FindFirstChild("화산_옛것_20261223") or Instance.new("Folder")
 box.Name = "화산_옛것_20261223" box.Parent = SS
@@ -136,7 +152,8 @@ def main():
             n = st.run(KITS % js([k for k in kits if k[0] in zones])).strip()
             st.run(SPOTS % js([s for s in spots if s["zone"] in zones]))
             st.run(MODELS % js([m for m in load("models.json") if m[0] in zones]))
-            print("지음", zones, "부품", len(rows), "틀", n)
+            doors = st.run(DOORS % js(load("doors.json"))).strip()
+            print("문", doors, "지음", zones, "부품", len(rows), "틀", n)
             print(st.run(HEAD + "local o = {} for _, z in top:GetChildren() do local n = 0 for _, d in z:GetDescendants() do n += d:IsA('BasePart') and 1 or 0 end table.insert(o, z.Name .. ' ' .. n) end return table.concat(o, ' · ')"))
         elif cmd in ("shots", "play"):
             import base64
