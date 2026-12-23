@@ -125,6 +125,8 @@ function CombatAnimator:IsBusy(): boolean
 end
 
 function CombatAnimator:Update(dt: number)
+	-- 등에 칼을 꽂고 다니는 무기(청의 검사)는 넘어가는 동안에도 칼이 검집 안에 남게 섞는다
+	local blend = if self.Rig.Sheath then MotionMath.BlendSheathed else MotionMath.Blend
 	-- 바탕
 	local basePose = MotionMath.Neutral()
 	if self.base then
@@ -135,7 +137,7 @@ function CombatAnimator:Update(dt: number)
 			if self.baseFade >= 1 then
 				self.baseFrom = nil
 			else
-				basePose = MotionMath.Blend(self.baseFrom, basePose, self.baseFade)
+				basePose = blend(self.baseFrom, basePose, self.baseFade)
 			end
 		end
 	end
@@ -167,7 +169,7 @@ function CombatAnimator:Update(dt: number)
 				target[name .. "Q"] = fp[name .. "Q"]
 			end
 		end
-		basePose = MotionMath.Blend(basePose, target, wIn * (1 - wOut))
+		basePose = blend(basePose, target, wIn * (1 - wOut))
 		if wOut >= 1 then
 			self.fidget = nil
 		end
@@ -191,13 +193,13 @@ function CombatAnimator:Update(dt: number)
 		local actionPose = MotionMath.Sample(motion, t)
 		-- 들어오기
 		local wIn = if motion.BlendIn > 0 then math.min(1, action.T / motion.BlendIn) else 1
-		local mixed = MotionMath.Blend(action.From, actionPose, wIn)
+		local mixed = blend(action.From, actionPose, wIn)
 		-- 나가기
 		local finished = action.T >= motion.Duration and not motion.Loop
 		if (finished and not motion.Hold) or action.Releasing then
 			action.ReleaseT += if action.Releasing and not finished then dt else dt * action.Speed
 			local wOut = if motion.BlendOut > 0 then math.min(1, action.ReleaseT / motion.BlendOut) else 1
-			mixed = MotionMath.Blend(mixed, basePose, wOut)
+			mixed = blend(mixed, basePose, wOut)
 			if wOut >= 1 then
 				action.Done = true
 				self.action = nil

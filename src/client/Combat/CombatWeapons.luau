@@ -300,6 +300,10 @@ function CombatWeapons.Attach(character: Model, rig: any, weaponId: string?, cla
 		-- Fixed(칼리스토 팔 검)는 모션 W·O 값을 받지 않아 팔 축 그대로 남는다
 		if not piece.Fixed then
 			rig:SetWeaponMotor(slot, motor)
+			-- 등에 멘 검집: 모션이 넘어갈 때 칼을 검집 안에 붙들어 둔다(MotionMath.BlendSheathed, R6 팔 기준)
+			if piece.Hand == "Back" then
+				rig.Sheath = rig.IsR6
+			end
 		end
 	end
 	return self

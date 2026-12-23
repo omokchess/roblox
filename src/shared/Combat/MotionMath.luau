@@ -635,6 +635,85 @@ function MotionMath.Blend(a: Pose, b: Pose, w: number): Pose
 	return pose
 end
 
+--=== 꽂힌 칼(등에 멘 검집) ===--
+--[[
+	2026-12-23 사용자: "검이 검집 밖으로 빤짝하고 튀어나가는 경우가 있어 … 그러다가 다시 돌아오고"
+	칼(W)은 오른손에, 검집(O)은 몸통에 붙어 있다. 모션이 넘어갈 때 팔 각도를 채널마다 섞으면 손이 잠깐 엉뚱한 길로 돌고 칼이 그 손을 따라 튀어나간다.
+	→ 섞는 두 자세가 모두 칼을 꽂고 있으면 손이 아니라 **검집을 기준으로** 칼 자리를 섞는다(BlendSheathed).
+	자리·돌림은 모두 몸통 공간 {x,y,z,qx,qy,qz,qw}.
+]]
+local function join(a: { number }, b: { number }): { number }
+	local p = qrot({ a[4], a[5], a[6], a[7] }, b)
+	local q = qmul({ a[4], a[5], a[6], a[7] }, { b[4], b[5], b[6], b[7] })
+	return { a[1] + p[1], a[2] + p[2], a[3] + p[3], q[1], q[2], q[3], q[4] }
+end
+local function unit(a: { number }): { number }
+	local n = math.sqrt(a[4] ^ 2 + a[5] ^ 2 + a[6] ^ 2 + a[7] ^ 2)
+	return { a[1], a[2], a[3], a[4] / n, a[5] / n, a[6] / n, a[7] / n }
+end
+local function undo(a: { number }): { number }
+	local q = { -a[4], -a[5], -a[6], a[7] }
+	local p = qrot(q, a)
+	return { -p[1], -p[2], -p[3], q[1], q[2], q[3], q[4] }
+end
+-- 오른손 쥠 자리(R6 오른팔 관절 C0·C1 + CombatWeapons.GRIP_C0)
+local ARM_C0, ARM_C1 = { 1, 0.5, 0, 0, 0, 0, 1 }, { 0.5, -0.5, 0, 0, 0, 0, 1 }
+local GRIP = { 0, -1, 0, -math.sqrt(0.5), 0, 0, math.sqrt(0.5) }
+local SHEATH_Y = 1.027 -- 다 꽂혔을 때 칼 쥔 점에서 검집 기준점까지(WeaponDefinitions.Odachi)
+local SHEATH_LEN = 4.9 -- 이만큼까지 뽑혀도 칼끝은 아직 검집 안
+
+local function gripAt(pose: Pose): { number }
+	local arm = pose.RArmQ or MotionMath.ToQ("RArm", pose.RArm or ZERO3)
+	if #arm == 4 then
+		arm = { 0, 0, 0, table.unpack(arm) }
+	end
+	return join(join(join(ARM_C0, unit(arm)), ARM_C1), GRIP)
+end
+
+-- 검집에서 본 칼 자리
+local function inSheath(pose: Pose): { number }
+	local p = MotionMath.Resolve(pose)
+	local w = p.WQ or MotionMath.ToQ("W", p.W or ZERO6)
+	local o = p.OQ or MotionMath.ToQ("O", p.O or ZERO6)
+	return join(undo(unit(o)), join(gripAt(p), unit(w)))
+end
+
+-- 칼이 검집 축에서 벗어난 정도(스터드). 0 = 꽂혀 있거나 축을 따라 뽑히는 중, 뽑아 든 자세는 큰 값
+function MotionMath.SheathOff(pose: Pose): number
+	local r = inSheath(pose)
+	local axis = qrot({ r[4], r[5], r[6], r[7] }, { 0, 1, 0 })
+	-- 검집 입 높이를 지나는 날 위의 점이 입 한가운데에서 비킨 거리 + 날이 기운 만큼 3스터드 앞에서 벌어지는 거리
+	local s = -r[2] / math.max(axis[2], 0.05)
+	local side = math.sqrt((r[1] + axis[1] * s) ^ 2 + (r[3] + axis[3] * s) ^ 2)
+	local open = 3 * math.sqrt(axis[1] ^ 2 + axis[3] ^ 2)
+	local deep = math.max(0, -SHEATH_LEN - SHEATH_Y - r[2], r[2] + SHEATH_Y - 0.1)
+	return if axis[2] <= 0 then 9 else math.max(side, open - 0.45, deep)
+end
+
+local SHEATHED = 0.12 -- SheathOff 가 이보다 작으면 꽂힌(또는 축을 따라 뽑히는) 것
+
+-- Blend 와 같되, 두 자세가 모두 칼을 꽂고 있으면 검집을 먼저 잇고 칼은 그 안에 남긴다
+function MotionMath.BlendSheathed(a: Pose, b: Pose, w: number): Pose
+	local pose = MotionMath.Blend(a, b, w)
+	if w <= 0 or w >= 1 or MotionMath.SheathOff(a) > SHEATHED or MotionMath.SheathOff(b) > SHEATHED then
+		return pose
+	end
+	local function mix(x: { number }, y: { number }): { number }
+		local r = blendQuat(x, y, w, 4)
+		local n = math.sqrt(r[4] ^ 2 + r[5] ^ 2 + r[6] ^ 2 + r[7] ^ 2)
+		for i = 4, 7 do
+			r[i] /= n
+		end
+		return r
+	end
+	local out = table.clone(pose)
+	local sheath = mix(a.OQ or MotionMath.ToQ("O", a.O or ZERO6), b.OQ or MotionMath.ToQ("O", b.O or ZERO6))
+	local sword = join(sheath, mix(inSheath(a), inSheath(b)))
+	out.O, out.W = nil :: any, nil :: any
+	out.OQ, out.WQ = sheath, join(undo(gripAt(MotionMath.Resolve(pose))), sword)
+	return out
+end
+
 -- 빈 자세(모든 관절 0)
 function MotionMath.Neutral(): Pose
 	local pose = {}
