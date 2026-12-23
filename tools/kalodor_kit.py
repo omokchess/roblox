@@ -184,6 +184,7 @@ def main():
             print(imp, st.run(head + UNDER_SKIN + BODY % json.dumps(d, ensure_ascii=False)))
             if imp == "KalodorGiants":                                                      # 부위 → 자세별 거인(부딪힘은 geo_giants.py)
                 print(st.run(POSES % json.dumps({"K_Giant" + k: v["parts"] for k, v in poses.items()})))
+        print(st.run(open(os.path.join(HERE, "geo_paint.luau"), encoding="utf-8").read()))      # 천·벽화 재질(새 틀은 거친 기본 재질로 지어진다)
     finally:
         st.close()
 
