@@ -325,6 +325,7 @@ local function hitAt(classId: string, skillId: string, i: number): number
 	error(skillId .. " Hit " .. i .. " 없음")
 end
 
+local onFrame: (() -> ())? = nil -- 프레임마다 부르는 감시(아래 컷신 카메라)
 local function step(seconds: number)
 	local frames = math.ceil(seconds * 60)
 	for _ = 1, frames do
@@ -339,6 +340,9 @@ local function step(seconds: number)
 			return false
 		end
 		runDue()
+		if onFrame then
+			onFrame()
+		end
 	end
 	return true
 end
@@ -414,8 +418,30 @@ local allyHome = CFrame.lookAt(Vector3.new(0, 3.4, 0), Vector3.new(1, 3.4, 0))
 local slimeHome = CFrame.lookAt(Vector3.new(10, 0, 0), Vector3.new(0, 0, 0))
 local director = CombatDirector.new()
 director:SetCamera(CFrame.new())
+-- 컷신 카메라(ctx.Shot)는 모션에 Cutscene = true 가 적힌 것(전쟁광 난무)만 듣는다 — 다른 스킬이 카메라를 움직이면 실패(2026-12-24)
+local lastCut, shotFrames, leaked = -1, 0, false
+onFrame = function()
+	for _, p in director.Plays do
+		if p.Cutscene then
+			lastCut = now
+		end
+	end
+	if director.Shot then
+		shotFrames += 1
+		if now - lastCut > 0.6 and not leaked then -- 끝난 뒤 0.45초는 전투 카메라로 돌아오는 길
+			leaked = true
+			table.insert(failures, "Cutscene 이 아닌 모션이 카메라를 움직임: " .. director.Shot.Actor.ClassId)
+		end
+	end
+end
 
-local CLASSES = { "Duelist", "Musician", "Quasar", "Pulsar", "WallPilgrim", "WallMason", "WallBreaker", "Alchemist", "Berserker", "Attuner", "AzureBlade", "Florist", "Puppeteer" }
+-- lune run tools/combat/smoke_director.luau nanmu → 난무만 돌려 컷신 카메라·몸의 길을 json 으로(그림 도구 war4 가 읽는다)
+local CAM: { any }? = if require("@lune/process").args[1] == "nanmu" then {} else nil
+local CLASSES = if CAM then { "Berserker" } else { "Duelist", "Musician", "Quasar", "Pulsar", "WallPilgrim", "WallMason", "WallBreaker", "Alchemist", "Berserker", "Attuner", "AzureBlade", "Florist", "Puppeteer" }
+if CAM then -- 게임의 전투 카메라 어림(오른쪽 옆, 35도 위)
+	director:SetCamera(CFrame.lookAt(Vector3.new(20, 25, 30), Vector3.new(12.5, 3, 0)))
+	workspace.CurrentCamera.CFrame = director.CameraBase
+end
 local played = 0
 for _, classId in CLASSES do
 	local before = #failures
@@ -550,9 +576,18 @@ for _, classId in CLASSES do
 				local play = director:PlaySkill("player", id, { { "slime" } })
 				play:SetResult({ Hits = { { { Id = "slime", Damage = 1 } } } })
 				local at = { Claymore = blade("Claymore"), Bloodsword = blade("Bloodsword") }
+				shotFrames = 0
+				local was0, far0, fast = a.Pos.Position, 0, 0
 				for _ = 1, 60 * 8 do
 					local before = a.Weapons.Def.Id
 					step(1 / 60)
+					local d = Vector3.new(a.Pos.X - was0.X, 0, a.Pos.Z - was0.Z).Magnitude
+					was0, fast = a.Pos.Position, math.max(fast, d)
+					far0 = math.max(far0, (a.Pos.Position - a.Home.Position).Magnitude)
+					if CAM and id == "Carnage" and director.Shot then
+						local cf = director:_shotCamera(0, 0)
+						table.insert(CAM, { from = from, t = a.Animator.action and a.Animator.action.T or -1, cam = { cf:GetComponents() }, body = { a.Pos:GetComponents() } })
+					end
 					for mesh, was in at do
 						local cf = blade(mesh)
 						if a.Weapons.Def.Id ~= before then
@@ -564,6 +599,11 @@ for _, classId in CLASSES do
 				end
 				assert(a.Weapons.Def.Id ~= from, "칼이 안 바뀜")
 				assert(play.HitsSeen == (if id == "Carnage" then 20 else 1), "본 타격 " .. tostring(play.HitsSeen))
+				if id == "Carnage" then
+					-- 다섯 칸 넘게 깊이 누비되 한 프레임에 4 스터드(초속 240) 넘게 끊겨 뛰지 않고, 카메라는 컷신 내내 듣고 끝나면 놓는다
+					assert(far0 > 30 and fast < 4, string.format("길: 가장 멀리 %.1f · 한 프레임 %.2f", far0, fast))
+					assert(shotFrames > 60 * 4 and director.Shot == nil, "컷신 카메라 프레임 " .. shotFrames)
+				end
 			end)
 			settle(director, classId .. " " .. id, 6)
 		end
@@ -585,6 +625,20 @@ for _, classId in CLASSES do
 			end
 		end)
 		settle(director, classId .. " 이어 쓰기", 6)
+		if CAM then
+			fs.writeFile("tools/combat/out/war4_nanmu_cam.json", serde.encode("json", CAM))
+			print("카메라 길을 씀", #CAM, if #failures > 0 then failures[1] else "")
+			return
+		end
+		-- 관전 화면(Quiet)은 난무라도 카메라를 안 움직인다
+		try(classId .. " 관전 난무", function()
+			director.Quiet = true
+			director:PlaySkill("player", "Carnage", { { "slime" } })
+			step(2)
+			assert(director.Shot == nil, "관전인데 카메라가 움직임")
+		end)
+		settle(director, classId .. " 관전 난무", 8)
+		director.Quiet = false
 	end
 	-- 내려놓임은 기다리지 않는다(2026-12-22 사용자: 내려놓고 턴을 열면 스킬 모션으로)
 	try(classId .. " 내려놓임 중 스킬", function()

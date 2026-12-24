@@ -200,7 +200,7 @@ local function sampleTrack(track: Track, t: number): CFrame
 end
 
 --[[
-	KeyframeSequence → 모션 표. base(코드 모션)가 있으면 BlendIn·BlendOut·Hold 는 거기서 이어 받는다
+	KeyframeSequence → 모션 표. base(코드 모션)가 있으면 BlendIn·BlendOut·Hold·Cutscene 은 거기서 이어 받는다
 	(편집기 저장본엔 이 값이 없다).
 	편집기는 키 사이를 **회전(쿼터니언)** 으로 잇고 모션 자료는 각도를 잇는다 — 둘이 어긋나지 않게 키 시각과
 	1/30 초마다 편집기 방식으로 뽑아 촘촘한 직선 키로 적는다.
@@ -261,6 +261,7 @@ function MotionImport.FromSequence(seq: KeyframeSequence, base: any?): any
 		BlendIn = base and base.BlendIn,
 		BlendOut = base and base.BlendOut,
 		Hold = base and base.Hold,
+		Cutscene = base and base.Cutscene,
 		Keys = keys,
 		Events = events,
 		Authored = true,

@@ -17,6 +17,7 @@
 	  ctx.Sound(id, 크기?, 빠르기?)  효과음 한 번(관전 화면에선 소리 없음)
 	at 은 Hit 사건일 때 맞은 대상 자리다.
 ]]
+local Players = game:GetService("Players")
 local CombatRig = require(script.Parent.Parent.CombatRig)
 local CombatVfx = require(script.Parent.Parent.CombatVfx)
 
@@ -633,6 +634,14 @@ function Common.FieldBox(ctx: any): any
 	return { Base = base, F = f, R = r, U0 = u0 - m, U1 = u1 + m, V0 = v0 - m, V1 = v1 + m, Y0 = 0.15, Y1 = 5 }
 end
 
+-- 적 진영의 칸 번호(열 u 앞 1 ~ 뒤 6 · 줄 v 왼 −1 ~ 오른 1, 사이 값도 된다) → 땅 위 월드 자리. 진영이 작으면 그 안으로 줄어든다
+function Common.FieldPoint(ctx: any, u: number, v: number): Vector3
+	local box = Common.FieldBox(ctx)
+	local m = PITCH / 2 + 1 -- FieldBox 가 칸 가운데에서 넓혀 둔 만큼
+	local u0, u1, v0, v1 = box.U0 + m, box.U1 - m, box.V0 + m, box.V1 - m
+	return box.Base + box.F * (u0 + (u1 - u0) * (u - 1) / 5) + box.R * ((v0 + v1) / 2 + (v1 - v0) / 2 * v)
+end
+
 function Common.BoxWorld(box: any, l: Vector3): Vector3
 	return box.Base + box.F * l.X + box.R * l.Y + Vector3.new(0, l.Z, 0)
 end
@@ -743,6 +752,53 @@ function Common.Ghost(ctx: any, pose: any, cf: CFrame, opts: { [string]: any }?)
 		ghost.Vanish(0.3)
 	end)
 	return ghost
+end
+
+-- 화면 위 GUI(제목 카드 · 레터박스) 바탕. 관전 화면(Quiet)이나 PlayerGui 가 없으면 nil
+function Common.Screen(ctx: any, name: string, order: number): ScreenGui?
+	if ctx.Quiet then
+		return nil
+	end
+	local player = Players.LocalPlayer
+	local playerGui = player and player:FindFirstChildOfClass("PlayerGui")
+	if not playerGui then
+		return nil
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = name
+	gui.IgnoreGuiInset = true
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = order
+	gui.Parent = playerGui
+	return gui
+end
+
+-- 레터박스: 위아래 검은 띠가 0.35초에 들어와 total 초 끝 0.4초에 걸쳐 빠진다(극장판 컷신 화면비)
+function Common.Letterbox(ctx: any, total: number)
+	local gui = Common.Screen(ctx, "CutsceneLetterbox", 59)
+	if not gui then
+		return
+	end
+	local bars = {}
+	for _, edge in { 0, 1 } do
+		local bar = Instance.new("Frame")
+		bar.BorderSizePixel = 0
+		bar.BackgroundColor3 = Color3.new(0, 0, 0)
+		bar.AnchorPoint = Vector2.new(0, edge)
+		bar.Position = UDim2.fromScale(0, edge)
+		bar.Size = UDim2.fromScale(1, 0)
+		bar.Parent = gui
+		table.insert(bars, bar)
+	end
+	CombatVfx.Timed(total, function(t)
+		local a = total * t
+		local k = Common.sine(a / 0.35) * (1 - Common.sine((a - (total - 0.4)) / 0.4))
+		for _, bar in bars do
+			bar.Size = UDim2.fromScale(1, 0.11 * k)
+		end
+	end, function()
+		gui:Destroy()
+	end)
 end
 
 return Common

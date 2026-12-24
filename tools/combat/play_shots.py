@@ -34,7 +34,13 @@ try:
         print("\n".join(l for l in log.splitlines() if "rror" in l or "Combat" in l or "attempt" in l)[:1500] or "오류 없음")
     finally:
         st.tool("start_stop_play", is_start=False)
-        time.sleep(2)
-        st.run(CLEAR)
+        for i in range(8):  # 멈춘 직후엔 편집 쪽이 아직 안 받을 때가 있다 — 설정이 남은 채 저장되지 않게 될 때까지
+            time.sleep(2)
+            try:
+                st.run(CLEAR)
+                break
+            except (Exception, SystemExit):
+                if i == 7:
+                    raise
 finally:
     st.close()

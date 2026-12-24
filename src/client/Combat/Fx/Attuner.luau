@@ -22,7 +22,6 @@
 	                 발사 간격은 강중약(0.55 · 0.35 · 0.35 · 0.55 · 0.3 · 0.3 · 0.35), 강타 앞은 오히려 0.5초 멈춰 대비를 준다. 전체 10.8 → 6.3초
 ]]
 local Lighting = game:GetService("Lighting")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Common = require(script.Parent.Common)
 local CombatVfx = require(script.Parent.Parent.CombatVfx)
@@ -194,24 +193,7 @@ local function glowLine(a: Vector3, b: Vector3, width: number, grow: number): an
 	return Common.GlowLine(a, b, width, grow, { Core = WHITE, Glow = STAR, Flash = WHITE, Burst = { STAR, WHITE } }) -- 공용으로 옮김(2026-11-07)
 end
 
--- 화면 위 GUI(제목 카드 · 레터박스) 바탕. 관전 화면(Quiet)이나 PlayerGui 가 없으면 nil
-local function screen(ctx: any, name: string, order: number): ScreenGui?
-	if ctx.Quiet then
-		return nil
-	end
-	local player = Players.LocalPlayer
-	local playerGui = player and player:FindFirstChildOfClass("PlayerGui")
-	if not playerGui then
-		return nil
-	end
-	local gui = Instance.new("ScreenGui")
-	gui.Name = name
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = order
-	gui.Parent = playerGui
-	return gui
-end
+local screen, letterbox = Common.Screen, Common.Letterbox -- 공용으로 옮김(2026-12-24 — 전쟁광 난무도 쓴다)
 
 local function spaced(s: string): string
 	return (s:gsub(".", "%0 "):sub(1, -2))
@@ -285,34 +267,6 @@ local function titleCard(ctx: any, opts: { [string]: any })
 		local sweep = math.min(1, a / (0.3 * q))
 		bar.Size = UDim2.new(sweep, 0, 0, 2 + 4 * (1 - sweep))
 		bar.BackgroundTransparency = 0.1 + 0.9 * math.clamp((a - 0.3 * q) / (0.35 * q), 0, 1)
-	end, function()
-		gui:Destroy()
-	end)
-end
-
--- 레터박스: 위아래 검은 띠가 0.35초에 들어와 total 초 끝 0.4초에 걸쳐 빠진다(극장판 컷신 화면비)
-local function letterbox(ctx: any, total: number)
-	local gui = screen(ctx, "AttunerLetterbox", 59)
-	if not gui then
-		return
-	end
-	local bars = {}
-	for _, edge in { 0, 1 } do
-		local bar = Instance.new("Frame")
-		bar.BorderSizePixel = 0
-		bar.BackgroundColor3 = Color3.new(0, 0, 0)
-		bar.AnchorPoint = Vector2.new(0, edge)
-		bar.Position = UDim2.fromScale(0, edge)
-		bar.Size = UDim2.fromScale(1, 0)
-		bar.Parent = gui
-		table.insert(bars, bar)
-	end
-	CombatVfx.Timed(total, function(t)
-		local a = total * t
-		local k = sine(a / 0.35) * (1 - sine((a - (total - 0.4)) / 0.4))
-		for _, bar in bars do
-			bar.Size = UDim2.fromScale(1, 0.11 * k)
-		end
 	end, function()
 		gui:Destroy()
 	end)

@@ -204,7 +204,11 @@ local function check(file, name, motion)
 		end
 		-- 각도 자세(코드 모션) ↔ 쿼터니언 자세(고친 모션) 섞기: 같은 자세끼리 섞으면 거의 그대로여야 한다.
 		-- 코드 모션은 허리에서 굽고(Torso) 고친 모션은 몸 전체(Root)라, 섞는 잠깐(0.1초 안팎) 몸통 기울기만큼 어긋날 수 있다 — 뒤집힘만 막는다
+		-- 컷신 모션(난무 — 온몸이 여러 바퀴 돈다)은 도는 도중에 섞일 일이 없으니 앞뒤 0.3초만 본다
 		for _, k in c.Keys do
+			if motion.Cutscene and k.t > 0.3 and k.t < c.Duration - 0.3 then
+				continue
+			end
 			local qb = MotionMath.Sample(cb, k.t)
 			for _, w in { 0.25, 0.5, 0.75 } do
 				local mixed = transforms(MotionMath.Blend(k.pose, qb, w))

@@ -570,9 +570,9 @@ function CombatDirector:_targetPoint(id: string): Vector3?
 end
 
 -- stage: 단계 스킬의 단계(1 = 기본). 2단계부터 이펙트를 단계마다 35%씩 키우고 Fx 가 ctx.Stage 로 연출을 고른다
-local CAMERA_FIXED = true -- 전투 카메라 고정(컷신 카메라 끔)
+local CAMERA_FIXED = true -- 전투 카메라 고정(컷신 카메라 끔). 모션에 Cutscene = true 가 적힌 것만 예외(2026-12-24 난무)
 local STAGE_GROW = 0.35
-function CombatDirector:_ctx(a: Actor, targets: { string }?, stage: number?)
+function CombatDirector:_ctx(a: Actor, targets: { string }?, stage: number?, cutscene: boolean?)
 	local points = {}
 	for _, id in targets or {} do
 		local p = self:_targetPoint(id)
@@ -629,8 +629,8 @@ function CombatDirector:_ctx(a: Actor, targets: { string }?, stage: number?)
 	-- 컷신 카메라: fn(진행도 0~1, 지난 초) → 카메라 CFrame. fn 없이 부르면 전투 카메라로 돌려준다(모션이 끝나도 돌려준다)
 	local director = self
 	function ctx.Shot(d: number?, fn: ((number, number) -> CFrame)?)
-		-- 2026-11-28 사용자: 전투 카메라는 고정 — 컷신 카메라를 끈다(연출 코드는 그대로 부르되 아무 일도 안 일어남)
-		if director.Quiet or CAMERA_FIXED then
+		-- 2026-11-28 사용자: 전투 카메라는 고정 — 컷신 카메라를 끈다(연출 코드는 그대로 부르되 아무 일도 안 일어남). Cutscene 이 적힌 모션만 듣는다
+		if director.Quiet or (CAMERA_FIXED and not cutscene) then
 			return
 		end
 		if fn then
@@ -690,6 +690,7 @@ function CombatDirector:_play(a: Actor, motion: any, targetsByHit: { { string } 
 		OnDone = o.OnDone,
 		NumberStyle = o.NumberStyle,
 		Stage = o.Stage or 1,
+		Cutscene = motion.Cutscene == true,
 		-- 안전장치: 모션 길이 + 2초가 지나도 안 끝나면 끝난 것으로 본다(연출이 멈춰 턴이 막히지 않게). 느린 재생이면 그만큼 늘린다
 		Deadline = os.clock() + ((motion.Duration or 1) + 2) / slowScale(),
 	}
@@ -754,7 +755,7 @@ function CombatDirector:_event(play: any, ev: any)
 		play.HitsSeen += 1
 		local i = ev.i or play.HitsSeen
 		local targets = play.Targets[groupOf(play, i)] or {}
-		local ctx = self:_ctx(a, targets, play.Stage)
+		local ctx = self:_ctx(a, targets, play.Stage, play.Cutscene)
 		if #targets == 0 then
 			-- 빈 곳을 쳐도 휘두른 자리에 이펙트는 나온다
 			self:_fx(a, ev.fx, ctx, ev, ctx.Target)
@@ -779,7 +780,7 @@ function CombatDirector:_event(play: any, ev: any)
 	elseif k == "Dash" then
 		self:_dash(a, play, ev)
 	elseif k == "Fx" then
-		self:_fx(a, ev.n, self:_ctx(a, play.Targets[1], play.Stage), ev, nil)
+		self:_fx(a, ev.n, self:_ctx(a, play.Targets[1], play.Stage, play.Cutscene), ev, nil)
 	elseif k == "Trail" then
 		if a.Weapons then
 			a.Weapons:Trail(ev.slot, ev.on ~= false)
@@ -834,6 +835,19 @@ end
 
 function CombatDirector:_dash(a: Actor, play: any, ev: any)
 	local to: CFrame
+	if ev.to == "Path" then
+		-- 적 진영을 누비는 길(난무): pts = "초 열 줄 초 열 줄 …" — 칸 번호를 진짜 진영에 맞춰(FieldPoint) 한 줄기 곡선으로 달린다. 끝난 자리에 머문다
+		local ctx = self:_ctx(a, play.Targets[1])
+		local path = { { T = 0, P = a.Pos.Position } }
+		for t, u, v in string.gmatch(ev.pts, "(%S+) (%S+) (%S+)") do
+			local p = FxCommon.FieldPoint(ctx, tonumber(u) :: number, tonumber(v) :: number)
+			table.insert(path, { T = tonumber(t) :: number, P = Vector3.new(p.X, a.Home.Y, p.Z) })
+		end
+		local last = path[#path]
+		a.Dash = { From = a.Pos, To = a.Home.Rotation + last.P, T = 0, D = last.T, Path = path }
+		a.Away = { Cf = a.Dash.To, Play = play }
+		return
+	end
 	if ev.to == "Home" then
 		to = a.Home
 	elseif ev.to == "Ahead" then
@@ -1291,6 +1305,26 @@ end
 
 local EASE = require(Shared.MotionMath).Ease
 
+-- 길 점들을 지나는 매끈한 곡선 위의 자리(에르미트 — 점마다 앞뒤 점을 잇는 빠르기로 지나가고, 처음과 끝에서는 멎어 있다)
+local function pathAt(path: { any }, t: number): Vector3
+	local function speed(i: number): Vector3
+		if i <= 1 or i >= #path then
+			return Vector3.zero
+		end
+		return (path[i + 1].P - path[i - 1].P) / (path[i + 1].T - path[i - 1].T)
+	end
+	for i = 1, #path - 1 do
+		local a, b = path[i], path[i + 1]
+		if t < b.T then
+			local h = b.T - a.T
+			local u = math.clamp((t - a.T) / h, 0, 1)
+			local u2, u3 = u * u, u * u * u
+			return a.P * (2 * u3 - 3 * u2 + 1) + speed(i) * (h * (u3 - 2 * u2 + u)) + b.P * (3 * u2 - 2 * u3) + speed(i + 1) * (h * (u3 - u2))
+		end
+	end
+	return path[#path].P
+end
+
 function CombatDirector:_step(realDt: number)
 	-- 스튜디오 점검용 느린 재생: workspace 속성 CombatTimeScale(예: 0.25)
 	realDt *= slowScale()
@@ -1307,7 +1341,7 @@ function CombatDirector:_step(realDt: number)
 			d.T += dt
 			local alpha = math.clamp(d.T / d.D, 0, 1)
 			local e = (EASE[d.Ease] or EASE.quadOut)(alpha)
-			a.Pos = d.From:Lerp(d.To, e)
+			a.Pos = if d.Path then d.To.Rotation + pathAt(d.Path, d.T) else d.From:Lerp(d.To, e)
 			if d.Arc then
 				a.Pos += Vector3.new(0, math.sin(alpha * math.pi) * d.Arc, 0)
 			end
