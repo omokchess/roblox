@@ -54,7 +54,7 @@
 	  숨은 마디 채널이 하나도 없는 자세는 옛 규칙 그대로다(Resolve 가 같은 표를 돌려준다).
 	  재생: Resolve 가 숨은 마디 팔다리를 **최종 자세 채널**로 푼다 — 쿼터니언 채널 7칸 RArmQ … {x,y,z,qx,qy,qz,qw}
 	    = 옛 관절점에서 민 자리 + 돌림(팔은 몸통 공간, 다리는 골반 공간). 돌림만 있는 옛 값(4칸) = 자리 0 인 같은 뜻이다.
-	  섞기(Blend): 두 자세의 숨은 마디 채널 모음이 같으면 채널 값(길이 포함)으로 섞고, 다르면(옛 ↔ 새) 둘 다 Resolve 해 최종 자세로 섞는다
+	  섞기(Blend): 둘 다 Resolve 해 최종 자세로 섞는다
 	    (돌림은 쿼터니언, 자리는 직선) — 같은 몸에서 옛 모션 ↔ 새 모션이 이어져도 튀지 않는다. 올라간 몸 높이도 Root 에 녹아 섞인다.
 	  버릇(Fidget)은 팔다리 단위로 덮는다: 팔뚝(RArm)이나 윗팔(RUp) 하나라도 적으면 그 팔의 숨은 마디도 버릇 것(없으면 지움).
 	  숨은 마디 팔다리는 각도 채널(RArm …)로만 적는다(쿼터니언 RArmQ 는 Resolve 가 덮어씀).
@@ -577,6 +577,12 @@ local function blendQuat(a: { number }, b: { number }, w: number, from: number):
 		local bi = if i >= from then b[i] * sign else b[i]
 		r[i] = a[i] + (bi - a[i]) * w
 	end
+	local n = math.sqrt(r[from] ^ 2 + r[from + 1] ^ 2 + r[from + 2] ^ 2 + r[from + 3] ^ 2)
+	if n > 1e-6 then
+		for i = from, from + 3 do
+			r[i] /= n
+		end
+	end
 	return r
 end
 
@@ -586,16 +592,20 @@ function MotionMath.Blend(a: Pose, b: Pose, w: number): Pose
 	elseif w >= 1 then
 		return b
 	end
-	-- 숨은 마디 채널 모음이 다르면(옛 ↔ 새) 둘 다 최종 자세로 풀어 섞는다(머리 주석)
-	for _, up in MotionMath.HIDDEN do
-		if (a[up] == nil) ~= (b[up] == nil) then
-			a, b = MotionMath.Resolve(a), MotionMath.Resolve(b)
-			break
+	-- 숨은 마디는 최종 자세로 풀고 돌림은 모두 쿼터니언으로 섞는다(2026-12-24 사용자: "다리가 자꾸 지 혼자 움직였다가 원래대로 돌아와 … 검이 한바퀴 돌면서").
+	-- 같은 자세도 각도 표기는 여럿이라 각도 채널을 하나씩 섞으면 팔다리·칼이 엉뚱한 길로 돈다 — tools/combat/test_spin.luau 가 잰다
+	-- (숨은 마디가 없는 몸 = 몹·옛 모션은 각도 채널을 그대로 읽으므로 건드리지 않는다. Root 는 늘 각도로 남긴다)
+	local ra, rb = MotionMath.Resolve(a), MotionMath.Resolve(b)
+	local quat: { [string]: boolean } = {}
+	if ra ~= a or rb ~= b then
+		a, b = ra, rb
+		for base in MotionMath.Q_OF do
+			if base ~= "Root" and a[base] and b[base] then
+				quat[base] = true
+			end
 		end
 	end
 	local pose = {}
-	-- 한쪽이라도 쿼터니언이면 그 관절은 쿼터니언으로 섞는다
-	local quat: { [string]: boolean } = {}
 	for name in a do
 		if string.sub(name, -1) == "Q" then
 			quat[string.sub(name, 1, -2)] = true

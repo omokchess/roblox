@@ -225,7 +225,7 @@ def arm(P, side, d=None, reach=1.9, g=0.6, elbow=None, at=None, front=None):
     want = at or add(sh, scale(norm(d), reach))
     k, _g = joint2(sh, want, g, mv(T.R, elbow or ELBOW[side]))
     d = norm(sub(want, k))
-    hidden(P, side + "Arm", sh, T.R, k, box_R(d, front or ((0, 0, -1) if abs(d[2]) < 0.8 else (0, 1, 0))))
+    hidden(P, side + "Arm", sh, T.R, k, box_R(d, front(T, d) if callable(front) else front or ((0, 0, -1) if abs(d[2]) < 0.8 else (0, 1, 0))))
 
 
 def shoulder_pt(P, side):

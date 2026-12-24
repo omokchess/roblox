@@ -163,9 +163,9 @@ function CombatAnimator:Update(dt: number)
 		local target = table.clone(basePose)
 		for name in fidget.Only do
 			target[name] = if HIDDEN_NAME[name] then fp[name] else fp[name] or target[name]
-			-- 옛 ↔ 숨은 마디를 섞다 남은 팔다리 최종 채널(7칸)은 버릇 팔다리를 가리므로 버릇 것으로(옛 4칸은 그대로)
+			-- 옛 ↔ 숨은 마디를 섞다 남은 팔다리 최종 채널(7칸)은 버릇 팔다리를 가리므로 버릇 것으로(섞는 중이 아닐 때의 옛 4칸은 그대로)
 			local q = target[name .. "Q"]
-			if q and #q == 7 and MotionMath.HIDDEN[name] then
+			if q and (self.baseFrom or (#q == 7 and MotionMath.HIDDEN[name])) then
 				target[name .. "Q"] = fp[name .. "Q"]
 			end
 		end

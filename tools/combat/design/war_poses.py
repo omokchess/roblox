@@ -20,8 +20,9 @@ CLAY, BUST = "Claymore", "Bloodsword"
 MAIN = [CLAY]  # 참살·약식 참살을 시작할 때 오른손에 든 칼(질서 = 클레이모어, 폭동 = 버스터) — war_gen 이 바꿔 가며 두 벌 짠다
 # 날 윤곽: 앞날·등(y, z), 반두께, 손잡이 아래 끝, 왼손 자리, 날밑(y, 앞 z, 뒤 z)
 SWORDS = {
-    CLAY: dict(e=[(0.6, -0.275), (2.5, -0.245), (4.6, -0.205), (5.6, -0.17), (6.1, 0.0)], s=[(0.6, 0.275), (2.5, 0.245), (4.6, 0.205), (5.6, 0.17), (6.1, 0.0)],
-               x=0.07, low=-1.42, left=-0.7, guard=(0.93, -0.9, 0.9)),
+    CLAY: dict(e=[(0.45, -0.68), (0.8, -0.62), (0.9, -0.44), (2.52, -0.44), (2.72, -0.31), (4.9, -0.28), (5.42, -0.24), (6.1, 0.0)],
+               s=[(0.45, 0.68), (0.8, 0.62), (0.9, 0.44), (2.52, 0.44), (2.72, 0.31), (4.9, 0.28), (5.42, 0.24), (6.1, 0.0)],  # 2판(2026-12-24, models/weapons/hq_Claymore.py):
+               x=0.09, low=-2.25, left=-1.4, guard=(-0.67, -1.13, 1.13)),  # guard = 두 손 **사이**의 큰 십자(오른손은 십자와 날 사이, 왼손은 십자 아래 자루 — 2026-12-24 사용자)
     BUST: dict(e=OUT_E, s=OUT_S, x=0.1, low=-1.15, left=-0.65, guard=(0.4, -0.88, 0.78)),
 }
 # 등에 멘 자리(몸통 공간): 손잡이 쥐는 점 · 날 방향 · 앞날 쪽. 손잡이는 왼 어깨 너머, 날은 오른 허리 뒤로 비스듬히
@@ -85,16 +86,21 @@ def at(P, v, base=0.0):
     return add(solve(P)["Torso"].p, mv(ry(base), v))
 
 
-def arm(P, side, v, g=0.8, elbow=None, base=0.0):
+def plain(T, d):
+    """팔뚝의 앞면: 늘어뜨린 팔을 d 쪽으로 가장 짧게 들었을 때의 앞면(비틀림 0). 자세마다 앞면이 갑자기 바뀌면 두 자세 사이에서 팔이 90~180도 비틀리며 손이 크게 돈다"""
+    return mv(A.turn_to(T.R, d), (0, 0, -1))
+
+
+def arm(P, side, v, g=0.8, elbow=None, base=0.0, front=None):
     """손을 at(v) 에. 닿지 않으면 윗팔(틈)이 늘어난다 — 검사가 잡는다"""
-    A.arm(P, side, at=at(P, v, base), g=g, elbow=elbow)
+    A.arm(P, side, at=at(P, v, base), g=g, elbow=elbow, front=front or plain)
 
 
-def two(P, rh, d, edge, gr=0.8, gl=0.8, er=None, el=None):
-    """두 손으로 W: 오른손 자리 rh, 날 방향 d. 왼손은 손잡이 아래쪽"""
+def two(P, rh, d, edge, gr=0.8, gl=0.8, er=None, el=None, front=None):
+    """두 손으로 W: 오른손 자리 rh, 날 방향 d. 왼손은 손잡이 아래쪽. front = 오른팔 상자의 앞면(팔이 문턱 방향에 걸친 자세는 꼭 준다 — 안 주면 숨만 쉬어도 팔이 90도 뒤집힌다)"""
     y = SWORDS[P["_"]["sword"]["W"]]["left"]
-    arm(P, "R", rh, gr, er)
-    A.arm(P, "L", at=add(A.hand(P, "R"), scale(norm(d), y)), g=gl, elbow=el)
+    arm(P, "R", rh, gr, er, front=front)
+    A.arm(P, "L", at=add(A.hand(P, "R"), scale(norm(d), y)), g=gl, elbow=el, front=plain)
     held(P, "W", "R", d, edge)
     P["_"]["L"] = ("W", y)
 
@@ -114,6 +120,8 @@ def outline(name, n=17):
 
 
 OUTLINE = {k: outline(k) for k in SWORDS}
+# 손 아래 자루와 날밑 팔을 촘촘히(2026-12-24): 끝점만 보면 자루가 몸에 박힌 것을 놓친다
+HILT = {k: [(0, s["guard"][0] + (s["low"] - s["guard"][0]) * i / 4, 0) for i in range(5)] + [(0, s["guard"][0], s["guard"][1] + (s["guard"][2] - s["guard"][1]) * i / 8) for i in range(9)] if k == CLAY else [] for k, s in SWORDS.items()}
 
 
 def low(P, slot):
@@ -144,7 +152,7 @@ def stabs(P, inset=0.08):
     for slot in "WO":
         c = wcf(P, slot)
         rows, ends = OUTLINE[P["_"]["sword"][slot]]
-        for p in [q for r in rows for q in r] + ends:
+        for p in [q for r in rows for q in r] + ends + HILT[P["_"]["sword"][slot]]:
             q = c.pt(p)
             for k, h in BOX.items():
                 if p[1] < 0.9 and k[1:] == "Arm":

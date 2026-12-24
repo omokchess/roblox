@@ -183,14 +183,13 @@ do
 	assert(lo.RUp == nil and hi.RThigh == nil, "섞은 자세는 최종 채널만")
 	-- 섞은 자세를 다시 옛/새 자세와 섞어도 된다(재생기 lastPose → 다음 동작)
 	sameQ(MM.Blend(hi, a, 1 - 1e-6).RArmQ, { 0, 0, 0, table.unpack(MM.ToQ("RArm", a.RArm)) }, "다시 옛 팔로")
-	-- 같은 숨은 마디끼리는 채널 값으로 섞는다(윗팔·팔뚝 각자, 가까운 쪽으로)
+	-- 숨은 마디끼리도 최종 자세로 섞는다: 표기만 다른 같은 돌림(60 = 420)은 돌지 않고 자리는 가운데(2026-12-24)
 	local b2 = table.clone(b)
 	b2.RUp = { 420, 0, 20, 0.2 }
-	near(MM.Blend(b, b2, 0.5).RUp[1], 60, "숨은 마디 한 바퀴 되감기 없음")
-	near(MM.Blend(b, b2, 0.5).RUp[4], 0.4, "숨은 마디끼리 길이 섞기")
+	local mid, r1, r2 = MM.Blend(b, b2, 0.5).RArmQ, MM.Resolve(b).RArmQ, MM.Resolve(b2).RArmQ
+	sameQ(mid, { (r1[1] + r2[1]) / 2, (r1[2] + r2[2]) / 2, (r1[3] + r2[3]) / 2, r1[4], r1[5], r1[6], r1[7] }, "숨은 마디끼리 섞기: 한 바퀴 되감기 없음 · 자리 가운데")
 	-- 옛 ↔ 새(길이 0.6 윗팔): 섞는 중간 팔 자리가 두 끝 사이 직선이다
 	near(MM.Blend(a, b, 0.5).RArmQ[2], MM.Resolve(b).RArmQ[2] / 2, "옛 ↔ 새 섞기 자리")
-	near(MM.Blend(b, b2, 0.5).RArm[1], 50, "숨은 마디끼리 채널 섞기")
 end
 
 print("MotionMath 검사 통과")

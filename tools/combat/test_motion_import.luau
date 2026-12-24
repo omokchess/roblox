@@ -75,7 +75,7 @@ local function transforms(pose)
 	pose = MotionMath.Resolve(pose)
 	local root = pose.Root or { 0, 0, 0, 0, 0, 0 }
 	local rootCf = if pose.RootQ then quatCf(pose.RootQ) else CFrame.new(root[1], root[2], root[3]) * rot(root, 3)
-	local torsoRot = rot(pose.Torso or { 0, 0, 0 })
+	local torsoRot = if pose.TorsoQ then quatCf(pose.TorsoQ) else rot(pose.Torso or { 0, 0, 0 })
 	local out = {}
 	for name, conj in CONJ do
 		local r

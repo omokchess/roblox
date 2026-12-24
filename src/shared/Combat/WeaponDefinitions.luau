@@ -516,37 +516,39 @@ local weapons: { [string]: Weapon } = {
 			Trail = { 255, 60, 45 },
 		},
 	},
-	-- 전쟁광 '질서' 의 스코틀랜드 클레이모어(2026-12-23): 버스터보다 가늘고 길다. 날 쪽으로 처진 십자 날밑 끝에 네잎 고리, 긴 가죽 손잡이
-	-- (오른손 y 0 · 왼손 y -0.7), 바퀴꼴 폼멜, 날 0.6~6.1 폭 0.55, 가운데 짧은 홈. 블렌더 models/weapons/hq_Claymore.py
+	-- 전쟁광 '질서' 의 츠바이핸더 2판(2026-12-24, Id 는 Claymore 그대로): 버스터와 한 쌍(검은 쇠·이 빠진 날·룬) — 저쪽이 핏빛, 이쪽이 서리빛.
+	-- 큰 십자 날밑(y -1.22)과 날 사이의 감은 손잡이를 쥔다(오른손 y 0 · 왼손 y -0.7), 그 아래 쇠 자루와 도끼날 자루끝(y -2.25),
+	-- 가시 갈고리 작은 날밑(y 0.55), 날 0.5~6.1 이 y 2.6 에서 한 단 좁아진다. 블렌더 models/weapons/hq_Claymore.py
 	Claymore = {
 		Id = "Claymore",
-		Name = "클레이모어",
+		Name = "츠바이핸더",
 		Type = "Great2H",
 		Main = {
 			Hand = "Right",
 			Parts = {
-				P("Grip", "Block", { 0.22, 1.46, 0.22 }, { 0, -0.28, 0, 0, 0, 0 }, { 112, 98, 82 }, "Fabric"),
-				P("Pommel", "Cylinder", { 0.17, 0.41, 0.41 }, { 0, -1.21, 0, 0, 0, 0 }, { 54, 54, 58 }, "Metal"),
-				P("Boss", "Block", { 0.3, 0.24, 0.46 }, { 0, 0.54, 0, 0, 0, 0 }, { 54, 54, 58 }, "Metal"),
-				P("ArmF", "Block", { 0.14, 0.15, 0.76 }, { 0, 0.72, -0.5, 27, 0, 0 }, { 54, 54, 58 }, "Metal"),
-				P("ArmB", "Block", { 0.14, 0.15, 0.76 }, { 0, 0.72, 0.5, -27, 0, 0 }, { 54, 54, 58 }, "Metal"),
-				P("LeafF", "Block", { 0.06, 0.2, 0.2 }, { 0, 0.92, -0.83, 27, 0, 0 }, { 54, 54, 58 }, "Metal"),
-				P("LeafB", "Block", { 0.06, 0.2, 0.2 }, { 0, 0.92, 0.83, -27, 0, 0 }, { 54, 54, 58 }, "Metal"),
-				P("Blade", "Block", { 0.12, 2.5, 0.42 }, { 0, 1.85, 0, 0, 0, 0 }, { 142, 146, 152 }, "Metal"),
-				P("Edge", "Block", { 0.05, 2.5, 0.53 }, { 0, 1.85, 0, 0, 0, 0 }, { 204, 208, 214 }, "Metal"),
-				P("Blade2", "Block", { 0.1, 2.6, 0.32 }, { 0, 4.4, 0, 0, 0, 0 }, { 142, 146, 152 }, "Metal"),
-				P("Edge2", "Block", { 0.045, 2.6, 0.42 }, { 0, 4.4, 0, 0, 0, 0 }, { 204, 208, 214 }, "Metal"),
-				P("PointF", "Wedge", { 0.045, 0.4, 0.21 }, { 0, 5.9, -0.105, 0, 0, 0 }, { 204, 208, 214 }, "Metal"),
-				P("PointB", "Wedge", { 0.045, 0.4, 0.21 }, { 0, 5.9, 0.105, 0, 180, 0 }, { 204, 208, 214 }, "Metal"),
+				P("Grip", "Block", { 0.24, 0.9, 0.24 }, { 0, -0.09, 0, 0, 0, 0 }, { 44, 44, 50 }, "Fabric"),
+				P("Cross", "Block", { 0.2, 0.2, 2.26 }, { 0, -0.67, 0, 0, 0, 0 }, { 64, 66, 72 }, "Metal"),
+				P("Shaft", "Block", { 0.24, 1.3, 0.24 }, { 0, -1.4, 0, 0, 0, 0 }, { 44, 44, 50 }, "Fabric"),
+				P("Pommel", "Block", { 0.18, 0.2, 0.76 }, { 0, -2.12, 0, 0, 0, 0 }, { 206, 211, 218 }, "Metal"),
+				P("Hook", "Block", { 0.16, 0.24, 1.36 }, { 0, 0.55, 0, 0, 0, 0 }, { 64, 66, 72 }, "Metal"),
+				P("Blade", "Block", { 0.18, 1.95, 0.64 }, { 0, 1.6, 0, 0, 0, 0 }, { 78, 83, 93 }, "Metal"),
+				P("Edge", "Block", { 0.06, 1.95, 0.82 }, { 0, 1.6, 0, 0, 0, 0 }, { 206, 211, 218 }, "Metal"),
+				P("Blade2", "Block", { 0.14, 3.1, 0.44 }, { 0, 4.1, 0, 0, 0, 0 }, { 78, 83, 93 }, "Metal"),
+				P("Edge2", "Block", { 0.05, 3.1, 0.6 }, { 0, 4.1, 0, 0, 0, 0 }, { 206, 211, 218 }, "Metal"),
+				P("PointF", "Wedge", { 0.05, 0.46, 0.3 }, { 0, 5.87, -0.15, 0, 0, 0 }, { 206, 211, 218 }, "Metal"),
+				P("PointB", "Wedge", { 0.05, 0.46, 0.3 }, { 0, 5.87, 0.15, 0, 180, 0 }, { 206, 211, 218 }, "Metal"),
+				P("Rune", "Block", { 0.16, 2.6, 0.05 }, { 0, 4.05, 0, 0, 0, 0 }, { 150, 214, 240 }, "Neon"),
 			},
 			Skins = {
-				ClayIron = S({ 54, 54, 58 }, "Metal"),
-				ClayBlade = S({ 142, 146, 152 }, "Metal"),
-				ClayEdge = S({ 204, 208, 214 }, "Metal"),
-				ClayLeather = S({ 112, 98, 82 }, "Leather"),
+				ClayIron = S({ 64, 66, 72 }, "Metal"),
+				ClayBlade = S({ 78, 83, 93 }, "Metal"),
+				ClayEdge = S({ 206, 211, 218 }, "Metal"),
+				ClayLeather = S({ 44, 44, 50 }, "Leather"),
+				ClayCord = S({ 92, 108, 130 }, "Fabric"),
+				ClayRune = S({ 150, 214, 240 }, "Neon"),
 			},
 			Sockets = { Base = { 0, 0.9, 0 }, Tip = { 0, 6.05, 0 } },
-			Trail = { 214, 222, 232 },
+			Trail = { 206, 216, 228 },
 		},
 	},
 	-- 퍼펫티어 무기(2026-12-16, 사양 "사용 무기: 실"): 실 꿴 큰 바늘 — 은 바늘 날(밑동 바늘귀에 실 세 바퀴), 날밑 = 마리오네트 조종 십자
@@ -877,20 +879,20 @@ local weapons: { [string]: Weapon } = {
 }
 
 --[[
-	전쟁광의 두 대검(2026-12-23, 회사/지시/전쟁광_모션_1.md): 질서 = 오른손 클레이모어 + 등 버스터, 폭동 = 오른손 버스터 + 등 클레이모어.
+	전쟁광의 두 대검(2026-12-23, 회사/지시/전쟁광_모션_1.md): 질서 = 오른손 츠바이핸더 + 등 버스터, 폭동 = 오른손 버스터 + 등 츠바이핸더.
 	등의 칼은 Hand = "Back"(O 값 = 몸통 공간). 종막 - 참살처럼 등의 칼을 뽑아 드는 모션은 자세의 OAt·WAt 로 매단 곳을 바꾼다
 	(0 = 제자리, 1 = 오른손, 2 = 왼손, 3 = 몸통 — CombatRig.Apply).
 ]]
 local function dual(id: string, name: string, hand: Weapon, back: Weapon): Weapon
 	local main, off = table.clone(hand.Main), table.clone(back.Main)
 	main.Mesh, off.Mesh, off.Hand = hand.Id, back.Id, "Back"
-	-- 자취 색: 클레이모어 = 차가운 흰 회색 · 버스터 = 검붉음(지시서)
+	-- 자취 색: 츠바이핸더 = 차가운 흰 회색 · 버스터 = 검붉음(지시서)
 	for _, piece in { main, off } do
 		piece.Trail = if piece.Mesh == "Bloodsword" then { 150, 20, 28 } else { 206, 216, 228 }
 	end
 	return { Id = id, Name = name, Type = id, Main = main, Off = off }
 end
-weapons.WarOrder = dual("WarOrder", "클레이모어", weapons.Claymore, weapons.Bloodsword)
+weapons.WarOrder = dual("WarOrder", "츠바이핸더", weapons.Claymore, weapons.Bloodsword)
 weapons.WarRiot = dual("WarRiot", "버스터 소드", weapons.Bloodsword, weapons.Claymore)
 
 -- 직업 → 기본 무기(탑에서는 이것을 자동으로 든다: 추가&수정.md `#### 탑 시스템`)

@@ -58,6 +58,23 @@ class Curve:
         return tuple(r.tolist())
 
 
+def untwist(qs):
+    """팔은 정사각 기둥이라 제 축으로 90도씩 돌려도 똑같이 보인다: 처음·끝은 그대로 두고, 사이 자세마다 넷 중 앞뒤와 비틀림이 가장 적은 쪽을 고른다
+    (안 그러면 두 자세 사이에서 팔뚝이 180도까지 돌며 쥔 칼과 손이 크게 휘돈다)"""
+    turn = [quat(A.ry(90 * k)) for k in range(4)]
+    opts = [[np.array(quat(mm(mat(q), mat(t)))) for t in (turn if 0 < i < len(qs) - 1 else turn[:1])] for i, q in enumerate(qs)]
+    cost, back = [0.0], []
+    for a, b in zip(opts, opts[1:]):
+        c = [[cost[i] + (1 - abs(float(x @ y))) for i, x in enumerate(a)] for y in b]
+        back.append([min(range(len(row)), key=row.__getitem__) for row in c])
+        cost = [min(row) for row in c]
+    k, out = 0, []
+    for o, bk in zip(reversed(opts), back[::-1] + [None]):
+        out.append(tuple(o[k].tolist()))
+        k = bk[k] if bk else 0
+    return out[::-1]
+
+
 quat = mat = hang = to_orient = swing = arm_low = lift = None  # war_gen 이 azure_gen 의 것을 넣어 준다
 
 
@@ -120,6 +137,9 @@ class Path:
                     elif k in ("fR", "fL"):
                         x = mv(B, (v[k][0], 0, v[k][1]))
                         v[k] = (x[0], x[2], v[k][2])
+        for k in ("AR", "AL"):
+            for v, q in zip(vals, untwist([v[k] for v in vals])):
+                v[k] = q
         for n in (CLAY, BUST):  # 등에 있지 않은 자세의 '등 자리'는 가장 가까운 등 자세 것
             on = [i for i, P in enumerate(self.P) if W.mount(P, slot_of(P, n)) == 3 or self.near_back(n, self.t[i])]
             for i, v in enumerate(vals):
