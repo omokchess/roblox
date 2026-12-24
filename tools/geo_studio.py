@@ -57,7 +57,7 @@ for _, r in data do
 		end
 		if e.steam then
 			local s = Instance.new("Smoke")
-			s.Size, s.RiseVelocity, s.Opacity, s.Color = 3 * e.steam, 5, 0.12, C(222, 214, 206)
+			s.Size, s.RiseVelocity, s.Opacity, s.Color = 3 * e.steam, 5, if r[2] == "온천김" then 0.06 else 0.12, C(222, 214, 206) -- 못 김이 짙으면 맞닿은 물끼리 경계가 보인다
 			s.Parent = p
 		end
 		if e.prompt then
