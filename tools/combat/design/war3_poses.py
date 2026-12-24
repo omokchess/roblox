@@ -14,8 +14,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import war_poses as W  # noqa: E402
 from war_poses import A, BUST, CLAY, add, arm, dangle, held, leg, low, mix, norm, place, rest_tip, scale, solve, sub, two, wcf  # noqa: E402,F401
 
-# 등에 멘 자리(몸통 공간): 쥐는 점 · 날 방향 · 앞날 쪽. 자루가 어깨 위로 솟고 날 끝은 반대쪽 허리 높이에서 끝난다
-SLUNG = {BUST: ((1.2, 2.0, 0.75), (-0.71, -0.66, 0.24), (0.66, -0.71, 0)), CLAY: ((-1.2, 1.8, 1.08), (0.94, -0.18, 0.28), (-0.18, -0.94, 0))}
+# 등에 멘 자리(몸통 공간): 손잡이 쥐는 점 · 날 방향 · 앞날 쪽. 날 판을 등판(z 0.5)에 딱 붙인다 — 2026-12-24 사용자: "떨어져있어. 등이랑 붙여줘"
+# 날밑이 어깨 모서리에 걸리고 날은 등을 비스듬히 가로질러 반대 허리 밖으로 나간다(뒤로 차는 다리를 비켜 간다)
+SLUNG = {BUST: ((1.9, 1.0, 0.63), (-0.921, -0.391, 0), (0.391, -0.921, 0)), CLAY: ((-1.9, 0.7, 0.64), (0.978, -0.208, 0), (-0.208, -0.978, 0))}
 SPOTS, SPOT_NOTES = {}, {}
 
 
@@ -77,40 +78,43 @@ def riot(k=0.0, bump=0.0):
     leg(P, "L", RL, 0.27, (-0.2, 0.1, -1))
     slung(P)
     shoulder(P, 22 + 2 * max(0, k) - 2.5 * dip, bump, out=0.3)
-    arm(P, "L", (-1.55, -1.0 + 0.05 * k, 0.05), 0.3, (-0.6, -0.6, 0.8))
+    arm(P, "L", (-1.55, -1.0 + 0.05 * k, -0.15), 0.3, (-0.6, -0.6, 0.8))
     return P
 
 
-def shoulder(P, pitch, bump=0.0, fwd=1.55, x=1.18, out=0.12, g=0.7, elbow=(0.7, -1, -0.1)):
-    """버스터의 넓적한 면을 오른 어깨에 얹는다: 몸통 공간에서 x 자리, 손은 어깨 앞 fwd, 날은 뒤로 pitch 도 솟는다.
-    어깨(몸통 윗면 + 팔 윗면) 모서리에 날 밑면이 닿을 때까지 손 높이를 찾는다"""
+CROSS_IN, HOLD_X, HOLD_Z = 0.5, 1.7, -1.12  # 날이 반대쪽(왼) 어깨로 돌아간 정도 · 주먹의 옆·앞 자리(몸통 공간)
+LEAN, FORE = 10, 55  # 든 칼과 팔뚝이 오른쪽으로 기운 각 · 팔뚝이 앞 위로 접혀 올라간 각
+
+
+def shoulder(P, pitch, bump=0.0, out=0.0):
+    """버스터의 칼등을 오른 어깨에 걸친다(2026-12-24 사용자 그림: "날이 아닌 쪽을 어깨에 걸치게 하고 … 팔을 쭉 펴는 게 아니라 약간 꺾어서"):
+    팔꿈치를 접어 주먹을 얼굴 앞 높이로 올리고, 쥠은 주먹을 내지를 때의 직각 그대로 — 날(단날)은 앞 위를, 칼등은 어깨를 본다. 통째로 오른쪽 10도 기운다.
+    pitch 22 = 바탕(크면 칼끝이 솟는다), bump = 칼등이 어깨에서 뜬 높이. 칼등이 어깨 윗면에 닿을 때까지 주먹 높이를 찾는다"""
     import math
     T = solve(P)["Torso"]
-    c, s = math.cos(math.radians(pitch)), math.sin(math.radians(pitch))
     flat = W.ry(P["Torso"][1] + P["Root"][4])
-    d = W.mv(flat, norm((out, s, c)))  # 월드: 뒤로 pitch 도, 바깥으로 조금
-    side = W.mv(flat, (1, 0, 0))
-    lo, hi = -1.5, 1.6
-    for _ in range(24):
+    rise, fore = math.radians(90 - FORE + pitch - 22), math.radians(FORE)
+    s, c = math.sin(math.radians(LEAN)), math.cos(math.radians(LEAN))
+    roll = lambda v: (v[0] * c + v[1] * s, v[1] * c - v[0] * s, v[2])
+    n = W.mv(flat, roll((0.0, math.sin(fore), -math.cos(fore))))  # 팔뚝: 팔꿈치 → 주먹
+    d = W.mv(flat, roll((0.35 * min(1.0, bump) - CROSS_IN, math.sin(rise), math.cos(rise))))  # 날: 주먹 → 뒤 위
+    e = W.mv(flat, roll((0.0, math.cos(rise), -math.sin(rise))))  # 날 선: 앞 위
+    lo, hi, sh = 0.0, 2.4, A.shoulder_pt(P, "R")
+    for _ in range(22):
         m = (lo + hi) / 2
-        h = sub(T.pt((x, m, -fwd)), T.p)
-        arm(P, "R", h, g, elbow)
-        held(P, "W", "R", d, side)
+        h = add(T.p, W.mv(flat, (HOLD_X + 0.3 * bump, m, HOLD_Z)))
+        k = sub(h, scale(n, 2.0))
+        A.arm(P, "R", at=h, g=W.dist(k, sh), elbow=W.mv(W.tr(T.R), sub(k, sh)))
+        held(P, "W", "R", d, e)
         lo, hi = (m, hi) if gap(P) < bump else (lo, m)
     return P
 
 
-def gap(P, slot="W"):
-    """날 밑면과 오른 어깨 윗면(몸통 모서리 줄) 사이 거리: + 뜸 · − 파고듦"""
-    T, c = solve(P)["Torso"], wcf(P, slot).inv()
-    up = 1 if W.mv(wcf(P, slot).R, (1, 0, 0))[1] > 0 else -1
-    best = 9
-    for i in range(6):
-        for z in (-0.5, 0.0, 0.5):
-            q = c.pt(T.pt((0.5 + 0.1 * i, 1.0, z)))
-            if 0.5 < q[1] < 5.3:
-                best = min(best, -up * q[0] - W.SWORDS[P["_"]["sword"][slot]]["x"])
-    return best
+def gap(P):
+    """칼등과 오른 어깨 윗면 사이: + 뜸 · − 파고듦"""
+    T, c = solve(P)["Torso"].inv(), wcf(P, "W")
+    q = [T.pt(c.pt(p)) for p in W.outline(BUST, 60)[0][2]]
+    return min([p[1] - 1.0 for p in q if -0.5 <= p[2] <= 0.5] or [9])
 
 
 keep("ORDER", "질서 대기", order())
@@ -157,7 +161,7 @@ def reves0(k=0.0):
     P = new(CLAY, -0.46 - 0.06 * k, 8, (34 + 8 * k, 20 + 2 * k, -6), (2, 2, 5), z=-1.4 + 0.1 * k)
     leg(P, "R", TR, 0.6)
     leg(P, "L", TL, 0.65, (0, -0.3, -1))
-    slung(P, lay=26)
+    slung(P)
     two(P, (-1.35, -0.95, -0.35), (-0.14, -0.13, 0.98), (0.1, -0.98, -0.14), 1.1, 0.8)
     return P
 
@@ -169,7 +173,7 @@ def reves(k=0.0):
     slung(P)
     fling(P, "R", (0.35, 0.6 - 0.12 * k, 0.25), 2.05, 0.3, (0.6, -0.6, 0.2))
     held(P, "W", "R", (0.2 - 0.06 * k, 0.92 - 0.42 * k, 0.32 + 0.52 * k), (0.3, 0.6, -0.7))
-    fling(P, "L", (-0.85, -0.6, -0.4), 2.75, 1.2 - 0.5 * k)
+    fling(P, "L", (-1.2, -0.1 - 0.2 * k, -0.4 - 0.4 * k), 2.75 - 0.45 * k, 1.2 - 0.75 * k)
     return P
 
 
@@ -178,19 +182,19 @@ def esto0(k=0.0):
     P = new(CLAY, -0.45 - 0.06 * k, -40, (-62 - 4 * k, 8, 6), (4, -2, 0), x=-0.75, z=0.35 + 0.08 * k)
     leg(P, "L", (-1.35, -0.55), 0.5)
     leg(P, "R", (0.0, 1.15), 0.55, (0.3, -0.1, -1))
-    slung(P)
-    two(P, (0.75, 0.35, -0.35), (0.0, 0.03, -1), (0, -1, 0), 0.9, 1.0, er=(0.6, 0.1, 0.9))
+    slung(P, lay=-6)
+    two(P, (0.75, 0.35, -0.35), (0.0, 0.03, -1), (0, -1, 0), 0.9, 1.0, er=(0.9, -0.2, 0.3))
     return P
 
 
 def esto(k=0.0):
-    P = new(CLAY, -0.66 - 0.06 * k, 12, (18 - 4 * k, 38 + 2 * k, 0), (4, 4, 0), x=-0.5, z=-1.3 - 0.12 * k)
+    P = new(CLAY, -0.66 - 0.06 * k, 12, (18 - 4 * k, 38 + 2 * k, 0), (4, -12, 0), x=-0.5, z=-1.3 - 0.12 * k)
     leg(P, "R", (0.0, -2.6), 0.95)
     leg(P, "L", (-1.0, 1.1 - 0.1 * k), 0.8, (0, -0.3, -0.9))
-    slung(P, lay=34)
+    slung(P, lay=-4)
     fling(P, "R", (-0.12, 0.08 - 0.04 * k, -1), 2.72 - 0.3 * k, 0.75)
     held(P, "W", "R", (0.0, 0.1 - 0.2 * k, -0.99), (0, -1, 0))
-    fling(P, "L", (-0.45, -0.45, 0.8), 2.75 - 0.35 * k, 1.2 - 0.5 * k, (-0.5, -0.2, 1))
+    fling(P, "L", (-1, -0.3, 0.15), 2.75 - 0.7 * k, 1.2 - 0.95 * k, (-0.5, -0.2, 1))
     return P
 
 
@@ -209,7 +213,7 @@ def revesl():
     P = new(CLAY, -0.44, -2, (20, 14, -4), (3, 3, 2), z=-1.45)
     leg(P, "R", TR, 0.6)
     leg(P, "L", TL, 0.65, (0, -0.35, -1))
-    slung(P, lay=14)
+    slung(P)
     two(P, (-1.3, -0.65, -1.15), (-0.95, -0.28, 0.1), (0.0, -0.3, -0.95), 1.05, 0.9)
     return P
 
@@ -345,7 +349,7 @@ def kai1(k=0.0):
     P = new(BUST, -0.86 - 0.12 * k, 12, (34, 16 + 8 * k, 10), (2, 2 + 6 * k, 3), x=-0.1, z=0.15 + 0.15 * k)
     leg(P, "L", (-0.45, 0.95), 0.8, (0, -0.1, -1))
     leg(P, "R", (0.8, -0.9), 0.8, (0.3, 0, -1))
-    slung(P, lay=8)
+    slung(P)
     drag2(P, (-0.92, -0.95 - 0.05 * k, 0.85), (-0.12, 0.99), 1.0, 0.6, er=(0.2, -1, -0.2), el=(-1, 0, 0.3))
     return P
 
@@ -355,7 +359,7 @@ def kai2(k=0.0):
     P = new(BUST, -0.5 - 0.1 * k, 8, (38, 34 - 6 * k, 0), (-12, -4, 2), z=-1.75 + 0.1 * k)
     leg(P, "R", KR, 0.8)
     leg(P, "L", KL, 0.8, (0, -0.4, -0.9), up=0.12 * (1 - k))
-    slung(P, lay=10)
+    slung(P)
     drag2(P, (-0.95, -0.75, 1.3 - 0.1 * k), (-0.1, 0.99), 1.1, 0.6, er=(0.2, -1, -0.2), el=(-1, 0, 0.3))
     return P
 
@@ -365,7 +369,7 @@ def kai3(k=0.0):
     P = new(BUST, -0.72 - 0.16 * k, 4 - 32 * k, (38 + 5 * k, 20 - 5 * k, 8 + 3 * k), (-10, -4 - 2 * k, 6), x=0.02 + 0.14 * k, z=-1.62 - 0.14 * k)
     leg(P, "R", KR, 0.9, (0.3 * k, 0, -1))
     leg(P, "L", KL, 0.9, (0.1, -0.4, -0.9))
-    slung(P, lay=10)
+    slung(P)
     drag2(P, (-0.93, -0.72 + 0.06 * k, 1.2), (-0.12, 0.99), 1.15, 0.65, want=-2.93 + 0.4 * k, er=(0.2, -1, -0.2), el=(-1, 0, 0.3))
     return P
 
@@ -628,7 +632,7 @@ def rguardm():
     leg(P, "L", (-0.65, -0.65), 0.45)
     leg(P, "R", (0.65, 0.8), 0.45, (0.2, -0.3, -1), up=0.2)
     slung(P)
-    one(P, "R", (1.3, 0.1, -1.5), (0.22, 0.96, 0.12), (-0.5, 0.0, -0.86), 0.7)
+    one(P, "R", (1.2, -0.3, -1.5), (0.12, 0.97, 0.05), (-0.5, 0.0, -0.86), 0.7)
     arm(P, "L", (-0.7, 0.1, -1.0), 0.6, (-0.7, -0.9, 0.3))
     return P
 
@@ -906,7 +910,7 @@ def ndraw(pull=1.5, k=0.0):
     P = new(BUST, -0.14 - 0.03 * k, -40 + 4 * k, (-34 + 12 * k, 10, -6), (-6, -26 + 4 * k, 6))
     leg(P, "R", (0.65, 0.35), 0.2, (0.2, 0, -1))
     leg(P, "L", (-0.7, -0.5), 0.3, (-0.2, 0, -1))
-    fling(P, "R", (0.35, -0.85, 0.35), 2.2, 0.35)
+    fling(P, "R", (0.7, -0.75, 0.1), 2.2, 0.35)
     hang2(P, "R", (0.5, 0.85))
     on_strap(P, "O", "L", pull)
     return P
@@ -918,9 +922,9 @@ def nswing(riot_):
     leg(P, "R", (0.7, 0.55), 0.3, (0.4, 0, -0.8))
     leg(P, "L", (-0.65, -0.7), 0.3, (-0.3, 0, -1))
     if riot_:
-        fling(P, "R", (0.35, -0.8, 0.45), 2.25, 0.4)
+        fling(P, "R", (0.7, -0.75, 0.1), 2.25, 0.4)
         hang2(P, "R", (0.4, 0.9))
-        fling(P, "L", (-0.45, 0.65, -0.75), 2.2, 0.4, (-0.8, -0.3, 0))
+        fling(P, "L", (-0.8, 0.6, -0.4), 2.2, 0.4, (-0.8, -0.3, 0))
         held(P, "O", "L", (-0.35, 0.85, -0.3), (0, -0.3, -0.9))
     else:
         fling(P, "L", (-0.15, -0.8, -0.55), 2.25, 0.4)
@@ -1059,4 +1063,4 @@ if __name__ == "__main__":
     assert all(1 <= u <= 6 and -1 <= v <= 1 for _, (u, v), _ in NANMU)
     corners = [min(((u - a) ** 2 + (v - b) ** 2) ** 0.5 * 6 for _, (u, v), _ in NANMU) for a, b in ((1, -1), (1, 1), (6, -1), (6, 1), (3.5, 0))]
     print("난무 1~19타 %.2f초 · 네 귀와 가운데에서 가장 가까운 자리(스터드) %s" % (sum(map(nanmu_gap, range(1, 20))), [round(c, 1) for c in corners]))
-    print("어깨에 얹힌 날 뜸(+)·파고듦(−):", {n: round(gap(P), 3) for n, P in SPOTS.items() if n.startswith("RIOT")})
+    pass

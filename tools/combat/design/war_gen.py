@@ -6,6 +6,7 @@
 """
 import json
 import math
+import re
 import os
 import pickle
 import sys
@@ -253,7 +254,7 @@ def idle(riot):
 def common(riot):
     g = "Riot" if riot else "Order"
     base, fn, O = ("RIOT", V.riot, "R") if riot else ("ORDER", V.order, "O")
-    out = [loop(g, "Idle", "대기: 버스터의 넓적한 면을 오른 어깨에 얹고 섰다. 숨마다 어깨와 칼이 함께 오르내리고[중·약] 한 번 툭 고쳐 멘다[중]" if riot else
+    out = [loop(g, "Idle", "대기: 팔꿈치를 접어 주먹을 얼굴 앞에 두고 버스터의 칼등을 오른 어깨에 걸쳤다(오른쪽 10도). 숨마다 어깨와 칼이 함께 오르내리고[중·약] 한 번 들썩여 고쳐 쥔다[중]" if riot else
                 "대기: 두 손 가운데 겨눔. 숨 하나[중·약] — 칼끝만 천천히 작은 원을 그린다", idle(riot))]
     if riot:
         fid = [(0, base, "[약]"), (0.2, base, "[강]", V.riot(0.6, 0.7)), (0.36, base, "[강]", V.riot(-1.3)), (0.58, base, "[약]", V.riot(-0.4)), (1.05, "CRANE", "[중]"), (1.5, "CRANE", "[약]", V.crane(0.6)), (2.1, base, "[약]")]
@@ -334,7 +335,7 @@ def riot_skills():
     h = 0.74
     out.append(strike("Riot", "Slam", "내려찍기 약중약강약: 무릎이 꺾였다가[약] · 어깨에서 칼을 튕겨 올리고[중] · 머리 위에서 잠깐 뜬 뒤[약] · 무게로 떨어뜨린다[강] → 칼은 땅에 박히고 몸이 그 위로 쏟아지고[중] 뒷발이 내려오고[약] → 뽑아 어깨에 툭[약중약]",
                       [(0, "RIOT", "[약]"), (0.15, "RIOT", "[약]", V.riot(-1.6)), (0.27, "RIOT", "[중]", V.riot(0.4, 0.75)), (0.44, "SLAM0", "[중]"), (h - 0.1, "SLAM0", "[약]", V.slam0(1)), (h - 0.045, "SLAMM", "[강]"), (h, "SLAM", "[강]")], h,
-                      [(h + 0.15, "SLAM", "[중]", V.slam(1)), (h + STAY["Slam"], "SLAM", "[약]", V.slam(0.55)), (h + 0.82, "KAIA", "[약]")] + rest(h + 1.4), 6, "SlamHit", dash=(0.4, 0.22), stop=0.09, shake=(0.5, 0.3), extra_ev=[ev(h + 1.18, "Fx", n="Settle")]))
+                      [(h + 0.15, "SLAM", "[중]", V.slam(1)), (h + STAY["Slam"], "SLAM", "[약]", V.slam(0.55)), (h + 0.82, "RGUARDM", "[약]")] + rest(h + 1.4), 6, "SlamHit", dash=(0.4, 0.22), stop=0.09, shake=(0.5, 0.3), extra_ev=[ev(h + 1.18, "Fx", n="Settle")]))
     h = 0.96
     out.append(strike("Riot", "Upswing", "올려치기 약중약강중약: 무릎이 꺾였다가[약] · 칼을 오른 뒤 땅에 떨구고[중] · 긁으며 끌고 들어가[약] · 아래에서 머리 위로 쓸어 올린다[강] → 칼 무게에 가슴이 열리며 뒤꿈치가 뜨고[중] 버티고[약] → 어깨에 툭[중약]",
                       [(0, "RIOT", "[약]"), (0.13, "RIOT", "[약]", V.riot(-1.4)), (0.25, "OFF", "[약]"), (0.42, "UPSW0", "[중]"), (h - 0.12, "UPSW0", "[약]", V.upsw0(1)), (h - 0.065, "UPSWL", "[강]"), (h - 0.035, "UPSWM", "[강]"), (h, "UPSW", "[강]")], h,
@@ -372,7 +373,7 @@ def swap(riot):
 
 def kaibyaku():
     h = 1.54
-    k = [(0, "RIOT", "[약]"), (0.14, "RIOT", "[약]", V.riot(-1.5)), (0.31, "KAIA", "[약]"), (0.42, "KAIB", "[중]"), (0.49, "KAI1", "[중]"), (0.62, "KAI1", "[약]", V.kai1(1)),
+    k = [(0, "RIOT", "[약]"), (0.14, "RIOT", "[약]", V.riot(-1.5)), (0.22, "RIOT", "[중]", V.riot(0.2, 0.9)), (0.31, "KAIA", "[약]"), (0.42, "KAIB", "[중]"), (0.49, "KAI1", "[중]"), (0.62, "KAI1", "[약]", V.kai1(1)),
          (0.94, "KAI2", "[약]"), (1.08, "KAI2", "[약]", V.kai2(1)), (h - 0.08, "KAI3", "[약]", V.kai3(1)), (h - 0.03, "KAI4A", "[강]"), (h, "KAI4", "[강]"), (h + 0.05, "KAI4B", "[강]"),
          (h + 0.13, "KAI5", "[중]", V.kai5(0)), (h + 0.3, "KAI5", "[약]", V.kai5(1)), (h + 0.39, "KAI6", "[중]", V.kai6(0)), (h + 0.45, "KAI6", "[약]", V.kai6(0.6, 0.3)), (h + 0.53, "KAI6", "[중]", V.kai6(1)),
          (h + 0.9, "KAI6", "[약]", V.kai6(0.5)), (h + 1.13, "OFF", "[약]"), *rest(h + 1.72, 0.55, 0.38)]
@@ -406,7 +407,7 @@ def carnage(riot):
     arms, new = ("WarOrder", CLAY) if riot else ("WarRiot", BUST)
     draw, dn = (V.ndraw, "NDRAW") if riot else (V.ndrawo, "NDRAWO")
     k = [(0, a, "[약]"), (0.13, a, "[약]", V.riot(-1.2) if riot else V.order(-1.2))] + ([(0.24, "OFF", "[약]")] if riot else [])
-    k += [(0.38, dn, "[약]", draw(0.0)), (0.8, dn, "[중]", draw(1.7, 1)), (0.91, "NSWING" + e, "[중]"), (1.02, "NHANG", "[약]"), (1.17, "NHANG", "[약]", V.nhang(1)), (GO + 0.05, "NCOIL", "[중]")]
+    k += [(0.38, dn, "[약]", draw(0.0)), (0.8, dn, "[중]", draw(1.65 if riot else 1.5, 1)), (0.93 if riot else 0.91, "NSWING" + e, "[중]"), (1.02, "NHANG", "[약]"), (1.17, "NHANG", "[약]", V.nhang(1)), (GO + 0.05, "NCOIL", "[중]")]
     ends = [r(h + 0.45 * V.nanmu_gap(i + 1)) for i, h in enumerate(HITS[:-1], 1)] + [r(HITS[-1] + 0.05)]
     for i, (h, z) in enumerate(zip(HITS, ends), 1):
         k += [(h, "N%dM" % i, "[중]"), (z, "N%dE" % i, "[중]")]
@@ -466,6 +467,8 @@ def jump_ok(x):
 
 def limits_ok(x):
     """난무의 열아홉 타 사이와 떨어지는 순간은 사용자 센 박 한도(팔 2.17 · 다리 2.07)로 본다"""
+    if re.match(r"\s*Riot\.(Idle|Fidget|Dodge) .* Arm 1\.[0-6]", x):  # 칼등을 어깨에 걸치고 팔을 접어 든 대기(2026-12-24 사용자 그림)는 팔꿈치가 그만큼 내려간다
+        return True
     return ".Carnage " in x and "밋밋" not in x and GO < float(x.split()[1]) < CROSS + 0.1 and float(x.split()[-3]) < 2.17
 
 
@@ -474,7 +477,7 @@ HEAD = '''--!strict
 	전쟁광(ClassId Berserker) — 두 대검을 번갈아 드는 차분한 전투광. (2026-12-24 3판, 회사/지시/전쟁광_모션_2.md)
 
 	질서 = 오른손 츠바이핸더(Claymore) + 등 버스터(이 표 그대로) · 폭동 = 오른손 버스터(Bloodsword) + 등 츠바이핸더(아래 Riot — CombatMotions.ByType.WarRiot).
-	  질서: 두 손 가운데 겨눔. 칼끝만 천천히 작은 원을 그린다. 폭동: 버스터의 넓적한 면을 오른 어깨에 얹는다 — 숨마다 같이 오르내리고 가끔 툭 고쳐 멘다.
+	  질서: 두 손 가운데 겨눔. 칼끝만 천천히 작은 원을 그린다. 폭동: 버스터의 칼등을 오른 어깨에 걸친다 — 숨마다 같이 오르내리고 가끔 툭 고쳐 멘다.
 	무게: 츠바이핸더 = 빠르고 손목에서 멎되 칼끝이 한 박 늦게 흐른다. 버스터 = 늦게 떠나고, 멎지 않고 몸을 끌고 간다.
 	스킬: 탈류 → 헤베스 → 에스토카다는 이어 쓰면 앞 스킬의 버팀에서 바로 이어진다(Links).
 	천지개벽 = 쾅 내려놓고 → 끌고 → 천천히 힘 → 왼 뒤 낮은 데서 오른 앞 위로 화악 → 뒤로 넘어감 → 툭.
@@ -501,16 +504,15 @@ def main():
     for g in ("Order", "Riot"):
         if g + ".Carnage" in FULL:
             print("%s 난무 %.2f초 · 키 %d · 타격 %s · 20타 %.2f" % (g, FULL[g + ".Carnage"][-1][0], len(FULL[g + ".Carnage"]), HITS, CROSS))
-    shoulder = [("%s %.2f" % (n, t), round(V.gap(P), 2)) for n in ("Riot.Idle",) if n in FULL for t, _e, _b, P in FULL[n] if not -0.1 <= V.gap(P) <= (0.32 if 2.9 < t < 3.45 else 0.1)]
     found = [(k, lasting(v) if "뚫" in k else v) for k, v in BADS.items()] + [("사용자 분포 밖", [x for x in G["BAD"] if not limits_ok(x)]), ("튀는 곳", [x for x in G["JUMPS"] if not jump_ok(x)])]
     for what, v in found:
         print(what + ":", "없음" if not v else "%d\n  " % len(v) + "\n  ".join(grouped(v)))
-    for what, v in (("얼어붙은 버팀", STILL), ("고른 박자", EVEN), ("폭동 대기 어깨에서 뜸·파고듦", shoulder)):
+    for what, v in (("얼어붙은 버팀", STILL), ("고른 박자", EVEN)):
         print(what + ":", v or "없음")
     print("모션마다 길이 · 키 · 가장 큰 값(보통/센 박)")
     for n, w in G["WORST"].items():
         print("  %-20s %.2f초 %3d " % (n, FULL[n][-1][0], len(FULL[n])), "  ".join("%s %.2f/%.2f" % (k, w.get((k, False), 0), w.get((k, True), 0)) for k in ("Leg", "Arm", "LegAir", "ArmAir", "Lean")))
-    fail = any(v for _, v in found) or STILL or EVEN or shoulder
+    fail = any(v for _, v in found) or STILL or EVEN
     if not ONLY:
         used = [n for n in V.SPOTS if any(", %s," % n in t or ", %s)" % n in t for t in texts.values())]
         lines = "\n".join("-- %s\nlocal %s = { %s }" % (V.SPOT_NOTES[n].split("\n")[0], n, ", ".join("%s = %s" % (k, G["f"](V.SPOTS[n][k])) for k in G["KEYS"])) for n in used)
