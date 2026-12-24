@@ -56,7 +56,7 @@ local function polar(r: number, h: number, a: number): Vector3
 end
 
 local function fountain(): Kit
-	local kit: Kit = { Streams = {}, Splash = {}, Sheets = { { Vector3.new(0, 1.62, 0), 9.6, 9.6, 0.4, Vector2.new(0.3, 0.2), true }, { Vector3.new(0, 6.2, 0), 4.6, 4.6, 0.3, Vector2.new(0.4, -0.3), true } } }
+	local kit: Kit = { Streams = {}, Splash = {}, Sheets = { { Vector3.new(0, 1.62, 0), 10.8, 10.8, 0.4, Vector2.new(0.3, 0.2), true }, { Vector3.new(0, 6.2, 0), 5.2, 5.2, 0.3, Vector2.new(0.4, -0.3), true } } }
 	for k = 0, 3 do -- 청동 물부리 넷
 		local a = math.pi / 2 * k + math.pi / 4
 		table.insert(kit.Streams, { polar(2.78, 2.66, a), polar(3.25, 2.45, a), polar(3.7, 2.05, a), polar(3.86, 1.56, a), 0.34, 0.5, 5 })
@@ -100,7 +100,7 @@ end
 
 KITS.S_Fountain = fountain()
 do
-	local bath: Kit = { Streams = {}, Splash = {}, Sheets = { { Vector3.new(0, 2.24, 10), 17, 17, 1, Vector2.new(0.5, 0.35) }, { Vector3.new(23.5, 2.14, 12), 9.8, 18.8, 1, Vector2.new(-0.6, 0.2) } } }
+	local bath: Kit = { Streams = {}, Splash = {}, Sheets = { { Vector3.new(0, 2.24, 10), 17, 17, 0.6, Vector2.new(0.5, 0.35) }, { Vector3.new(23.5, 2.14, 12), 9.8, 18.8, 0.6, Vector2.new(-0.6, 0.2) } } }
 	urn(bath, Vector3.new(9.9, 2.48, 10), -Vector3.xAxis, -0.25)
 	urn(bath, Vector3.new(-9.9, 2.48, 10), Vector3.xAxis, -0.25)
 	urn(bath, Vector3.new(29.1, 2.38, 12), -Vector3.xAxis, -0.25)
@@ -133,6 +133,10 @@ local function phase(part: BasePart): number
 end
 
 local function addFall(part: BasePart, look: Look)
+	if look.Image == LAVA_FALL then
+		-- 네온이 너무 밝으면 빛 번짐에 무늬가 묻힌다
+		part.Color = part.Color:Lerp(Color3.fromRGB(120, 24, 2), 0.6)
+	end
 	local faces: { Texture } = {}
 	-- 얇은 장막은 넓은 두 면만, 덩어리는 옆 네 면
 	local x, z = part.Size.X, part.Size.Z
@@ -158,8 +162,8 @@ local function addFall(part: BasePart, look: Look)
 	}
 end
 
-local function addTop(part: BasePart, look: Look, way: Vector2)
-	local t = texture(part, Enum.NormalId.Top, look)
+local function addTop(part: BasePart, look: Look, way: Vector2, face: Enum.NormalId?)
+	local t = texture(part, face or Enum.NormalId.Top, look)
 	local go = if way.Magnitude > 0 then way.Unit * look.Speed else Vector2.zero
 	moving[part] = {
 		Part = part,
@@ -195,7 +199,16 @@ local function splash(at: Attachment, radius: number, rate: number)
 	mist.Speed, mist.Lifetime, mist.SpreadAngle = NumberRange.new(0.3, 0.8), NumberRange.new(0.5, 0.8), Vector2.new(70, 70)
 	mist.Rate = rate * 0.35
 	mist.Parent = at
-	return drop, mist
+	-- 떨어진 자리에서 수면을 따라 번지는 거품(눕혀 놓는다)
+	local foam = Instance.new("ParticleEmitter")
+	foam.Texture, foam.Color, foam.LightInfluence = SMOKE, ColorSequence.new(Color3.new(1, 1, 1)), 0.7
+	foam.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
+	foam.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, radius * 0.8), NumberSequenceKeypoint.new(1, radius * 3.4) })
+	foam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) })
+	foam.Speed, foam.Lifetime, foam.SpreadAngle = NumberRange.new(0.02), NumberRange.new(0.9, 1.3), Vector2.zero
+	foam.Rotation, foam.Rate = NumberRange.new(0, 360), 7
+	foam.Parent = at
+	return drop, mist, foam
 end
 
 local function buildKit(model: Model, kit: Kit)
@@ -229,7 +242,7 @@ local function buildKit(model: Model, kit: Kit)
 			b.Texture, b.TextureMode = WATER_FALL, Enum.TextureMode.Static
 			b.TextureLength, b.TextureSpeed = if layer == 1 then 5 else 3, s[7] / (if layer == 1 then 6 else 3)
 			b.Color = ColorSequence.new(if layer == 1 then Color3.fromRGB(150, 205, 196) else FOAM)
-			b.Transparency = NumberSequence.new(if layer == 1 then 0.1 else 0)
+			b.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, if layer == 1 then 0.1 else 0), NumberSequenceKeypoint.new(0.85, 0.1), NumberSequenceKeypoint.new(1, 0.7) })
 			b.LightInfluence, b.LightEmission = 0.8, 0.1
 			b.Enabled = false
 			b.Parent = base
@@ -259,10 +272,12 @@ local function buildKit(model: Model, kit: Kit)
 		look.Tile *= s[4]
 		look.Speed = s[5].Magnitude
 		look.Reach = 190
-		if s[6] then -- 둥근 못: 네모 무늬가 비어져 나오지 않게 안쪽 네모만
-			plate.Size = Vector3.new(s[2] * 0.72, 0.05, s[3] * 0.72) * scale
+		if s[6] then -- 둥근 못: 눕힌 원통의 끝 면
+			plate.Shape = Enum.PartType.Cylinder
+			plate.Size = Vector3.new(0.05, s[2], s[3]) * scale
+			plate.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
 		end
-		addTop(plate, look, s[5])
+		addTop(plate, look, s[5], if s[6] then Enum.NormalId.Right else nil)
 	end
 end
 
@@ -286,6 +301,9 @@ function FlowView.Start()
 				end
 			elseif d.Name == "물거품" or d.Name == "튀는 불똥" then
 				local hot = d.Name == "튀는 불똥"
+				if hot and d.Size.X < 2.6 then
+					d.Transparency = 1 -- 허공에 멈춰 있던 조각은 숨기고 그 자리에서 불똥이 튄다
+				end
 				local e = Instance.new("ParticleEmitter")
 				e.Texture = if hot then SPARK else SMOKE
 				e.Color = ColorSequence.new(if hot then EMBER else FOAM)
