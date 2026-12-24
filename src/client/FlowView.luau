@@ -168,6 +168,8 @@ end
 local function addTop(part: BasePart, look: Look, way: Vector2 | (() -> Vector2), face: Enum.NormalId?)
 	local t = texture(part, face or Enum.NormalId.Top, look)
 	local go: Vector2? = nil
+	-- 무늬를 세계 자리에 맞춘다: 맞닿은 물끼리 이음매가 안 보인다
+	local u0, v0 = part.Size.X / 2 - part.Position.X, part.Size.Z / 2 - part.Position.Z
 	moving[part] = {
 		Part = part,
 		Reach = look.Reach + math.max(part.Size.X, part.Size.Z) / 2,
@@ -179,7 +181,7 @@ local function addTop(part: BasePart, look: Look, way: Vector2 | (() -> Vector2)
 				g = if w.Magnitude > 0.01 then w.Unit * look.Speed else Vector2.zero
 				go = g
 			end
-			t.OffsetStudsU, t.OffsetStudsV = (now * (g :: Vector2).X) % look.Tile.X, (now * (g :: Vector2).Y) % look.Tile.Y
+			t.OffsetStudsU, t.OffsetStudsV = (u0 + now * (g :: Vector2).X) % look.Tile.X, (v0 + now * (g :: Vector2).Y) % look.Tile.Y
 		end,
 	}
 end
@@ -197,6 +199,13 @@ end
 local function drainWay(part: BasePart, name: string, nearest: boolean): Vector2
 	local best, at, sum = math.huge, part.Position, Vector3.zero
 	for _, d in (part.Parent :: Instance):GetChildren() do
+		-- 폭포 밑 물받이는 맞닿은 큰 못과 한 물로 흐른다
+		if not nearest and d.Name == part.Name and d:IsA("BasePart") and d.Size.X * d.Size.Z > part.Size.X * part.Size.Z then
+			local gap, reach = d.Position - at, (d.Size + part.Size) / 2
+			if math.abs(gap.X) < reach.X + 0.5 and math.abs(gap.Z) < reach.Z + 0.5 and math.abs(gap.Y + (d.Size.Y - part.Size.Y) / 2) < 0.2 then
+				return drainWay(d, name, false)
+			end
+		end
 		if d.Name == name and d:IsA("BasePart") then
 			local gap = d.Position - at
 			if nearest then
