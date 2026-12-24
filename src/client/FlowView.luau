@@ -16,22 +16,24 @@ local LAVA_FALL, LAVA_TOP = "rbxassetid://89351090660145", "rbxassetid://1101815
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 local FOAM = Color3.fromRGB(226, 246, 240)
+-- 굳은 껍질 무늬: 곁의 등불을 받아 누렇게 뜨지 않게 어둡게
+local CRUST = Color3.new(0.4, 0.4, 0.4)
 local EMBER = Color3.fromRGB(255, 150, 50)
 
 type Look = { Image: string, Tile: Vector2, Speed: number, Fade: number, Color: Color3, Reach: number }
 local FALL: { [string]: Look } = {
-	["용암 폭포"] = { Image = LAVA_FALL, Tile = Vector2.new(22, 40), Speed = 7, Fade = 0, Color = Color3.new(1, 1, 1), Reach = 520 },
-	["골 끝"] = { Image = LAVA_FALL, Tile = Vector2.new(16, 26), Speed = 7, Fade = 0, Color = Color3.new(1, 1, 1), Reach = 420 },
-	["벽 용암"] = { Image = LAVA_FALL, Tile = Vector2.new(5, 9), Speed = 1.6, Fade = 0, Color = Color3.new(1, 1, 1), Reach = 200 },
-	["물켜"] = { Image = WATER_FALL, Tile = Vector2.new(7, 13), Speed = 11, Fade = 0.1, Color = FOAM, Reach = 260 },
-	["솟는 물"] = { Image = WATER_FALL, Tile = Vector2.new(5, 12), Speed = 16, Fade = 0, Color = FOAM, Reach = 300 },
+	["용암 폭포"] = { Image = LAVA_FALL, Tile = Vector2.new(22, 40), Speed = 2.4, Fade = 0, Color = CRUST, Reach = 520 },
+	["골 끝"] = { Image = LAVA_FALL, Tile = Vector2.new(16, 26), Speed = 2.4, Fade = 0, Color = CRUST, Reach = 420 },
+	["벽 용암"] = { Image = LAVA_FALL, Tile = Vector2.new(5, 9), Speed = 0.7, Fade = 0, Color = CRUST, Reach = 200 },
+	["물켜"] = { Image = WATER_FALL, Tile = Vector2.new(7, 13), Speed = 4.2, Fade = 0.1, Color = FOAM, Reach = 260 },
+	["솟는 물"] = { Image = WATER_FALL, Tile = Vector2.new(5, 12), Speed = 6, Fade = 0, Color = FOAM, Reach = 300 },
 }
 local TOP: { [string]: Look } = {
-	["용암"] = { Image = LAVA_TOP, Tile = Vector2.new(34, 34), Speed = 2.6, Fade = 0, Color = Color3.new(1, 1, 1), Reach = 420 },
-	["용암 실개울"] = { Image = LAVA_TOP, Tile = Vector2.new(14, 14), Speed = 3, Fade = 0, Color = Color3.new(1, 1, 1), Reach = 260 },
-	["물목"] = { Image = LAVA_TOP, Tile = Vector2.new(24, 24), Speed = 5, Fade = 0, Color = Color3.new(1, 1, 1), Reach = 300 },
-	["넘친 물"] = { Image = WATER_TOP, Tile = Vector2.new(9, 9), Speed = 4, Fade = 0.25, Color = FOAM, Reach = 200 },
-	["온천물"] = { Image = WATER_TOP, Tile = Vector2.new(15, 15), Speed = 0.9, Fade = 0.45, Color = FOAM, Reach = 260 },
+	["용암"] = { Image = LAVA_TOP, Tile = Vector2.new(34, 34), Speed = 0.9, Fade = 0, Color = CRUST, Reach = 420 },
+	["용암 실개울"] = { Image = LAVA_TOP, Tile = Vector2.new(14, 14), Speed = 1.1, Fade = 0, Color = CRUST, Reach = 260 },
+	["물목"] = { Image = LAVA_TOP, Tile = Vector2.new(24, 24), Speed = 1.4, Fade = 0, Color = CRUST, Reach = 300 },
+	["넘친 물"] = { Image = WATER_TOP, Tile = Vector2.new(9, 9), Speed = 1.4, Fade = 0.25, Color = FOAM, Reach = 200 },
+	["온천물"] = { Image = WATER_TOP, Tile = Vector2.new(15, 15), Speed = 0.45, Fade = 0.45, Color = FOAM, Reach = 260 },
 }
 -- 흐르는 쪽(x, z): 분화구에서 폭포로 → 폭포 골 북쪽으로 → 호수에서 물목(동남)으로 → 바다로. { x0, x1, z0, z1, 높이 아래, 위, 가는 쪽 }
 local COURSE: { { any } } = {
@@ -110,7 +112,7 @@ do
 	local hall: Kit = { Streams = {}, Splash = {}, Sheets = {} }
 	labrum(hall, Vector3.new(-40.9, 1.55, -18.6))
 	KITS.Basilica = hall
-	KITS.O_Aqueduct_Span = { Streams = {}, Splash = {}, Sheets = { { Vector3.new(0, 41.93, 0), 40.02, 3.06, 1, Vector2.new(5, 0) } } }
+	KITS.O_Aqueduct_Span = { Streams = {}, Splash = {}, Sheets = { { Vector3.new(0, 41.93, 0), 40.02, 3.06, 1, Vector2.new(-1.8, 0) } } }
 end
 
 type Moving = { Part: BasePart, Set: (number) -> (), Reach: number, On: boolean, Things: { any }? }
@@ -162,15 +164,22 @@ local function addFall(part: BasePart, look: Look)
 	}
 end
 
-local function addTop(part: BasePart, look: Look, way: Vector2, face: Enum.NormalId?)
+-- 무늬가 밀리는 쪽(2026-12-24 Studio 에서 잼): 옆면은 Offset 이 줄수록 아래로, 윗면은 늘수록 +X·+Z 로
+local function addTop(part: BasePart, look: Look, way: Vector2 | (() -> Vector2), face: Enum.NormalId?)
 	local t = texture(part, face or Enum.NormalId.Top, look)
-	local go = if way.Magnitude > 0 then way.Unit * look.Speed else Vector2.zero
+	local go: Vector2? = nil
 	moving[part] = {
 		Part = part,
 		Reach = look.Reach + math.max(part.Size.X, part.Size.Z) / 2,
 		On = false,
 		Set = function(now: number)
-			t.OffsetStudsU, t.OffsetStudsV = (-now * go.X) % look.Tile.X, (-now * go.Y) % look.Tile.Y
+			local g = go
+			if not g then -- 처음 다가갔을 때 정한다(그때는 이웃 부품이 와 있다)
+				local w = if type(way) == "function" then way() else way
+				g = if w.Magnitude > 0.01 then w.Unit * look.Speed else Vector2.zero
+				go = g
+			end
+			t.OffsetStudsU, t.OffsetStudsV = (now * (g :: Vector2).X) % look.Tile.X, (now * (g :: Vector2).Y) % look.Tile.Y
 		end,
 	}
 end
@@ -182,6 +191,26 @@ local function courseAt(p: Vector3): Vector2
 		end
 	end
 	return Vector2.new(1, 0.25)
+end
+
+-- 턱을 넘는 물은 곁의 장막(물켜) 쪽으로, 온천물은 넘치는 턱 쪽으로
+local function drainWay(part: BasePart, name: string, nearest: boolean): Vector2
+	local best, at, sum = math.huge, part.Position, Vector3.zero
+	for _, d in (part.Parent :: Instance):GetChildren() do
+		if d.Name == name and d:IsA("BasePart") then
+			local gap = d.Position - at
+			if nearest then
+				local far = Vector3.new(gap.X, 0, gap.Z).Magnitude
+				if math.abs(gap.Y) < 20 and d.Position.Y < at.Y and far < best then
+					best = far
+					sum = if d.Size.X < d.Size.Z then Vector3.new(gap.X, 0, 0) else Vector3.new(0, 0, gap.Z)
+				end
+			elseif math.abs(gap.Y) < 2 and math.abs(gap.X) < part.Size.X / 2 + 8 and math.abs(gap.Z) < part.Size.Z / 2 + 8 then
+				sum += gap
+			end
+		end
+	end
+	return if sum.Magnitude > 0.5 then Vector2.new(sum.X, sum.Z) else Vector2.new(0.4, 1)
 end
 
 local function splash(at: Attachment, radius: number, rate: number)
@@ -201,12 +230,12 @@ local function splash(at: Attachment, radius: number, rate: number)
 	mist.Parent = at
 	-- 떨어진 자리에서 수면을 따라 번지는 거품(눕혀 놓는다)
 	local foam = Instance.new("ParticleEmitter")
-	foam.Texture, foam.Color, foam.LightInfluence = SMOKE, ColorSequence.new(Color3.new(1, 1, 1)), 0.7
+	foam.Texture, foam.Color, foam.LightInfluence = SMOKE, ColorSequence.new(Color3.fromRGB(190, 214, 208)), 0.9
 	foam.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
 	foam.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, radius * 0.8), NumberSequenceKeypoint.new(1, radius * 3.4) })
-	foam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) })
+	foam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.72), NumberSequenceKeypoint.new(1, 1) })
 	foam.Speed, foam.Lifetime, foam.SpreadAngle = NumberRange.new(0.02), NumberRange.new(0.9, 1.3), Vector2.zero
-	foam.Rotation, foam.Rate = NumberRange.new(0, 360), 7
+	foam.Rotation, foam.Rate = NumberRange.new(0, 360), 4
 	foam.Parent = at
 	return drop, mist, foam
 end
@@ -240,7 +269,7 @@ local function buildKit(model: Model, kit: Kit)
 			b.Width0, b.Width1 = s[5] * scale * (if layer == 1 then 1 else 0.7), s[6] * scale * (if layer == 1 then 1 else 0.7)
 			b.FaceCamera, b.Segments = true, 14
 			b.Texture, b.TextureMode = WATER_FALL, Enum.TextureMode.Static
-			b.TextureLength, b.TextureSpeed = if layer == 1 then 5 else 3, s[7] / (if layer == 1 then 6 else 3)
+			b.TextureLength, b.TextureSpeed = if layer == 1 then 5 else 3, s[7] / (if layer == 1 then 14 else 7)
 			b.Color = ColorSequence.new(if layer == 1 then Color3.fromRGB(150, 205, 196) else FOAM)
 			b.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, if layer == 1 then 0.1 else 0), NumberSequenceKeypoint.new(0.85, 0.1), NumberSequenceKeypoint.new(1, 0.7) })
 			b.LightInfluence, b.LightEmission = 0.8, 0.1
@@ -293,11 +322,13 @@ function FlowView.Start()
 			if (fall or flat) and not moving[d] then
 				-- 실개울은 선 것과 누운 것이 한 이름이다
 				if d.Name == "용암 실개울" and d.Size.Y > 8 then
-					addFall(d, { Image = LAVA_FALL, Tile = Vector2.new(9, 18), Speed = 5, Fade = 0, Color = Color3.new(1, 1, 1), Reach = 300 })
+					addFall(d, { Image = LAVA_FALL, Tile = Vector2.new(9, 18), Speed = 1.8, Fade = 0, Color = CRUST, Reach = 300 })
 				elseif fall then
 					addFall(d, fall)
 				elseif flat then
-					addTop(d, flat, if d.Name == "용암" or d.Name == "물목" then courseAt(d.Position) elseif d.Name == "용암 실개울" then Vector2.new(0, 1) else Vector2.new(0.4, 1))
+					addTop(d, flat, if d.Name == "용암" or d.Name == "물목" then courseAt(d.Position) elseif d.Name == "용암 실개울" then Vector2.new(0, 1) else function()
+						return drainWay(d, if d.Name == "넘친 물" then "물켜" else "넘친 물", d.Name == "넘친 물")
+					end)
 				end
 			elseif d.Name == "물거품" or d.Name == "튀는 불똥" then
 				local hot = d.Name == "튀는 불똥"

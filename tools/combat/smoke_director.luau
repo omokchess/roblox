@@ -609,20 +609,30 @@ for _, classId in CLASSES do
 		end
 		try(classId .. " 이어 쓰기", function()
 			director:SwapWeapon("player", "WarOrder", true)
+			local spot: any = nil
 			for i, id in { "Tajo", "Reves", "Estocada" } do
 				local play = director:PlaySkill("player", id, { { "slime" } })
 				play:SetResult({ Hits = { { { Id = "slime", Damage = 1 } } } })
 				local link = CombatMotions.Get(classId, "Skills", "WarOrder")[id .. "Link"]
 				local linked = link ~= nil and a.Animator.action.Motion == link._c
 				assert(linked == (i > 1), id .. " 이어짐 " .. tostring(linked))
+				-- 2026-12-24 "자리 이동 없이 한번에": 첫 칼이 닿은 자리에서 마지막 칼까지 한 발도 안 옮긴다(파티 재생은 CanLink 로 끼워 넣는다)
+				local nextId = ({ "Reves", "Estocada" })[i]
+				local last = 0
 				for _ = 1, 120 do
-					if play.Soft or i == 3 then
+					if (nextId and director:CanLink("player", nextId)) or (i == 3 and play.HitsSeen > 0) then
 						break
 					end
 					step(1 / 60)
+					last += 1
+					if i > 1 then
+						assert((a.Pos.Position - spot).Magnitude < 0.01, id .. " 에서 자리를 옮김")
+					end
 				end
-				assert(play.Soft or i == 3, id .. " 이 풀리지 않음")
+				spot = spot or a.Pos.Position
+				assert(last < 119 and (spot - a.Home.Position).Magnitude > 3, id .. " 이 안 이어짐")
 			end
+			assert(not director:CanLink("player", "Tajo"), "탈류는 이어 쓰는 스킬이 아니다")
 		end)
 		settle(director, classId .. " 이어 쓰기", 6)
 		if CAM then
