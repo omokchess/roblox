@@ -67,8 +67,8 @@ task.spawn(BattleSpectator.Start, remotes)
 task.spawn(require(script.RegionAtmosphere).Start)
 -- 설원 굴 광차 타기(서버가 길을 보내면 제 캐릭터를 레일 따라)
 task.spawn(require(script.MineCartClient).Start, remotes)
--- 지열지대: 사람마다 열리는 문 · 용암 붉은 번쩍임
-for _, name in { "DoorView", "LavaFlash", "GeoView" } do
+-- 지열지대: 사람마다 열리는 문 · 용암 붉은 번쩍임 · 흐르는 물과 용암
+for _, name in { "DoorView", "LavaFlash", "GeoView", "FlowView" } do
 	task.spawn(function()
 		local ok, err = pcall(function()
 			require(script[name]).Start(remotes)

@@ -3968,7 +3968,9 @@ function BattleClient:_pumpParty()
 			self.dolls[id] = nil
 		end
 	end
-	if #queue > 0 and not director:IsBusy() and os.clock() >= (self.partyGapUntil or 0) then
+	local nextUp = queue[1]
+	local linked = nextUp ~= nil and nextUp.Kind == "Skill" and director:CanLink(nextUp.Event.Actor, nextUp.Event.SkillId)
+	if #queue > 0 and (linked or not director:IsBusy() and os.clock() >= (self.partyGapUntil or 0)) then
 		self:_playPartyItem(table.remove(queue, 1))
 		self.partyGapUntil = os.clock() + PARTY_GAP
 		self.partyBusyShown = self:_busy()

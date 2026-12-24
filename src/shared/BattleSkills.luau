@@ -1554,8 +1554,8 @@ local riotSkills: { Skill } = {
 		Cooldown = 4,
 		Stamina = 25,
 		ClassId = "Berserker",
-		-- 대상 둘레 3×3
-		Shape = { Kind = "Square", Radius = 1, Cells = { { X = -1, Y = -1 }, { X = -1, Y = 0 }, { X = -1, Y = 1 }, { X = 0, Y = -1 }, { X = 0, Y = 0 }, { X = 0, Y = 1 }, { X = 1, Y = -1 }, { X = 1, Y = 0 }, { X = 1, Y = 1 } } },
+		-- 대상이 선 행을 따라 앞으로 5칸(2026-12-24 사용자: "적 행 5칸으로" — 옛 둘레 3×3). 끝에 걸리면 창을 당겨 늘 5칸
+		Shape = { Kind = "Line", Radius = 5 },
 	},
 }
 

@@ -1856,10 +1856,6 @@ def fountain(g):
         C.frame(g, "Marble", M, 2.1, .86, .1, .1)
         blaze(g, "Bronze", M @ AT(0, -.34, .02), .34, .09) if k % 3 == 0 else rosette(g, "Marble", M @ AT(0, 0, .02), .32)
     lathe(g, "HotWater", 0, 0, .7, [(5.44, 0), (5.44, .84), (4.9, .87), (4.4, .84), (3.6, .88), (2.6, .85), (1.5, .89)], N)
-    for r, k in ((3.95, 1), (3.95, .55)):
-        for i in range(4):
-            a = PI / 2 * i + PI / 4
-            W.torus(g, "HotWater", AT(r * math.cos(a), r * math.sin(a), 1.56), .8 * k, .05, 24, 6)
     tier(g, "MarbleDark", 0, 0, .6, 2.7, 2.7, [(.12, 0), (.12, .6), (0, .72), (0, 1.2), (.1, 1.28), (.12, 1.4), (.02, 1.5)], [(1, -1, 1.5, .16)], PI / 4)
     for k in range(4):                                                                       # 물부리: 잎에 싸여 소용돌이로 말린 청동 관
         a = PI / 2 * k + PI / 4
@@ -1871,12 +1867,6 @@ def fountain(g):
         for e in (-1, 1):
             C.acanthus(g, "Bronze", F @ AT(1.4, e * .16, 2.4) @ RZ(PI / 2) @ RX(PI / 2 - .5) @ RZ(e * .3), 1.0, .5, .6, .04, 7, 7)
             C.tube(g, "Bronze", F @ AT(1.66, e * .3, 2.4) @ RX(PI / 2), C.spiral(.32, .06, 1.6, 22, PI / 2), .06, .035, 6)
-        J = C.curve([(2.78, 0, 2.68), (3.15, 0, 2.5), (3.55, 0, 2.12), (3.82, 0, 1.5)], 5)
-        for j in range(3):                                                                   # 세 가닥으로 꼬인 물줄기
-            C.tube(g, "HotWater", F, [(p.x, .07 * math.cos(j * 2.1 + i * .5), p.z + .07 * math.sin(j * 2.1 + i * .5)) for i, p in enumerate(J)], .09, .13, 8)
-        for j in range(7):
-            b = 2 * PI * j / 7
-            ball(g, "HotWater", *(F @ Vector((3.84 + .34 * math.cos(b), .34 * math.sin(b), 1.7 + .12 * (j % 3)))), .09, seg=8)
     lathe(g, "Marble", 0, 0, 2.05, [(1.1, 0), (1.12, .1), (1.0, .2), (.78, .32), (.74, .42), (.86, .5), (.84, .6), (.6, .7)], 32)
     C.fluted(g, "Marble", 0, 0, 2.7, 4.5, .66, .56, 14)
     lathe(g, "Marble", 0, 0, 4.42, [(.56, 0), (.7, .08), (.7, .18), (.6, .26), (.8, .4)], 32)
@@ -1887,21 +1877,11 @@ def fountain(g):
         C.loft(g, m, AT(0, 0, z), [[(r * q * (1 + (.045 * math.cos(2 * PI * i / 4) * min(1, q * 1.4) if 0 < n < 5 else .018 * math.cos(2 * PI * i / 4))) * math.cos(2 * PI * i / seg), r * q * (1 + (.045 * math.cos(2 * PI * i / 4) * min(1, q * 1.4) if 0 < n < 5 else .018 * math.cos(2 * PI * i / 4))) * math.sin(2 * PI * i / seg), h * u) for i in range(seg)] for n, (q, u) in enumerate(pr)])
     dish(4.7, 3.08, 1.58, "MarbleDark", 20)
     lathe(g, "HotWater", 0, 0, 5.7, [(2.4, 0), (2.76, .44), (2.2, .47), (1.2, .45), (.5, .5)], 40)
-    for k in range(6):                                                                       # 접시에서 넘쳐 흐르는 물: 얇은 폭포 장막
-        a = PI / 3 * k + .26
-        P = C.curve([(2.8, 0, 6.12), (3.14, 0, 6.3), (3.36, 0, 6.02), (3.66, 0, 4.9), (3.88, 0, 3.4), (4.02, 0, 1.5)], 4)
-        W.sheet(g, "HotWater", lambda u, v: RZ(a) @ Vector((P[round(v * (len(P) - 1))].x + .05 * math.cos(u * 9 + v * 6), (u - .5) * (.62 - .34 * v + .1 * math.sin(v * 9)), P[round(v * (len(P) - 1))].z)), 6, len(P) - 1, .05)
-        W.torus(g, "HotWater", AT(4.02 * math.cos(a), 4.02 * math.sin(a), 1.57), .4, .05, 18, 6)
     lathe(g, "Marble", 0, 0, 5.9, [(.62, 0), (.64, .1), (.46, .24), (.36, .5), (.44, .8), (.46, 1.0), (.34, 1.24), (.3, 1.42), (.42, 1.5), (.42, 1.6), (.3, 1.68)], 28)
     for i in range(8):
         C.acanthus(g, "Marble", RZ(PI / 4 * i) @ AT(0, -.36, 6.42) @ RX(PI / 2), .66, .34, .5, .03, 6, 5)
     dish(7.45, 1.3, .9, "Bronze", 12)
     lathe(g, "HotWater", 0, 0, 8.0, [(.9, 0), (1.12, .24), (.6, .27), (.3, .3)], 28)
-    for i in range(5):                                                                       # 꼭대기 물꽃
-        a = 2 * PI * i / 5
-        c, s = math.cos(a), math.sin(a)
-        C.tube(g, "HotWater", Matrix(), C.curve([(0, 0, 8.2), (.08 * c, .08 * s, 8.75), (.3 * c, .3 * s, 9.05), (.6 * c, .6 * s, 8.9), (.82 * c, .82 * s, 8.3)], 4), .1, .05, 8)
-    C.tube(g, "HotWater", Matrix(), C.curve([(0, 0, 8.1), (.02, 0, 8.7), (0, .02, 9.25)], 4), .16, .06, 10)
     for k, (a, w) in enumerate(((.5, 1.4), (2.6, 1.1), (4.4, 1.6))):
         ash(g, 6.0 * math.cos(a), 6.0 * math.sin(a), 2.42, .7, w, .1, a)
     rubble(g, (("Marble", -3.7, 6.7, 1.5, .9, .7, .6), ("MarbleDark", -5.2, 6.2, .9, .7, .4, 1.1)))

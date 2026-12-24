@@ -809,6 +809,9 @@ function CombatDirector:_event(play: any, ev: any)
 	elseif k == "Weapon" then
 		-- 모션 안에서 칼이 손을 바꾸는 순간(전쟁광 참살): 이 뒤 키는 새 무기 묶음으로 적혀 있다
 		self:SwapWeapon(a.Id, ev.id, true)
+	elseif k == "Link" then
+		-- 이어 쓰는 다음 스킬(Links)만 여기부터 끼어들 수 있다: 칼이 가장 멀리 흐른 순간
+		play.Linkable = true
 	elseif k == "Free" then
 		-- 친 자세로 버티는 끝자락: 여기부터는 새 연출이 끼어들어도 된다(이어 쓰는 스킬 — PlaySkill 의 Links)
 		play.Soft = true
@@ -849,6 +852,7 @@ function CombatDirector:_dash(a: Actor, play: any, ev: any)
 		return
 	end
 	if ev.to == "Home" then
+		play.Home = true
 		to = a.Home
 	elseif ev.to == "Ahead" then
 		-- 지금 자리에서 앞(적 쪽)으로 dist 스터드(발짝 · 도약)
@@ -989,6 +993,24 @@ end
 
 --=== 밖에서 부르는 것 ===--
 
+-- 지금 skillId 를 쓰면 이어 붙을 앞 스킬의 재생(친 자세로 아직 그 자리에 있는 것)과 이음 자료
+function CombatDirector:_linkOf(id: string, skillId: string): (any?, any?)
+	local a = self.Actors[id]
+	local links = a and a.Kind == "Humanoid" and self:_motion(a, "Links")
+	local link = links and links[skillId]
+	for _, play in self.Plays do
+		if link and play.Actor == a and (play.Linkable or play.Soft) and not play.Home and not play.Done and play.SkillId == link.After then
+			return play, link
+		end
+	end
+	return nil, nil
+end
+
+-- 맞은 적이 아직 밀리거나 쓰러지는 중이어도 이어 쓰는 스킬은 바로 틀 수 있다(2026-12-24 사용자: 탈류 → 헤베스 → 에스토카다는 "자리 이동 없이 한번에")
+function CombatDirector:CanLink(id: string, skillId: string): boolean
+	return self:_linkOf(id, skillId) ~= nil
+end
+
 -- 스킬: 목록 targetsByHit 는 서버의 모양 묶음 순서와 같다.
 -- stage(2026-10-03): 단계 스킬의 단계(1 = 기본, 범위 Stages 가 n 개 켜졌으면 n+1). 이펙트가 단계만큼 커지고 Fx 가 연출을 바꾼다
 function CombatDirector:PlaySkill(id: string, skillId: string, targetsByHit: { { string } }, onDone: (() -> ())?, stage: number?)
@@ -997,13 +1019,10 @@ function CombatDirector:PlaySkill(id: string, skillId: string, targetsByHit: { {
 		return nil
 	end
 	-- 이어 쓰는 스킬(전쟁광 탈류 → 헤베스 → 에스토카다): 앞 스킬이 아직 버티는 중이면 그 자세에서 시작하는 모션으로
-	local links = a.Kind == "Humanoid" and self:_motion(a, "Links")
-	local link = links and links[skillId]
-	local chained = false
-	for _, play in self.Plays do
-		if link and play.Actor == a and play.Soft and not play.Done and play.SkillId == link.After then
-			chained = true
-		end
+	local before, link = self:_linkOf(id, skillId)
+	local chained = before ~= nil
+	if before then
+		before.Soft = true
 	end
 	local motion = self:_skillMotion(a, if chained then link.Skill else skillId)
 	local play = self:_play(a, motion, targetsByHit, { OnDone = self:_moodFor(a, skillId, onDone), Stage = stage })

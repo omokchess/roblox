@@ -2,7 +2,7 @@
 --[[
 	Fx/Berserker — 전쟁광 이펙트. (2026-12-24, 회사/지시/전쟁광_모션_2.md)
 	두 칼의 자취 색이 다르다: 츠바이핸더(Claymore) = 차가운 흰 회색(STEEL), 버스터(Bloodsword) = 검붉음(BLOOD). 칼 자취 자체는 무기 Trail(WeaponDefinitions 의 dual).
-	  · 천지개벽: 쾅(Thud) → 끌기(Drag) → 땅이 떨림(Strain) → 줄을 따라 다섯 칸 뻗는 한 줄기 초승달(KaiHit) → 뒤따라 긴 금 · 맞은 3×3 칸이 낮게 들썩.
+	  · 천지개벽: 쾅(Thud) → 끌기(Drag) → 땅이 떨림(Strain) → 줄을 따라 다섯 칸 뻗는 한 줄기 초승달(KaiHit) → 뒤따라 긴 금 · 맞은 행의 다섯 칸이 가까운 판부터 차례로 들썩.
 	  · 난무(Carnage): 타마다(Flurry) 칼끝이 지나간 쪽(사건 vx·vy·vz)으로 그은 가는 줄 + 짧은 불티만. 20타(CrossHit)만 크게 — 진영 바닥 전체에 X.
 	    컷신 카메라(Cutscene): 뽑는 손 → 늘어뜨리고 고개 듦 → 낮고 넓은 옆 한 샷 → 아래에서 올려다봄 → 위에서 내려다봄. 모션에 Cutscene = true 가 있어야 듣는다.
 	흰 섬광은 0.1초 안쪽. 피 그림 없음. 소리는 청의 검사가 쓰는 쇳소리 하나를 높이만 바꿔 쓴다.
@@ -207,31 +207,40 @@ function Fx.Strain(ctx: any, ev: any)
 	ctx.Sound(CHING, 0.16, 0.3)
 end
 
--- 들썩일 3×3 칸: 진짜 적 진영 칸 가운데 대상 둘레 한 칸까지. 칸을 모르면(전시장·관전) 대상 둘레를 어림한다
+-- 들썩일 다섯 칸: 진짜 적 진영 칸 가운데 대상이 선 행, 대상부터 앞으로 다섯(판정 Line 5 와 같이 끝에 걸리면 창을 당긴다). 칸을 모르면(전시장·관전) 어림한다
 type Slab = { At: Vector3, Size: Vector3, Color: Color3 }
 local function slabs(ctx: any): { Slab }
-	local mid = ctx.Target
-	local out: { Slab } = {}
+	local mid, f = ctx.Target, ctx.Forward
+	local r = f:Cross(Vector3.yAxis)
+	local row: { any } = {}
 	for _, tile in ctx.EnemyTiles or {} do
-		local d = tile.Position - mid
-		if math.max(math.abs(d.X), math.abs(d.Z)) < PITCH * 1.6 then
-			table.insert(out, { At = Vector3.new(tile.Position.X, ctx.Ground, tile.Position.Z), Size = Vector3.new(tile.Size.X * 0.94, 0.9, tile.Size.Z * 0.94), Color = tile.Color })
+		if math.abs((tile.Position - mid):Dot(r)) < PITCH / 2 then
+			table.insert(row, tile)
 		end
 	end
+	table.sort(row, function(a, b)
+		return a.Position:Dot(f) < b.Position:Dot(f)
+	end)
+	local from = 1
+	while from <= #row - 5 and (row[from].Position - mid):Dot(f) < -PITCH / 2 do
+		from += 1
+	end
+	local out: { Slab } = {}
+	for i = from, math.min(from + 4, #row) do
+		local tile = row[i]
+		table.insert(out, { At = Vector3.new(tile.Position.X, ctx.Ground, tile.Position.Z), Size = Vector3.new(tile.Size.X * 0.94, 0.9, tile.Size.Z * 0.94), Color = tile.Color })
+	end
 	if #out == 0 then
-		local f, r = ctx.Forward, ctx.Forward:Cross(Vector3.yAxis)
-		for x = -1, 1 do
-			for y = -1, 1 do
-				local p = mid + f * (x * PITCH) + r * (y * PITCH)
-				table.insert(out, { At = Vector3.new(p.X, ctx.Ground, p.Z), Size = Vector3.new(5.4, 0.9, 5.4), Color = EARTH })
-			end
+		for i = 0, 4 do
+			local p = mid + f * (i * PITCH)
+			table.insert(out, { At = Vector3.new(p.X, ctx.Ground, p.Z), Size = Vector3.new(5.4, 0.9, 5.4), Color = EARTH })
 		end
 	end
 	return out
 end
 
 -- ④ 화악(타격): 칼이 오른 길 그대로 한 줄기 긴 초승달이 줄을 따라 다섯 칸(30스터드), 15도로 올라가며 뻗는다(0.34초).
--- 뒤따라 그 밑 땅에 긴 금이 달리고, 맞은 3×3 칸이 가까운 판부터 낮게 들썩인다
+-- 뒤따라 그 밑 땅에 긴 금이 달리고, 맞은 행의 다섯 칸이 가까운 판부터 물결처럼 번갈아 기울며 들썩인다
 local KAI_LEN, KAI_RISE = PITCH * 5, 15
 local KAI_R, KAI_BOW = 86, 20 -- 큰 원의 한 토막: 반지름 · 벌어진 각(시위 = 2R·sin(10도) ≒ 30)
 function Fx.KaiHit(ctx: any, _ev: any, at: Vector3)
@@ -249,15 +258,15 @@ function Fx.KaiHit(ctx: any, _ev: any, at: Vector3)
 				Common.Rubble(ctx.Vfx, p + f * 3 + Vector3.new(0, 0.2, 0), 3, EARTH)
 			end)
 		end
-		for _, s in slabs(ctx) do
+		for n, s in slabs(ctx) do
 			local far = math.max(0, (s.At - feet):Dot(f))
-			local side = (s.At - ctx.Target):Dot(f:Cross(Vector3.yAxis))
+			local side = if n % 2 == 0 then 1 else -1
 			task.delay(0.06 + far / PITCH * 0.035, function()
 				local p = ctx.Vfx.Part(s.Size, CFrame.new(s.At - Vector3.new(0, 0.5, 0)), s.Color)
 				p.Material = Enum.Material.Slate
 				ctx.Vfx.Timed(0.42, function(alpha: number)
 					local up = math.sin(math.min(1, alpha * 1.1) * math.pi)
-					p.CFrame = CFrame.new(s.At + Vector3.new(0, -0.5 + 0.85 * up, 0)) * CFrame.fromAxisAngle(f, -math.rad(5) * up * math.sign(side))
+					p.CFrame = CFrame.new(s.At + Vector3.new(0, -0.5 + 0.85 * up, 0)) * CFrame.fromAxisAngle(f, -math.rad(5) * up * side)
 				end, function()
 					p:Destroy()
 				end)

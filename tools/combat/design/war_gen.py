@@ -296,11 +296,12 @@ STAY = {"Tajo": 0.46, "Reves": 0.46, "Estocada": 0.52, "Slam": 0.5, "Upswing": 0
 def strike(group, name, comment, pre, hit, after, gap, fx, links=None, extra_ev=(), dash=(0.36, 0.18), stop=0.06, shake=(0.25, 0.2), free=None, **path):
     """pre = 치기까지의 키(친 자세 포함) · after = 뒤의 키. dash = (떠나는 시각, 걸리는 시간): 그사이 두 발이 번갈아 뜬다"""
     st, home = STAY[name], 0.3
-    evs = [ev(dash[0], "Dash", to="Target", gap=gap, d=dash[1], e="sineInOut"), ev(hit - 0.08, "Trail", on=True, slot="W"), ev(hit, "Hit", i=1, fx=fx), ev(hit + 0.01, "Stop", d=stop),
+    evs = [ev(dash[0], "Dash", to="Target", gap=gap, d=dash[1], e="sineInOut", **(dict(ahead=True) if links else {})), ev(hit - 0.08, "Trail", on=True, slot="W"), ev(hit, "Hit", i=1, fx=fx), ev(hit + 0.01, "Stop", d=stop),
            ev(hit + 0.01, "Shake", a=shake[0], d=shake[1]), ev(hit + 0.14, "Trail", on=False, slot="W"), ev(hit + st, "Dash", to="Home", d=home, e="sineInOut"), *extra_ev]
     if free:
+        evs.append(ev(hit + 0.18, "Link"))  # 이어 쓰는 다음 스킬은 칼이 가장 멀리 흐른 이 순간부터(그 자리에서)
         evs.append(ev(hit + free, "Free"))  # 여기부터 다음 스킬이 끼어들 수 있다(이어 쓰면 버팀에서 바로 이어진다)
-    return build(group, name + ("Link" if links else ""), "스킬", comment, pre + after, evs, strikes=[hit], hops=[(dash[0], dash[0] + dash[1], 0.26), (hit + st, hit + st + home, 0.26)], **path)
+    return build(group, name + ("Link" if links else ""), "스킬", comment, pre + after, evs, strikes=[hit], hops=([] if links else [(dash[0], dash[0] + dash[1], 0.26)]) + [(hit + st, hit + st + home, 0.26)], **path)
 
 
 def order_skills():

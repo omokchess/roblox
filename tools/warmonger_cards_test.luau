@@ -343,7 +343,7 @@ end
 
 -- 휘두르기: 천지개벽 적 3명 이상 → 혼돈 +1
 do
-	local state, me = party({ Berserker_C_Swing = 1 }, { { 1, 1 }, { 1, 2 }, { 2, 1 }, { 2, 2 } })
+	local state, me = party({ Berserker_C_Swing = 1 }, { { 1, 1 }, { 3, 1 }, { 5, 1 }, { 2, 2 } })
 	riot(me)
 	cast(state, "Kaibyaku")
 	check(st(me, R.CHAOS) == 4, "휘두르기: 천지개벽 3 + 1, 실제 " .. st(me, R.CHAOS))
