@@ -32,12 +32,9 @@ CombatMotions.Sets = {
 	Berserker = require(Motions.Berserker),
 	Attuner = require(Motions.Attuner),
 	AzureBlade = require(Motions.AzureBlade),
-	-- 플로리스트(2026-11-29): 전용 세트가 생기기 전까지 연금술사 세트를 쓴다(꽃다발 Bouquet 은 플라스크와 치수·쥐는 법이 같다). 전용 세트가 생기면 이 한 줄을 바꾼다
-	Florist = require(Motions.Alchemist),
-	-- 퍼펫티어(2026-11-29): 전용 세트가 생기기 전까지 결투사 세트를 쓴다(실 꿴 바늘 Needle 은 레이피어와 치수·쥐는 법이 같다). 전용 세트가 생기면 이 한 줄을 바꾼다
-	Puppeteer = require(Motions.Duelist),
-	-- 주인공(2026-12-16): 대낫(Scythe)을 든다 — 쥐는 법이 같은 월 브레이커 곡괭이 지팡이(Polearm2H) 세트를 전용 모션이 생길 때까지 빌려 쓴다
-	Protagonist = require(Motions.WallBreaker),
+	Florist = require(Motions.Florist),
+	Puppeteer = require(Motions.Puppeteer),
+	Protagonist = require(Motions.Protagonist),
 	-- 적이지만 사람 모양(히든 보스 칼리스토, 2026-10-31) — 연출이 Humanoid 배우로 다룬다
 	Callisto = require(Motions.Callisto),
 }

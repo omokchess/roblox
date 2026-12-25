@@ -21,7 +21,7 @@ local CombatVfx = require(script.Parent.CombatVfx)
 local WeaponDefinitions = require(ReplicatedStorage.Shared.Combat.WeaponDefinitions)
 local BattleSkills = require(ReplicatedStorage.Shared.BattleSkills)
 
-local CLASSES = { "Duelist", "Musician", "Quasar", "Pulsar", "WallPilgrim", "WallMason", "WallBreaker", "Alchemist", "Berserker", "Attuner", "AzureBlade" }
+local CLASSES = { "Duelist", "Musician", "Quasar", "Pulsar", "WallPilgrim", "WallMason", "WallBreaker", "Alchemist", "Berserker", "Attuner", "AzureBlade", "Florist", "Puppeteer", "Protagonist" }
 local CLASS_NAME = {
 	Duelist = "결투사",
 	Musician = "음악가",
@@ -34,6 +34,9 @@ local CLASS_NAME = {
 	Berserker = "전쟁광",
 	Attuner = "조율자",
 	AzureBlade = "청의 검사",
+	Florist = "플로리스트",
+	Puppeteer = "퍼펫티어",
+	Protagonist = "주인공",
 }
 local REACTION_NAME = { Idle = "대기", Held = "들림", Drop = "내려놓임", Hit = "피격", Guard = "방어", Dodge = "회피" }
 

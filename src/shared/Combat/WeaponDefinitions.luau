@@ -50,6 +50,10 @@ export type Piece = {
 	Fixed: boolean?,
 	-- 다른 무기의 Main 메시를 그대로 쓴다(WeaponMeshes.<Mesh>.Main — 전쟁광 두 대검). 없으면 제 Id 의 Main·Off
 	Mesh: string?,
+	-- 메시까지 통째로 줄이는 배율(연금술사의 작은 약병)
+	Scale: number?,
+	-- 쉴 때는 안 보인다 — 모션의 Hide on = false 로 꺼내 쓴다(연금술사가 가방에서 꺼내는 약병)
+	Stowed: boolean?,
 }
 export type Weapon = {
 	Id: string,
@@ -57,6 +61,8 @@ export type Weapon = {
 	Type: string,
 	Main: Piece,
 	Off: Piece?,
+	-- 몸에 늘 메고 있는 것(연금술사 약 가방). 몸통 공간, 모션 값은 받지 않는다
+	Bag: Piece?,
 	-- Float 무기(오브)의 개수·궤도. Points 가 있으면 쉴 때 둘레를 돌지 않고 그 자리(캐릭터 공간)에 떠 있다(일곱 별)
 	-- 별자리(Points — 별자리 가운데 기준 자리)는 쉴 때 오른손 둘레에 떠서 손을 따라다닌다(돌지 않는다) · Sizes = 별마다 빛무리 크기 배율 ·
 	-- Lines = 이을 별 짝(두 별이 다 켜지면)
@@ -553,7 +559,7 @@ local weapons: { [string]: Weapon } = {
 	},
 	-- 퍼펫티어 무기(2026-12-16, 사양 "사용 무기: 실"): 실 꿴 큰 바늘 — 은 바늘 날(밑동 바늘귀에 실 세 바퀴), 날밑 = 마리오네트 조종 십자
 	-- (짙은 나무·놋쇠 고리 여섯·라벤더 보석, 고리 사이 늘어진 실), 손잡이 = 실패, 폼멜 = 은 골무. 레이피어 치수 그대로라
-	-- 결투사 찌르기 모션(Thrust1H)을 쓴다. 블렌더 models/weapons/hq_Needle.py
+	-- 모션은 퍼펫티어 전용(2026-12-26). 블렌더 models/weapons/hq_Needle.py
 	Needle = {
 		Id = "Needle",
 		Name = "실 꿴 바늘",
@@ -579,7 +585,7 @@ local weapons: { [string]: Weapon } = {
 		},
 	},
 	-- 플로리스트 무기(2026-12-16, 사양 "사용 무기: 꽃다발"): 피로 물든 꽃다발 — 검붉은 장미·붓꽃·서향·털부처꽃, 핏방울 흐르는 상아 포장지,
-	-- 검붉은 리본 손잡이 + 나비매듭. 왼손은 긴 줄기 붓꽃 한 송이. 플라스크 치수 그대로라 연금술사 던지기 모션(Throwable)을 쓴다.
+	-- 검붉은 리본 손잡이 + 나비매듭. 왼손은 긴 줄기 붓꽃 한 송이. 모션은 플로리스트 전용(2026-12-26).
 	-- 블렌더 models/weapons/hq_Bouquet.py
 	Bouquet = {
 		Id = "Bouquet",
@@ -622,7 +628,7 @@ local weapons: { [string]: Weapon } = {
 	-- 주인공 무기(2026-12-16 사용자: "주인공 무기는 대낫" → 12-17 "사신의 대낫같은 느낌으로" → "해골 빼" → 참고 사진 "모양만 참고해.
 	-- 색깔이랑 이런 건 단색 위주로"): 사신의 대낫 3판 — 곧고 가는 쇠 자루, 머리 위로 솟았다가 앞으로 휘어 내려오는 큰 초승달 날
 	-- (뿌리에 눈물 구멍 셋), 뒤로 말린 작은 갈고리, 목 톱니, 꼰 쇠 바구니 물미 + 원뿔 끝. 차가운 회청 강철 한 빛깔(명도 차이만).
-	-- 쥐는 법은 월 브레이커 곡괭이 지팡이와 같다(Polearm2H — 그 모션을 빌려 쓴다). 블렌더 models/weapons/hq_Scythe.py,
+	-- 쥐는 법은 월 브레이커 곡괭이 지팡이와 같다(Polearm2H). 모션은 주인공 전용(2026-12-26). 블렌더 models/weapons/hq_Scythe.py,
 	-- 모양 참고 사진 models/weapons/ref/scythe_shape_ref.webp
 	Scythe = {
 		Id = "Scythe",
@@ -896,6 +902,53 @@ end
 weapons.WarOrder = dual("WarOrder", "츠바이핸더", weapons.Claymore, weapons.Bloodsword)
 weapons.WarRiot = dual("WarRiot", "버스터 소드", weapons.Bloodsword, weapons.Claymore)
 
+--[[
+	연금술사(2026-12-26 사용자: "가방같은 곳에 물약들을 넣어두고, 그걸 꺼내쓰는 모션 … 약병 크기가 많이 작아져야 함"):
+	약병 둘을 절반 아래로 줄이고, 오른손 병은 쉴 때 가방 안(Stowed). 가방은 오른 허리(models/weapons/hq_Satchel.py, 몸통 공간).
+]]
+local function shrink(piece: Piece, k: number)
+	piece.Scale = k
+	for _, p in piece.Parts do
+		for i = 1, 3 do
+			p.Size[i] *= k
+			p.At[i] *= k
+		end
+	end
+	for _, v in piece.Sockets do
+		for i = 1, 3 do
+			v[i] *= k
+		end
+	end
+end
+shrink(weapons.Flask.Main, 0.46)
+shrink(weapons.Flask.Off :: Piece, 0.52)
+weapons.Flask.Main.Stowed = true
+weapons.Flask.Bag = {
+	Hand = "Back",
+	Fixed = true,
+	Mesh = "Satchel",
+	Parts = {
+		P("Body", "Block", { 0.46, 0.8, 1.0 }, { 1.27, -1.5, 0, 0, 0, 0 }, { 104, 66, 40 }, "Leather"),
+		P("Flap", "Block", { 0.1, 0.55, 1.06 }, { 1.53, -1.42, 0, 0, 0, 0 }, { 84, 52, 32 }, "Leather"),
+		P("Strap", "Block", { 0.22, 2.5, 0.06 }, { 0.1, 0.02, -0.54, 0, 0, 38 }, { 84, 52, 32 }, "Leather"),
+		P("StrapBack", "Block", { 0.22, 2.5, 0.06 }, { 0.1, 0.02, 0.54, 0, 0, 38 }, { 84, 52, 32 }, "Leather"),
+		P("Vial1", "Cylinder", { 0.3, 0.16, 0.16 }, { 1.2, -1.0, -0.28, 0, 0, 90 }, { 120, 230, 110 }, "Neon"),
+		P("Vial2", "Cylinder", { 0.3, 0.16, 0.16 }, { 1.2, -1.0, 0.02, 0, 0, 90 }, { 255, 120, 60 }, "Neon"),
+		P("Vial3", "Cylinder", { 0.3, 0.16, 0.16 }, { 1.2, -1.0, 0.3, 0, 0, 90 }, { 180, 110, 255 }, "Neon"),
+	},
+	Sockets = {},
+	Skins = {
+		Leather = S({ 104, 66, 40 }, "Leather"),
+		GloveLeather = S({ 84, 52, 32 }, "Leather"),
+		Brass = S({ 190, 150, 74 }, "Metal"),
+		BagGlass = S({ 200, 236, 230 }, "Glass", 0.4),
+		BagCork = S({ 140, 102, 64 }, "Wood"),
+		BagGreen = S({ 120, 230, 110 }, "Neon", 0.1),
+		BagOrange = S({ 255, 120, 60 }, "Neon", 0.1),
+		BagPurple = S({ 180, 110, 255 }, "Neon", 0.1),
+	},
+}
+
 -- 직업 → 기본 무기(탑에서는 이것을 자동으로 든다: 추가&수정.md `#### 탑 시스템`)
 local classWeapon: { [string]: string } = {
 	Musician = "Violin",
@@ -909,9 +962,9 @@ local classWeapon: { [string]: string } = {
 	Berserker = "WarOrder", -- 2026-12-24 두 대검(질서로 시작 — 폭동이면 ForState 가 WarRiot)
 	Attuner = "SevenStars",
 	AzureBlade = "Odachi",
-	-- 플로리스트: 꽃다발(2026-12-16, 플라스크 치수 — 연금술사 던지기 모션)
+	-- 플로리스트: 꽃다발(2026-12-16, 플라스크 치수)
 	Florist = "Bouquet",
-	-- 퍼펫티어: 실 꿴 바늘(2026-12-16, 레이피어 치수 — 결투사 찌르기 모션)
+	-- 퍼펫티어: 실 꿴 바늘(2026-12-16, 레이피어 치수)
 	Puppeteer = "Needle",
 	-- 주인공(2026-12-16 사용자: "주인공 무기는 대낫")
 	Protagonist = "Scythe",

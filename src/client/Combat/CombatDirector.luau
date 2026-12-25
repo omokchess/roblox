@@ -722,6 +722,9 @@ function CombatDirector:_play(a: Actor, motion: any, targetsByHit: { { string } 
 		end
 	end
 	table.insert(self.Plays, play)
+	if a.Weapons then
+		a.Weapons:Stow()
+	end
 	a.Animator:Play(motion, {
 		OnEvent = function(ev)
 			self:_event(play, ev)

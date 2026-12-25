@@ -100,7 +100,12 @@ local function buildPiece(piece: WeaponDefinitions.Piece, name: string, anchored
 		p.CastShadow = p.Material ~= Enum.Material.Neon
 		p.Massless = true
 		p.Anchored = false
-		weldTo(grip, p, (src:GetAttribute("Offset") :: CFrame?) or CFrame.identity)
+		local offset = (src:GetAttribute("Offset") :: CFrame?) or CFrame.identity
+		if piece.Scale then
+			p.Size *= piece.Scale
+			offset = offset.Rotation + offset.Position * piece.Scale
+		end
+		weldTo(grip, p, offset)
 		p.Parent = model
 	end
 	-- Turn: 조각 전체를 무기 축(+Y) 둘레로 돌린다(Part 정의만 — 블렌더 메시는 이미 돌려 지었다)
@@ -238,7 +243,7 @@ function CombatWeapons.Attach(character: Model, rig: any, weaponId: string?, cla
 	folder.Parent = character
 	self.Folder = folder
 
-	for slot, piece in { W = def.Main, O = def.Off } :: { [string]: WeaponDefinitions.Piece? } do
+	for slot, piece in { W = def.Main, O = def.Off, B = def.Bag } :: { [string]: WeaponDefinitions.Piece? } do
 		if not piece then
 			continue
 		end
@@ -309,7 +314,15 @@ function CombatWeapons.Attach(character: Model, rig: any, weaponId: string?, cla
 			end
 		end
 	end
+	self:Stow()
 	return self
+end
+
+-- 새 모션이 시작할 때: 가방에 든 것(Stowed)은 도로 숨기고, 앞 모션이 끊겨 숨은 채 남은 것은 다시 보인다
+function CombatWeapons:Stow()
+	for slot, piece in { W = self.Def.Main, O = self.Def.Off } do
+		self:Hide(slot, piece.Stowed == true)
+	end
 end
 
 -- 조각의 한 점(Base/Tip)의 월드 자리. 없으면 손 자리.
@@ -358,7 +371,7 @@ function CombatWeapons:Hide(slot: string, hidden: boolean)
 				d:SetAttribute("CombatAlpha", d:GetAttribute("CombatAlpha") or d.Transparency)
 				d.Transparency = 1
 			else
-				d.Transparency = (d:GetAttribute("CombatAlpha") :: number?) or 0
+				d.Transparency = (d:GetAttribute("CombatAlpha") :: number?) or d.Transparency
 			end
 		end
 	end
