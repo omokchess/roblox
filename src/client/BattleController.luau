@@ -36,6 +36,9 @@ function BattleController:SetBattleActive(active: boolean)
 end
 
 function BattleController:_showPlaza()
+	if self.BattleActive then
+		return -- 저장 자료를 늦게 읽으면 이 신호가 전투 중에 온다: 전투 캠을 풀지 않는다(2026-12-25 캠이 전쟁광을 따라다님). 전투가 끝나면 BattleClient 가 돌려준다
+	end
 	local character = Players.LocalPlayer.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local camera = workspace.CurrentCamera
