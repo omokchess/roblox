@@ -92,39 +92,46 @@ def riot(k=0.0, bump=0.0):
     return P
 
 
-CROSS_IN, HOLD_X, HOLD_Z = 0.5, 1.7, -1.12  # 날이 반대쪽(왼) 어깨로 돌아간 정도 · 주먹의 옆·앞 자리(몸통 공간)
-LEAN, FORE = 10, 55  # 든 칼과 팔뚝이 오른쪽으로 기운 각 · 팔뚝이 앞 위로 접혀 올라간 각
+CROSS_IN, HOLD_X, HOLD_Z = 0.33, 1.35, -1.3  # 날이 반대쪽(왼) 어깨로 돌아간 정도 · 주먹의 옆·앞 자리(몸통 공간)
+LEAN, FORE, LIE = 6, 45, 25  # 든 칼과 팔뚝이 오른쪽으로 기운 각 · 팔뚝이 앞 위로 접혀 올라간 각 · 어깨에 얹힌 칼이 뒤로 솟은 각
 
 
 def shoulder(P, pitch, bump=0.0, out=0.0):
     """버스터의 칼등을 오른 어깨에 걸친다(2026-12-24 사용자 그림: "날이 아닌 쪽을 어깨에 걸치게 하고 … 팔을 쭉 펴는 게 아니라 약간 꺾어서"):
-    팔꿈치를 접어 주먹을 얼굴 앞 높이로 올리고, 쥠은 주먹을 내지를 때의 직각 그대로 — 날(단날)은 앞 위를, 칼등은 어깨를 본다. 통째로 오른쪽 10도 기운다.
+    팔꿈치를 접어 주먹을 얼굴 앞 높이로 올리고, 날(단날)은 앞 위를, 칼등은 어깨를 본다. 통째로 오른쪽 6도 기운다.
+    2026-12-25 사용자: "어깨가 아니라 허공에 걸치고 있는" — 주먹을 안쪽으로 들이고 칼을 눕혀 칼등이 몸통 윗면에 닿는다.
     pitch 22 = 바탕(크면 칼끝이 솟는다), bump = 칼등이 어깨에서 뜬 높이. 칼등이 어깨 윗면에 닿을 때까지 주먹 높이를 찾는다"""
     import math
     T = solve(P)["Torso"]
     flat = W.ry(P["Torso"][1] + P["Root"][4])
-    rise, fore = math.radians(90 - FORE + pitch - 22), math.radians(FORE)
+    rise, fore = math.radians(LIE + pitch - 22), math.radians(FORE)
     s, c = math.sin(math.radians(LEAN)), math.cos(math.radians(LEAN))
     roll = lambda v: (v[0] * c + v[1] * s, v[1] * c - v[0] * s, v[2])
     n = W.mv(flat, roll((0.0, math.sin(fore), -math.cos(fore))))  # 팔뚝: 팔꿈치 → 주먹
-    d = W.mv(flat, roll((0.35 * min(1.0, bump) - CROSS_IN, math.sin(rise), math.cos(rise))))  # 날: 주먹 → 뒤 위
     e = W.mv(flat, roll((0.0, math.cos(rise), -math.sin(rise))))  # 날 선: 앞 위
-    lo, hi, sh = 0.0, 2.4, A.shoulder_pt(P, "R")
-    for _ in range(22):
-        m = (lo + hi) / 2
-        h = add(T.p, W.mv(flat, (HOLD_X + 0.3 * bump, m, HOLD_Z)))
+    sh = A.shoulder_pt(P, "R")
+
+    def hold(m, b):
+        d = W.mv(flat, roll((0.35 * min(1.0, b) - CROSS_IN, math.sin(rise), math.cos(rise))))  # 날: 주먹 → 뒤 위
+        h = add(T.p, W.mv(flat, (HOLD_X + 0.3 * b, m, HOLD_Z)))
         k = sub(h, scale(n, 2.0))
         A.arm(P, "R", at=h, g=W.dist(k, sh), elbow=W.mv(W.tr(T.R), sub(k, sh)), front=W.plain)
         held(P, "W", "R", d, e)
-        lo, hi = (m, hi) if gap(P) < bump else (lo, m)
+
+    lo, hi = -1.5, 2.4
+    for _ in range(22):  # 얹힌 높이를 먼저 찾고, 뜬 만큼은 거기서 올린다(뜬 칼은 몸통 위를 안 지나기도 한다)
+        m = (lo + hi) / 2
+        hold(m, 0.0)
+        lo, hi = (m, hi) if gap(P) < 0 else (lo, m)
+    hold(m + bump, bump)
     return P
 
 
 def gap(P):
-    """칼등과 오른 어깨 윗면 사이: + 뜸 · − 파고듦"""
+    """칼등과 오른 어깨 윗면 사이: + 뜸 · − 파고듦. 몸통 위(|x| ≤ 1)만 본다 — 안 보면 몸통 옆 허공에서도 닿았다고 나온다"""
     T, c = solve(P)["Torso"].inv(), wcf(P, "W")
     q = [T.pt(c.pt(p)) for p in W.outline(BUST, 60)[0][2]]
-    return min([p[1] - 1.0 for p in q if -0.5 <= p[2] <= 0.5] or [9])
+    return min([p[1] - 1.0 for p in q if -0.5 <= p[2] <= 0.5 and abs(p[0]) <= 1] or [9])
 
 
 keep("ORDER", "질서 대기", order())
@@ -689,7 +696,7 @@ def rguardm():
     leg(P, "L", (-0.65, -0.65), 0.45)
     leg(P, "R", (0.65, 0.8), 0.45, (0.2, -0.3, -1), up=0.2)
     slung(P)
-    one(P, "R", (1.2, -0.3, -1.5), (0.12, 0.97, 0.05), (-0.5, 0.0, -0.86), 0.7, front=(0, 0, -1))
+    one(P, "R", (1.3, -0.3, -1.5), (0.2, 0.96, 0.05), (-0.2, 0.0, -0.98), 0.7, front=(0, 0, -1))
     arm(P, "L", (-0.7, 0.1, -1.0), 0.6, (-0.7, -0.9, 0.3))
     return P
 
