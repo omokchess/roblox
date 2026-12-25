@@ -21,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 OUT = os.path.join(HERE, "canyon_out")
 os.environ["GEO_DATA"] = OUT
+import canyon_dress as D  # noqa: E402
 import canyon_plan_draw as G  # noqa: E402
 import geo_build as B  # noqa: E402
 import geo_traps as T  # noqa: E402
@@ -115,7 +116,7 @@ STONES = [
     [(-7.6, -2.4, 6.4), (-1.6, 3.8, 5.6)], [(-4.4, 1.8, 5.8), (2.8, 7.4, 6.6)], [(-7.2, -3.6, 4.6)], [], [(-2.6, 3.2, 6.8), (4.2, 7.8, 4.4)], [(-7.8, -3, 5.4), (-2, 2.2, 4.8), (3.2, 7, 6)],
     [(1.2, 6.4, 5.8)], [], [(-6.6, -.8, 6.6)], [(-7.4, -4, 5), (-3, 2.6, 6.2)], [(.6, 5.2, 5), (-6.8, -1.2, 5.6)], [], [], [(-3.8, 1.2, 5.4), (2.2, 7.6, 6.4)], [(-7.6, -4.4, 5.2), (3.6, 7.2, 4.8)], [(-1.8, 4, 6.2)], [],
 ]
-SPOTS = [("순례자의 휴식처", 1950, -1276, 1), ("협곡 네거리", 2520, -740, 2), ("오아시스 마을", 2130, -290, 3), ("고대 유적", 3080, -430, 4), ("바람굴", 3210, -970, 5)]
+SPOTS = [("순례자의 휴식처", 1950, -1276, 1), ("협곡 네거리", 2520, -740, 2), ("오아시스 마을", 2130, -290, 3), ("고대 유적", 3080, -430, 4), ("바람굴", 3210, -970, 5), ("협곡 위", 2600, -1322, 6)]
 VIEWS = [   # (이름, 선 자리 x z, 바라보는 곳 x z 높이, 사람 보임)
     ("휴식처에서", 1950, -1290, 1958, -1150, 74, 1), ("서북_내림길", 1958, -1160, 1945, -960, 66, 1), ("북쪽길_들머리", 2060, -1192, 2260, -1200, 80, 1), ("북쪽길_싸움터", 2290, -1205, 2470, -1200, 70, 1), ("모래폭포_자리", 2500, -1212, 2575, -1200, 90, 1), ("뒷길_서쪽", 1840, -905, 1995, -900, 70, 1),
     ("뒷길_아치", 2100, -895, 2200, -905, 90, 1), ("뒷길_동쪽", 2380, -912, 2520, -905, 70, 1), ("가운데_내림길", 2556, -1070, 2535, -900, 64, 1), ("낙타문", 2560, -1035, 2680, -1035, 100, 1), ("바람굴길", 2855, -1010, 2960, -975, 80, 1), ("바람굴_끝", 3080, -970, 3250, -970, 70, 1),
@@ -474,6 +475,7 @@ def main():
     walls(P, L)
     floor(P, L)
     stones(P, L)
+    rough = D.dress(P, L, banded, TOP)
     up = lambda x, z, near=None: L.at(*G.real(x, z))  # noqa: E731
     views = [[n, *G.real(x, z), TOP - 2 if n.startswith("지상") else up(x, z), *G.real(tx, tz), ty, who] for n, x, z, tx, tz, ty, who in VIEWS]
     walks = [[(*G.real(x, z), y) for x, z, y in pts] for _, _, pts in G.PATHS]
@@ -484,12 +486,15 @@ def main():
     left = T.seal(P, [v for v in views if v[3] < TOP - 9], [], [(w, True) for (n, _, _), w in zip(G.PATHS, walks) if n not in G.DESCENT])  # True = 바닥 높이가 맞는 칸만 길(벽에 붙어 끝나는 길이 벽 위를 물지 않게)
     P.rows = [r for r in P.rows if r[1] != "임시 막이"]
     bridges(P)
+    rough += D.surface(P, TOP, B.world_boxes, STONES)
     arches(P)                                                                                # 틈 검사는 위에서 내려다보므로 머리 위 돌다리는 그 뒤에
     B.unflicker(P.rows)
-    spots = [dict(zone="바닥", tag="TeleportSpot", name=n, at=[*(lambda a: (a[0], up(x, z) + 3, a[1]))(G.real(x, z))], yaw=0, attributes=dict(Region="사막", SpotName=n, Order=o, **(dict(Arrival=True) if o == 1 else {}))) for n, x, z, o in SPOTS]
+    spots = [dict(zone="바닥", tag="TeleportSpot", name=n, at=[*(lambda a: (a[0], (TOP + 1 if n == "협곡 위" else up(x, z) + 3), a[1]))(G.real(x, z))], yaw=0, attributes=dict(Region="사막", SpotName=n, Order=o, **(dict(Arrival=True) if o == 1 else {}))) for n, x, z, o in SPOTS]
     P.rows = [r for r in P.rows if not (r[0].startswith("바다 벼랑") and r[6][1] + r[5][1] / 2 - G.SINK < -40)]   # 바다 밑바닥 아래로 들어간 벼랑은 안 보인다
     for r in P.rows:
         r[6][1] = round(r[6][1] - G.SINK, 3)
+    for q in P.kits:
+        q[3] = round(q[3] - G.SINK, 3)
     for q in spots:
         q["at"][1] -= G.SINK
     for v in views:
@@ -507,7 +512,7 @@ def main():
     for r in P.rows:
         n[r[0].split("/")[0]] = n.get(r[0].split("/")[0], 0) + 1
     print("부품 %d" % len(P.rows), n)
-    bad = ["반짝임 %s(%s) ↔ %s(%s) %s" % (P.rows[a][1], P.rows[a][0], P.rows[b][1], P.rows[b][0], P.rows[a][6][:3]) for a, b, _, _ in B.flicker(P.rows)]
+    bad = rough + ["반짝임 %s(%s) ↔ %s(%s) %s" % (P.rows[a][1], P.rows[a][0], P.rows[b][1], P.rows[b][0], P.rows[a][6][:3]) for a, b, _, _ in B.flicker(P.rows)]
     lo, hi, _ = B.world_boxes(P.rows)
     lo[:, 1], hi[:, 1] = lo[:, 1] + G.SINK, hi[:, 1] + G.SINK
     for (name, _, _), pts in zip(G.PATHS, walks):

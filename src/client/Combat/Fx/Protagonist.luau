@@ -44,7 +44,7 @@ end
 function Fx.Reap(ctx: any)
 	local center = ctx.Root.Position + Vector3.new(0, 0.2, 0)
 	Common.Arc(ctx, center, 84, -120, 100, { Radius = 6, Width = 1.5, Color = DARK, Core = DARK, Sweep = 0.1, Life = 0.4 })
-	Common.Arc(ctx, center, 84, -110, 100, { Radius = 6.3, Width = 0.35, Color = PALE, Sweep = 0.1, Life = 0.32 })
+	Common.Arc(ctx, center, 84, -110, 100, { Radius = 6.3, Width = 0.18, Color = PALE, Core = PALE, Sweep = 0.1, Life = 0.32 })
 end
 
 function Fx.ReapHit(ctx: any, _ev: any, at: Vector3?)

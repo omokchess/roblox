@@ -22,6 +22,7 @@ LAMP = {   # 가구 틀마다 등불 (밝기, 거리). 없는 것은 1.3, 22. ge
     "F_Window_Rect": (.32, 12), "F_Window_Rect_B": (.32, 12), "F_Window_Round": (.32, 12), "F_Window_Round_B": (.32, 12), "F_Window_Dia": (.32, 12), "F_Window_Dia_B": (.32, 12), "F_Window_H7": (.32, 13), "F_Window_H8": (.32, 13),
     "Taberna_Row": (.4, 16), "Insula_A": (.8, 20), "Insula_B": (.55, 18), "Watchtower": (.6, 18), "F_Oil_Lamp": (.5, 12),      # 작은 방은 약하게(하얗게 날아감)
     "F_Lantern_Hang": (1.2, 20), "F_Sconce": (.75, 14), "F_Still": (.9, 14), "F_Chart_Table": (.7, 12), "O_Greenhouse": (1.0, 30),
+    "Z_Lantern_Post": (1.1, 30), "Z_Lantern_Hang": (1.1, 28), "Z_Lantern_Floor": (.9, 20), "Z_Hearth": (1.4, 30), "Z_Niche": (.8, 20),
 }
 BRIGHT.update({k: v[0] for k, v in LAMP.items()})
 RANGE.update({k: v[1] for k, v in LAMP.items()})
@@ -33,6 +34,11 @@ do   -- 지하 틀(models/kalodor_under.py COLORS)에만 쓰는 빛깔
 	SKIN.Wax, SKIN.ValveRed = { RGB(203, 189, 159), M.SmoothPlastic }, { RGB(126, 50, 38), M.Metal }
 	SKIN.Flame, SKIN.FlameCore, SKIN.Coal = { RGB(168, 58, 12), M.Neon }, { RGB(206, 104, 34), M.Neon }, { RGB(130, 36, 8), M.Neon }
 	NOCOLLIDE.Flame, NOCOLLIDE.FlameCore, NOCOLLIDE.Coal = true, true, true
+	-- 사막 틀(models/canyon_kit.py)
+	SKIN.Stone, SKIN.StoneDark, SKIN.StonePale, SKIN.Shade = { RGB(206, 150, 102), M.Sandstone }, { RGB(150, 92, 64), M.Sandstone }, { RGB(224, 186, 138), M.Limestone }, { RGB(44, 32, 28), M.SmoothPlastic }
+	SKIN.ClothRed, SKIN.ClothTeal, SKIN.ClothCream, SKIN.ClothGold = { RGB(158, 62, 46), M.Fabric }, { RGB(58, 118, 120), M.Fabric }, { RGB(226, 210, 178), M.Fabric }, { RGB(206, 158, 74), M.Fabric }
+	SKIN.Clay, SKIN.ClayDark, SKIN.Rope = { RGB(178, 106, 70), M.Slate }, { RGB(124, 70, 48), M.Slate }, { RGB(156, 132, 88), M.Fabric }
+	SKIN.Timber, SKIN.TimberDark = { RGB(122, 90, 62), M.Wood }, { RGB(84, 64, 46), M.Wood }
 end
 """
 BODY = """
@@ -170,16 +176,17 @@ def main():
         head = src[:src.index("local function skin(")]
         pre = dict(re.findall(r'\("(\w+)", "(K\w+)", \w+\)', open(os.path.join(MODELS, "build_kalodor.py"), encoding="utf-8").read()))
         furn = {}
-        for f in ("KalodorFurn", "KalodorStreet", "KalodorDetail", "KalodorUnder", "KalodorGiants", "KalodorObjects"):                                         # 가구 F00… · 길 구조물 S00…(부딪힘은 geo_props.HIT)
+        canyon = "CanyonKit" in sys.argv                                                        # 사막 틀은 따로(앞머리 D01… 이 KalodorDetail 과 겹친다)
+        for f in ("CanyonKit",) if canyon else ("KalodorFurn", "KalodorStreet", "KalodorDetail", "KalodorUnder", "KalodorGiants", "KalodorObjects"):                                         # 가구 F00… · 길 구조물 S00…(부딪힘은 geo_props.HIT)
             rows = json.load(open(os.path.join(MODELS, f + ".json"), encoding="utf-8"))
             poses = rows.pop("_poses", {})
             rows.pop("_skin", 0)
-            pre.update({n: "%s%02d" % (f[7], i) for i, n in enumerate(rows)})
+            pre.update({n: "D%02d" % (i + 1) if canyon else "%s%02d" % (f[7], i) for i, n in enumerate(rows)})
             furn.update(rows)
         for n in furn:
             w = hit.get(n)
             furn[n]["parts"] = [["", 0, w[3], w[2] / 2, w[0], w[1], w[2], 0]] if w else []
-        for imp in [a for a in sys.argv[1:] if a.startswith("Kalodor")] or ["KalodorKit", "KalodorFurn", "KalodorDetail", "KalodorGiants", *sorted(f[:-4] for f in os.listdir(MODELS) if re.fullmatch(r"Kalodor(Street|Objects|Under)(_\d)?\.fbx", f))]:
+        for imp in [a for a in sys.argv[1:] if a.startswith(("Kalodor", "CanyonKit"))] or ["KalodorKit", "KalodorFurn", "KalodorDetail", "KalodorGiants", *sorted(f[:-4] for f in os.listdir(MODELS) if re.fullmatch(r"Kalodor(Street|Objects|Under)(_\d)?\.fbx", f))]:
             d = {"import": imp, "prefix": {v: k for k, v in pre.items()}, "range": RANGE, "bright": BRIGHT, "data": data if imp.startswith(("KalodorKit", "KalodorHalls")) else furn}
             print(imp, st.run(head + UNDER_SKIN + BODY % json.dumps(d, ensure_ascii=False)))
             if imp == "KalodorGiants":                                                      # 부위 → 자세별 거인(부딪힘은 geo_giants.py)

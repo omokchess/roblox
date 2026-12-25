@@ -252,7 +252,7 @@ end
 --=== 파편 튀기 ===--
 --[[
 	pos 에서 조각 count 개가 사방(또는 dir 쪽 원뿔)으로 튄다. 중력으로 떨어지며 줄어든다.
-	opts: Count, Color, Size, Speed, Spread(원뿔 각, dir 있을 때), Dir, Gravity, Life, Material
+	opts: Count, Color, Size, Speed, Spread(원뿔 각, dir 있을 때), Dir, Gravity, Life, Material, Flat(꽃잎처럼 납작한 조각)
 ]]
 function CombatVfx.Burst(pos: Vector3, opts: { [string]: any })
 	local count = opts.Count or 10
@@ -260,6 +260,7 @@ function CombatVfx.Burst(pos: Vector3, opts: { [string]: any })
 	local size = opts.Size or 0.35
 	local speed = opts.Speed or 22
 	local gravity = opts.Gravity or 60
+	local shape = if opts.Flat then Vector3.new(1, 0.14, 0.62) else Vector3.one
 	local rng = Random.new()
 	local bits = {}
 	for _ = 1, count do
@@ -274,15 +275,14 @@ function CombatVfx.Burst(pos: Vector3, opts: { [string]: any })
 		end
 		local s = size * rng:NextNumber(0.6, 1.4)
 		local c = if opts.Colors then opts.Colors[rng:NextInteger(1, #opts.Colors)] else color
-		local p = part(Vector3.new(s, s, s), CFrame.new(pos) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0), c, opts.Material)
+		local p = part(shape * s, CFrame.new(pos) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0), c, opts.Material)
 		table.insert(bits, { p, v, s, Vector3.new(rng:NextNumber(-8, 8), rng:NextNumber(-8, 8), rng:NextNumber(-8, 8)) })
 	end
 	add(opts.Life or 0.6, function(alpha, dt)
 		for _, b in bits do
 			b[2] -= Vector3.new(0, gravity * dt, 0)
 			b[1].CFrame = (b[1].CFrame + b[2] * dt) * CFrame.Angles(b[4].X * dt, b[4].Y * dt, b[4].Z * dt)
-			local s = b[3] * (1 - alpha ^ 2)
-			b[1].Size = Vector3.new(s, s, s)
+			b[1].Size = shape * b[3] * (1 - alpha ^ 2)
 			b[1].Transparency = fadeOut(alpha, 0.6)
 		end
 	end, function()

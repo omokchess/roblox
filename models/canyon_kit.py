@@ -5,7 +5,7 @@
   blender -b -P models/canyon_kit.py -- 이름 …     → 그 틀만 지어 검사(파일은 안 씀)
   blender -b -P models/canyon_kit.py -- sheet      → models/render/canyon_kit.png (미리보기 한 장)
 약속은 kalodor_street.py 와 같다: 원점 = 바닥 가운데(벽에 붙는 것 = 벽 면·바닥, 줄·다리 = 두 끝의 가운데), 앞 = -y, 블렌더 (x, y, z) = 로블록스 (-x, z, y).
-틀 이름 D_이름, 메시 이름 D번호_재질. 사람·짐승 모양, 뼈는 두지 않는다."""
+틀 이름 Z_이름(D_ 는 지열지대 KalodorDetail 이 쓴다), 메시 이름 D번호_재질. 사람·짐승 모양, 뼈는 두지 않는다."""
 import math
 import os
 import random
@@ -560,7 +560,7 @@ def bush(g):
 KIT = dict(Lantern_Post=lantern_post, Lantern_Hang=lantern_hang, Lantern_Floor=lantern_floor, Jar_Stand=jar_stand, Jar_Big=jar_big, Jars_Row=jars_row, Canopy=canopy, Mat_Set=mat_set, Bedroll=bedroll, Pack_Pile=pack_pile,
            Tent_Low=tent_low, Hearth=hearth, Cloth_Span=cloth_span, Banner=banner, Waystone=waystone, Cairn=cairn, Pylon_High=pylon(24, 1, False), Pylon_Mid=pylon(15, 2, True), Pylon_Low=pylon(7.5, 3, True),
            Guide=guide, Niche=niche, Gate=gate, Cliff_A=cliff_a, Cliff_B=cliff_b, Rope_Bridge=rope_bridge, Bush=bush)
-PREFIX = {"D%02d" % (i + 1): "D_" + n for i, n in enumerate(KIT)}
+PREFIX = {"D%02d" % (i + 1): "Z_" + n for i, n in enumerate(KIT)}
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -601,7 +601,7 @@ def main():
     if a[:1] == ["sheet"]:
         sheet(a[1:])
     else:
-        K.ship(KIT, PREFIX, "D_", "CanyonKit", a)
+        K.ship(KIT, PREFIX, "Z_", "CanyonKit", a)
     print("done")
 
 

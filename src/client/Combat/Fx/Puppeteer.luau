@@ -13,7 +13,7 @@ local DEEP = c(122, 58, 160)
 local Fx = {}
 
 local function thread(ctx: any, a: Vector3, b: Vector3, life: number, width: number?)
-	ctx.Vfx.Beam(a, b, { Color = THREAD, Width = width or 0.09, Life = life })
+	ctx.Vfx.Beam(a, b, { Color = THREAD, Width = (width or 0.09) * 0.55, Life = life })
 end
 
 local function foes(ctx: any): { Vector3 }

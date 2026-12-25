@@ -17,7 +17,7 @@ local Fx = {}
 
 -- 꽃잎: 천천히 떠서 내려앉는다(무광)
 local function petals(ctx: any, at: Vector3, count: number, speed: number, colors: { Color3 }?)
-	ctx.Vfx.Burst(at, { Count = count, Colors = colors or { PINK, ROSE, WHITE }, Size = 0.26, Speed = speed, Gravity = 7, Life = 1.1, Material = Enum.Material.SmoothPlastic })
+	ctx.Vfx.Burst(at, { Count = count, Colors = colors or { PINK, ROSE, WHITE }, Size = 0.36, Flat = true, Speed = speed, Gravity = 7, Life = 1.1, Material = Enum.Material.SmoothPlastic })
 end
 
 local function bouquet(ctx: any): Vector3
