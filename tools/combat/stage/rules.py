@@ -66,7 +66,8 @@ def whole(name, Ps, dash):
         w = k
         while w and s[w - 1] > s[k] * .12:
             w -= 1
-        out.append(("T1", w / len(Ps) < .5, "모음 %d%%" % (100 * w / len(Ps))))
+        r = w / min(len(Ps), k + 8)                                                            # 친 뒤 0.25초까지만 센다: 그 뒤 버팀은 사용자 모션엔 재생기(RECOVER)가 붙인다
+        out.append(("T1", r < .5, "모음 %d%%" % (100 * r)))
     if name == "Idle":
         n = np.array([S.euler(P["Root"][1] @ P["Head"][1]) for P in Ps])
         out.append(("T2", not 3.9 <= len(Ps) / 30 <= 4.7 or np.ptp(n[:, 0]) > 9, "%.2f초 고개 %.0f도" % (len(Ps) / 30, np.ptp(n[:, 0]))))

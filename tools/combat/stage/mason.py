@@ -37,7 +37,7 @@ GUARD0 = nudge(GUARD, y=.25, lean=-14, yaw=26)
 
 # 피하기: 어깨에 멘 채 슬쩍 옆으로 비켜선다
 v = foot(foot(body(B, -1.15, -.55, .45, lean=10, yaw=20, roll=22, look=(-6, 4, 20)), "L", -1.9, .1, tilt=8, out=-16), "R", .35, .5, tilt=10, out=-28, up=0)
-DODGE = hold(arm(v, "L", (-1.9, -.45, .5), elbow=(-.1, 0, .2)), (0, .4, -1), (0, 1, 0), slot="O")
+DODGE = hold(arm(v, "L", (-2.0, -1.05, .35), elbow=(-.1, 0, .2)), (0, .4, -1), (0, 1, 0), slot="O")
 DODGE2 = nudge(DODGE, y=.1, lean=-4, look=(3, 0))
 
 # ------------------------------------------------ 정 다듬기: 정을 대고 — 톡, 톡, 쾅
@@ -63,7 +63,7 @@ def strike(P, h=0.0):                            # 망치 면이 정 머리에(h
 TAP = strike(nudge(SET, z=-.06, lean=3, yaw=8))
 TAP = chisel(TAP)
 LIFT = nudge(SET, lean=-2, yaw=-3)
-LIFT = chisel(hold(arm(LIFT, "R", (1.95, .95, -.1), elbow=(.4, -.7, 0)), (.1, .8, .6), (0, .5, -1)))
+LIFT = chisel(hold(arm(LIFT, "R", (1.85, 1.45, -1.05), elbow=(.4, -.7, 0)), (.1, .8, .6), (0, .5, -1)))
 # 크게 당김: 무게를 뒷발에 싣고 망치가 등 뒤로 처진다
 w = foot(foot(body(SET, .15, -.45, .5, lean=-10, yaw=-54, look=(-2, 0)), "R", .95, 1.15, tilt=-10), "L", -.55, -1.05, tilt=-20)
 WIND = hold(arm(w, "R", (2.0, 1.75, .8), elbow=(.35, .35, .55)), (.15, .25, 1), (0, 1, -.2))
@@ -79,14 +79,14 @@ REST = nudge(OVER, y=.12, z=.1, lean=-7, yaw=-5, look=(6, 0))
 
 # ------------------------------------------------ 뒷벽 허물기: 어깨 너머로 크게 돌려 땅을 내려친다
 a = foot(foot(body(B, .1, -.3, .45, lean=-8, yaw=-48, look=(-10, 0)), "R", .95, 1.2, tilt=-4), "L", -.55, -.75, tilt=-14)
-RAISE0 = hold(arm(a, "R", (2.15, -.3, .75), elbow=(.2, 0, .3)), (.1, -.5, 1), (0, -1, -.4))
+RAISE0 = hold(arm(a, "R", (1.95, -1.15, .7), elbow=(.1, 0, .3)), (.1, -.35, 1), (0, -1, -.4))
 RAISE0 = arm(RAISE0, "L", (-.85, .35, -1.5), elbow=(0, -.2, -.3))
 b = foot(foot(body(B, 0, .1, .2, lean=-20, yaw=-30, look=(8, 0)), "R", .8, .9, tilt=-6), "L", -.55, -.95, tilt=-22, up=.35, toe=1)
-RAISE = hold(arm(b, "R", (1.15, 2.75, .35), elbow=(.05, .6, .25)), (0, .35, 1), (0, 1, -.3))
+RAISE = hold(arm(b, "R", (1.35, 2.75, .15), elbow=(.3, 0, -.3)), (0, .35, 1), (0, 1, -.3))
 RAISE = arm(RAISE, "L", (-1.75, .75, -1.6), elbow=(-.1, .1, -.4))
 c = foot(foot(body(B, 0, -1.0, -1.45, lean=44, yaw=16, look=(-24, 0)), "R", .8, .55, tilt=52), "L", -.6, -1.75, tilt=14)
 SLAM = place(c, "R", FACE, (.25, -3.05, -4.4), (-.05, -.28, -1), (0, -1, .25), elbow=(-.1, -.2, -.5))
-SLAM = hold(arm(SLAM, "L", (-1.95, .25, .75), elbow=(-.1, .1, .35)), (0, .4, -1), (0, 1, 0), slot="O")
+SLAM = hold(arm(SLAM, "L", (-2.0, -.9, .7), elbow=(-.1, .1, .35)), (0, .4, -1), (0, 1, 0), slot="O")
 SLAM2 = nudge(SLAM, y=-.12, lean=5)
 SLAM3 = nudge(SLAM, y=.1, lean=-8, look=(10, 0))
 
@@ -107,7 +107,7 @@ KNEEL = stake(q, up=1.0)
 KTAP = stake(nudge(q, lean=3), up=0)
 KTAP2 = stake(nudge(q, lean=4), sink=.12, up=0)
 kr = stake(body(q, .05, -.95, .15, lean=-6, yaw=-44, look=(-16, 0)), sink=.12, up=None)
-KRAISE = hold(arm(kr, "R", (1.6, 2.6, .5), elbow=(.15, .6, .3)), (0, .45, 1), (0, 1, -.4))
+KRAISE = hold(arm(kr, "R", (1.6, 2.6, .3), elbow=(.3, 0, -.3)), (0, .45, 1), (0, 1, -.4))
 KBANG = stake(body(q, 0, -1.5, -.35, lean=38, yaw=6, look=(-18, 0)), sink=.55, up=0)
 KREST = stake(body(q, 0, -1.35, -.2, lean=22, yaw=-6, look=(4, 0)), sink=.55, up=.02)
 

@@ -20,6 +20,7 @@ D = math.pi / 180
 V = lambda *a: np.array(a, float)  # noqa: E731
 CH = ("Root", "Head", "RArm", "LArm", "RLeg", "LLeg", "W", "O")
 SHOULDER = {"RArm": V(1.5, 1, 0), "LArm": V(-1.5, 1, 0)}
+UPPER = 1.5                                                                                    # 숨은 윗팔 길이(사용자 스킬 가운데값 1.2~1.6)
 HIP = {"RLeg": V(.5, -1, 0), "LLeg": V(-.5, -1, 0)}
 C0 = {"RArm": V(1, .5, 0), "LArm": V(-1, .5, 0), "RLeg": V(1, -1, 0), "LLeg": V(-1, -1, 0)}
 C1 = {"RArm": V(-.5, .5, 0), "LArm": V(.5, .5, 0), "RLeg": V(.5, 1, 0), "LLeg": V(-.5, 1, 0)}
@@ -118,14 +119,38 @@ def world(P, d):
 
 
 def arm(P, side, hand, elbow=(0, 0, 0), front=None, space="body", palm=0):
-    """손(팔 덩이 아래 가운데)을 hand 에. space "body" = 몸통 공간(몸통 가운데 기준), "char" = 캐릭터 공간.
-    elbow = 팔꿈치를 어깨에서 이만큼 옮긴 자리 쪽으로(몸통 공간). 덩이 길이 2 가 모자라거나 남는 만큼은 어깨와의 틈이 된다"""
+    """손을 hand 에. 팔 덩이 = 팔뚝(M3): 어깨 → 안 보이는 윗팔 → 팔꿈치 → 팔 덩이 → 손 (회사/모션_규칙.md A1~A4).
+    팔꿈치는 아래로 처지고 조금 앞에 놓인다(사용자 스킬: 어깨에서 아래 1.1 · 앞 0.3). 늘어뜨린 팔만 어깨에 붙는다.
+    space "body" = 몸통 공간(몸통 가운데 기준), "char" = 캐릭터 공간. elbow = 팔꿈치를 더 보내고 싶은 쪽(몸통 공간)"""
     k = side + "Arm"
     h = np.array(hand, float)
     if space == "char":
         h = P["Root"][1].T @ (h - P["Root"][0])
-    s = SHOULDER[k] + np.array(elbow, float)
-    up = unit(s - h) if np.linalg.norm(s - h) > .05 else V(0, 1, 0)
+    s = SHOULDER[k]
+    v = h - s
+    d = max(float(np.linalg.norm(v)), .05)
+    u = v / d
+    hang = math.degrees(math.acos(max(-1, min(1, -u[1]))))                                   # 손이 어깨 바로 밑이면 0
+    want = UPPER * min(1, max(0, (hang - 12) / 40)) ** .7                                     # 숨은 윗팔이 드러나는 길이
+    t = min(1, max(0, (u[1] + .8) / .6))                                                      # 0 = 손이 아래 · 1 = 손이 앞이나 위
+    if u[1] < 0:                                                                              # 손이 어깨 밑 가까이면 윗팔을 늘여 팔꿈치가 어깨 위로 솟지 않게
+        want = max(want, min(1.9, math.sqrt(max(0, 4 - d * d - .4 * d))) * min(1, -u[1] * 3))
+    upper = min(max(want, abs(d - 2) + .02), d + 2 - .02)
+    if d - 2 > 1.9:                                                                           # 너무 멀면 손을 당긴다
+        d, upper = 3.9, 1.9
+        h = s + u * d
+    along = (d * d + upper * upper - 4) / (2 * d)
+    out = math.sqrt(max(0, upper * upper - along * along))
+    side_ = 1 if side == "R" else -1
+    pole = V((.25 - .37 * t) * side_, -1, .45 - .75 * t) + np.array(elbow, float) * V(.5, .25, .5)
+    pole = pole + V(.7 * side_, 0, -.5) * min(1, max(0, (u[1] - .55) / .35))                  # 손이 머리 위면 팔꿈치는 바깥 앞(얼굴을 안 가로지른다)
+    q = pole - u * (pole @ u)
+    n = np.linalg.norm(q)
+    if n < .3:                                                                                # 손이 어깨 바로 위면 팔꿈치는 앞, 바로 아래면 뒤
+        a = V(.25 * side_, 0, 1 - 2 * t)
+        q = q + (a - u * (a @ u)) * (.3 - n) / .3
+    e = s + u * along + unit(q) * out
+    up = unit(e - h)
     e = h + up * 2
     f = V(0, 0, -1) if front is None else np.array(front, float)
     R = frame(up, f) @ rot(0, palm, 0)
@@ -255,7 +280,7 @@ class Motion:
         self.keys = [(k[0], k[1], k[2], k[3] if len(k) > 3 else "") for k in keys]
         if name not in ("Idle", "Held"):
             memo = {}
-            self.keys = [(t, memo.setdefault(id(P), P if any(P is q for q in STANCE.values()) else snug(P)), a, b) for t, P, a, b in self.keys]
+            self.keys = [(t, memo.setdefault(id(P), P if any(P is q for q in STANCE.values()) else column(P)), a, b) for t, P, a, b in self.keys]
             self.keys = plant(self.keys)
         self.events = sorted(events, key=lambda e: e[0])
         self.dash = [(e[0], e[2]["d"], e[2]["to"] == "Target") for e in self.events if e[1] == "Dash"] if name not in ("Idle", "Held") else []
@@ -479,26 +504,6 @@ def joints(P):
     return out
 
 
-def snug(P, arm_max=.15):
-    """떨어져 보이는 팔다리를 몸에 붙인다. 팔 = 통째로 어깨 쪽으로 당김(무기도 따라옴) · 자루를 쥔 왼손 = 닿는 자리로 옮겨 쥠 · 다리 = column()"""
-    P = dict(P)
-    g = P.get("_grab")
-    for k in ("RArm", "LArm"):
-        if g and k[0] == g[0]:
-            continue
-        for _ in range(12):
-            if joints(P)[k] <= arm_max:
-                break
-            e, r = P[k]
-            q = r.T @ (JOINT[k] - e) + V(0, 1, 0)
-            P[k] = (e + r @ (np.sign(q) * np.maximum(abs(q) - (.5, 1, .5), 0)) * .5, r)
-    if g:
-        side, slot, y, el, front = g
-        c = [(joints(Q)[side + "Arm"] + .12 * abs(d), Q) for d in np.arange(-1.2, 1.21, .15) for Q in [grab(P, y + d, el, side, slot, front)] if y + d > -1.2]
-        P = min(c, key=lambda a: a[0])[1]
-    return column(P)
-
-
 def column(P):
     """다리 규칙(2026-12-26 — 사용자 스킬 모션 400장을 재서):
     · 두 다리는 골반에 붙어 있다. 서 있으면 두 다리가 겹쳐 한 기둥이고, 발 자리를 지키려고 골반에서 떼지 않는다(떼면 R6 에서 두 기둥이 따로 선다)
@@ -667,7 +672,7 @@ def check(motions, limit=.5):
                 e, R = P[k]
                 low = min(low, min((e + R @ V(a, -2, c))[1] for a in (-.5, .5) for c in (-.5, .5)))
             for k, g in space(P).items():
-                if g > max(limit, base[k] + .15) and g > worst.get(k, (0, 0))[0]:
+                if "Leg" in k and g > max(limit, base[k] + .15) and g > worst.get(k, (0, 0))[0]:
                     worst[k] = (round(g, 2), round(i / 30, 2))
         if low < -3.06 and m.name != "Held" or worst:
             bad += 1
