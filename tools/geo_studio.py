@@ -152,6 +152,8 @@ def main():
             n = st.run(KITS % js([k for k in kits if k[0] in zones])).strip()
             st.run(SPOTS % js([s for s in spots if s["zone"] in zones]))
             st.run(MODELS % js([m for m in load("models.json") if m[0] in zones]))
+            if load("carve.json"):                                                           # 땅 밑 지형(사막 협곡): 그 자리 바닷물·모래 지형을 파낸다
+                st.run(HEAD + "for _, b in HS:JSONDecode(%s) do workspace.Terrain:FillBlock(CFrame.new((b[1] + b[2]) / 2, -18, (b[3] + b[4]) / 2), Vector3.new(b[2] - b[1], 44, b[4] - b[3]), Enum.Material.Air) end" % js(load("carve.json")))
             doors = st.run(DOORS % js(load("doors.json"))).strip()
             print("문", doors, "지음", zones, "부품", len(rows), "틀", n)
             print(st.run(HEAD + "local o = {} for _, z in top:GetChildren() do local n = 0 for _, d in z:GetDescendants() do n += d:IsA('BasePart') and 1 or 0 end table.insert(o, z.Name .. ' ' .. n) end return table.concat(o, ' · ')"))
