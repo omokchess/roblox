@@ -256,7 +256,9 @@ class Motion:
         if name not in ("Idle", "Held"):
             memo = {}
             self.keys = [(t, memo.setdefault(id(P), P if any(P is q for q in STANCE.values()) else snug(P)), a, b) for t, P, a, b in self.keys]
+            self.keys = plant(self.keys)
         self.events = sorted(events, key=lambda e: e[0])
+        self.dash = [(e[0], e[2]["d"], e[2]["to"] == "Target") for e in self.events if e[1] == "Dash"] if name not in ("Idle", "Held") else []
         self.dur = self.keys[-1][0]
         self.slots = [k for k in CH if k in self.keys[0][1]]
         self.track = {}
@@ -303,6 +305,8 @@ class Motion:
             s = s * s * (3 - 2 * s)
             el = tuple(np.array(a[3]) * (1 - s) + np.array(b[3]) * s)
             P = arm(P, a[0], wp(P, a[2] * (1 - s) + b[2] * s, a[1]), el, a[4])
+        if self.name not in ("Idle", "Held"):
+            self.tread(P, t)
         if self.name != "Held":                                                                  # 발이 땅 밑으로 들어가지 않게
             for k in ("RLeg", "LLeg"):
                 e, R = P[k]
@@ -310,6 +314,30 @@ class Motion:
                 if low < -3:
                     P[k] = (e + V(0, -3 - low, 0), R)
         return P
+
+    def tread(self, P, t):
+        """발: 축 다리(와 두 키에서 자리가 같은 발)는 땅에 못박고, 자리를 옮기는 발은 들어서 내딛는다. 칸을 옮기는 동안(Dash)은 두 발이 뜬 채 뒤로 끌린다"""
+        T = self.track["Root"][0]
+        i = min(max(int(np.searchsorted(T, t, "right")) - 1, 0), len(T) - 2)
+        a, b = self.keys[i][1].get("_sole"), self.keys[i + 1][1].get("_sole")
+        s = min(1, max(0, (t - T[i]) / (T[i + 1] - T[i])))
+        fly = max([math.sin(math.pi * min(1, max(0, (t - t0) / d))) ** .7 * (1 if go else -.35) for t0, d, go in self.dash if t0 < t < t0 + d] or [0], key=abs)
+        for k in ("RLeg", "LLeg"):
+            e, R = P[k]
+            f, up = e - 2 * R[:, 1], 0
+            if a and b and k in a and k in b:
+                far = math.hypot(*(b[k] - a[k]))
+                if far < .02:
+                    f[[0, 2]] = a[k]
+                elif far > .3:                                                                # 내딛는 발
+                    up = min(.42, .12 + .16 * far) * math.sin(math.pi * s) ** .8
+            if up or (a and b and k in a and k in b):
+                f = f + V(0, up, 0)
+                P[k] = leg(e, f, R)
+            if fly:
+                e, R = P[k]
+                R2 = rot(26 * fly * (1.15 if k == "RLeg" else .85), 0, 0).T @ R if fly > 0 else R
+                P[k] = (e + V(0, .32 * abs(fly), 0), R2)
 
     def bake(self, fps=60):
         n = round(self.dur * fps)
@@ -512,6 +540,87 @@ def column(P):
         now = min((e + r2 @ V(x, -2, c))[1] for x in (-.5, .5) for c in (-.5, .5))
         P[k] = (e + V(0, max(low - now, -.28) if not kneel else low - now, 0), r2)
     return P
+
+
+def leg(top, sole, R):
+    """무릎이 top 쪽, 발바닥 가운데가 sole 인 다리(비틀림은 R 그대로)"""
+    u = unit(top - sole)
+    y = R[:, 1]
+    v, c = np.cross(y, u), float(y @ u)
+    K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    return sole + 2 * u, (np.eye(3) + K + K @ K / (1 + max(c, -.99))) @ R
+
+
+def plant(keys, gain=1.35):
+    """축 다리(2026-12-26 사용자 "주축으로 삼는 다리를 하나 두고, 그 다리를 기준으로 움직이도록 … 앞뒤로 움직이는거"). 사용자 스킬을 재면 축 발은 0.04 도 안 미끄러지고 반대 발만 뒤 +3 ↔ 앞 −2 로 오간다.
+    축 = 첫 자세의 앞다리(같으면 왼다리). 그 발은 처음 자리에 못박히고 몸은 그 발 위에서 앞뒤로 넘어간다: 모을 때 뒤로 실리고, 칠 때 축 다리가 뒤로 누우며 반대 발이 앞으로 나가 받친다.
+    키에 _sole = {다리: 발바닥 가운데 (x, z)} 를 남겨 tread() 가 사이도 못박는다. 공중(두 발 다 뜸)이면 풀고 내려앉은 자리를 새 축으로 삼는다"""
+    sole = lambda P, k: P[k][0] - 2 * P[k][1][:, 1]  # noqa: E731
+    low = lambda P, k: min((P[k][0] + P[k][1] @ V(x, -2, c))[1] for x in (-.5, .5) for c in (-.5, .5)) + 3  # noqa: E731
+    A = keys[0][1]
+    ax = "RLeg" if sole(A, "RLeg")[2] < sole(A, "LLeg")[2] - .15 else "LLeg"
+    ot = "LLeg" if ax == "RLeg" else "RLeg"
+    pin, held, out, z0 = sole(A, ax), None, [], A["Root"][0][2]
+    memo, fore = {}, False                                                                    # fore = 반대 발이 앞으로 나가 있다(버티는 동안 도로 오가지 않게 붙든다)
+    for t, P, mark, how in keys:
+        if min(low(P, ax), low(P, ot)) > .35:                                                 # 공중
+            pin = held = None
+            out.append((t, P, mark, how))
+            continue
+        if any(P is q for q in STANCE.values()):                                              # 사용자 기본자세는 그대로 두고 발 자리만 적는다
+            if pin is None or np.hypot(*(sole(P, ax) - pin)[[0, 2]]) > .02:
+                pin = sole(P, ax)
+            held, fore = sole(P, ot), False
+            out.append((t, copy(P, _sole={ax: pin[[0, 2]], ot: held[[0, 2]]}), mark, how))
+            continue
+        key = (id(P), None if pin is None else tuple(pin), None if held is None else tuple(held), fore, "[강]" in mark)
+        if key in memo:
+            Q, pin, held, fore = memo[key]
+            out.append((t, Q, mark, how))
+            continue
+        Q = dict(P)
+        p, R = Q["Root"][0].copy(), Q["Root"][1]
+        if pin is None:                                                                       # 내려앉은 자리가 새 축
+            pin = sole(P, ax)
+        else:
+            back = 1 if abs((euler(R)[1] + 180) % 360 - 180) < 100 else -1
+            lean = math.degrees(math.asin(max(-1, min(1, -R[2, 1] * back))))
+            kneel = p[1] < -1 and not fore                                                     # 이미 내딛은 채 가라앉는 것은 무릎 꿇기가 아니다
+            hip = lambda k: p + R @ HIP[k]  # noqa: E731
+            if kneel:                                                                         # 무릎 꿇음: 자세를 통째로 옮겨 축 발을 제자리에
+                d = (pin - sole(P, ax)) * V(1, 0, 1)
+                p += d
+                Q[ax] = (P[ax][0] + d, P[ax][1])
+                Q[ot] = (P[ot][0] + d, P[ot][1])
+            else:
+                p[2] = z0 + (p[2] - z0) * gain
+                h = hip(ax)
+                p[0] += (pin[0] - h[0]) * .85                                                 # 좌우로는 축 발 위에 선다 → 다리는 앞뒤로만 눕는다
+                p[2] += min(max(h[2] - pin[2], -1.4), .22) - (h[2] - pin[2])
+                tilt = math.degrees(math.asin(min(1, max(-1, (pin[2] - hip(ax)[2]) / 2))))   # 축 다리가 뒤로 누운 각
+                fore = tilt > (4 if fore else 13 if "[강]" in mark else 24)
+                want = 5 if fore else min(10 + 1.5 * max(lean, 0), 58)                   # 몸이 축 앞으로 나갔으면 반대 발이 앞에서 받치고, 아니면 몸통과 한 줄로 뒤에 끌린다
+                for a in (tilt, want):                                                        # 누운 다리가 땅에 닿을 만큼 몸을 낮춘다
+                    top = 2 * math.cos(a * D) + .5 * abs(math.sin(a * D)) - 3
+                    over = min(hip(ax)[1], hip(ot)[1]) - top - .12
+                    if over > 0:
+                        p[1] -= min(over, .55)
+                Q[ax] = leg(hip(ax), V(pin[0], -3 + .5 * abs(math.sin(tilt * D)), pin[2]), P[ax][1])
+                h = hip(ot)
+                room = min(1, max(.4, (h[1] + 2.85) / 2))
+                want = min(want, math.degrees(math.acos(room)) + 14)
+                f = V(h[0] * .8 + (.5 if ot == "RLeg" else -.5) * .2, -3 + .5 * math.sin(want * D), h[2] + 2 * math.sin(want * D) * back)
+                if held is not None and np.hypot(*(f - held)[[0, 2]]) < .5:                   # 조금 옮길 바엔 디딘 채로 둔다
+                    f[0], f[2] = held[0], held[2]
+                if low(P, ot) > .35:                                                          # 일부러 든 발
+                    f[1] += low(P, ot)
+                Q[ot] = leg(h, f, P[ot][1])
+            Q["Root"] = (p, R)
+        held = sole(Q, ot)
+        Q["_sole"] = {ax: pin[[0, 2]], ot: held[[0, 2]]}
+        memo[key] = (Q, pin, held, fore)
+        out.append((t, Q, mark, how))
+    return out
 
 
 def breath(B, up=.06, lean=-1.4, arms=4, **more):
