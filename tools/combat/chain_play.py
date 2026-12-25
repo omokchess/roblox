@@ -8,7 +8,10 @@ from studio_run import Studio  # noqa: E402
 
 slots, cls = (sys.argv[1:2] or ["1,2,3"])[0], (sys.argv[2:3] or ["Berserker"])[0]
 out = (sys.argv[3:4] or [None])[0]
-START = """local RS = game:GetService("ReplicatedStorage")
+# Studio 의 실행 도구는 명령이 끝나면 캠을 시작할 때 상태로 되돌린다(전투 캠이 풀려 캐릭터를 따라다닌다) — 그래서 바로 끝내고 뒤에서 돈다
+START = """_G.ChainLog = {}
+task.spawn(function()
+local RS = game:GetService("ReplicatedStorage")
 local action, grid = RS:FindFirstChild("BattleAction", true), RS:FindFirstChild("GridAction", true)
 local state = RS:FindFirstChild("GridState", true)
 local want, last = {%s}, nil
@@ -35,15 +38,14 @@ repeat
 	task.wait(.15)
 until keys or tries >= 25
 con:Disconnect()
-if not keys then return "패가 안 나옴 " .. tries .. " " .. tostring(last and last.Notice) end
+if not keys then table.insert(_G.ChainLog, "패가 안 나옴 " .. tries) return end
 task.wait(1)
 for _, k in keys do grid:FireServer({ Kind = "PlayCard", Key = k }) task.wait(.2) end
 local P = game.Players.LocalPlayer
 local root = P.Character.HumanoidRootPart
 local gui
 for _, d in P.PlayerGui:GetDescendants() do if d.Name == "DamageTotal" then gui = d end end
-local log, home, t0, prev = {}, root.Position, os.clock(), ""
-_G.ChainLog = log
+local log, home, t0, prev = _G.ChainLog, root.Position, os.clock(), ""
 local eye = workspace.CurrentCamera.CFrame.Position
 table.insert(log, "시작할 때 캠 " .. workspace.CurrentCamera.CameraType.Name .. " · 연 횟수 " .. tries)
 local seen = 0
@@ -63,11 +65,12 @@ state.OnClientEvent:Connect(function(s)
 		table.insert(log, string.format("%%.2f 넣은 것 %%s", os.clock() - t0, table.concat(names, ",")))
 	end
 end)
+workspace.CurrentCamera:GetPropertyChangedSignal("CameraType"):Connect(function() table.insert(log, string.format("%%.2f 캠 → %%s", os.clock() - t0, workspace.CurrentCamera.CameraType.Name)) end)
 grid:FireServer({ Kind = "BeginTurn" })
 local c2
 c2 = game:GetService("RunService").Heartbeat:Connect(function()
 	local t = os.clock() - t0
-	if t > 12 then c2:Disconnect() table.insert(log, "끝") return end
+	if t > 7 then c2:Disconnect() table.insert(log, "끝") return end
 	if not gui then for _, d in P.PlayerGui:GetDescendants() do if d.Name == "DamageTotal" then gui = d end end end
 	local text = "-"
 	if gui and gui.Visible then
@@ -77,11 +80,12 @@ c2 = game:GetService("RunService").Heartbeat:Connect(function()
 	end
 	-- 전투 캠은 고정이다: 풀렸거나(Scriptable 아님) 움직였으면 적는다
 	local cam = workspace.CurrentCamera
-	local cams = if cam.CameraType ~= Enum.CameraType.Scriptable then "캠 풀림 " .. cam.CameraType.Name elseif (cam.CFrame.Position - eye).Magnitude > 1.5 then "캠 움직임" else "캠 고정"
+	local cams = if cam.CameraType ~= Enum.CameraType.Scriptable then "캠 풀림 " .. cam.CameraType.Name elseif (cam.CFrame.Position - eye).Magnitude > 1 then "캠 움직임" else "캠 고정"
 	local line = string.format("%%.1f | %%s | %%s", (root.Position - home).Magnitude, text, cams)
 	if line ~= prev then prev = line table.insert(log, string.format("%%.2f | ", t) .. line) end
 end)
-return "ok " .. tries""" % (slots, cls)
+end)
+return 1""" % (slots, cls)
 st = Studio()
 try:
     st.tool("start_stop_play", is_start=True)
@@ -89,7 +93,7 @@ try:
         time.sleep(9)
         print(st.run(START, "Client")[:300])
         t0, n = time.time(), 0
-        while time.time() - t0 < 12.5:
+        while time.time() - t0 < 20:
             if out:
                 os.makedirs(out, exist_ok=True)
                 for c in st.tool("screen_capture", capture_id="ScreenCapture_1", datamodel_type="Client"):
@@ -97,7 +101,7 @@ try:
                         n += 1
                         open(os.path.join(out, "%02d_%.1f.png" % (n, time.time() - t0)), "wb").write(base64.b64decode(c["data"]))
             else:
-                time.sleep(.5)
+                time.sleep(20)
         print(st.run("return table.concat(_G.ChainLog, '\\n')", "Client"))
         log = "".join(c.get("text", "") for c in st.tool("get_console_output"))
         print("\n".join(l for l in log.splitlines() if "attempt" in l or "오류" in l)[:900] or "오류 없음")
