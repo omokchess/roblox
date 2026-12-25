@@ -2,7 +2,7 @@
 --[[
 	AfterlifeDefinitions — 사망 처리와 사후 차원 분기.
 
-	사양 출처: 추가&수정.md `## 사망 처리`, 세계관.md 38~64줄
+	사양 출처: 추가&수정.md `## 사망 처리`, 세계관.md 천계 ~ 영계
 
 	사망 시
 	  아이템·골드·레벨은 **잃지 않는다.** 대신 살아있을 때의 행동에 따라
@@ -49,8 +49,8 @@ local realms: { RealmDefinition } = {
 		Id = "AstralNexus",
 		Name = "신계",
 		EnglishName = "The Astral Nexus",
-		Description = "신 먹는 자(God Eater)가 침입해 있는 곳.",
-		ReviveEffect = "신 먹는 자와 상호작용 시 종족을 한 번 바꾸고, 모든 아이템과 스탯을 유지한 채 부활한다.",
+		Description = "가이아가 머물던 곳.",
+		ReviveEffect = "종족을 한 번 바꾸고, 모든 아이템과 스탯을 유지한 채 부활한다.",
 	},
 	{
 		Id = "SpiritWorld",
