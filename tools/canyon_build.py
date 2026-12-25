@@ -23,6 +23,7 @@ OUT = os.path.join(HERE, "canyon_out")
 os.environ["GEO_DATA"] = OUT
 import canyon_dress as D  # noqa: E402
 import canyon_plan_draw as G  # noqa: E402
+import canyon_sand as N  # noqa: E402
 import geo_build as B  # noqa: E402
 import geo_traps as T  # noqa: E402
 
@@ -67,7 +68,7 @@ BANK = {
 }
 THIN = {"T": .4, "M": .36, "O": .42}   # 걷는 쪽 벽은 본보기의 앞으로 나온 만큼을 이만큼만(2026-12-26 사용자: 얇게)
 LONG, SHORT, CLIFF = "abcdefghij", "pqrs", "ABC"
-# ================================================================ 지상의 너른 모래 굴곡(canyon_dress.surface 가 1 씩 넓게 겹쳐 올린다): (x0, x1, z0, z1, 옛 턱 높이 → 절반만 오름)
+# ================================================================ 지상의 너른 모래 굴곡(canyon_sand.swell): (x0, x1, z0, z1, 높이)
 TOPS = [
     (1840, 1920, -1392, -1330, 4), (2060, 2180, -1398, -1378, 6), (2170, 2290, -1340, -1290, 3), (2380, 2470, -1345, -1275, 5), (2480, 2600, -1340, -1290, 7), (2090, 2220, -1310, -1262, 3),
     (1716, 1800, -1200, -1080, 5), (1790, 1870, -1130, -980, 7), (1712, 1780, -1000, -860, 4), (2030, 2170, -1140, -1040, 6), (2140, 2310, -1080, -960, 9), (2330, 2480, -1130, -1010, 4), (2380, 2470, -1000, -945, 7),
@@ -76,7 +77,7 @@ TOPS = [
     (2200, 2330, -680, -540, 6), (2260, 2420, -500, -380, 9), (2196, 2280, -440, -340, 4), (2560, 2680, -690, -560, 5), (2550, 2690, -500, -330, 8), (2700, 2770, -420, -240, 5), (2200, 2360, -230, -60, 7), (2300, 2420, -60, 80, 4),
     (2480, 2680, -90, 30, 8), (2640, 2800, 0, 90, 4), (2820, 3000, -80, 40, 6), (2950, 3140, 40, 124, 4), (2110, 2300, 160, 196, 5), (2380, 2600, 158, 194, 7), (2700, 2880, 60, 126, 5), (1712, 1770, -560, -380, 6), (1708, 1776, -260, -60, 4), (1790, 1900, 52, 100, 5), (1860, 1990, 118, 190, 3),
 ]
-# ================================================================ 모래 언덕: (x0, x1, z0, z1, 높이, 옆). 옆: 소문자 = 그쪽 벽에 기댐, 대문자 = 바람 그늘(가파른 쪽). 1 씩 겹쳐 오른다
+# ================================================================ 협곡 바닥 모래(canyon_sand.lean): (x0, x1, z0, z1, 높이, 옆). 옆: 소문자 = 그쪽 벽에 기댐, 대문자 = 바람 그늘(가파른 쪽)
 DUNES = [
     # 서북 비탈
     (1974, 2000, -1246, -1214, 4, "eW"), (1978, 2000, -1186, -1164, 4, "eW"), (1890, 1926, -1205, -1112, 5, "wE"), (1976, 2000, -1136, -1040, 7, "eS"), (1890, 1922, -1034, -946, 5, "wN"), (1978, 2000, -1010, -950, 4, "eW"),
@@ -103,6 +104,9 @@ DUNES = [
     (2880, 2924, -546, -402, 9, "wE"), (2884, 2962, -262, -220, 8, "wsN"), (3046, 3132, -382, -290, 10, "wE"), (3170, 3260, -332, -220, 13, "esW"), (3054, 3164, -262, -220, 7, "sN"), (3196, 3260, -442, -362, 6, "eW"), (2902, 3004, -550, -518, 6, "nS"),
     # 마을 둘레
     (1790, 1832, -646, -592, 5, "wnE"), (1960, 2062, -650, -604, 5, "nS"), (2146, 2180, -642, -586, 5, "neW"), (1790, 1816, -372, -250, 5, "wE"), (1790, 1866, -24, 40, 8, "wsE"), (1932, 2014, 44, 100, 7, "sN"), (2118, 2180, 30, 100, 8, "seW"), (1876, 1956, -62, 0, 4, "E"), (2140, 2180, -250, -206, 4, "eW"),
+    # 북쪽 모랫골 · 대상 모랫골: 벽 밑에 더 높이 밀려 있어 골 바닥이 우묵하다
+    (1960, 2060, -1330, -1318, 5, "s"), (2010, 2110, -1380, -1362, 9, "nE"), (2130, 2236, -1380, -1366, 8, "nW"), (2094, 2200, -1330, -1310, 9, "sW"), (2224, 2322, -1318, -1300, 8, "sE"), (2330, 2392, -1380, -1364, 7, "nE"), (2340, 2424, -1332, -1320, 6, "sW"), (2424, 2510, -1326, -1310, 7, "sE"), (2470, 2560, -1380, -1366, 6, "n"),
+    (2150, 2226, 150, 170, 8, "sE"), (2182, 2290, 90, 106, 7, "nW"), (2336, 2440, 150, 170, 10, "sW"), (2304, 2400, 70, 88, 7, "nE"), (2444, 2560, 60, 82, 10, "nW"), (2616, 2740, 148, 170, 10, "sE"), (2580, 2684, 60, 80, 8, "nE"), (2694, 2800, 70, 88, 8, "nW"), (2856, 2960, 146, 170, 8, "sW"), (2864, 2960, 60, 80, 6, "nE"),
 ]
 # ================================================================ 머리 위 돌다리: 표(G.ARCH)의 몸 + 양 끝에서 아래로 처진 어깨 (끝에서 시작, 끝, 폭 안쪽으로 줄임 앞·뒤, 얼마나 처지나), 등에 얹힌 바위(긴 쪽 비 둘, 앞·뒤 줄임, 높이). 길이 = 스터드
 ARCH = {
@@ -116,14 +120,14 @@ STONES = [
     [(-7.6, -2.4, 6.4), (-1.6, 3.8, 5.6)], [(-4.4, 1.8, 5.8), (2.8, 7.4, 6.6)], [(-7.2, -3.6, 4.6)], [], [(-2.6, 3.2, 6.8), (4.2, 7.8, 4.4)], [(-7.8, -3, 5.4), (-2, 2.2, 4.8), (3.2, 7, 6)],
     [(1.2, 6.4, 5.8)], [], [(-6.6, -.8, 6.6)], [(-7.4, -4, 5), (-3, 2.6, 6.2)], [(.6, 5.2, 5), (-6.8, -1.2, 5.6)], [], [], [(-3.8, 1.2, 5.4), (2.2, 7.6, 6.4)], [(-7.6, -4.4, 5.2), (3.6, 7.2, 4.8)], [(-1.8, 4, 6.2)], [],
 ]
-SPOTS = [("순례자의 휴식처", 1950, -1276, 1), ("협곡 네거리", 2520, -740, 2), ("오아시스 마을", 2130, -290, 3), ("고대 유적", 3080, -430, 4), ("바람굴", 3210, -970, 5), ("협곡 위", 2600, -1322, 6)]
+SPOTS = [("순례자의 휴식처", 1950, -1276, 1), ("협곡 네거리", 2520, -740, 2), ("오아시스 마을", 2130, -290, 3), ("고대 유적", 3080, -430, 4), ("바람굴", 3210, -970, 5), ("협곡 위", 2560, -1296, 6)]
 VIEWS = [   # (이름, 선 자리 x z, 바라보는 곳 x z 높이, 사람 보임)
     ("휴식처에서", 1950, -1290, 1958, -1150, 74, 1), ("서북_내림길", 1958, -1160, 1945, -960, 66, 1), ("북쪽길_들머리", 2060, -1192, 2260, -1200, 80, 1), ("북쪽길_싸움터", 2290, -1205, 2470, -1200, 70, 1), ("모래폭포_자리", 2500, -1212, 2575, -1200, 90, 1), ("뒷길_서쪽", 1840, -905, 1995, -900, 70, 1),
     ("뒷길_아치", 2100, -895, 2200, -905, 90, 1), ("뒷길_동쪽", 2380, -912, 2520, -905, 70, 1), ("가운데_내림길", 2556, -1070, 2535, -900, 64, 1), ("낙타문", 2560, -1035, 2680, -1035, 100, 1), ("바람굴길", 2855, -1010, 2960, -975, 80, 1), ("바람굴_끝", 3080, -970, 3250, -970, 70, 1),
     ("큰길_서쪽끝", 1800, -724, 2020, -712, 60, 1), ("큰길_가운데", 2300, -738, 2460, -760, 70, 1), ("네거리", 2530, -762, 2500, -640, 70, 1), ("큰길_동쪽", 2700, -742, 2900, -760, 70, 1), ("큰길_동쪽끝", 3060, -745, 3240, -750, 70, 1), ("하늘다리", 2492, -590, 2490, -465, 104, 1),
     ("하늘다리_밑", 2508, -480, 2480, -340, 60, 1), ("마을_어귀", 2420, -278, 2280, -300, 60, 1), ("마을_첫눈", 2170, -294, 1980, -290, 40, 1), ("남쪽길", 2520, -164, 2720, -150, 60, 1), ("막다른_남동", 3060, -168, 3240, -150, 60, 1), ("좁은길", 2806, -290, 2830, -420, 86, 1),
     ("유적_뒷길", 2830, -612, 3060, -610, 60, 1), ("입장_샛길", 3245, -606, 3240, -500, 40, 1), ("앞마당", 3190, -486, 3000, -400, 30, 1), ("앞마당_남쪽", 3130, -250, 3060, -480, 60, 1), ("마을_남쪽", 2060, -40, 1980, -420, 40, 1), ("마을_위에서", 2150, 60, 1960, -420, 20, 0),
-    ("지상_북쪽들머리", 2608, -1361, 2400, -1361, 140, 1), ("북쪽_내림길", 2300, -1361, 2000, -1361, 90, 1), ("대상_내림길", 2700, 142, 2300, 142, 80, 1),
+    ("지상_북쪽골_위", 2556, -1346, 2300, -1344, 130, 1), ("북쪽골_아래", 1962, -1338, 2180, -1346, 92, 1), ("북쪽골_중간", 2260, -1334, 2460, -1346, 160, 1), ("대상골_아래", 2140, 84, 2340, 122, 60, 1), ("대상골_중간", 2560, 104, 2800, 116, 140, 1), ("지상_대상골_위", 2976, 108, 2700, 112, 110, 1),
     ("지상_큰길다리", 2383, -820, 2383, -700, 160, 1), ("지상_남쪽다리", 2661, -224, 2661, -100, 160, 1), ("지상_네거리위", 2560, -690, 2380, -760, 100, 1), ("지상_넓게", 2260, -600, 2900, -500, 170, 1), ("지상_야영지", 2360, -1010, 2436, -1050, 170, 1), ("지상_큰바위", 2372, -1130, 2130, -1050, 185, 1), ("지상_그늘막", 2664, -420, 2620, -335, 170, 1), ("지상_남쪽", 2400, -110, 2560, -20, 180, 1), ("지상_옛문", 2351, -1156, 2360, -1040, 176, 1), ("지상_마을앞바위", 2372, -640, 2368, -480, 176, 1), ("지상_동북", 2722, -994, 2700, -900, 176, 1),
 ]
 
@@ -169,42 +173,41 @@ class Floor:
                 s, n = s + np.roll(np.where(walk, h, 0), (a, b), (0, 1)), n + m
             h = np.where(walk, s / np.maximum(n, 1), h)
 
-        flats = np.zeros_like(walk)
+        flats, lock = np.zeros_like(walk), np.zeros_like(walk)
 
-        def flat(x0, x1, z0, z1, y):
+        def flat(x0, x1, z0, z1, y, hard=False):
             for i in range(self.nx):
                 for j in range(self.nz):
                     x, z = mid(i, j)
-                    if x0 < x < x1 and z0 < z < z1:
-                        h[i, j], flats[i, j] = y, True
+                    if x0 < x < x1 and z0 < z < z1 and walk[i, j]:
+                        h[i, j], flats[i, j], lock[i, j] = y, True, hard
         flat(1890, 2010, -1320, -1250, 44)
-        flat(1790, 2180, -650, 100, 10)
+        flat(1790, 2180, -650, 40, 10)
         flat(2880, 3260, -550, -220, 4)
         for _, x, z, w, d, y, _ in G.FLATS:
-            flat(x - w / 2 / K, x + w / 2 / K, z - d / 2 / K, z + d / 2 / K, y)
-        self.slope = np.zeros_like(walk)
-        for name, _, pts in G.PATHS:
-            if name in G.DESCENT:
-                x0, x1, z0, z1 = G.DESCENT[name]
-                (ax, _, ay), (bx, _, by) = pts[:2]
+            flat(x - w / 2 / K, x + w / 2 / K, z - d / 2 / K, z + d / 2 / K, y, True)
+        rise = np.zeros_like(walk)
+        for name, _, pts in G.PATHS:                                                          # 모랫골: 골을 따라 오르고, 길에서 멀수록 조금 더 높다
+            for x0, x1, z0, z1 in G.VALLEY.get(name, ()):
                 for i in range(self.nx):
                     for j in range(self.nz):
                         x, z = mid(i, j)
-                        if x0 - 5 < x < x1 + 5 and z0 - 5 < z < z1 + 5 and walk[i, j]:
-                            t = min(1, max(0, (x - ax) / (bx - ax)))
-                            h[i, j], flats[i, j], self.slope[i, j] = ay + (by - ay) * t, True, t < 1
-        h, lock = np.where(walk, np.round(h), 0), flats
-        for _ in range(60):                                                                  # 이웃한 칸은 1 넘게 차이 나지 않게(평평한 자리는 그대로)
-            lo, hi = np.full_like(h, 1e9), np.full_like(h, -1e9)
-            for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                m, v = np.roll(walk, (a, b), (0, 1)), np.roll(h, (a, b), (0, 1))
-                lo, hi = np.where(m, np.minimum(lo, v), lo), np.where(m, np.maximum(hi, v), hi)
-            n = np.where(walk & ~lock & (hi > -1e8), np.maximum(np.minimum(h, lo + 1), hi - 1), h)
-            if (n == h).all():
-                break
-            h = n
-        self.h, self.walk = h, walk
-        self.extra = []
+                        if walk[i, j] and not flats[i, j] and x0 < x < x1 and z0 < z < z1:
+                            d, y = min((math.hypot(x - a, z - b), v) for a, b, v in G.steps(pts, 3))
+                            h[i, j], rise[i, j] = min(TOP - 1.4, y + (d / 32) ** 2 * 5), True
+        for n in range(44):                                                                   # 이웃 칸끼리 고르게(평평한 자리는 그대로, 골은 마지막에만)
+            s, m = np.zeros_like(h), np.zeros_like(h)
+            for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+                w = np.roll(walk, (a, b), (0, 1))
+                s, m = s + np.roll(np.where(walk, h, 0), (a, b), (0, 1)), m + w
+            h = np.where(walk & ~flats & (~rise | (n > 40)), s / np.maximum(m, 1), h)
+        self.h, self.walk, self.high = h, walk, walk & (h > TOP - 14)                          # high = 이미 지상이나 다름없는 골 끝
+        pad = lambda a: np.pad(a, 1)  # noqa: E731
+        four = lambda a: [pad(a)[i:i + self.nx + 1, j:j + self.nz + 1] for i in (0, 1) for j in (0, 1)]  # noqa: E731   모서리마다 둘레 네 칸
+        W4, H4, F4 = four(walk), four(h), four(flats)
+        near = lambda M: sum(np.where(m, v, 0) for m, v in zip(M, H4)) / np.maximum(1, sum(m.astype(int) for m in M))  # noqa: E731
+        self.four = four
+        self.sand = N.Sheet(walk, np.where(np.any(F4, 0), near(F4), near(W4)), [N.lean(d) for d in DUNES], np.any(four(lock), 0), .25)
 
     def base(self, X, Z):
         x, z = (X - G.AT[0]) / K + 1700, (Z - G.AT[1]) / K - 1400
@@ -212,7 +215,8 @@ class Floor:
         return float(self.h[i, j]) if 0 <= i < self.nx and 0 <= j < self.nz and self.walk[i, j] else BED + 4
 
     def at(self, X, Z):
-        return max([self.base(X, Z)] + [r[4] for r in self.extra if r[0] <= X <= r[1] and r[2] <= Z <= r[3]])
+        v = self.sand.at(X, Z)
+        return self.base(X, Z) if v is None else v
 
 
 def world(b):
@@ -293,10 +297,11 @@ def walls(P, L):
     clear, used = keep_clear(), []
     boxes = [world(b) for b in G.walls()]
     land_ = np.array([(a - 16, b + 16, c - 1, d + 1) if ax == "x" else (a - 1, b + 1, c - 16, d + 16) for (a, b, c, d), ax in ((world(b), ax) for _, b, ax in G.BRIDGES)])
+    roofs = [world(b) for b in G.ROOF]
     P.zone, P.group = "벽 속", "벽"
     for b in G.OUTER + [b for _, b in G.INNER] + G.JUT:                                       # 벽 몸(드러난 면은 앞 바위가 가린다)
         x0, x1, z0, z1 = world(b)
-        banded(P, "바위", x0 + .3, x1 - .3, BED, TOP - 3 + (len(P.rows) * .37) % 1, z0 + .3, z1 - .3, strata=COARSE)
+        banded(P, "바위", x0 + .36, x1 - .36, BED, TOP - 3 + (len(P.rows) * .37) % 1, z0 + .36, z1 - .36, strata=COARSE)
     for ax, at, out, a, b, land in runs():
         c0 = G.AT[1] + (at + 1400) * K if ax == "x" else G.AT[0] + (at - 1700) * K
         o = G.AT[0] - 1700 * K if ax == "x" else G.AT[1] + 1400 * K
@@ -336,9 +341,11 @@ def walls(P, L):
                     fl = L.base(*((m, e) if ax == "x" else (e, m))) if land else G.SEA
                     y1 = fl + r[3] if kind == "L" else fl + (TOP - fl) * r[4 if kind == "O" else 3]
                     y0 = fl + (TOP - fl) * r[3] if kind == "O" else fl - 10 if land else BED
-                    if land and TOP - fl < 9:                                                # 내림길 들머리: 골이 얕아 벽이 없다
+                    if land and TOP - fl < 14:                                               # 모랫골 끝: 골이 얕아 벽이 없다
                         continue
                     y1 += (nth * .5698) % 1.0
+                    if any(a - 1 < (g[0] + g[1]) / 2 < b + 1 and c - 1 < (g[2] + g[3]) / 2 < e + 1 for a, b, c, e in roofs):   # 지하 유적 안벽: 천장 밑에서 멈춘다
+                        y1 = min(y1, TOP - 22)
                     if ((land_[:, 0] < g[1]) & (land_[:, 1] > g[0]) & (land_[:, 2] < g[3]) & (land_[:, 3] > g[2])).any():   # 지상 돌다리 어귀는 트인다
                         y1 = min(y1, TOP - 2.4 - (nth * .618) % .5)
                     if kind == "L":
@@ -353,52 +360,65 @@ def walls(P, L):
 
 
 def floor(P, L):
-    P.zone, P.group = "바닥", "땅"
-    c = L.C
-    for q0, q1, r0, r1, y, _ in B.rects(L.h.T, L.walk.T.astype(int), (L.walk & ~L.slope).T):
-        x0, x1, z0, z1 = world((G.X0 + q0 * c, G.X0 + q1 * c, G.Z0 + r0 * c, G.Z0 + r1 * c))
-        P.box("땅", x0, x1, BED if y > 0 else BED - 1, y, z0, z1, "sand", "Sand")
-    P.group = "모래 언덕"
-    for n, (x0, x1, z0, z1, h, side) in enumerate(DUNES):
-        a, b, cc, d = world((x0, x1, z0, z1))
-        inset = [0.0 if s in side else 2.6 if s.upper() in side else 6.4 for s in "wens"]
-        lim = min((b - a) / max(1e-9, inset[0] + inset[1]) if inset[0] + inset[1] else 99, (d - cc) / (inset[2] + inset[3]) if inset[2] + inset[3] else 99) * .86
-        if lim < h:                                                                          # 좁은 언덕은 단을 촘촘히
-            inset = [v * lim / h for v in inset]
-        f = min(L.base(x, z) for x in (a + 2, (a + b) / 2, b - 2) for z in (cc + 2, (cc + d) / 2, d - 2) if L.base(x, z) > 0)
-        f0 = max(L.base(x, z) for x in (a + 2, (a + b) / 2, b - 2) for z in (cc + 2, (cc + d) / 2, d - 2))
-        for i in range(h):
-            e = (n * .618 + i * .37) % 1
-            k = [inset[0] * i * (1 + .2 * e), inset[1] * i * (1.1 - .2 * e), inset[2] * i * (1 + .15 * e), inset[3] * i * (1.1 - .15 * e)]
-            g = (a + k[0] - (3 if "w" in side else 0), b - k[1] + (3 if "e" in side else 0), cc + k[2] - (3 if "n" in side else 0), d - k[3] + (3 if "s" in side else 0))
-            if g[1] - g[0] < 3 or g[3] - g[2] < 3:
-                break
-            y = f0 + i + .92 + .06 * ((n + i) % 3)
-            P.box("판", g[0], g[1], f - 1.5, y, g[2], g[3], ("sandL", "sand", "sandR")[(n + i) % 3], "Sand")
-            L.extra.append((*g, y))
+    P.zone, P.group = "바닥", "모래"
+    L.sand.build(P, BED)
 
 
-LEDGE = [(0, 1.9, -1.4), (1.2, -1.1, .6), (-1.6, .4, 2.1), (.7, 2.2, -.9), (-.6, -1.8, 1.3), (1.8, .3, -2), (-1.2, 1.5, .2)]   # 내림길 바위 턱 세 줄이 서로 앞뒤로 어긋난 만큼
+# ================================================================ 지하 유적의 천장(2026-12-26 사용자 "협곡 바닥 놔서 천장처럼"): 지상 땅 한 장 밑에 매달린 바위. (x0, x1, z0, z1, 밑면 높이)
+CEIL = [
+    (2876, 2950, -554, -480, 116), (2876, 2920, -554, -516, 92), (2944, 3010, -554, -520, 126), (3004, 3074, -554, -508, 110), (3030, 3062, -554, -530, 88), (3070, 3150, -554, -526, 122), (3146, 3216, -554, -498, 113), (3210, 3264, -548, -510, 98),
+    (2876, 2912, -484, -396, 104), (2910, 2966, -474, -414, 128), (2968, 3050, -500, -440, 120), (3044, 3112, -504, -436, 129), (3108, 3176, -494, -430, 118), (3172, 3264, -506, -440, 108), (3206, 3264, -470, -420, 86),
+    (2876, 2934, -400, -330, 121), (2930, 3010, -410, -352, 112), (3006, 3086, -436, -376, 124), (3082, 3140, -430, -344, 109), (3096, 3126, -400, -362, 90), (3136, 3210, -434, -372, 125), (3204, 3264, -424, -340, 114),
+    (2876, 2920, -334, -262, 108), (2916, 2990, -356, -290, 126), (2986, 3060, -380, -310, 118), (3056, 3130, -348, -276, 122), (3126, 3200, -376, -300, 106), (3150, 3186, -350, -318, 84), (3196, 3264, -344, -270, 123),
+    (2876, 2950, -266, -216, 96), (2946, 3030, -294, -216, 115), (3026, 3100, -280, -216, 104), (3096, 3180, -304, -216, 119), (3176, 3264, -274, -216, 100), (3222, 3264, -250, -216, 78),
+]
+# 바닥에서 천장까지 남은 바위기둥: (x0, x1, z0, z1, 아래에서 여기까지, 위에서 여기까지) — 0 이면 통기둥. 밑과 위가 굵고 허리가 가늘다
+PILLAR = [
+    (2902, 2932, -506, -474, 0, 0), (2896, 2940, -500, -468, 14, 0), (2894, 2934, -512, -480, 0, 104), (2908, 2946, -496, -470, 7, 0),
+    (3182, 3210, -424, -396, 0, 0), (3176, 3204, -430, -402, 19, 0), (3188, 3220, -416, -390, 9, 0), (3174, 3216, -428, -400, 0, 97),
+    (3094, 3120, -368, -344, 0, 0), (3088, 3112, -362, -338, 11, 0), (3100, 3130, -374, -350, 0, 88), (3090, 3126, -376, -356, 5, 0),
+    (3194, 3218, -290, -264, 0, 0), (3188, 3226, -284, -258, 16, 0), (3186, 3212, -296, -270, 0, 108), (3202, 3230, -276, -256, 27, 0),
+    (2890, 2912, -384, -358, 0, 0), (2878, 2906, -378, -350, 22, 0), (2878, 2918, -390, -364, 0, 100), (3052, 3072, -544, -522, 0, 0), (3046, 3066, -552, -530, 12, 0), (3044, 3080, -552, -518, 0, 106),
+]
 
 
-def descents(P):
-    """지상에서 협곡으로 내려가는 골: 바위 턱(높이 1)이 세 줄로 어긋나며 이어진다. 가운데 줄이 걷는 길"""
-    P.zone, P.group = "바닥", "내림길"
-    for name, _, pts in G.PATHS:
-        if name not in G.DESCENT:
-            continue
-        x0, x1, z0, z1 = world(G.DESCENT[name])
-        (ax, _), (bx, _), (ya, yb) = G.real(*pts[0][:2]), G.real(*pts[1][:2]), (pts[0][2], pts[1][2])
-        lanes = [(z0 - 2, z0 + (z1 - z0) * .31), (z0 + (z1 - z0) * .31, z0 + (z1 - z0) * .69), (z0 + (z1 - z0) * .69, z1 + 2)]
-        n = int(ya - 2 - yb)                                                                 # 지상 바닥(윗면 168)에서 시작해 아래 바닥에 꼭 맞춰 끝난다
-        run = (ax - bx) / n
-        for i in range(n + 1):
-            for k, (c, d) in enumerate(lanes):
-                e, f = LEDGE[i % 7][k], LEDGE[(i + 1) % 7][k]
-                hi = ax - run * i + e if i else x1 + 2
-                lo = ax - run * (i + 1) + f if i < n else x0 - 2
-                y = ya - i - 2 + (.0, .12, .06)[(i + k) % 3]                                
-                P.box("바위 턱", lo, hi, y - 7, y, c, d, ("mesa", "cy3", "mesaL", "sandR")[(i * 3 + k * 2) % 4], "Sand" if (i * 3 + k * 2) % 4 == 3 else "Sandstone")
+def ceiling(P):
+    P.zone, P.group = "지하 유적", "천장"
+    for x0, x1, z0, z1 in map(world, G.ROOF):
+        banded(P, "천장", x0 - 3, x1 + 3, TOP - 34, TOP - 4.2, z0 - 3, z1 + 3)
+    for b in CEIL:
+        n = len(P.rows)
+        x0, x1, z0, z1 = world(b)
+        banded(P, "천장", x0, x1, b[4] + (n * .37) % 1, TOP - 30 + (n * .618) % 1, z0, z1)
+    P.group = "기둥"
+    for b in PILLAR:
+        n = len(P.rows)
+        x0, x1, z0, z1 = world(b)
+        banded(P, "기둥", x0, x1, b[5] + (n * .37) % 1 if b[5] else -8, 4 + b[4] + (n * .618) % 1 if b[4] else TOP - 31 + (n * .618) % 1, z0, z1)
+
+
+# ================================================================ 모래에서 드러난 낮은 바위(지상과 모랫골): (x, z, [(동, 남, 폭, 깊이, 높이) …]) 스터드. 큰 것 하나에 작은 것이 붙는다
+OUTCROP = [
+    (2104, -1366, [(0, 0, 22, 13, 9), (13, 4, 14, 10, 5), (-12, 5, 11, 9, 3.5)]), (2160, -1322, [(0, 0, 17, 12, 7), (-11, -3, 13, 9, 4)]), (2262, -1352, [(0, 0, 26, 12, 8), (-14, 3, 12, 11, 4.5), (9, 6, 13, 8, 3)]), (2306, -1312, [(0, 0, 15, 14, 6), (9, -5, 12, 8, 3)]),
+    (2420, -1366, [(0, 0, 19, 11, 6), (11, 4, 12, 9, 3)]), (2470, -1322, [(0, 0, 24, 13, 5), (-13, -4, 13, 9, 3)]), (2526, -1366, [(0, 0, 16, 10, 4)]),
+    (2196, 156, [(0, 0, 20, 14, 8), (12, -5, 13, 10, 4)]), (2300, 100, [(0, 0, 18, 11, 6), (-10, 4, 11, 9, 3.5)]), (2352, 146, [(0, 0, 25, 14, 9), (15, -4, 14, 10, 5), (-13, -5, 10, 9, 3)]), (2470, 84, [(0, 0, 21, 15, 8), (-12, 5, 12, 10, 4)]), (2560, 138, [(0, 0, 23, 12, 7), (12, -5, 13, 8, 3.5)]),
+    (2650, 86, [(0, 0, 17, 12, 6)]), (2700, 144, [(0, 0, 26, 13, 8), (-14, -4, 14, 10, 4)]), (2790, 94, [(0, 0, 19, 12, 5), (11, 5, 11, 9, 3)]), (2880, 146, [(0, 0, 22, 12, 6), (-12, -5, 12, 8, 3)]), (2944, 84, [(0, 0, 15, 10, 4)]),
+    # 지상: 가장자리에 치우쳐 낮게
+    (1742, -1150, [(0, 0, 26, 18, 5), (15, 8, 15, 12, 3)]), (1846, -986, [(0, 0, 20, 15, 4)]), (2120, -1300, [(0, 0, 24, 13, 4), (-14, 4, 12, 9, 2.5)]), (2716, -1214, [(0, 0, 28, 17, 6), (16, -7, 16, 12, 3.5)]), (3140, -1152, [(0, 0, 25, 15, 5), (-15, 5, 13, 11, 3)]), (2048, -1030, [(0, 0, 27, 20, 6), (15, 10, 17, 13, 3), (-14, 9, 11, 10, 2)]),
+    (2476, -1030, [(0, 0, 18, 13, 4)]), (1866, -826, [(0, 0, 23, 16, 5), (13, 8, 13, 10, 3)]), (2250, -836, [(0, 0, 20, 12, 4)]), (2796, -920, [(0, 0, 26, 18, 6), (-15, -8, 15, 11, 3)]), (3120, -868, [(0, 0, 22, 14, 4), (13, 5, 12, 9, 2.5)]), (3306, -826, [(0, 0, 19, 24, 5), (-8, 15, 13, 12, 3)]), (3310, -450, [(0, 0, 18, 22, 5)]),
+    (2236, -520, [(0, 0, 24, 19, 6), (14, 9, 14, 11, 3)]), (2590, -606, [(0, 0, 21, 17, 5), (-12, 9, 12, 10, 3)]), (2742, -300, [(0, 0, 18, 15, 4)]), (2250, -164, [(0, 0, 23, 16, 5), (13, -8, 14, 10, 3)]), (2570, -24, [(0, 0, 27, 17, 6), (16, 7, 15, 12, 3.5)]), (2910, 34, [(0, 0, 20, 13, 4)]), (1736, -450, [(0, 0, 17, 22, 5), (6, 14, 12, 11, 3)]), (1886, 156, [(0, 0, 24, 15, 5)]),
+]
+
+
+def outcrops(P, ground):
+    P.group = "드러난 바위"
+    for n, (x, z, rocks) in enumerate(OUTCROP):
+        X, Z = G.real(x, z)
+        for i, (e, s, w, d, h) in enumerate(rocks):
+            c = [ground(X + e + a * w / 2.2, Z + s + b * d / 2.2) for a in (-1, 0, 1) for b in (-1, 0, 1)]
+            c = [v for v in c if v is not None]
+            if c:
+                P.box("바위", X + e - w / 2, X + e + w / 2, min(c) - 6, min(c) + h + (n * .37 + i * .21) % 1, Z + s - d / 2, Z + s + d / 2, ("mesa", "cy3", "mesaL", "cy2")[(n + i) % 4], "Sandstone")
 
 
 SHOULDER = [[(0, .30, 2, 4, 15), (0, .15, 5, 2, 31), (.76, 1, 4, 2, 13), (.88, 1, 2, 6, 27)], [(0, .22, 4, 2, 18), (0, .10, 2, 6, 36), (.66, 1, 2, 5, 12), (.84, 1, 5, 3, 24)], [(0, .36, 3, 3, 11), (0, .18, 2, 5, 22), (.80, 1, 5, 2, 19), (.91, 1, 3, 4, 38)]]
@@ -447,6 +467,8 @@ def stones(P, L):
     """묻힌 길돌: 모래 언덕이 덮은 자리는 건너뛴다"""
     P.zone, P.group, i = "바닥", "길", 0
     for name, w, pts in G.PATHS:
+        if name in G.VALLEY:
+            continue
         for a, b in zip(pts, pts[1:]):
             (ax, az), (bx, bz) = G.real(*a[:2]), G.real(*b[:2])
             n, yaw = math.hypot(bx - ax, bz - az), math.degrees(math.atan2(bx - ax, bz - az))
@@ -456,12 +478,10 @@ def stones(P, L):
                     m, t = (l + r) / 2 * w / 16, q + (ln - 5) * .6
                     X, Z = ax + (bx - ax) * t / n + (bz - az) / n * m, az + (bz - az) * t / n - (bx - ax) / n * m
                     e = (r - l) * w / 16
-                    if name in G.DESCENT and az == bz:
+                    lay = L.sand.tilt(X, Z, yaw, e, ln)
+                    if lay is None or lay[3] > .22 or lay[0] > L.base(X, Z) + 1.2:              # 모래가 쌓인 자리는 묻혔다
                         continue
-                    ys = [L.at(X + p * e * .4, Z + s * ln * .4) for p in (-1, 0, 1) for s in (-1, 0, 1)]
-                    if max(ys) - min(ys) > .3 or max(ys) > L.base(X, Z) + .3:
-                        continue
-                    P.put("길돌", (e, 1.2, ln), (X, max(ys) - .6 + .16 + .1 * (i % 3), Z), ("flag", "flagD", "flagL", "flag")[(i + int(l)) % 4], "Slate", (0, yaw + (i * 7 % 9 - 4) * 1.3, 0))
+                    P.put("길돌", (e, 1.2, ln), (X, lay[0] - .6 + .2 + .1 * (i % 3), Z), ("flag", "flagD", "flagL", "flag")[(i + int(l)) % 4], "Slate", (lay[1], yaw + (i * 7 % 9 - 4) * 1.3, lay[2]))
                 q += 7.4
                 i += 1
 
@@ -469,23 +489,32 @@ def stones(P, L):
 def main():
     P, L = B.Parts(), Floor()
     walls(P, L)
-    floor(P, L)
     stones(P, L)
     rough = D.dress(P, L, banded, TOP)
     up = lambda x, z, near=None: L.at(*G.real(x, z))  # noqa: E731
-    views = [[n, *G.real(x, z), TOP - 2 if n.startswith("지상") else up(x, z), *G.real(tx, tz), ty, who] for n, x, z, tx, tz, ty, who in VIEWS]
-    walks = [[(*G.real(x, z), y) for x, z, y in pts] for _, _, pts in G.PATHS]
+    walks = [[(*G.real(x, z), up(x, z)) for x, z, _ in G.steps(pts, 6)] for _, _, pts in G.PATHS]
     T.X0, T.X1, T.Z0, T.Z1 = 1600, 3760, -1640, 440
-    descents(P)
-    for x0, x1, z0, z1 in map(world, G.DESCENT.values()):                                    # 틈 검사가 지상까지 번지면 아주 느리다 → 내림길 위쪽을 잠깐 막고 협곡 안만 본다
-        P.box("임시 막이", x0 + (x1 - x0) * .75, x0 + (x1 - x0) * .75 + 4, 0, TOP + 30, z0 - 4, z1 + 4, "cy1")
-    left = T.seal(P, [v for v in views if v[3] < TOP - 9], [], [(w, True) for (n, _, _), w in zip(G.PATHS, walks) if n not in G.DESCENT])  # True = 바닥 높이가 맞는 칸만 길(벽에 붙어 끝나는 길이 벽 위를 물지 않게)
-    P.rows = [r for r in P.rows if r[1] != "임시 막이"]
+    # 틈 검사는 상자만 잰다 → 모래를 6 간격 상자로 잠깐 대신 놓고, 지상까지 번지지 않게 골 위쪽을 막는다
+    P.zone, P.group, S = "바닥", "임시", L.sand
+    for i, j in np.argwhere(S.mask):
+        n = 1 if S.flat[i, j] else 2
+        for a in range(n):
+            for b in range(n):
+                x0, x1, z0, z1 = world((G.X0 + (i + a / n) * 10, G.X0 + (i + (a + 1) / n) * 10, G.Z0 + (j + b / n) * 10, G.Z0 + (j + (b + 1) / n) * 10))
+                P.box("임시 모래", x0 - .06, x1 + .06, BED, L.at((x0 + x1) / 2, (z0 + z1) / 2) + (90 if L.h[i, j] > 118 else 0), z0 - .06, z1 + .06, "sand", "Sand")
+    ends = [G.real(x, z) for n, _, pts in G.PATHS if n in G.VALLEY for x, z, y in G.steps(pts, 6) if y < 110]
+    left = T.seal(P, [["", X, Z, L.at(X, Z)] for X, Z in ends], [], [(w, True) for (n, _, _), w in zip(G.PATHS, walks) if n not in G.VALLEY])  # True = 바닥 높이가 맞는 칸만 길(벽에 붙어 끝나는 길이 벽 위를 물지 않게)
+    P.rows = [r for r in P.rows if r[1] != "임시 모래"]
+    floor(P, L)
     bridges(P)
-    rough += D.surface(P, TOP, B.world_boxes, STONES, TOPS)
+    top, bad = D.surface(P, TOP, L, N, B.world_boxes, STONES, TOPS)
+    rough += bad
+    outcrops(P, lambda X, Z: max((v for v in (L.sand.at(X, Z), top.at(X, Z)) if v is not None), default=None))
+    ceiling(P)
+    views = [[n, *G.real(x, z), (top.at(*G.real(x, z)) or TOP) if n.startswith("지상") else up(x, z), *G.real(tx, tz), ty, who] for n, x, z, tx, tz, ty, who in VIEWS]
     arches(P)                                                                                # 틈 검사는 위에서 내려다보므로 머리 위 돌다리는 그 뒤에
     B.unflicker(P.rows)
-    spots = [dict(zone="바닥", tag="TeleportSpot", name=n, at=[*(lambda a: (a[0], (TOP + 1 if n == "협곡 위" else up(x, z) + 3), a[1]))(G.real(x, z))], yaw=0, attributes=dict(Region="사막", SpotName=n, Order=o, **(dict(Arrival=True) if o == 1 else {}))) for n, x, z, o in SPOTS]
+    spots = [dict(zone="바닥", tag="TeleportSpot", name=n, at=[*(lambda a: (a[0], ((top.at(*G.real(x, z)) if n == "협곡 위" else up(x, z)) + 3), a[1]))(G.real(x, z))], yaw=0, attributes=dict(Region="사막", SpotName=n, Order=o, **(dict(Arrival=True) if o == 1 else {}))) for n, x, z, o in SPOTS]
     P.rows = [r for r in P.rows if not (r[0].startswith("바다 벼랑") and r[6][1] + r[5][1] / 2 - G.SINK < -40)]   # 바다 밑바닥 아래로 들어간 벼랑은 안 보인다
     for r in P.rows:
         r[6][1] = round(r[6][1] - G.SINK, 3)
@@ -501,6 +530,7 @@ def main():
         e &= np.roll(L.land, (a, b), (0, 1))
     c = L.C
     carve = [world((G.X0 + a * c, G.X0 + b * c, G.Z0 + d * c, G.Z0 + f * c)) for a, b, d, f, *_ in B.rects(e.T.astype(float), e.T.astype(int), e.T)]
+    B.unflicker(P.rows)                                                                      # 남은 한두 쌍은 작은 쪽을 살짝 들인다
     for name, v in (("carve", carve), ("parts", P.rows), ("kits", P.kits), ("spots", spots), ("views", views), ("models", P.models), ("doors", [])):
         with open(os.path.join(OUT, name + ".json"), "w", encoding="utf-8") as f:
             json.dump(v, f, ensure_ascii=False, separators=(",", ":"))
@@ -509,10 +539,10 @@ def main():
         n[r[0].split("/")[0]] = n.get(r[0].split("/")[0], 0) + 1
     print("부품 %d" % len(P.rows), n)
     bad = rough + ["반짝임 %s(%s) ↔ %s(%s) %s" % (P.rows[a][1], P.rows[a][0], P.rows[b][1], P.rows[b][0], P.rows[a][6][:3]) for a, b, _, _ in B.flicker(P.rows)]
-    lo, hi, _ = B.world_boxes(P.rows)
+    lo, hi, _ = B.world_boxes([r for r in P.rows if r[1] != "모래"])
     lo[:, 1], hi[:, 1] = lo[:, 1] + G.SINK, hi[:, 1] + G.SINK
     for (name, _, _), pts in zip(G.PATHS, walks):
-        bad += ["길 %s %s" % (name, v) for v in walk_check(lo, hi, pts)]
+        bad += ["길 %s %s" % (name, v) for v in walk_check(lo, hi, pts, L.at)]
     bad += ["못 나오는 틈 (%.0f, %.0f) 바닥 %.1f 넓이 %.0f" % (x, z, y, a) for _, x, z, y, _, a in left]
     for b in bad[:60]:
         print("  !", b)
@@ -520,12 +550,12 @@ def main():
     return bad
 
 
-def walk_check(lo, hi, pts, half=5.0):
-    """길 가운데를 2 마다 걸으며 발판 단차 ≤ 1.45 · 폭 10 안에 걸리는 것. 바닥 높이는 표가 아니라 놓인 부품에서 잰다"""
+def walk_check(lo, hi, pts, ground, half=5.0):
+    """길 가운데를 2 마다 걸으며 발판 단차 ≤ 1.45 · 폭 10 안에 걸리는 것. 바닥 높이는 모래 면(ground)과 놓인 부품에서 잰다"""
     out, last = [], None
-    for x, z, y in ((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t) for a, b in zip(pts, pts[1:]) for t in np.arange(0, 1, 2 / math.dist(a[:2], b[:2]))):
+    for x, z, y in ((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t) for a, b in zip(pts, pts[1:]) if a[:2] != b[:2] for t in np.arange(0, 1, 2 / math.dist(a[:2], b[:2]))):
         on = (lo[:, 0] <= x + 1) & (hi[:, 0] >= x - 1) & (lo[:, 2] <= z + 1) & (hi[:, 2] >= z - 1) & (hi[:, 1] < y + 12) & (lo[:, 1] < y + 5)
-        f = hi[on, 1].max() if on.any() else -99
+        f = max(hi[on, 1].max() if on.any() else -99, ground(x, z))
         if last is not None and abs(f - last) > 1.45:
             out.append("(%d,%d) 단차 %.1f" % (x, z, f - last))
         last = f

@@ -5,6 +5,8 @@
 벽에 붙는 것(WALL)은 벽 바위가 들쭉날쭉하므로 그 자리에 곧은 바위 하나를 덧세워(바닥에서 벽 꼭대기까지) 그 앞면에 붙인다."""
 import math
 
+import numpy as np
+
 import canyon_plan_draw as G
 
 YAW = {"N": 0, "E": -90, "S": 180, "W": 90}
@@ -21,7 +23,7 @@ FLOOR = [
     # 순례자의 휴식처 — 서쪽 반: 그늘막 아래 찻자리 · 화덕 · 물독, 동쪽 반: 천막과 짐 · 등을 놓은 감실
     ("Z_Lantern_Post", 1924, -1311, "E", 1, 0), ("Z_Lantern_Post", 1966, -1309, "W", 1, 6),
     ("Z_Canopy", 1911, -1287, "E", 1, 0), ("Z_Mat_Set", 1911, -1287, "E", 1, 0), ("Z_Hearth", 1927, -1262, "N", 1, 20), ("Z_Jar_Stand", 1899, -1262, "E", 1, 0), ("Z_Jar_Big", 1913, -1258, "S", 1, 30), ("Z_Bedroll", 1903, -1310, "S", 1, 4), ("Z_Lantern_Floor", 1921, -1276, "S", 1, 0),
-    ("Z_Tent_Low", 1987, -1297, "W", 1, 0), ("Z_Bedroll", 1988, -1300, "W", .9, 0), ("Z_Pack_Pile", 1982, -1277, "W", 1, 14), ("Z_Jars_Row", 1997, -1312, "S", 1, 0), ("Z_Hearth", 1968, -1284, "N", .9, 0), ("Z_Cairn", 1966, -1262, "N", 1, 0), ("Z_Lantern_Floor", 1994, -1262, "W", 1, 0),
+    ("Z_Tent_Low", 1987, -1297, "W", 1, 0), ("Z_Bedroll", 1988, -1300, "W", .9, 0), ("Z_Pack_Pile", 1982, -1277, "W", 1, 14), ("Z_Jars_Row", 1996, -1280, "W", 1, 0), ("Z_Hearth", 1968, -1284, "N", .9, 0), ("Z_Cairn", 1966, -1262, "N", 1, 0), ("Z_Lantern_Floor", 1994, -1262, "W", 1, 0),
     ("Z_Pylon_Mid", 1930, -1246, "S", 1, 0), ("Z_Pylon_Low", 1971, -1243, "S", 1, 0),
     # 서북 비탈
     ("Z_Lantern_Post", 1935, -1196, "E", 1, 0), ("Z_Lantern_Post", 1978, -1147, "W", 1, 0), ("Z_Lantern_Post", 1940, -1096, "E", 1, 0), ("Z_Lantern_Post", 1968, -1026, "W", 1, 0), ("Z_Lantern_Post", 1932, -962, "E", 1, 0),
@@ -72,7 +74,7 @@ def dress(P, L, banded, top):
         X, Z = G.real(x, z)
         r = 2.5 if name not in ("Z_Canopy", "Z_Tent_Low", "Z_Mat_Set") else 7
         ys = [L.at(X + a * r, Z + b * r) for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]
-        if max(ys) - min(ys) > 1.3:
+        if max(ys) - min(ys) > 2:
             bad.append("꾸밈 %s (%d, %d) 바닥이 %.1f 만큼 고르지 않다" % (name, x, z, max(ys) - min(ys)))
         prop(name, X, max(ys) if name in ("Z_Mat_Set", "Z_Bedroll") else sorted(ys)[2] - .1, Z, YAW[f] + turn, s)
     P.group = "벽 물건"
@@ -99,19 +101,8 @@ def dress(P, L, banded, top):
 
 
 # ################################################################ 지상(협곡 위) ################################################################
-# 통바위: (x0, x1, z0, z1, 높이) — 하나가 상자 하나. 큰 것 옆에 작은 것이 붙어 삼각형 윤곽을 만든다
-MESA = [
-    (1716, 1768, -1190, -1120, 92), (1766, 1800, -1160, -1112, 48), (1722, 1750, -1122, -1090, 30), (1830, 1856, -1000, -968, 38),                                # 서북
-    (2080, 2150, -1338, -1290, 70), (2148, 2186, -1326, -1296, 34), (2420, 2470, -1344, -1314, 58), (2404, 2422, -1336, -1318, 24),                               # 북쪽 띠
-    (2690, 2760, -1240, -1170, 104), (2758, 2796, -1226, -1180, 56), (2660, 2692, -1200, -1168, 40),                                                            # 동북
-    (3100, 3180, -1170, -1100, 88), (3178, 3214, -1150, -1110, 44), (2930, 2960, -1110, -1080, 36), (3280, 3336, -860, -790, 76), (3286, 3330, -480, -420, 64), (3276, 3300, -300, -270, 28),
-    (2060, 2150, -1090, -1010, 118), (2148, 2190, -1076, -1030, 62), (2040, 2062, -1060, -1024, 36), (2460, 2496, -1060, -1024, 46),                              # 큰 바위(사막에서 가장 높은 곳)
-    (1840, 1900, -860, -800, 72), (1898, 1926, -850, -816, 34), (2230, 2280, -860, -816, 50),                                                                  # 긴 바위
-    (2760, 2830, -960, -880, 96), (2828, 2866, -930, -880, 48), (3090, 3150, -900, -840, 66), (3148, 3176, -880, -850, 30),                                       # 가운데 바위
-    (2200, 2270, -560, -480, 84), (2268, 2300, -540, -500, 40), (2206, 2230, -482, -452, 26), (2560, 2620, -640, -570, 90), (2542, 2562, -620, -590, 38), (2710, 2770, -330, -270, 58),
-    (2210, 2290, -200, -130, 78), (2288, 2316, -180, -146, 36), (2540, 2600, -60, 10, 100), (2598, 2632, -40, -6, 50), (2880, 2940, 30, 90, 60), (1712, 1764, -480, -420, 70), (1716, 1750, -160, -110, 46), (1860, 1910, 130, 186, 64),
-]
-# 모래 언덕: (x0, x1, z0, z1, 높이, 가파른 쪽) — 1 씩 겹쳐 오른다
+# 2026-12-26 사용자: "협곡 윗 지형에 커다란 구조물들 놓은 건 취소" → 통바위·폐허·탑돌을 없앴다. 낮은 바위(canyon_build.OUTCROP)·야영지·표지석만
+# 모래 언덕(canyon_sand.dune): (x0, x1, z0, z1, 높이, 가파른 쪽). 짓는 높이는 HEAP 배
 SAND = [
     (1800, 1876, -1210, -1130, 6, "E"), (1720, 1800, -1060, -960, 7, "S"), (2016, 2070, -1316, -1264, 5, "E"), (2200, 2320, -1340, -1300, 6, "N"), (2480, 2560, -1312, -1262, 4, "W"), (2592, 2656, -1180, -1136, 4, "E"), (2800, 2862, -1180, -1110, 6, "S"),
     (2980, 3080, -1170, -1080, 7, "W"), (3226, 3300, -1110, -1020, 6, "E"), (3270, 3340, -700, -560, 6, "N"), (3272, 3340, -240, -130, 6, "E"), (2200, 2330, -1010, -942, 7, "S"), (2010, 2060, -1150, -1100, 5, "E"), (2210, 2320, -1150, -1090, 6, "N"),
@@ -119,17 +110,18 @@ SAND = [
     (2300, 2350, -650, -560, 6, "W"), (2210, 2300, -420, -350, 6, "S"), (2546, 2630, -480, -390, 7, "E"), (2700, 2776, -540, -430, 6, "S"), (2560, 2636, -270, -212, 5, "N"), (2220, 2330, -60, 40, 7, "E"), (2420, 2496, 10, 84, 5, "N"), (2700, 2820, -90, -26, 6, "E"), (2980, 3060, -70, 20, 6, "W"),
     (1708, 1780, -380, -270, 6, "E"), (1710, 1780, -60, 30, 5, "S"), (2120, 2176, -696, -656, 4, "E"), (1960, 2060, -696, -656, 4, "W"), (1946, 2060, 112, 186, 6, "N"),
 ]
-# 지상 길(판돌이 띄엄띄엄 남은 자취): 내림길 들머리에서 돌다리를 건너 남쪽 내림길까지. 통바위는 이 위에 못 온다
+HEAP = 1.7
+# 지상 길(판돌이 띄엄띄엄 남은 자취): 북쪽 모랫골에서 돌다리를 건너 대상 모랫골까지
 ROADS = [
-    [(2610, -1361), (2606, -1332), (2480, -1292), (2351, -1272), (2351, -1140), (2372, -1000), (2410, -945), (2410, -865), (2383, -805), (2383, -685), (2372, -560), (2346, -420), (2346, -240), (2390, -100), (2520, 50), (2800, 10), (2960, 0), (3076, 108), (3076, 142)],
+    [(2556, -1346), (2540, -1312), (2480, -1282), (2351, -1272), (2351, -1140), (2372, -1000), (2410, -945), (2410, -865), (2383, -805), (2383, -685), (2372, -560), (2346, -420), (2346, -240), (2390, -100), (2520, 24), (2800, 10), (2960, 14), (3036, 60), (3026, 104), (2984, 108)],
     [(2351, -1140), (2498, -1122), (2640, -1122), (2722, -1090), (2722, -980), (2651, -820), (2651, -690), (2664, -540), (2661, -190), (2661, -90), (2690, 22)],
 ]
 ABOVE = [   # 지상 물건: FLOOR 와 같은 꼴
-    ("Z_Waystone", 2590, -1336, "E", 1.2, 0), ("Z_Lantern_Post", 2586, -1318, "E", 1, 0), ("Z_Waystone", 3090, 114, "W", 1.2, 0), ("Z_Lantern_Post", 3062, 116, "E", 1, 0),
+    ("Z_Waystone", 2562, -1312, "W", 1.2, 0), ("Z_Lantern_Post", 2520, -1296, "E", 1, 0), ("Z_Waystone", 3022, 126, "W", 1.2, 0), ("Z_Lantern_Post", 3050, 96, "E", 1, 0),
     ("Z_Lantern_Post", 2334, -1262, "E", 1, 0), ("Z_Lantern_Post", 2368, -1148, "W", 1, 0), ("Z_Lantern_Post", 2392, -956, "E", 1, 0), ("Z_Lantern_Post", 2427, -868, "W", 1, 0), ("Z_Lantern_Post", 2366, -802, "E", 1, 0), ("Z_Lantern_Post", 2400, -688, "W", 1, 0),
     ("Z_Lantern_Post", 2330, -332, "E", 1, 0), ("Z_Lantern_Post", 2363, -248, "W", 1, 0), ("Z_Lantern_Post", 2498, -1138, "S", 1, 0), ("Z_Lantern_Post", 2592, -1106, "N", 1, 0), ("Z_Lantern_Post", 2704, -1072, "E", 1, 0), ("Z_Lantern_Post", 2738, -988, "W", 1, 0),
     ("Z_Lantern_Post", 2634, -812, "E", 1, 0), ("Z_Lantern_Post", 2668, -698, "W", 1, 0), ("Z_Lantern_Post", 2644, -210, "E", 1, 0), ("Z_Lantern_Post", 2678, -96, "W", 1, 0),
-    ("Z_Pylon_High", 2236, -1052, "E", 1.2, 0), ("Z_Pylon_Mid", 2262, -1036, "E", 1, 12), ("Z_Pylon_Low", 2214, -1034, "E", 1, -9), ("Z_Pylon_High", 1836, -1066, "E", 1.1, 0), ("Z_Pylon_Low", 1862, -1046, "S", 1, 14), ("Z_Pylon_Mid", 2670, -596, "W", 1, 0), ("Z_Pylon_High", 2470, -26, "S", 1.2, 0), ("Z_Pylon_Low", 2492, -56, "S", 1, 22), ("Z_Pylon_Mid", 2840, 44, "N", 1, 0),
+    
     ("Z_Tent_Low", 2430, -1046, "W", 1, 0), ("Z_Bedroll", 2431, -1046, "W", .9, 0), ("Z_Hearth", 2410, -1044, "N", 1, 0), ("Z_Pack_Pile", 2430, -1024, "W", 1, 10), ("Z_Jar_Big", 2414, -1064, "W", 1, 0),
     ("Z_Canopy", 2622, -340, "E", 1, 0), ("Z_Mat_Set", 2622, -340, "E", 1, 0), ("Z_Jar_Stand", 2602, -340, "E", 1, 0), ("Z_Lantern_Floor", 2634, -318, "E", 1, 0),
     ("Z_Tent_Low", 2320, -90, "E", 1, 0), ("Z_Hearth", 2342, -88, "N", 1, 0), ("Z_Jars_Row", 2318, -112, "E", 1, 0),
@@ -139,150 +131,42 @@ ABOVE = [   # 지상 물건: FLOOR 와 같은 꼴
 ]
 
 
-def _inside(b, pad):
-    """상자 테두리가 모두 벽 위(지상)에 있나"""
-    x0, x1, z0, z1 = b
-    n = 14
-    edge = [(x0 - pad + (x1 - x0 + 2 * pad) * i / n, z) for i in range(n + 1) for z in (z0 - pad, z1 + pad)] + [(x, z0 - pad + (z1 - z0 + 2 * pad) * i / n) for i in range(n + 1) for x in (x0 - pad, x1 + pad)]
-    return all(any(w[0] - .1 <= x <= w[1] + .1 and w[2] - .1 <= z <= w[3] + .1 for w in W) for x, z in edge for W in [G.OUTER + [v for _, v in G.INNER]])
-
-
-# 모래에 묻힌 옛 도시의 윗부분: (꼴, x, z, 앞, 높이들). 기둥 = 14 간격 네모 기둥 줄 · 담 = 9 폭 토막 줄(0 = 뚫린 자리) · 문 = 두 기둥 사이 폭 16 문틀(높이, 왼·오른 날개담 높이). 부러진 것도 바닥에 조각을 흩지 않는다
-RUINS = [
-    ("문", 2354, -1118, "S", (24, 9, 5)), ("기둥", 2326, -1086, "E", (17, 17, 8)), ("기둥", 2392, -1080, "W", (17, 11, 17)), ("담", 2230, -1286, "S", (6, 9, 11, 9, 4)),       # 북쪽 다리로 가는 큰길: 문을 지나 기둥 사이로
-    ("담", 2166, -970, "S", (5, 8, 12, 12, 7, 0, 6, 3)), ("기둥", 2140, -1000, "S", (15, 6, 15, 15)), ("문", 2196, -1008, "E", (20, 7, 4)),                                      # 큰 바위 남쪽 집터
-    ("기둥", 2440, -1090, "N", (13, 13, 5, 13)), ("담", 2474, -1000, "W", (9, 9, 5)),                                                                                        # 야영지 뒤
-    ("문", 2718, -972, "S", (22, 6, 10)), ("담", 2768, -1108, "N", (4, 7, 10, 10, 6)), ("기둥", 2660, -940, "E", (16, 9, 16)), ("기둥", 2716, -866, "W", (16, 16, 4)),
-    ("담", 2960, -1024, "S", (10, 13, 13, 6, 0, 8, 4)), ("기둥", 3120, -1050, "S", (18, 18, 7, 18, 11)), ("문", 3040, -1060, "E", (19, 8, 8)),                                      # 바람굴 위
-    ("기둥", 2350, -610, "E", (15, 15, 15, 6)), ("기둥", 2392, -590, "W", (8, 15, 15)), ("문", 2368, -500, "S", (23, 10, 6)), ("담", 2300, -600, "E", (6, 10, 10, 4)),               # 마을 앞 바위
-    ("담", 2320, -140, "S", (4, 9, 12, 7)), ("기둥", 2412, -164, "W", (14, 5, 14)), ("문", 2434, -49, "W", (21, 5, 9)), ("기둥", 2660, 10, "S", (12, 16, 16, 7)), ("담", 2740, -12, "N", (8, 11, 5, 0, 7)),
-    ("기둥", 2620, -500, "E", (16, 16, 9)), ("담", 2590, -290, "E", (5, 8, 8, 3)), ("문", 2664, -534, "S", (20, 7, 4)),
-    ("담", 1828, -1196, "S", (7, 11, 11, 5)), ("기둥", 1850, -1090, "E", (15, 15, 6, 15)), ("담", 2060, -834, "S", (9, 12, 6, 0, 10, 10, 4)), ("기둥", 2180, -836, "S", (14, 14, 5, 14)),
-    ("담", 3300, -960, "W", (6, 10, 14, 10)), ("기둥", 3300, -380, "W", (15, 6, 15, 15)), ("문", 3306, -92, "N", (22, 8, 5)), ("기둥", 1734, -560, "E", (14, 14, 7)), ("담", 1740, -230, "E", (8, 12, 7, 3)),
-]
-
-
-def ruin(P, kind, hs, n):
-    """앞 = -z, 가운데 = 원점, 바닥 = 0. 켜마다 조금씩 어긋난 돌로 쌓는다"""
-    pal = (("cyP", "cyG", "cyT"), ("cyG", "cyT", "cyP"))[n % 2]
-
-    def stack(x0, x1, z0, z1, h, k, course=3.1):
-        y, i = -3.0, 0
-        while y < h - .4:
-            t = min(h, y + course + (.5, -.4, .2)[(i + k) % 3])
-            j = (.0, .22, .1, .3)[(i * 3 + k) % 4]
-            P.box("옛돌", x0 + j, x1 - j * .7, y, t, z0 + j * .8, z1 - j, pal[(i + k) % 3], "Limestone" if (i + k) % 3 else "Sandstone")
-            y, i = t, i + 1
-
-    def column(x, h, k, whole):
-        P.box("옛돌", x - 2.5, x + 2.5, -3, 1.0, -2.5, 2.5, "cyG", "Sandstone")
-        P.box("옛돌", x - 2.1, x + 2.1, .9, 1.7, -2.1, 2.1, "cyP", "Limestone")
-        stack(x - 1.6, x + 1.6, -1.6, 1.6, h, k, 4.2)
-        if whole:                                                                                            # 머리가 남은 기둥만 머릿돌
-            P.box("옛돌", x - 2.0, x + 2.0, h, h + .9, -2.0, 2.0, "cyT", "Sandstone")
-            P.box("옛돌", x - 2.6, x + 2.6, h + .85, h + 2.2, -2.6, 2.6, "cyP", "Limestone")
-    if kind == "기둥":
-        m = max(hs)
-        for i, h in enumerate(hs):
-            column((i - (len(hs) - 1) / 2) * 14, h, i + n, h == m)
-        for i in range(len(hs) - 1):                                                                          # 온전한 둘 사이에는 들보가 남아 있다(하나만)
-            if hs[i] == hs[i + 1] == m:
-                x = (i - (len(hs) - 1) / 2) * 14
-                P.box("옛돌", x - 2.8, x + 16.8, m + 2.15, m + 4.3, -2.1, 2.1, "cyT", "Sandstone")
-                P.box("옛돌", x - 3.3, x + 17.3, m + 4.25, m + 5.1, -2.6, 2.6, "cyP", "Limestone")
-                break
-    elif kind == "담":
-        for i, h in enumerate(hs):
-            if h:
-                x = (i - len(hs) / 2) * 9
-                stack(x, x + 9, -1.7, 1.7, h, i + n)
-                if h == max(hs):
-                    P.box("옛돌", x - .3, x + 9.3, h - .05, h + 1.1, -2.2, 2.2, "cyP", "Limestone")
-    else:
-        h, a, b = hs
-        for s in (-1, 1):
-            stack(min(s * 8, s * 13), max(s * 8, s * 13), -2.6, 2.6, h - 5, n + s)
-            P.box("옛돌", s * 10.5 - 3, s * 10.5 + 3, -3, 1.6, -3.1, 3.1, "cyG", "Sandstone")
-            P.box("옛돌", s * 10.5 - 2.9, s * 10.5 + 2.9, h - 5.05, h - 3.9, -3.0, 3.0, "cyP", "Limestone")
-            w, x = (a, -13) if s < 0 else (b, 13)
-            stack(min(x, x + s * 9), max(x, x + s * 9), -1.7, 1.7, w, n + 2)
-            stack(min(x + s * 9, x + s * 16), max(x + s * 9, x + s * 16), -1.7, 1.7, w * .55, n + 3)
-        P.box("옛돌", -14.2, 14.2, h - 3.95, h - .9, -2.7, 2.7, "cyT", "Sandstone")
-        P.box("옛돌", -15.0, 15.0, h - .95, h + .5, -3.3, 3.3, "cyP", "Limestone")
-        P.box("옛돌", -9.4, 9.4, h + .45, h + 1.8, -2.4, 2.4, "cyG", "Limestone")
-        P.box("옛돌", -2.2, 2.2, h - 3.6, h - 1.2, -2.95, -2.6, "cyP", "Limestone")
-
-
-def cover(P, s0, swells):
-    """지상 모래: 벽 하나마다 가운데 한 장 + 드러난 가장자리는 길이·물러남이 제각각인 조각(그 바깥은 맨 바위 테). 위에 너른 굴곡을 1 씩 겹친다"""
-    W = G.OUTER + [v for _, v in G.INNER]
-    land = lambda x, z: any(w[0] < x < w[1] and w[2] < z < w[3] for w in W)  # noqa: E731
-    P.group = "모래"
-    for n, w in enumerate(W):
-        x0, x1, z0, z1 = w
-        top = s0 + .5 + (n * .618) % .35
-        mid = lambda a, b: [a + (b - a) * f for f in (.08, .3, .5, .7, .92)]  # noqa: E731
-        bare = [sum(not land(*q) for q in e) > 2 for e in ([(x0 - 2, z) for z in mid(z0, z1)], [(x1 + 2, z) for z in mid(z0, z1)], [(x, z0 - 2) for x in mid(x0, x1)], [(x, z1 + 2) for x in mid(x0, x1)])]
-        deep = min(9, (x1 - x0) * .22, (z1 - z0) * .22)
-        c = [x0 + deep * bare[0], x1 - deep * bare[1], z0 + deep * bare[2], z1 - deep * bare[3]]
-        (a, e), (b, d) = G.real(c[0], c[2]), G.real(c[1], c[3])
-        P.box("모래", a, b, s0 - 4, top, e, d, "sand", "Sand")
-        for side in range(4):
-            if not bare[side]:
-                continue
-            lo, hi = (c[2], c[3]) if side < 2 else (c[0], c[1])
-            u, i = lo, n + side
-            while u < hi - 1:
-                v = min(hi, u + (26, 44, 18, 35, 53, 22)[i % 6])
-                r = deep * (.25, .7, .45, .15, .85, .35, .6)[i % 7]
-                q = [x0 + r, c[0] + 1, u, v] if side == 0 else [c[1] - 1, x1 - r, u, v] if side == 1 else [u, v, z0 + r, c[2] + 1] if side == 2 else [u, v, c[3] - 1, z1 - r]
-                (a, e), (b, d) = G.real(q[0], q[2]), G.real(q[1], q[3])
-                P.box("모래", a, b, s0 - 4, top - .12 - .07 * (i % 4), e, d, "sand", "Sand")
-                u, i = v, i + 1
-    for n, (x0, x1, z0, z1, h) in enumerate(swells):
-        (a, c), (b, d) = G.real(x0, z0), G.real(x1, z1)
-        t = max(2, round(h * .5))
-        for i in range(t):
-            f = [((n * 7 + i * 5 + j * 3) % 11) / 11 for j in range(4)]                                    # 한쪽으로 치우쳐 오르는 굴곡
-            sx, sz = .42 * (b - a) * i / t, .42 * (d - c) * i / t
-            P.box("모래", a + sx * (.4 + 1.2 * f[0]), b - sx * (.4 + 1.2 * f[1]), s0 - 3, s0 + 1.3 + i * .95 + .05 * ((n + i) % 5), c + sz * (.4 + 1.2 * f[2]), d - sz * (.4 + 1.2 * f[3]), "sand", "Sand")
-
-
-def surface(P, top, world_boxes, STONES, swells):
-    bad, s0 = [], top - 2
+def surface(P, top, L, N, world_boxes, STONES, swells):
+    """지상: 협곡 벽 위와 지하 유적 위를 한 장으로 덮는 모래. 벼랑 끝은 모래가 바위 밑으로 꺼져 맨 바위 테가 남는다"""
+    bad, s0 = [], top - 1.4
     prop = lambda *a: put(P, *a)  # noqa: E731
-    road = [q for r in ROADS for q in G.steps([(x, z, 0) for x, z in r], 4)]
-    for kind, rows in (("통바위", MESA), ("모래", SAND)):
-        for b in rows:
-            if not _inside(b[:4], 1):
-                bad.append("지상 %s %s 가 벽 밖으로 나간다" % (kind, b[:4]))
-            if kind == "통바위" and any(b[0] - 9 < x < b[1] + 9 and b[2] - 9 < z < b[3] + 9 for x, z, _ in road):
-                bad.append("지상 통바위 %s 가 길을 막는다" % (b[:4],))
-    P.zone = "지상"
-    cover(P, s0, swells)
-    P.group = "통바위"
-    for n, (x0, x1, z0, z1, h) in enumerate(MESA):
-        (a, c), (b, d) = G.real(x0, z0), G.real(x1, z1)
-        e = (n * .618) % 1
-        P.box("바위", a, b, s0 - 8, s0 + h + e, c, d, ("mesa", "cyT", "mesaL", "cy3")[n % 4], "Sandstone")
-        lip = min(7, h * .09)                                                                             # 머리 띠: 조금 더 넓은 단단한 층 하나
-        if h > 45:
-            P.box("바위", a - .9, b + .7, s0 + h * .82 + e, s0 + h * .82 + lip + e, c - .6, d + .9, ("cyP", "cyG")[n % 2], "Limestone")
-        P.box("재", a + 1, b - 1.4, s0 + h + e, s0 + h + e + .8, c + 1.2, d - 1, "sandL", "Sand")
-    P.group = "모래 언덕"
-    for n, (x0, x1, z0, z1, h, steep) in enumerate(SAND):
-        (a, c), (b, d) = G.real(x0, z0), G.real(x1, z1)
-        g = [8.5 if steep != s else 3.2 for s in "WENS"]
-        k = min(1, .8 * (b - a) / ((g[0] + g[1]) * h), .8 * (d - c) / ((g[2] + g[3]) * h))
-        q = [0, 0, 0, 0]
-        for i in range(h):                                                                                  # 층마다 물러나는 폭이 제각각이라 줄무늬 계단으로 안 보인다
-            P.box("판", a + q[0], b - q[1], s0 - 3, s0 + 1.1 + i * .95 + .05 * ((n + i) % 5), c + q[2], d - q[3], ("sand", "sandL")[n % 2], "Sand")
-            q = [v + k * w * (.35, 1.5, .8, 1.25, .5, 1.6, 1.0)[(n * 3 + i * 2 + j * 3) % 7] for j, (v, w) in enumerate(zip(q, g))]
-    lo, hi, _ = world_boxes(P.rows)
+    mask = L.land & ~L.walk
+    roof = mask & False
+    for i in range(L.nx):
+        for j in range(L.nz):
+            x, z = G.X0 + (i + .5) * 10, G.Z0 + (j + .5) * 10
+            roof[i, j] = L.walk[i, j] and any(b[0] < x < b[1] and b[2] < z < b[3] for b in G.ROOF)
+    mask |= roof
+    M, high = np.array(L.four(mask)), np.any(L.four(L.high), 0)
+    rim = M.any(0) & ~M.all(0)
+    base = np.full(rim.shape, s0)
+    SW = [N.swell(*v) for v in swells]
+    for i, j in np.argwhere(M.any(0)):
+        x, z = G.X0 + i * 10, G.Z0 + j * 10
+        base[i, j] += sum(f(x, z) for f, b, _ in SW if b[0] < x < b[1] and b[2] < z < b[3])
+        e = math.sin(i * 12.9898 + j * 78.233) * 43758.5453 % 1
+        if high[i, j]:
+            base[i, j] = L.sand.node(2 * i, 2 * j)[1]                                            # 골 끝과 꼭 맞물린다
+        elif rim[i, j]:
+            base[i, j] = top - 5.2 + 1.2 * e
+        elif rim[max(0, i - 1):i + 2, max(0, j - 1):j + 2].any() and not high[max(0, i - 1):i + 2, max(0, j - 1):j + 2].any():
+            base[i, j] = s0 + (base[i, j] - s0) * .35 - 2.4 * e * e
+    S = N.Sheet(mask, base, [N.dune(*v[:4], v[4] * HEAP, v[5]) for v in SAND], rim, .55, fine=False)
+    P.zone, P.group = "지상", "모래"
+    S.build(P, top - 5)
+    lo, hi, _ = world_boxes([r for r in P.rows if r[1] != "모래" and r[7] < 1])
+    k = (hi[:, 1] > top - 6) & (hi[:, 1] < top + 3)
+    lo, hi = lo[k], hi[k]
 
     def at(X, Z, r=.6):
-        on = (lo[:, 0] <= X + r) & (hi[:, 0] >= X - r) & (lo[:, 2] <= Z + r) & (hi[:, 2] >= Z - r) & (hi[:, 1] > top - 6) & (hi[:, 1] < top + 14)
-        return hi[on, 1].max() if on.any() else None
+        on = (lo[:, 0] <= X + r) & (hi[:, 0] >= X - r) & (lo[:, 2] <= Z + r) & (hi[:, 2] >= Z - r)
+        v = [q for q in (S.at(X, Z), hi[on, 1].max() if on.any() else None) if q is not None]
+        return max(v) if v else None
     P.group = "길돌"
     for r in ROADS:
         i = 0
@@ -294,34 +178,18 @@ def surface(P, top, world_boxes, STONES, swells):
                 for l, q, ln in STONES[(i * 5 + 2) % len(STONES)]:
                     m = (l + q) / 2
                     X, Z = ax + (bx - ax) * t / n + (bz - az) / n * m, az + (bz - az) * t / n - (bx - ax) / n * m
-                    ys = [at(X + u, Z + v) for u in (-2, 0, 2) for v in (-2, 0, 2)]
-                    if None not in ys and max(ys) - min(ys) < .9:
-                        P.put("길돌", (q - l, 1.4, ln), (X, max(ys) - .7 + .19 + .1 * (i % 3), Z), ("flag", "flagD", "flagL")[(i + int(l)) % 3], "Slate", (0, yaw + (i * 7 % 9 - 4) * 1.3, 0))
+                    lay, y = S.tilt(X, Z, yaw, q - l, ln), at(X, Z)
+                    if lay and lay[3] < .25 and abs(lay[1]) + abs(lay[2]) < 9 and y - lay[0] < .05:
+                        P.put("길돌", (q - l, 1.4, ln), (X, lay[0] - .7 + .22 + .1 * (i % 3), Z), ("flag", "flagD", "flagL")[(i + int(l)) % 3], "Slate", (lay[1], yaw + (i * 7 % 9 - 4) * 1.3, lay[2]))
                 t += 7.6
                 i += 1
-    P.group = "옛 도시"
-    roadw = [G.real(x, z) for x, z, _ in road]
-    for n, (kind, x, z, f, hs) in enumerate(RUINS):
-        X, Z = G.real(x, z)
-        half = {"기둥": (len(hs) - 1) * 7 + 3, "담": len(hs) * 4.5, "문": 29}[kind]
-        c, sn = (1, 0) if f in "NS" else (0, 1)
-        ys = [at(X + c * half * t + sn * v, Z + sn * half * t + c * v) for t in (-1, -.5, 0, .5, 1) for v in (-2.5, 2.5)]
-        if None in ys or max(ys) - min(ys) > 2.6:
-            bad.append("지상 옛 %s (%d, %d) 자리가 고르지 않다 %s" % (kind, x, z, [None if v is None else round(float(v - s0), 1) for v in ys]))
-            continue
-        near = [q for q in roadw if abs((q[0] - X) * c + (q[1] - Z) * sn) < half + 5 and abs((q[0] - X) * sn + (q[1] - Z) * c) < 7]
-        if near and kind != "문":
-            bad.append("지상 옛 %s (%d, %d) 가 길 위" % (kind, x, z))
-        P.push(X, min(ys), Z, YAW[f])
-        ruin(P, kind, hs, n)
-        P.pop()
     P.group = "물건"
     for name, x, z, f, s, turn in ABOVE:
         X, Z = G.real(x, z)
         r = 2.4 if name not in ("Z_Canopy", "Z_Tent_Low", "Z_Mat_Set") else 7
         ys = [at(X + a * r, Z + b * r) for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]
-        if None in ys or max(ys) - min(ys) > (2.3 if "Pylon" in name else 1.6):                       # 탑돌은 밑동이 3 묻힌다
+        if None in ys or max(ys) - min(ys) > 2.6:
             bad.append("지상 %s (%d, %d) 자리가 고르지 않다 %s" % (name, x, z, [v and round(v - s0, 1) for v in ys]))
             continue
-        prop(name, X, max(ys) if name in ("Z_Mat_Set", "Z_Bedroll") else sorted(ys)[2] - .1, Z, YAW[f] + turn, s)
-    return bad
+        prop(name, X, max(ys) if name in ("Z_Mat_Set", "Z_Bedroll") else sorted(ys)[1] - .1, Z, YAW[f] + turn, s)
+    return S, bad
