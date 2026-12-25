@@ -5488,6 +5488,17 @@ function GridBattle.NextActor(state: State): string?
 	return round.Order[round.Next]
 end
 
+-- 다음 차례가 카드로 넣은 행동이면 (유닛 Id, 스킬 Id) — 이어 쓰는 연출의 박자를 잡을 때 본다(BattleService). 없으면 nil
+function GridBattle.NextSkill(state: State): (string?, string?)
+	local id = GridBattle.NextActor(state)
+	local entry = id and state.Round.Cards and state.Round.Cards[state.Round.Next]
+	if not id or not entry then
+		return nil, nil
+	end
+	local skill = if entry.Slot then GridBattle.UnitSkillList(state, id)[entry.Slot] else nil
+	return id, if skill then skill.Id else entry.SkillId
+end
+
 --[[
 	유닛 하나의 행동. **순서대로만**(다음 차례가 아니면 거절). QTE 없음 — 등급은 늘 Success.
 	고른 스킬(SetUnitSkill)을 쓰고, 못 쓰거나 안 골랐으면 기본 공격(직업 스킬 1번). 그것도 못 쓰면(스테미나·그로기 …) 건너뛴다.

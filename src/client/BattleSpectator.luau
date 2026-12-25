@@ -462,7 +462,9 @@ function BattleSpectator.Start(remotes: Folder)
 	RunService.Heartbeat:Connect(function()
 		watchSpace()
 		for _, view in views do
-			if view.Director:IsBusy() then
+			local up = view.Queue[1]
+			local linked = up and up.Kind == "Skill" and view.Director:CanLink(allyKey(up.Actor or "player"), up.SkillId)
+			if view.Director:IsBusy() and not linked then
 				continue
 			end
 			local ev = table.remove(view.Queue, 1)

@@ -169,4 +169,27 @@ do
 	check(st(me, R.DISCIPLINE) == 2, "치명타 탈류 +1·격분 +1, 실제 " .. st(me, R.DISCIPLINE))
 end
 
+-- 카드로 이어 넣은 다음 스킬을 미리 안다(이어 쓰는 연출의 박자 — BattleService._linkSeconds)
+do
+	local state = GridBattle.NewParty(1, { { ClassId = "Berserker", X = 3, Y = 1, Cards = {}, Name = "전쟁광", Health = 5000, Power = 0, Stamina = 999 } },
+		{ Name = "이어 쓰기", Enemies = { "Slime" }, Cells = { { 1, 1 } }, HealthScale = 1000, PowerScale = 0 }, { Draw = true })
+	local id = GridBattle.Ally(state).Id
+	state.Actions = {}
+	for slot = 1, 3 do
+		table.insert(state.Actions, { Kind = "Use", Unit = id, Slot = slot, Grade = "Bronze", Key = slot })
+	end
+	check(GridBattle.BeginTurn(state), "카드 턴 시작")
+	local seen = {}
+	while true do
+		local who, skill = GridBattle.NextSkill(state)
+		if not who then
+			break
+		end
+		table.insert(seen, skill)
+		GridBattle.ResolveUnitSkill(state, who, noCrit)
+		check(state.Events[#state.Events].SkillId == skill, "예고한 스킬이 그대로 나간다: " .. tostring(skill))
+	end
+	check(table.concat(seen, ",") == "Tajo,Reves,Estocada", "차례: " .. table.concat(seen, ","))
+end
+
 print("PASS warmonger_test")

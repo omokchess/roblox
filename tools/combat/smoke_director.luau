@@ -609,7 +609,7 @@ for _, classId in CLASSES do
 		end
 		try(classId .. " 이어 쓰기", function()
 			director:SwapWeapon("player", "WarOrder", true)
-			local spot: any = nil
+			local spot: any, total: any = nil, nil
 			for i, id in { "Tajo", "Reves", "Estocada" } do
 				local play = director:PlaySkill("player", id, { { "slime" } })
 				play:SetResult({ Hits = { { { Id = "slime", Damage = 1 } } } })
@@ -629,6 +629,13 @@ for _, classId in CLASSES do
 						assert((a.Pos.Position - spot).Magnitude < 0.01, id .. " 에서 자리를 옮김")
 					end
 				end
+				-- 서버는 LinkAt 보다 조금 먼저 다음 스킬을 보낸다(BattleService._linkSeconds) — 그 초가 실제로 이을 수 있게 되는 순간이어야 한다. 총 피해 열쇠는 하나
+				if nextId then
+					local at = CombatMotions.LinkAt(classId, id, nextId, "WarOrder", i > 1)
+					assert(at and math.abs(at - last / 60) < 0.12, string.format("%s 이음 %s초, 실제 %.2f초", id, tostring(at), last / 60))
+				end
+				total = total or play.TotalKey
+				assert(play.TotalKey == total and total ~= nil, id .. " 에서 총 피해가 새로 시작됨")
 				spot = spot or a.Pos.Position
 				assert(last < 119 and (spot - a.Home.Position).Magnitude > 3, id .. " 이 안 이어짐")
 			end

@@ -1491,7 +1491,7 @@ function BattleClient:_setupBattle()
 	-- 아군 스킬 하나의 총 피해(화면 오른쪽 가운데, 2026-12-22)
 	self.damageTotal = self.damageTotal or DamageTotal.new(self.Gui)
 	self.director.OnTotal = function(play: any, dmg: number, crit: boolean)
-		self.damageTotal:Add(play, play.SkillName, dmg, crit)
+		self.damageTotal:Add(play.TotalKey or play, play.SkillName, dmg, crit)
 	end
 	-- 피해 숫자가 뜨는 순간 그 적의 보이는 체력을 깎는다(체력바·이름표)
 	self.hpShown = {}

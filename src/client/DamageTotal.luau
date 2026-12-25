@@ -6,7 +6,7 @@
 	· 숫자는 직접 그린 글꼴(UiSkin DmgDigits, tools/ui/draw_desk.py)이고 먹 붓질 위에 찍힌다
 	· 맞을 때마다 +피해가 날아와 부딪치고, 숫자가 그만큼 빠르게 굴러 올라간다. 바뀐 자리는 튀어 오른다
 	· 세게 맞을수록 크게 튀고 흔들린다. 총합이 커질수록 뼈색 → 금 → 주황 → 붉은색으로 달아오르며 커진다
-	· 마지막 타격 뒤 1.6초 머물다 붓질이 걷히듯 사라진다. 다음 스킬이 오면 새로 센다
+	· 마지막 타격 뒤 1.6초 머물다 붓질이 걷히듯 사라진다. 다음 스킬이 오면 새로 센다(이어 쓰는 스킬은 그대로 더한다)
 ]]
 local RunService = game:GetService("RunService")
 local InkUi = require(script.Parent.InkUi)
@@ -77,8 +77,8 @@ function DamageTotal.Add(self: DamageTotal, key: any, skillName: string, amount:
 	if self.Key ~= key then
 		self:Clear()
 		self.Key = key
-		self.Name.Text = skillName
 	end
+	self.Name.Text = skillName -- 이어 쓰는 스킬은 합계는 두고 이름만 바뀐다
 	self.Total += amount
 	self.Count += 1
 	self.Idle = 0

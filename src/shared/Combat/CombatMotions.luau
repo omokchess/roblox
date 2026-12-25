@@ -134,6 +134,23 @@ function CombatMotions.Get(classId: string, name: string, weaponType: string?): 
 	return authored(classId, name, code) or code
 end
 
+-- first 바로 뒤에 같은 유닛이 second 를 쓰면 이어 붙는가(그 묶음의 Links): 이어 붙으면 first 가 시작하고 몇 초 뒤부터 끼어들 수 있는지(Link 사건), 아니면 nil.
+-- chained = first 도 앞 스킬에 이어 붙어 나온 것(짧은 이음 모션)
+function CombatMotions.LinkAt(classId: string, first: string, second: string, weaponType: string?, chained: boolean?): number?
+	local links = CombatMotions.Get(classId, "Links", weaponType)
+	local link = links and links[second]
+	if not link or link.After ~= first then
+		return nil
+	end
+	local name = if chained and links[first] then links[first].Skill else first
+	for _, ev in CombatMotions.Skill(classId, name, weaponType).Events or {} do
+		if ev.k == "Link" then
+			return ev.t
+		end
+	end
+	return nil
+end
+
 -- 스킬 모션. 무기 종류 묶음에 그 스킬이 따로 있으면 그것(전쟁광 폭동의 가드·호흡·참살)
 function CombatMotions.Skill(classId: string, skillId: string, weaponType: string?): any
 	local set = CombatMotions.Sets[classId]

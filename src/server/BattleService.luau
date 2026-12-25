@@ -40,6 +40,7 @@ local CardEffects = require(ReplicatedStorage.Shared.CardEffects)
 local CharacterDefinitions = require(ReplicatedStorage.Shared.CharacterDefinitions)
 local ClassResources = require(ReplicatedStorage.Shared.ClassResources)
 local CombatMotions = require(ReplicatedStorage.Shared.Combat.CombatMotions)
+local WeaponDefinitions = require(ReplicatedStorage.Shared.Combat.WeaponDefinitions)
 local EnemyDefinitions = require(ReplicatedStorage.Shared.EnemyDefinitions)
 local Gear = require(ReplicatedStorage.Shared.Gear)
 local GeoRules = require(ReplicatedStorage.Shared.GeoRules)
@@ -776,6 +777,8 @@ end
 local MIN_ACTION_SECONDS = 0.35
 local ACTION_PAD = 0.7
 local MAX_ACTION_SECONDS = 8
+-- 이어 쓰는 스킬(전쟁광 탈류 → 헤베스 → 에스토카다)은 이을 수 있는 순간보다 이만큼 먼저 보낸다(네트워크 지연 몫). 클라이언트는 받아 두었다가 그 순간에 튼다
+local LINK_LEAD = 0.45
 
 -- StartParty 요청의 Party → GridBattle.PartyMember 목록. 틀리면 (nil, 사유)
 -- cards: 편성의 카드를 들고 싸우나(F2 시험 싸움만 — 카드는 탑 안에서만 쓴다)
@@ -898,6 +901,23 @@ local function enemyMotionSeconds(unit: any, skillId: string): number
 	return motionSeconds(SlimeMotions.Skills[skillId], 2)
 end
 
+local function weaponType(unit: any): string?
+	return unit and unit.ClassId and WeaponDefinitions.Get(WeaponDefinitions.ForState(unit.ClassId, unit.Stacks)).Type
+end
+
+-- 방금 한 행동(since 뒤 사건)에 다음 행동이 이어 붙으면 다음을 보낼 때까지의 초. 이어 붙지 않으면 nil
+-- (2026-12-25 사용자: 이어 쓰는데 자리로 돌아간다 — 모션 길이만큼 다 기다린 뒤 보내 이을 때를 놓치고 있었다)
+function BattleService:_linkSeconds(battle: GridBattle.State, since: number, chained: boolean): number?
+	local id, nextSkill = GridBattle.NextSkill(battle)
+	local last = battle.Events[#battle.Events]
+	if not id or not nextSkill or not last or last.Seq <= since or last.Kind ~= "Skill" or last.Actor ~= id then
+		return nil
+	end
+	local unit = battle.Units[id]
+	local at = CombatMotions.LinkAt(unit.ClassId or "", last.SkillId, nextSkill, weaponType(unit), chained)
+	return at and math.max(at - LINK_LEAD, 0)
+end
+
 -- since 번호 뒤에 쌓인 사건을 연출하는 데 드는 초: 스킬 = 직업 모션, 적 공격 = 같은 적·같은 스킬 연속은 한 번(맞는 유닛이 여럿이어도 한 모션)
 function BattleService:_eventsSeconds(battle: GridBattle.State, since: number): number
 	local total, lastKey = 0, nil
@@ -907,7 +927,7 @@ function BattleService:_eventsSeconds(battle: GridBattle.State, since: number): 
 		end
 		if ev.Kind == "Skill" then
 			local unit = battle.Units[ev.Actor]
-			local ok, motion = pcall(CombatMotions.Skill, if unit then unit.ClassId or "" else "", ev.SkillId)
+			local ok, motion = pcall(CombatMotions.Skill, if unit then unit.ClassId or "" else "", ev.SkillId, weaponType(unit))
 			total += motionSeconds(if ok then motion else nil, 1.6) + ACTION_PAD
 			lastKey = nil
 		elseif ev.Kind == "EnemyAttack" then
@@ -946,6 +966,7 @@ function BattleService:_runPartyTurn(player: Player)
 	task.spawn(function()
 		local done, err = pcall(function()
 			task.wait(0.4)
+			local chained, ahead = false, 0
 			while not stale() and battle.Outcome == "Ongoing" do
 				local id = GridBattle.NextActor(battle)
 				if not id then
@@ -959,7 +980,15 @@ function BattleService:_runPartyTurn(player: Player)
 					return
 				end
 				self:_publishBattle(player)
-				task.wait(self:_eventsSeconds(battle, since))
+				local link = self:_linkSeconds(battle, since, chained)
+				chained = link ~= nil
+				if link then
+					task.wait(link)
+					ahead += LINK_LEAD
+				else
+					task.wait(self:_eventsSeconds(battle, since) + ahead) -- 당겨 보낸 몫을 여기서 갚는다
+					ahead = 0
+				end
 			end
 			if stale() or battle.Outcome ~= "Ongoing" then
 				return

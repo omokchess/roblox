@@ -1027,6 +1027,8 @@ function CombatDirector:PlaySkill(id: string, skillId: string, targetsByHit: { {
 	local motion = self:_skillMotion(a, if chained then link.Skill else skillId)
 	local play = self:_play(a, motion, targetsByHit, { OnDone = self:_moodFor(a, skillId, onDone), Stage = stage })
 	play.SkillId = skillId
+	-- 이어 쓴 스킬들은 총 피해를 한데 센다(2026-12-25 사용자: 대미지 미터기도 끊기지 않게)
+	play.TotalKey = if before then before.TotalKey else play
 	if chained then
 		a.Dash = nil
 		a.Away = { Cf = a.Pos, Play = play }
