@@ -223,14 +223,15 @@ def flicker(rows, gap=0.012, area=0.6):
                 continue
             order = ids[np.argsort(side[ids, ax])]
             v = side[order, ax]
-            for i, a in enumerate(order):
-                j = i + 1
-                while j < len(order) and v[j] - v[i] < gap:
-                    b = order[j]
-                    w = [min(hi[a, q], hi[b, q]) - max(lo[a, q], lo[b, q]) for q in o]
-                    if w[0] > 0 and w[1] > 0 and w[0] * w[1] > area and rows[a][4] != rows[b][4]:
-                        bad.append((int(a), int(b), ax, 1 if side is hi else -1))
-                    j += 1
+            i, k = np.arange(len(order) - 1), 1
+            while len(i):                                                    # 값 순서로 k 칸 떨어진 짝을 한꺼번에(가까운 짝이 없어진 것부터 빠진다)
+                i = i[i + k < len(order)]
+                i = i[v[i + k] - v[i] < gap]
+                a, b = order[i], order[i + k]
+                w = [np.minimum(hi[a, q], hi[b, q]) - np.maximum(lo[a, q], lo[b, q]) for q in o]
+                m = (w[0] > 0) & (w[1] > 0) & (w[0] * w[1] > area)
+                bad += [(int(p), int(q), ax, 1 if side is hi else -1) for p, q in zip(a[m], b[m]) if rows[p][4] != rows[q][4]]
+                k += 1
     return bad
 
 

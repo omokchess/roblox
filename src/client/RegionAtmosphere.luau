@@ -125,11 +125,11 @@ local MOOD: { [string]: Mood } = {
 	},
 	-- 사막: 눈부시고 뜨거운 연무, 모래바람
 	["사막"] = {
-		Brightness = 3.3, Ambient = RGB(140, 124, 96), Outdoor = RGB(198, 178, 138),
-		Density = 0.3, Offset = 0.16, Fog = RGB(234, 212, 170), Decay = RGB(172, 132, 92), Haze = 3.6, Glare = 1.3,
-		Tint = RGB(255, 242, 214), Saturation = 0.08, Contrast = 0.16, Bloom = 1.25, Rays = 0.3, RaySpread = 1,
+		Brightness = 2.7, Ambient = RGB(150, 132, 112), Outdoor = RGB(188, 170, 146),
+		Density = 0.24, Offset = 0.1, Fog = RGB(228, 206, 172), Decay = RGB(196, 158, 122), Haze = 1.5, Glare = 0.2,
+		Tint = RGB(255, 248, 236), Saturation = 0.04, Contrast = 0.14, Bloom = 0.6, Rays = 0.12, RaySpread = 0.8,
 		Particles = {
-			{ Where = "Ground", Texture = SMOKE, Color = RGB(226, 196, 146), Size = { 8, 18 }, Alpha = { 0.72, 0.9 }, Life = { 4, 7 }, Rate = 10, Speed = { 10, 18 }, Accel = Vector3.new(0, 0.5, 0), Spread = 18, Dir = Enum.NormalId.Left, Rot = { -30, 30 } },
+			{ Where = "Ground", Texture = SNOW_SOFT, Color = RGB(226, 200, 154), Size = { 6, 15 }, Alpha = { 0.86, 0.96 }, Life = { 4, 7 }, Rate = 12, Speed = { 10, 18 }, Accel = Vector3.new(0, 0.5, 0), Spread = 18, Dir = Enum.NormalId.Left, Rot = { -30, 30 } },
 			{ Where = "Air", Texture = SPARK, Color = RGB(230, 206, 160), Size = { 0.12, 0.1 }, Alpha = { 0.3, 0.7 }, Life = { 2, 4 }, Rate = 30, Speed = { 14, 24 }, Spread = 12, Dir = Enum.NormalId.Left },
 		},
 	},
