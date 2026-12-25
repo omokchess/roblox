@@ -691,7 +691,7 @@ S.append(motion("ScabbardStrike", "검집 타격 약중약강약: 칼자루를 �
                 "가라앉고[약] 힘이 빠지고[약] → 옆으로 되돌려[중] 허리에 딸깍[강] · 숨[약]", end,
                 [(0, None, "STANCE"), (0.18, E, "GRAB", "[약]"), (0.38, E, "ASIDE", A.aside(-0.4, 0.35, (-0.75, -0.1, 0.65), right=A.COIL_R), "[약]"), (0.6, "quadOut", "COIL", "[중]"), (st, E, "COIL", A.coil(1), "[약]"),
                  (r(st + 0.05), "quadIn", "SCOOP", "[강]"), (hit, "quadOut", "UPPER", "[강]")] + hold("UPPER", A.upper, hit, STAY["ScabbardStrike"])
-                + [(r(gone + 0.2), "quadIn", "ASIDE", A.aside(-0.36, 0, (-0.85, 0.2, -0.2), left=A.COIL_L), "[중]"), (r(gone + 0.33), "quadOut", "GRAB", A.grab(0.5), "[중]"), (click, E, "GRAB", "[강]"), (end, E, "STANCE", "[약]")],
+                + [(r(gone + 0.2), "quadIn", "ASIDE", A.aside(-0.3, 0, (-0.85, 0.2, -0.2), right=(0.5, -0.5), left=A.COIL_L), "[중]"), (r(gone + 0.33), "quadOut", "GRAB", A.grab(0.5), "[중]"), (click, E, "GRAB", "[강]"), (end, E, "STANCE", "[약]")],
                 ['{ t = %s, k = "Dash", to = "Target", gap = 6.5, d = 0.2 }' % r(st - 0.2),
                  '{ t = %s, k = "Hit", i = 1, fx = "SheathHit" }' % hit, '{ t = %s, k = "Stop", d = 0.08 }' % r(hit + 0.01),
                  '{ t = %s, k = "Shake", a = 0.35, d = 0.25 }' % r(hit + 0.02), '{ t = %s, k = "Dash", to = "Home", d = 0.3 }' % gone,
@@ -831,9 +831,9 @@ S.append(motion("SpaceCut", "공간의 이해([집중력]) 컷신: 앞다리를 
                 round(RETURN + 3.05, 3), spec, events))
 
 S.append(motion("Provoke", "도발 중강강약강약: 검집을 앞으로 휘돌려[중] 땅에 쿵 짚고[강] · 엄지로 칼을 두 마디 밀어 날을 보인 채[강] 턱짓[강] · 내려다보며 버티고[약] · 딸깍[강] · 허리로 거두고[중] 대기[약]([집중력])", 2.05,
-                [(0, None, "STANCE"), (0.16, "quadIn", "ASIDE", "[중]"), (0.3, "quadOut", "SHOW", A.show(0, 0, 0), "[강]"), (0.44, E, "SHOW", A.show(0), "[약]"), (0.54, E, "SHOW", "[강]"),
+                [(0, None, "STANCE"), (0.16, "quadIn", "ASIDE", A.aside(left=(-0.5, 0.7)), "[중]"), (0.3, "quadOut", "SHOW", A.show(0, 0, 0), "[강]"), (0.44, E, "SHOW", A.show(0), "[약]"), (0.54, E, "SHOW", "[강]"),
                  (0.72, E, "SHOW", A.show(0.6, 0.1), "[약]"), (r(0.72 + STRIKE), E, "SHOW", A.show(0.6, 1), "[강]"), (1.1, E, "SHOW", A.show(0.6, 0.8), "[약]"),
-                 (r(1.1 + STRIKE), E, "SHOW", A.show(0, 0.4), "[강]"), (1.38, E, "SHOW", A.show(0, 0, 0), "[약]"), (1.56, "quadIn", "ASIDE", "[중]"), (1.7, "quadOut", "GRAB", "[중]"), (2.05, E, "STANCE", "[약]")],
+                 (r(1.1 + STRIKE), E, "SHOW", A.show(0, 0.4), "[강]"), (1.38, E, "SHOW", A.show(0, 0, 0), "[약]"), (1.56, "quadIn", "ASIDE", A.aside(left=(-0.5, 0.7)), "[중]"), (1.7, "quadOut", "GRAB", "[중]"), (2.05, E, "STANCE", "[약]")],
                 ['{ t = 0.54, k = "Fx", n = "Glint" }', '{ t = %s, k = "Fx", n = "Taunt" }' % r(0.72 + STRIKE), '{ t = %s, k = "Fx", n = "Click" }' % r(1.1 + STRIKE)]))
 spec, click = guard(0.75, 1.5)
 S.append(motion("Guard", "가드(스킬) 중강약중강약: 칼자루를 물어[중] 검집째 휘돌려 막고[강] · 오래 버티고[약] · 옆으로 되돌려[중] · 허리에 딸깍[강] · 숨[약]", 1.5, spec,
