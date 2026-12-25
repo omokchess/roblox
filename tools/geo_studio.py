@@ -22,11 +22,11 @@ OUT = os.environ.get("GEO_DATA") or os.path.join(HERE, "geo_out")
 STEP = 2500
 
 HEAD = """local HS, SS = game:GetService("HttpService"), game:GetService("ServerStorage")
-local top = workspace.Surface:FindFirstChild("지열지대") or Instance.new("Folder")
-top.Name = "지열지대" top.Parent = workspace.Surface
+local top = workspace.Surface:FindFirstChild("@TOP@") or Instance.new("Folder")
+top.Name = "@TOP@" top.Parent = workspace.Surface
 local function zone(n) local f = top:FindFirstChild(n) or Instance.new("Folder") f.Name = n f.Parent = top return f end
 local function group(z, n) local f = zone(z) for w in n:gmatch("[^/]+") do local m = f:FindFirstChild(w) or Instance.new("Model") m.Name = w m.Parent = f f = m end return f end
-"""
+""".replace("@TOP@", os.environ.get("GEO_TOP", "지열지대"))                        # 사막은 GEO_TOP=사막협곡 GEO_DATA=tools/canyon_out
 
 PARTS = HEAD + """local V, C = Vector3.new, Color3.fromRGB
 local data, cache = HS:JSONDecode(%s), {}
