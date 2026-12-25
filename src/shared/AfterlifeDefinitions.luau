@@ -50,7 +50,7 @@ local realms: { RealmDefinition } = {
 		Name = "신계",
 		EnglishName = "The Astral Nexus",
 		Description = "가이아가 머물던 곳.",
-		ReviveEffect = "종족을 한 번 바꾸고, 모든 아이템과 스탯을 유지한 채 부활한다.",
+		ReviveEffect = "가이아가 심어준 불사의 능력으로, 종족을 한 번 바꾸고 모든 아이템과 스탯을 유지한 채 부활한다.",
 	},
 	{
 		Id = "SpiritWorld",
