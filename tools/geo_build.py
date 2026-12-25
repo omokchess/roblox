@@ -120,7 +120,7 @@ def rects(h, k, ok):
 def ground_color(y, kind):
     if kind == 2:
         return "basaltM" if y < 100 else "basalt"
-    return {8: "sand", 16: "ashD", 26: "ash", 36: "ashL", 44: "ashD", 50: "ashL", 60: "stoneD", 64: "ashL", 78: "stoneD", 74: "ash", 184: "basaltL"}.get(y, "ash")
+    return {8: "sand", 16: "ashD", 26: "ash", 36: "ashL", 44: "ashD", 50: "ashL", 60: "stoneD", 64: "ashL", 78: "stoneD", 74: "ash", 252: "basaltL"}.get(y, "ash")
 
 
 def island(P, skip, dress, voids=()):
