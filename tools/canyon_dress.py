@@ -147,7 +147,42 @@ def _inside(b, pad):
     return all(any(w[0] - .1 <= x <= w[1] + .1 and w[2] - .1 <= z <= w[3] + .1 for w in W) for x, z in edge for W in [G.OUTER + [v for _, v in G.INNER]])
 
 
-def surface(P, top, world_boxes, STONES):
+def cover(P, s0, swells):
+    """지상 모래: 벽 하나마다 가운데 한 장 + 드러난 가장자리는 길이·물러남이 제각각인 조각(그 바깥은 맨 바위 테). 위에 너른 굴곡을 1 씩 겹친다"""
+    W = G.OUTER + [v for _, v in G.INNER]
+    land = lambda x, z: any(w[0] < x < w[1] and w[2] < z < w[3] for w in W)  # noqa: E731
+    P.group = "모래"
+    for n, w in enumerate(W):
+        x0, x1, z0, z1 = w
+        top = s0 + .5 + (n * .618) % .35
+        mid = lambda a, b: [a + (b - a) * f for f in (.08, .3, .5, .7, .92)]  # noqa: E731
+        bare = [sum(not land(*q) for q in e) > 2 for e in ([(x0 - 2, z) for z in mid(z0, z1)], [(x1 + 2, z) for z in mid(z0, z1)], [(x, z0 - 2) for x in mid(x0, x1)], [(x, z1 + 2) for x in mid(x0, x1)])]
+        deep = min(9, (x1 - x0) * .22, (z1 - z0) * .22)
+        c = [x0 + deep * bare[0], x1 - deep * bare[1], z0 + deep * bare[2], z1 - deep * bare[3]]
+        (a, e), (b, d) = G.real(c[0], c[2]), G.real(c[1], c[3])
+        P.box("모래", a, b, s0 - 4, top, e, d, "sand", "Sand")
+        for side in range(4):
+            if not bare[side]:
+                continue
+            lo, hi = (c[2], c[3]) if side < 2 else (c[0], c[1])
+            u, i = lo, n + side
+            while u < hi - 1:
+                v = min(hi, u + (26, 44, 18, 35, 53, 22)[i % 6])
+                r = deep * (.25, .7, .45, .15, .85, .35, .6)[i % 7]
+                q = [x0 + r, c[0] + 1, u, v] if side == 0 else [c[1] - 1, x1 - r, u, v] if side == 1 else [u, v, z0 + r, c[2] + 1] if side == 2 else [u, v, c[3] - 1, z1 - r]
+                (a, e), (b, d) = G.real(q[0], q[2]), G.real(q[1], q[3])
+                P.box("모래", a, b, s0 - 4, top - .12 - .07 * (i % 4), e, d, "sand", "Sand")
+                u, i = v, i + 1
+    for n, (x0, x1, z0, z1, h) in enumerate(swells):
+        (a, c), (b, d) = G.real(x0, z0), G.real(x1, z1)
+        t = max(2, round(h * .5))
+        for i in range(t):
+            f = [((n * 7 + i * 5 + j * 3) % 11) / 11 for j in range(4)]                                    # 한쪽으로 치우쳐 오르는 굴곡
+            sx, sz = .42 * (b - a) * i / t, .42 * (d - c) * i / t
+            P.box("모래", a + sx * (.4 + 1.2 * f[0]), b - sx * (.4 + 1.2 * f[1]), s0 - 3, s0 + 1.3 + i * .95 + .05 * ((n + i) % 5), c + sz * (.4 + 1.2 * f[2]), d - sz * (.4 + 1.2 * f[3]), "sand", "Sand")
+
+
+def surface(P, top, world_boxes, STONES, swells):
     bad, s0 = [], top - 2
     prop = lambda *a: put(P, *a)  # noqa: E731
     road = [q for r in ROADS for q in G.steps([(x, z, 0) for x, z in r], 4)]
@@ -157,7 +192,9 @@ def surface(P, top, world_boxes, STONES):
                 bad.append("지상 %s %s 가 벽 밖으로 나간다" % (kind, b[:4]))
             if kind == "통바위" and any(b[0] - 9 < x < b[1] + 9 and b[2] - 9 < z < b[3] + 9 for x, z, _ in road):
                 bad.append("지상 통바위 %s 가 길을 막는다" % (b[:4],))
-    P.zone, P.group = "지상", "통바위"
+    P.zone = "지상"
+    cover(P, s0, swells)
+    P.group = "통바위"
     for n, (x0, x1, z0, z1, h) in enumerate(MESA):
         (a, c), (b, d) = G.real(x0, z0), G.real(x1, z1)
         e = (n * .618) % 1
@@ -169,12 +206,12 @@ def surface(P, top, world_boxes, STONES):
     P.group = "모래 언덕"
     for n, (x0, x1, z0, z1, h, steep) in enumerate(SAND):
         (a, c), (b, d) = G.real(x0, z0), G.real(x1, z1)
-        g = [6.4 if steep != s else 2.4 for s in "WENS"]
-        k = min(1, .86 * (b - a) / ((g[0] + g[1]) * h), .86 * (d - c) / ((g[2] + g[3]) * h))
-        for i in range(h):
-            e = (n * .618 + i * .37) % 1
-            q = [k * v * i * (1 + .22 * (e if j % 2 else 1 - e)) for j, v in enumerate(g)]
-            P.box("판", a + q[0], b - q[1], s0 - 3, s0 + i + .92 + .06 * ((n + i) % 3), c + q[2], d - q[3], ("sandL", "sand", "sandR")[(n + i) % 3], "Sand")
+        g = [8.5 if steep != s else 3.2 for s in "WENS"]
+        k = min(1, .8 * (b - a) / ((g[0] + g[1]) * h), .8 * (d - c) / ((g[2] + g[3]) * h))
+        q = [0, 0, 0, 0]
+        for i in range(h):                                                                                  # 층마다 물러나는 폭이 제각각이라 줄무늬 계단으로 안 보인다
+            P.box("판", a + q[0], b - q[1], s0 - 3, s0 + 1.1 + i * .95 + .05 * ((n + i) % 5), c + q[2], d - q[3], ("sand", "sandL")[n % 2], "Sand")
+            q = [v + k * w * (.35, 1.5, .8, 1.25, .5, 1.6, 1.0)[(n * 3 + i * 2 + j * 3) % 7] for j, (v, w) in enumerate(zip(q, g))]
     lo, hi, _ = world_boxes(P.rows)
 
     def at(X, Z, r=.6):
@@ -193,7 +230,7 @@ def surface(P, top, world_boxes, STONES):
                     X, Z = ax + (bx - ax) * t / n + (bz - az) / n * m, az + (bz - az) * t / n - (bx - ax) / n * m
                     ys = [at(X + u, Z + v) for u in (-2, 0, 2) for v in (-2, 0, 2)]
                     if None not in ys and max(ys) - min(ys) < .9:
-                        P.put("길돌", (q - l, 1.4, ln), (X, max(ys) - .7 + .16 + .1 * (i % 3), Z), ("flag", "flagD", "flagL")[(i + int(l)) % 3], "Slate", (0, yaw + (i * 7 % 9 - 4) * 1.3, 0))
+                        P.put("길돌", (q - l, 1.4, ln), (X, max(ys) - .7 + .19 + .1 * (i % 3), Z), ("flag", "flagD", "flagL")[(i + int(l)) % 3], "Slate", (0, yaw + (i * 7 % 9 - 4) * 1.3, 0))
                 t += 7.6
                 i += 1
     P.group = "물건"
@@ -201,7 +238,7 @@ def surface(P, top, world_boxes, STONES):
         X, Z = G.real(x, z)
         r = 2.4 if name not in ("Z_Canopy", "Z_Tent_Low", "Z_Mat_Set") else 7
         ys = [at(X + a * r, Z + b * r) for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]
-        if None in ys or max(ys) - min(ys) > 1.6:
+        if None in ys or max(ys) - min(ys) > (2.3 if "Pylon" in name else 1.6):                       # 탑돌은 밑동이 3 묻힌다
             bad.append("지상 %s (%d, %d) 자리가 고르지 않다 %s" % (name, x, z, [v and round(v - s0, 1) for v in ys]))
             continue
         prop(name, X, max(ys) if name in ("Z_Mat_Set", "Z_Bedroll") else sorted(ys)[2] - .1, Z, YAW[f] + turn, s)
