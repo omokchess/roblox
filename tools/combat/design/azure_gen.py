@@ -45,7 +45,7 @@ POSES, NOTES = A.POSES, A.NOTES
 E = "quadInOut"  # 2절: 손 키 94% 가 베지어 (.42, 0, .58, 1) — quadInOut 과 최대 차 0.012. 멈추지 않고 지나가는 키는 quadIn → linear → quadOut
 STRIKE = 0.08  # 5절: 센 박 = 짧은 키 간격(0.05~0.1) — 곡선이 아니라 간격으로 세게
 REST = 0.3  # 5절: 예비 안 멈칫(중앙 0.31)
-IDLE_LEN, IDLE_IN, IDLE_LAG = 4.25, 1.9, 0.3  # 3절: 대기 숨 하나. 뜬 두 손은 몸보다 LAG 초 늦게 오르내린다
+IDLE_LEN = 4.25  # 3절: 대기 숨 하나
 HELD_LEN, HELD_LAG = 4.0, 0.4  # 3절: 들림 = 좌우 시계추 2초 간격. 늘어진 팔다리는 LAG 초 늦게
 HIT_IN, HIT_PEAK, HIT_LEN = 0.083, 0.33, 0.75  # 4절: 5프레임에 맞고 · 0.33초에 가장 멀리 · 0.75초 끝
 DODGE_IN, DODGE_HOLD, DODGE_LEN = 0.1, 0.32, 1.0
@@ -403,7 +403,7 @@ def _limits(P, t, strong, going=False):
     w = WORST.setdefault(name, {})
     for k, v in A.measure(P).items():
         w[k, hot] = max(w.get((k, hot), 0), v)
-        top = user[k][2 if hot or going or k.endswith("Air") else 1]
+        top = user[k][2 if hot or going or k.endswith("Air") or k == "Leg" else 1]  # 정강이를 나란히 두면 숨은 허벅지(틈)가 는다 — 붙어 있는지는 LegAir 가 본다
         if k == "ArmAir" and struck:
             top = A.STRIKE_AIR
         if v > top + A.SLACK[k]:
@@ -600,26 +600,26 @@ def sheathe(t, slow=1.0, rest=0.12, up=None):
             (r(click + rest), "quadOut", "NOTO", A.noto(0.5), "[약]"), (end, E, "STANCE", "[약]")], click, end
 
 
-# 대기: 숨 하나 — 들숨에 가슴이 펴지며 조금 떠오르고, 뜬 두 손은 IDLE_LAG 초 늦게 따라 오르내린다
+# 대기: 들숨 1.5초 · 잠깐 멈춤 · 날숨 · 1.1초 가만히(사용자 대기처럼 멈추는 구간이 있다)
 def breath(t):
-    t %= IDLE_LEN
-    return (1 - math.cos(math.pi * t / IDLE_IN)) / 2 if t < IDLE_IN else (1 + math.cos(math.pi * (t - IDLE_IN) / (IDLE_LEN - IDLE_IN))) / 2
+    up, down = min(1, t / 1.5), min(1, max(0, (t - 1.75) / 1.4))
+    return (math.cos(math.pi * down) - math.cos(math.pi * up)) / 2
 
 
 def pendulum(t):
     return -math.cos(2 * math.pi * t / HELD_LEN)
 
 
-text += motion("Idle", "대기: 낮은 런지로 숨 하나 — 들숨[중] · 날숨[약] (4.25초). 뜬 두 손이 몸보다 늦게 따라온다", IDLE_LEN,
-               [(t, None if t == 0 else E, "STANCE", A.stance(breath(t), breath(t - IDLE_LAG)), "[중]" if 0 < t <= IDLE_IN else "[약]")
-                for t in [0, 0.45, 0.95, 1.45, 1.9, 2.4, 2.9, 3.4, 3.85, IDLE_LEN]],
+text += motion("Idle", "대기: 칼자루를 쥔 채 숨 하나 — 들숨[중] · 날숨과 멈춤[약] (4.25초). 손과 칼은 몸에 붙어 가만히", IDLE_LEN,
+               [(t, None if t == 0 else E, "STANCE", A.stance(breath(t)), "[중]" if 0 < t <= 1.5 else "[약]")
+                for t in [0, 0.4, 0.75, 1.1, 1.5, 1.75, 2.1, 2.45, 2.8, 3.15, IDLE_LEN]],
                [], "\t\tLoop = true,\n\t\tSmooth = true,\n", 1) + "\n"
 
 CURRENT[0] = "Fidget"
-fidget = [(0, None, "STANCE"), (0.12, E, "GRAB", A.grab(0, y=-0.16), "[강]"), (0.4, E, "GRAB", A.grab(0.12, y=-0.1), "[약]"), (0.95, E, "GRAB", A.grab(1.3, (34, -4, 8), -0.1), "[중]"),
+fidget = [(0, None, "STANCE"), (0.35, E, "GRAB", A.grab(0.12, y=-0.31), "[약]"), (0.95, E, "GRAB", A.grab(1.3, (34, -4, 8), -0.1), "[중]"),
           (1.25, E, "GRAB", A.grab(1.35, (36, -6, 10), -0.11), "[약]"), (r(1.25 + STRIKE), E, "GRAB", A.grab(0, (20, -10, 4)), "[강]"), (1.5, E, "GRAB", A.grab(0, (12, -6, 0), -0.12), "[약]"),
           (1.95, E, "STANCE", "[약]")]
-text += '''	-- 버릇(가끔) 강약중강약: 떠 있던 손이 칼자루를 확 문다[강] · 멈칫[약] · 천천히 한 치 뽑으며 고개를 돌려 날빛을 본다[중] · 버팀[약] · 딸깍[강] · 손을 놓는다[약]
+text += '''	-- 버릇(가끔) 약중약강약: 쥔 손에 힘이 들어가고[약] · 천천히 한 치 뽑으며 고개를 돌려 날빛을 본다[중] · 버팀[약] · 딸깍[강] · 손을 놓는다[약]
 	Fidgets = {
 		{
 			Duration = 1.95,
@@ -629,7 +629,7 @@ text += '''	-- 버릇(가끔) 강약중강약: 떠 있던 손이 칼자루를 �
 ''' + keys(fidget) + '''
 			},
 			Events = {
-				{ t = 0.12, k = "Fx", n = "Glint" },
+				{ t = 0.95, k = "Fx", n = "Glint" },
 				{ t = %s, k = "Fx", n = "Click" },
 			},
 		},
@@ -652,7 +652,7 @@ text += "\n" + motion("Hit", "피격 강약중: 배를 맞아 몸이 먼저 접�
 def guard(up, end):
     """방어: 칼자루를 물고[중] 검집째 오른쪽 옆으로 휘돌려 확 막는다[강] → 버팀 up 까지[약] → 옆으로 되돌려[중] 등에 딸깍[강] → 대기[약]"""
     click = r(up + 0.36)
-    return [(0, None, "STANCE"), (0.05, "quadIn", "GRAB", "[중]"), (0.095, "linear", "ASIDE", A.aside(-0.42, 0, (0.75, 0.55, 0.3), (-0.26, 0.71, -0.65)), "[중]"), (0.14, "quadOut", "BLOCK", "[강]"),
+    return [(0, None, "STANCE"), (0.05, "quadIn", "GRAB", "[중]"), (0.095, "linear", "ASIDE", A.aside(-0.42, 0, (0.75, 0.55, 0.3), (-0.26, 0.71, -0.65), (0.48, -0.7), (-0.5, 0.85)), "[중]"), (0.14, "quadOut", "BLOCK", "[강]"),
             (0.24, E, "BLOCK", A.block(1), "[약]"), (up, E, "BLOCK", A.block(0.7), "[약]"), (r(up + 0.17), "quadIn", "ASIDE", A.aside(-0.42, 0, (0.75, 0.55, 0.3), (-0.26, 0.71, -0.65)), "[중]"), (r(up + 0.28), "quadOut", "GRAB", A.grab(0.5), "[중]"),
             (click, E, "GRAB", "[강]"), (end, E, "STANCE", "[약]")], click
 
@@ -661,9 +661,9 @@ spec, click = guard(0.42, 1.15)
 text += "\n" + motion("Guard", "방어 중강약중강약: 칼자루를 물어[중] 검집째 휘돌려 막고[강] · 밀리며 버티고[약] · 옆으로 되돌려[중] · 등에 딸깍[강] · 숨[약]", 1.15, spec,
                       ['{ t = 0.13, k = "Fx", n = "Block" }', '{ t = %s, k = "Fx", n = "Click" }' % click], "\t\tBlendIn = 0.03,\n", 1)
 text += "\n" + motion("Dodge", "회피 강약중: 검집 끝을 앞 땅에 찍고 그 축으로 몸이 낮게 뒤로 눕는다(선 자리에 잔상)[강] · 더 흘러 버티다[약] · 검집을 거두며 돌아온다[중]", DODGE_LEN,
-                      [(0, None, "STANCE"), (0.02, "quadIn", "GRAB", "[강]"), (DODGE_IN / 2, "linear", "ASIDE", A.aside(-0.6, 0.9, (0.9, 0.0, -0.3)), "[강]"), (DODGE_IN, "quadOut", "LIMBO", "[강]"),
-                       (r(DODGE_IN + DODGE_HOLD), "quadOut", "LIMBO", A.limbo(1), "[약]"), (0.66, "quadIn", "ASIDE", A.aside(-0.5, 0.6, (0.9, 0.0, -0.3)), "[중]"), (0.84, "quadOut", "GRAB", "[중]"), (DODGE_LEN, E, "STANCE", "[중]")],
-                      ['{ t = 0.01, k = "Fx", n = "Afterimage" }'], "\t\tBlendIn = 0.02,\n", 1)
+                      [(0, None, "STANCE"), (0.02, "quadIn", "GRAB", "[강]"), (DODGE_IN / 2, "linear", "ASIDE", A.aside(-0.6, 0.7, (0.9, 0.0, -0.3), right=(0.5, -0.4)), "[강]"), (DODGE_IN, "quadOut", "LIMBO", "[강]"),
+                       (r(DODGE_IN + DODGE_HOLD), "quadOut", "LIMBO", A.limbo(1), "[약]"), (0.66, "quadIn", "ASIDE", A.aside(-0.5, 0.6, (0.9, 0.0, -0.3), right=(0.5, -0.4)), "[중]"), (0.84, "quadOut", "GRAB", "[중]"), (DODGE_LEN, E, "STANCE", "[중]")],
+                      ['{ t = 0.01, k = "Fx", n = "Afterimage" }'], "\t\tBlendIn = 0.015,\n", 1)
 
 S = []
 # 검집 타격(가장 약한 공격 — 작고 빠르게, 리워크 사양 M4)
@@ -675,7 +675,7 @@ end = r(click + 0.36)
 STRIKES["ScabbardStrike"] = [hit]
 S.append(motion("ScabbardStrike", "검집 타격 약중약강약: 칼자루를 물고[약] 검집째 오른쪽으로 끌러[약] 뒤로 길게 감는다[중] · 멈칫하며 다가가[약] 아래에서 위로 올려친다[강] → "
                 "가라앉고[약] 힘이 빠지고[약] → 옆으로 되돌려[중] 등에 딸깍[강] · 숨[약]", end,
-                [(0, None, "STANCE"), (0.18, E, "GRAB", "[약]"), (0.38, "quadIn", "ASIDE", A.aside(-0.4, 0.35, right=A.COIL_R), "[약]"), (0.6, "quadOut", "COIL", "[중]"), (st, E, "COIL", A.coil(1), "[약]"),
+                [(0, None, "STANCE"), (0.18, E, "GRAB", "[약]"), (0.38, E, "ASIDE", A.aside(-0.4, 0.35, right=A.COIL_R), "[약]"), (0.6, "quadOut", "COIL", "[중]"), (st, E, "COIL", A.coil(1), "[약]"),
                  (r(st + 0.05), "quadIn", "SCOOP", "[강]"), (hit, "quadOut", "UPPER", "[강]")] + hold("UPPER", A.upper, hit, STAY["ScabbardStrike"])
                 + [(r(gone + 0.2), "quadIn", "ASIDE", A.aside(-0.36, 0, (0.9, 0.0, -0.5), left=A.COIL_L), "[중]"), (r(gone + 0.33), "quadOut", "GRAB", A.grab(0.5), "[중]"), (click, E, "GRAB", "[강]"), (end, E, "STANCE", "[약]")],
                 ['{ t = %s, k = "Dash", to = "Target", gap = 6.5, d = 0.2 }' % r(st - 0.2),

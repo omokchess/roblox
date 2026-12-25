@@ -69,7 +69,7 @@ def _limits(P, t, strong, going=False):
     w = G["WORST"].setdefault(CUR[0], {})
     for k, v in A.measure(P).items():
         w[k, hot] = max(w.get((k, hot), 0), v)
-        top = A.STRIKE_AIR if k == "ArmAir" and struck else user[k][2 if hot or going or k.endswith("Air") else 1]
+        top = A.STRIKE_AIR if k == "ArmAir" and struck else user[k][2 if hot or going or k.endswith("Air") or k == "Leg" else 1]
         if v > top + A.SLACK[k]:
             G["BAD"].append(f"{CUR[0]:14s} {t:6.3f} {'센 박' if hot else '보통'} {k} {v:.2f} > {top}")
 
@@ -143,9 +143,13 @@ def build(group, name, kind, comment, keys, events=(), extra="", strikes=(), ind
     head(group, name, kind, strikes)
     n = CUR[0]
     keys = [(r(k[0]), k[1], k[2], k[3] if len(k) > 3 else V.SPOTS[k[1]]) for k in keys]
+    gaps = [b[0] - a[0] for a, b in zip(keys, keys[1:])]
+    for i in range(len(keys) - 1, 0, -1):  # 질서 대기를 드나드는 칼은 몸 옆으로 돈다
+        (a, na), (b, nb) = keys[i - 1][:2], keys[i][:2]
+        if (na == "ORDER") != (nb == "ORDER") and "OPASS" not in (na[:5], nb[:5]):
+            keys.insert(i, (r(a + (b - a) * (0.45 if na == "ORDER" else 0.55)), "OPASS", "[약]", V.SPOTS["OPASS"]))
     p = Path([(k[0], k[3]) for k in keys], mounts, names, **path)
     KEYED[n] = (keys, p)
-    gaps = [b[0] - a[0] for a, b in zip(keys, keys[1:])]
     if not name.startswith("Carnage") and any(max(g) - min(g) < 0.012 for g in zip(gaps, gaps[1:], gaps[2:])):
         EVEN.append("%s %s" % (n, [round(g, 3) for g in gaps]))
     cuts = {r(m[0]) for m in list(mounts or []) + list(names or [])}
@@ -226,27 +230,23 @@ def grouped(found):
     return ["%-18s %-20s %s~%s (%d) %s" % (a, b, v[0][0], v[-1][0], len(v), max((y for _, y in v), key=lambda y: (len(y), y))) for (a, b), v in groups.items()]
 
 
-def breath(t, long, in_):
-    t %= long
-    return (1 - math.cos(math.pi * t / in_)) / 2 if t < in_ else (1 + math.cos(math.pi * (t - in_) / (long - in_))) / 2
+def breath(t):
+    up, down = min(1, t / 1.5), min(1, max(0, (t - 1.75) / 1.4))
+    return (math.cos(math.pi * down) - math.cos(math.pi * up)) / 2
 
 
 # ── 대기·버릇·들림·내려놓임·맞음·막음·피함·가드·호흡 (상태마다) ─────────────────────────────────────
-LONG, IN = 4.25, 1.9
+LONG = 4.25
 
 
 def idle(riot):
-    """숨 하나 4.25초. 질서 = 칼끝만 천천히 작은 원 · 폭동 = 숨마다 어깨와 칼이 같이 오르내리고 한 번 툭 고쳐 멘다(3.1초)"""
-    n, out = 34 if riot else 17, []
+    """숨 하나 4.25초: 들숨 1.5초 · 잠깐 멈춤 · 날숨 · 1.1초 가만히(사용자 대기처럼 멈추는 구간이 있다). 몸통·고개만 숨쉰다"""
+    n, out = 17, []
     for i in range(n + 1):
         t = LONG * i / n
-        k, bump = breath(t, LONG, IN), 0.0
-        if riot:
-            u = (t - 2.95) / 0.45  # 들썩: 천천히 떠서 툭 떨어진다
-            bump = 0.26 * math.sin(math.pi * u ** 0.75) if 0 < u < 1 else 0.0
-            k -= 1.1 * math.sin(math.pi * (t - 3.38) / 0.5) if 3.38 < t < 3.88 else -0.5 * max(0, math.sin(math.pi * u)) if 0 < u < 1 else 0
-        P = V.riot(k, bump) if riot else V.order(k, 2 * math.pi * t / LONG)
-        beat = "[중]" if riot and 3.3 < t < 3.55 or 0 < t <= IN else "[약]"
+        k = breath(t)
+        P = V.riot(k) if riot else V.order(k)
+        beat = "[중]" if 0 < t <= 1.5 else "[약]"
         out.append((r(t), None if i == 0 else E, "RIOT" if riot else "ORDER", P, beat))
     return out
 
@@ -254,8 +254,8 @@ def idle(riot):
 def common(riot):
     g = "Riot" if riot else "Order"
     base, fn, O = ("RIOT", V.riot, "R") if riot else ("ORDER", V.order, "O")
-    out = [loop(g, "Idle", "대기: 팔꿈치를 접어 주먹을 얼굴 앞에 두고 버스터의 칼등을 오른 어깨에 걸쳤다(오른쪽 10도). 숨마다 어깨와 칼이 함께 오르내리고[중·약] 한 번 들썩여 고쳐 쥔다[중]" if riot else
-                "대기: 두 손 가운데 겨눔. 숨 하나[중·약] — 칼끝만 천천히 작은 원을 그린다", idle(riot))]
+    out = [loop(g, "Idle", "대기: 팔꿈치를 접어 주먹을 얼굴 앞에 두고 버스터의 칼등을 오른 어깨에 걸쳤다(오른쪽 10도). 구부정하게 오른다리에 기대고 왼팔은 늘어뜨린다. 들숨[중] · 날숨과 멈춤[약]" if riot else
+                "대기: 두 손으로 낮게 쥔 칼을 뒤로 늘어뜨려 칼끝을 땅에 놓았다. 들숨[중] · 날숨과 멈춤[약] — 칼은 가만히", idle(riot))]
     if riot:
         fid = [(0, base, "[약]"), (0.2, base, "[강]", V.riot(0.6, 0.7)), (0.36, base, "[강]", V.riot(-1.3)), (0.58, base, "[약]", V.riot(-0.4)), (1.05, "CRANE", "[중]"), (1.5, "CRANE", "[약]", V.crane(0.6)), (2.1, base, "[약]")]
         note, evs = "버릇 강약중약: 버스터를 어깨에서 튕겨 올렸다 툭 받아 고쳐 메고[강] · 가라앉았다가[약] · 목을 옆으로 꺾어 풀고[중] · 제자리[약]", [ev(0.36, "Fx", n="Settle")]
@@ -267,23 +267,23 @@ def common(riot):
     swing = lambda t: -math.cos(2 * math.pi * t / 4)  # noqa: E731
     out.append(loop(g, "Held", "들림: 버둥대지 않는다 — 칼 든 팔이 칼 무게로 늘어지고 칼끝은 땅을 가리킨다. 좌우로 천천히 시계추 — 왼[약] · 오른[중]", [
         (t, None if t == 0 else E, O + "LIFT", V.lifted(riot, swing(t), swing(t - 0.4)), "[중]" if t == 2 else "[약]") for t in (0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4)]))
-    back = [(0.78, base, "[중]", V.riot(0.2, 0.5)), (0.9, base, "[중]", V.riot(-1.4)), (1.12, base, "[약]")] if riot else [(1.0, base, "[중]")]
+    back = [(0.78, base, "[중]", V.riot(0.2, 0.5)), (0.9, base, "[중]", V.riot(-1.4)), (1.12, base, "[약]")] if riot else [(0.68, "RISE", "[약]"), (1.0, base, "[중]")]
     out.append(build(g, "Drop", "반응", "내려놓임 강약중: 칼끝이 먼저 땅에 닿아 받치고[강] · 그 칼을 짚고 무릎이 받아 가라앉은 뒤[약] · " + ("칼을 어깨로 튕겨 툭 멘다[중]" if riot else "일어서며 다시 겨눈다[중]"),
                      [(0, O + "LIFT", "[약]"), (0.1, O + "LAND", "[강]"), (0.4 if riot else 0.45, O + "LAND", "[약]", V.landed(riot, 1))] + back, [ev(0.09, "Fx", n="TipDust"), ev(0.14, "Fx", n="Touchdown")], "\t\t\tBlendIn = 0.03,\n", indent=2, lag=0.3))
     hit = [(0, base, "[약]"), (0.083, O + "HIT", "[강]", V.struck(riot, 0.8, 0.25)), (0.18, O + "HIT", "[중]"), (0.33, O + "HIT", "[약]", V.struck(riot, 1.05, 0.55))]
-    hit += [(0.44, base, "[중]", V.riot(-0.9)), (0.8, base, "[약]")] if riot else [(0.75, base, "[중]")]
+    hit += [(0.44, base, "[중]", V.riot(-0.9)), (0.8, base, "[약]")] if riot else [(0.5, "RISE", "[약]"), (0.78, base, "[중]")]
     out.append(build(g, "Hit", "반응", "피격 강중약" + ("중: 몸이 덜컥 밀리고[강] · 어깨의 칼이 들썩 떴다가[중] · 떨어지기 시작해[약] · 툭 다시 얹힌다[중]" if riot else ": 몸이 밀리고[강] · 칼끝이 뒤늦게 튕겨 올랐다가[중] · 두 손이 눌러 잡아[약] 다시 겨눈다[중]"),
                      hit, [ev(0.43, "Fx", n="Settle")] if riot else (), "\t\t\tBlendIn = 0.02,\n", indent=2))
     wall, name = (V.rguard, "RGUARD") if riot else (V.oguard, "OGUARD")
     how = "버스터를 문짝처럼 앞에 세우고 왼 팔뚝과 어깨로 받친다" if riot else "두 손을 이마 위로 들어 칼을 비스듬히 늘어뜨려 흘린다"
     back = lambda t: [(t - 0.32, "RGUARDM", "[약]"), (t - 0.17, base, "[중]", V.riot(0.2, 0.45)), (t - 0.07, base, "[중]", V.riot(-1.3)), (t + 0.12, base, "[약]")] if riot else [(t - 0.2, "RISE", "[약]"), (t, base, "[중]")]  # noqa: E731
     out.append(build(g, "Guard", "반응", "방어 강약중: " + how + "[강] · 밀리며 버티고[약] · 되돌린다[중]",
-                     [(0, base, "[약]")] + ([(0.09, "RGUARDM", "[중]")] if riot else []) + [(0.15, name, "[강]"), (0.27, name, "[약]", wall(1)), (0.55, name, "[약]", wall(0.55))] + back(1.0), [ev(0.13, "Fx", n="Parry")], "\t\t\tBlendIn = 0.03,\n", indent=2))
+                     [(0, base, "[약]")] + ([(0.09, "RGUARDM", "[중]")] if riot else [(0.075, "OPASSG", "[중]")]) + [(0.15, name, "[강]"), (0.27, name, "[약]", wall(1)), (0.55, name, "[약]", wall(0.55))] + back(1.0), [ev(0.13, "Fx", n="Parry")], "\t\t\tBlendIn = 0.03,\n", indent=2))
     out.append(build(g, "Dodge", "반응", "회피 강약중: 왼쪽 뒤로 몸만 빠진다 — " + ("칼을 멘 채 상체를 젖혀 흘리고" if riot else "칼끝은 적을 떠나지 않고") + "[강] · 흘러 버티다[약] · 돌아온다[중]",
-                     [(0, base, "[약]"), (0.12, O + "SLIP", "[강]"), (0.46, O + "SLIP", "[약]", V.slip(riot, 1)), (1.0, base, "[중]")], [ev(0.02, "Fx", n="Sidestep")], "\t\t\tBlendIn = 0.02,\n", indent=2))
+                     [(0, base, "[약]")] + ([] if riot else [(0.07, "RISE", "[중]")]) + [(0.12, O + "SLIP", "[강]"), (0.46, O + "SLIP", "[약]", V.slip(riot, 1))] + ([] if riot else [(0.66, "RISE", "[약]")]) + [(1.0, base, "[중]")], [ev(0.02, "Fx", n="Sidestep")], "\t\t\tBlendIn = 0.02,\n", indent=2))
     calm, cn = (V.rcalm, "RCALM") if riot else (V.ocalm, "OCALM")
     skills = [build(g, "Guard", "반응", "가드 중강약중: 낮게 자리를 잡고[중] · " + how + "[강] · 버티고[약] · 되돌린다[중]",
-                    [(0, base, "[약]"), (0.12, base, "[중]", fn(-1.2))] + ([(0.23, "RGUARDM", "[중]")] if riot else []) + [(0.3, name, "[강]"), (0.48, name, "[약]", wall(1)), (0.92, name, "[약]", wall(0.55))] + back(1.4), [ev(0.29, "Fx", n="Parry"), ev(0.3, "Shake", a=0.15, d=0.12)]),
+                    [(0, base, "[약]"), (0.12, base, "[중]", fn(-1.2))] + ([(0.23, "RGUARDM", "[중]")] if riot else [(0.21, "OPASSG", "[중]")]) + [(0.3, name, "[강]"), (0.48, name, "[약]", wall(1)), (0.92, name, "[약]", wall(0.55))] + back(1.4), [ev(0.29, "Fx", n="Parry"), ev(0.3, "Shake", a=0.15, d=0.12)]),
               build(g, "Meditate", "반응", "호흡 약중약: " + ("칼은 어깨에 둔 채 가슴을 열고 고개를 젖혀" if riot else "칼을 가슴 앞에 곧추세우고 고개를 숙였다가") + "[약] · 크게 들이쉬고[중] · 길게 내쉰 뒤[약] 대기로[약]",
                     [(0, base, "[약]")] + ([] if riot else [(0.29, "RISE", "[약]")]) + [(0.55, cn, "[약]"), (0.78, cn, "[약]", calm(-0.2 if riot else -0.45)), (1.45, cn, "[중]", calm(1)), (2.15, cn, "[약]", calm(0.1))] + ([] if riot else [(2.41, "RISE", "[약]")]) + [(2.7, base, "[약]")], [ev(0.9, "Fx", n="Breath")])]
     return "\n".join(out), skills
@@ -308,20 +308,20 @@ def order_skills():
     out = []
     h = 0.76
     out.append(strike("Order", "Tajo", "탈류 약중약강중약: 숨을 낮추고[약] · 오른발에 주저앉으며 칼을 어깨 뒤로 눕히고[중] · 숨을 멈춘 채 더 감긴다[약] · 앞발이 닿는 순간 허리째 터뜨려 왼 아래로[강] → 칼이 왼 허리 뒤까지 흘러 몸을 끌고 가고[중] 가라앉고[약] → 거둬 다시 겨눈다[약]",
-                      [(0, "ORDER", "[약]"), (0.13, "ORDER", "[약]", V.order(-1.2)), (0.44, "TAJO0", "[중]"), (h - 0.11, "TAJO0", "[약]", V.tajo0(1)), (h - 0.06, "TAJOL", "[강]"), (h - 0.03, "TAJOM", "[강]"), (h, "TAJO", "[강]")], h,
-                      [(h + 0.13, "TAJO", "[중]", V.tajo(1)), (h + 0.29, "TAJO", "[약]", V.tajo(0.7)), (h + STAY["Tajo"], "TAJO", "[약]", V.tajo(0.95)), (h + 0.98, "ORDER", "[약]")], 5, "CutHit", dash=(0.42, 0.24), stop=0.08, shake=(0.32, 0.22), free=0.3))
+                      [(0, "ORDER", "[약]"), (0.13, "ORDER", "[약]", V.order(-1.2)), (0.3, "RISE", "[약]"), (0.44, "TAJO0", "[중]"), (h - 0.11, "TAJO0", "[약]", V.tajo0(1)), (h - 0.06, "TAJOL", "[강]"), (h - 0.03, "TAJOM", "[강]"), (h, "TAJO", "[강]")], h,
+                      [(h + 0.13, "TAJO", "[중]", V.tajo(1)), (h + 0.29, "TAJO", "[약]", V.tajo(0.7)), (h + STAY["Tajo"], "TAJO", "[약]", V.tajo(0.95)), (h + 0.72, "RISE", "[약]"), (h + 0.98, "ORDER", "[약]")], 5, "CutHit", dash=(0.42, 0.24), stop=0.08, shake=(0.32, 0.22), free=0.3))
     for link in (None, "Tajo"):
         h = 0.5 if link else 0.7
-        start = [(0, "TAJO", "[약]", V.tajo(0.9)), (0.27, "REVES0", "[중]")] if link else [(0, "ORDER", "[약]"), (0.13, "ORDER", "[약]", V.order(-1.2)), (0.45, "REVES0", "[중]")]
+        start = [(0, "TAJO", "[약]", V.tajo(0.9)), (0.27, "REVES0", "[중]")] if link else [(0, "ORDER", "[약]"), (0.13, "ORDER", "[약]", V.order(-1.2)), (0.31, "RISE", "[약]"), (0.45, "REVES0", "[중]")]
         out.append(strike("Order", "Reves", ("헤베스(탈류에 이어): 왼 아래로 흐른 칼을 멈추지 않고 왼 뒤로 더 감아" if link else "헤베스 약중강중약: 칼을 왼 허리 뒤까지 감으며") + "[중] · 오른 위로 되돌려 긋고 왼손을 놓아 가슴이 열린다[강] → 칼끝이 어깨 뒤로 넘어가고[중] 가라앉고[약] → 다시 겨눈다[약]",
                           start + [(h - 0.11, "REVES0", "[약]", V.reves0(1)), (h - 0.06, "REVESL", "[강]"), (h - 0.03, "REVESM", "[강]"), (h, "REVES", "[강]")], h,
                           [(h + 0.13, "REVES", "[중]", V.reves(1)), (h + 0.29, "REVES", "[약]", V.reves(0.6)), (h + STAY["Reves"], "REVES", "[약]", V.reves(1)), (h + 0.7, "GATHER", "[약]"), (h + 0.85, "RISE", "[약]"), (h + 1.04, "ORDER", "[약]")], 5, "CutHit",
                           links=link, dash=(0.06, 0.18) if link else (0.34, 0.22), free=0.3))
     for link in (None, "Reves"):
         h = 0.66 if link else 0.82
-        start = [(0, "REVES", "[약]", V.reves(0.95)), (0.2, "RISE", "[약]"), (0.38, "ESTO0", "[중]")] if link else [(0, "ORDER", "[약]"), (0.14, "ORDER", "[약]", V.order(-1.2)), (0.5, "ESTO0", "[중]")]
+        start = [(0, "REVES", "[약]", V.reves(0.95)), (0.2, "RISE", "[약]"), (0.38, "ESTO0", "[중]")] if link else [(0, "ORDER", "[약]"), (0.14, "ORDER", "[약]", V.order(-1.2)), (0.33, "RISE", "[약]"), (0.5, "ESTO0", "[중]")]
         out.append(strike("Order", "Estocada", ("에스토카다(헤베스에 이어): 뒤로 넘어간 칼을 그대로 오른 가슴 앞에 접으며" if link else "에스토카다 약중약강약: 왼쪽으로 비껴 디뎌 칼을 가슴 앞에 접고") + "[중] · 숨을 멈춘다[약] · 뒷발 끝에서 칼끝까지 한 줄로 찌른다[강] → 꽂은 채 가라앉고[약] 팔이 풀리고[약] → 다시 겨눈다[약]",
-                          start + [(h - 0.07, "ESTO0", "[약]", V.esto0(1)), (h, "ESTO", "[강]")], h, [(h + 0.2, "ESTO", "[약]", V.esto(1)), (h + STAY["Estocada"], "ESTO", "[약]", V.esto(0.45)), (h + 1.06, "ORDER", "[약]")], 7, "ThrustHit",
+                          start + [(h - 0.07, "ESTO0", "[약]", V.esto0(1)), (h, "ESTO", "[강]")], h, [(h + 0.2, "ESTO", "[약]", V.esto(1)), (h + STAY["Estocada"], "ESTO", "[약]", V.esto(0.45)), (h + 0.8, "RISE", "[약]"), (h + 1.06, "ORDER", "[약]")], 7, "ThrustHit",
                           links=link, dash=(0.08, 0.24) if link else (0.24, 0.24), stop=0.09, shake=(0.35, 0.25)))
     return out
 
@@ -361,8 +361,8 @@ def swap(riot):
     k += [(h + 0.05, "SW%s1" % b, "[강]"), (t[0], "SW%s2A" % b, "[중]"), (t[1], "SW%s2" % b, "[중]"), (t[2], "SW%s2B" % b, "[중]")]
     if riot:
         k.insert(-3, (h + 0.14, "SWR1B", "[중]"))
-        k += [(h + 0.7, "SWR3", "[중]"), (h + 1.05, "ORDER", "[약]")]
-        k.insert(-2, (h + 0.6, "SWRP", "[약]"))
+        k += [(h + 0.7, "SWR3", "[중]"), (h + 0.82, "RISE", "[약]"), (h + 1.05, "ORDER", "[약]")]
+        k.insert(-3, (h + 0.6, "SWRP", "[약]"))
         mounts = [(t[0], {BUST: 1, CLAY: 2}), (t[2], {BUST: 3, CLAY: 2}), (h + 0.7, {BUST: 3, CLAY: 1})]
     else:
         k += [(h + 0.66, "SWO3", "[강]"), (h + 1.05, "RIOT", "[약]")]
@@ -420,7 +420,8 @@ def carnage(riot):
     hook = r(LEAVE + 0.47)
     if riot:
         k.insert(-2, (LEAVE + 0.55, "SWRP", "[약]"))
-        k.insert(-5, (LEAVE + 0.26, "NBACKU", "[약]"))
+        k.insert(-1, (LEAVE + 0.77, "RISE", "[약]"))
+        k.insert(-6, (LEAVE + 0.26, "NBACKU", "[약]"))
         mounts = [(0.38, {BUST: 1, CLAY: 2}), (hook, {BUST: 3, CLAY: 2}), (r(LEAVE + 0.65), {BUST: 3, CLAY: 1})]
     else:
         mounts = [(0.2, {CLAY: 2, BUST: 3}), (0.38, {CLAY: 2, BUST: 1}), (hook, {CLAY: 3, BUST: 1})]
