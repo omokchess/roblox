@@ -83,8 +83,8 @@ def body(P, x=None, y=None, z=None, lean=None, yaw=None, roll=None, look=None, s
     o = euler(R)
     q = V(p[0] if x is None else x, p[1] if y is None else y, p[2] if z is None else z)
     if style:                                                                                # 사용자 몸 쓰는 법: 힘을 모을 때도 젖히지 않고 앞으로 숙인다 · 몸을 옆으로 많이 틀지 않는다
-        lean = 14 - (14 - lean) * .35 if lean is not None and lean < 14 else lean
-        yaw = math.copysign(26 + (abs(yaw) - 26) * .4, yaw) if yaw is not None and 26 < abs(yaw) < 100 else yaw
+        lean = 14 - (14 - lean) * .25 if lean is not None and lean < 14 else lean
+        yaw = math.copysign(18 + (abs(yaw) - 18) * .35, yaw) if yaw is not None and 18 < abs(yaw) < 100 else yaw
     R2 = rot(o[0] if lean is None else -lean, o[1] if yaw is None else yaw, o[2] if roll is None else roll)
     Q = dict(P)
     head = R @ P["Head"][1]
@@ -177,7 +177,7 @@ def nudge(P, y=0, z=0, x=0, lean=0, yaw=0, roll=0, look=None, arms=0):
     """조금만 바꾼 자세(버팀 안에서 살아 있게). arms = 두 팔을 앞으로 드는 각"""
     o = euler(P["Root"][1])
     p = P["Root"][0]
-    Q = body(P, p[0] + x, p[1] + y, p[2] + z, -o[0] + lean, o[1] + yaw, o[2] + roll, style=False)
+    Q = body(P, p[0] + x, p[1] + y, p[2] + z, -o[0] + (lean * .5 if lean < 0 else lean), o[1] + yaw, o[2] + roll, style=False)
     if look:
         a = Q["Head"][1]
         Q["Head"] = (V(0, 0, 0), a @ rot(*look))
