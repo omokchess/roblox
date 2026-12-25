@@ -596,7 +596,7 @@ def plant(keys, gain=1.35):
                 p[2] = z0 + (p[2] - z0) * gain
                 h = hip(ax)
                 p[0] += (pin[0] - h[0]) * .85                                                 # 좌우로는 축 발 위에 선다 → 다리는 앞뒤로만 눕는다
-                p[2] += min(max(h[2] - pin[2], -1.4), .22) - (h[2] - pin[2])
+                p[2] += min(max(h[2] - pin[2], -1.4), -.07) - (h[2] - pin[2])
                 tilt = math.degrees(math.asin(min(1, max(-1, (pin[2] - hip(ax)[2]) / 2))))   # 축 다리가 뒤로 누운 각
                 fore = tilt > (4 if fore else 13 if "[강]" in mark else 24)
                 want = 5 if fore else min(10 + 1.5 * max(lean, 0), 58)                   # 몸이 축 앞으로 나갔으면 반대 발이 앞에서 받치고, 아니면 몸통과 한 줄로 뒤에 끌린다
@@ -609,7 +609,7 @@ def plant(keys, gain=1.35):
                 h = hip(ot)
                 room = min(1, max(.4, (h[1] + 2.85) / 2))
                 want = min(want, math.degrees(math.acos(room)) + 14)
-                f = V(h[0] * .8 + (.5 if ot == "RLeg" else -.5) * .2, -3 + .5 * math.sin(want * D), h[2] + 2 * math.sin(want * D) * back)
+                f = V(h[0] * .8 + (.5 if ot == "RLeg" else -.5) * .2, -3 + .5 * math.sin(want * D), h[2] + 2 * math.sin(want * D))
                 if held is not None and np.hypot(*(f - held)[[0, 2]]) < .5:                   # 조금 옮길 바엔 디딘 채로 둔다
                     f[0], f[2] = held[0], held[2]
                 if low(P, ot) > .35:                                                          # 일부러 든 발

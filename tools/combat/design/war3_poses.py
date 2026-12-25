@@ -754,12 +754,12 @@ def landed(riot_, k=0.0):
         fling(P, "R", (0.5, -0.62 + 0.42 * k, -0.62), 1.95, 0.35 + 0.35 * k)
         rest_tip(P, norm((0.55, 0, -0.84))[::2], (0.3, -0.4, -0.85), lo=-89, want=-2.93)
         fling(P, "L", (-0.7, -0.6 - 0.25 * k, 0.25 - 0.3 * k), 2.05, 0.45)
-    else:
-        P = new(CLAY, -0.18 - 0.42 * k, -36, (-20, 4 + 16 * k, 0), (2, -8 + 8 * k, 0), z=0.05 - 0.1 * k)
-        leg(P, "L", OL, 0.3 + 0.35 * k)
-        leg(P, "R", OR, 0.3 + 0.35 * k, (0.3, 0, -1))
+    else:  # 대기와 같은 꼬리 자세로 내려앉는다(2026-12-26 사용자: "지금 스탠딩 모션에 맞춰서") — 칼끝은 처음부터 뒤 땅에 놓이고 몸만 가라앉았다 선다
+        P = new(CLAY, -0.3 - 0.5 * k, -44 + 4 * k, (-34, 14 + 12 * k, 0), (0, -6 - 4 * k, 0))
+        leg(P, "L", OL, shin=14 + 8 * k)
+        leg(P, "R", OR, shin=28 + 18 * k)
         slung(P)
-        rest_tip(P, norm((-0.61, 0, -0.86))[::2], (0, -0.4, -0.9), two_hands=((1.03, -0.45 + 0.4 * k, -1.66), 0.45 + 0.2 * k, 0.55 + 0.2 * k), lo=-89, want=-2.93)
+        rest_tip(P, norm((0.56, 0, 1))[::2], (0, -1, 0.2), two_hands=((1.41, -0.97 + 0.1 * k, -0.1), 0.6, 0.7))
     return P
 
 
@@ -796,24 +796,6 @@ def slip(riot_, k=0.0):
         leg(P, "R", (0.25, 1.35), 0.6, (0.3, -0.1, -1), up=0.12 * (1 - k))
         slung(P)
         two(P, (1.54, -0.24 - 0.08 * k, -1.26), (0.02 + 0.05 * k, 0.36 - 0.04 * k, -0.93), (0, -0.9, -0.35), 0.8, 0.9)
-    return P
-
-
-def salute(k=0.0):
-    """질서 버릇: 칼을 얼굴 앞에 곧추세우고(검례) k = 날 너머로 적을 본다"""
-    P = new(CLAY, -0.08 + 0.09 * k, -40, (-20, 5 - 9 * k, 0), (2, -14 + 18 * k, 0), z=0.05)
-    leg(P, "L", OL, 0.18)
-    leg(P, "R", OR, 0.18, (0.3, 0, -1))
-    slung(P)
-    two(P, (0.26, 0.11 + 0.22 * k, -1.58), (-0.01, 1.0, 0.07), (0, -0.08, -1), 0.6, 0.7)
-    return P
-
-
-def crane(k=1.0):
-    """폭동 버릇: 칼을 멘 채 목을 옆으로 꺾어 푼다"""
-    P = riot(1.0 * k)
-    H = new(BUST, -0.06 + 0.05 * k, -34, (-16, 5 - 4 * k, 6), (-4 + 20 * k, 7 + 4 * k, -7 + 38 * k), x=0.22)
-    P["Head"] = H["Head"]
     return P
 
 
@@ -1152,7 +1134,6 @@ for n, note, P in [
     ("RISE", "질서 곧추세움", rise()), ("SWOP", "질서 칼끝 돌림", swop()), ("SWRP", "질서 자루 돌림", swrp()), ("TAJOL", "탈류 1/3", tajol()), ("TAJOM", "탈류 가운데", tajom()), ("REVESM", "헤베스 가운데", revesm()), ("SLAMM", "내려찍기 가운데", slamm()), ("UPSWM", "올려치기 가운데", upswm()),
     ("OLIFT", "질서 들림", lifted(False)), ("RLIFT", "폭동 들림", lifted(True)), ("OLAND", "질서 내려놓임", landed(False)), ("RLAND", "폭동 내려놓임", landed(True)),
     ("OPASS", "질서 대기의 길목", opass()), ("OPASSG", "질서 대기 → 막기의 길목", opass(dict(yaw=-25, ty=-17, rh=(1.36, -0.9, -1.52), d=(0.54, 1.15, -0.43), e=(0.17, -0.99, -0.46)))), ("OHIT", "질서 피격", struck(False)), ("RHIT", "폭동 피격", struck(True)), ("OSLIP", "질서 회피", slip(False)), ("RSLIP", "폭동 회피", slip(True)),
-    ("SALUTE", "질서 버릇(검례)", salute()), ("CRANE", "폭동 버릇(목 풀기)", crane()),
 ]:
     keep(n, note, P)
 for n, f in [("SWO0", swo0), ("SWO2A", swo2a), ("SWO2B", swo2b), ("SWR0", swr0), ("SWRL", swrl), ("SWRM", swrm), ("SWR1B", swr1b), ("SWR2A", swr2a), ("SWR2B", swr2b), ("SWO1", swo1), ("SWO2", swo2), ("SWO3", swo3), ("SWR1", swr1), ("SWR2", swr2), ("SWR3", swr3), ("OGUARD", oguard), ("RGUARD", rguard), ("RGUARDM", rguardm), ("OCALM", ocalm), ("RCALM", rcalm),

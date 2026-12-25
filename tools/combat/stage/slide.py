@@ -22,6 +22,12 @@ def slide(rows):
     return d.min(1).sum(), d.max(1).sum(), max(z) - min(z), d
 
 
+def splay(P):
+    """두 정강이가 골반에서 ∧ 로 벌어진 정도(도): 앞뒤 · 좌우 — 같은 쪽으로 누우면 0(2026-12-24 사용자 규칙)"""
+    a, b = (np.degrees(np.arcsin(np.clip(-P[k][1][:, 1], -1, 1))) for k in ("RLeg", "LLeg"))
+    return tuple(float(min(abs(a[i]), abs(b[i]))) if a[i] * b[i] < 0 else 0. for i in (2, 0))
+
+
 if __name__ == "__main__":
     data, pre, al = json.load(open(sys.argv[1])), (sys.argv[2:] or [""])[0], []
     for c in data:
@@ -32,3 +38,12 @@ if __name__ == "__main__":
                     al.append((a, b, z))
                     print("%-26s %-28s 버팀발 %.2f  다른 발 %.2f  몸 앞뒤 %.2f" % (c, m[7:], a, b, z))
     print("중앙값: 버팀발 %.2f · 다른 발 %.2f · 몸 앞뒤 %.2f" % tuple(np.median(al, 0)))
+    print("── ∧ 로 벌어진 다리(앞뒤 3도 · 좌우 5도 넘는 것, 땅을 딛고 있을 때)")
+    for c in data:
+        if c.startswith(pre):
+            for m, rows in sorted(data[c].items()):
+                R = [(i, *splay(P), min(v[1] for v in soles(P))) for i, P in enumerate(pose(r) for r in rows)]
+                bad = [r for r in R if r[3] < -2.6 and (r[1] > 3 or r[2] > 5)]
+                if bad:
+                    w = max(bad, key=lambda r: max(r[1], r[2] - 2))
+                    print("  %-26s %-24s %3d/%-3d 프레임  가장 심한 곳 %d: 앞뒤 %.0f 좌우 %.0f" % (c, m, len(bad), len(R), *w[:3]))

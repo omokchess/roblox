@@ -7,6 +7,7 @@ import sys
 import stage as S
 
 import draw
+import rules
 
 m = importlib.import_module(sys.argv[1])
 
@@ -37,3 +38,4 @@ if __name__ == "__main__":
     else:
         S.write(m.CLASS, m.HEAD, m.M)
     S.check(m.M)
+    rules.table([(m.CLASS, x.name, [x.at(i / 30) for i in range(int(x.dur * 30) + 1)], bool(x.dash)) for x in m.M], True)  # 회사/모션_규칙.md

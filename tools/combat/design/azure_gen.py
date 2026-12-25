@@ -397,7 +397,7 @@ def _limits(P, t, strong, going=False):
     name = CURRENT[0]
     if HIDE.get(name, (9, 0))[0] < t < HIDE.get(name, (9, 0))[1]:
         return
-    user = A.USER["대기" if name in ("Idle", "Fidget", "Held") else "반응" if name in ("Drop", "Hit", "Dodge") or name == "Guard" else "스킬"]
+    user = A.USER["대기" if name in ("Idle", "Held") else "반응" if name in ("Drop", "Hit", "Dodge") or name == "Guard" else "스킬"]
     hot = any(-0.15 <= t - s <= 0.15 for s in strong)
     struck = any(-0.15 <= t - s <= 0.15 for s in (*STRIKES.get(name, ()), *DRAWS.get(name, ())))
     w = WORST.setdefault(name, {})
@@ -628,28 +628,6 @@ text += motion("Idle", "대기: 검집 입에 왼손을 얹은 채 숨 하나 �
                [(t, None if t == 0 else E, "STANCE", A.stance(breath(t)), "[중]" if 0 < t <= 1.5 else "[약]")
                 for t in [0, 0.4, 0.75, 1.1, 1.5, 1.75, 2.1, 2.45, 2.8, 3.15, IDLE_LEN]],
                [], "\t\tLoop = true,\n\t\tSmooth = true,\n", 1) + "\n"
-
-CURRENT[0] = "Fidget"
-fidget = [(0, None, "STANCE"), (0.35, E, "GRAB", A.grab(0.12), "[약]"), (0.95, E, "GRAB", A.grab(0.6, (20, -26, 6), -0.24), "[중]"),
-          (1.25, E, "GRAB", A.grab(0.65, (22, -28, 8), -0.25), "[약]"), (r(1.25 + STRIKE), E, "GRAB", A.grab(0, (12, -16, 4)), "[강]"), (1.5, E, "GRAB", A.grab(0, (8, -8, 0), -0.26), "[약]"),
-          (1.95, E, "STANCE", "[약]")]
-text += '''	-- 버릇(가끔) 약중약강약: 쥔 손에 힘이 들어가고[약] · 천천히 한 치 뽑으며 고개를 돌려 날빛을 본다[중] · 버팀[약] · 딸깍[강] · 손을 놓는다[약]
-	Fidgets = {
-		{
-			Duration = 1.95,
-			BlendIn = 0.2,
-			BlendOut = 0.3,
-			Keys = {
-''' + keys(fidget) + '''
-			},
-			Events = {
-				{ t = 0.95, k = "Fx", n = "Glint" },
-				{ t = %s, k = "Fx", n = "Click" },
-			},
-		},
-	},
-
-''' % r(1.25 + STRIKE)
 
 text += motion("Held", "들림: 뒷덜미를 잡힌 듯 축 늘어져 좌우로 천천히 시계추 — 왼[약] · 오른[중]. 두 팔·다리는 몸보다 늦게 흔들린다", HELD_LEN,
                [(t, None if t == 0 else E, "HANG", A.hang(pendulum(t), pendulum(t - HELD_LAG)), "[중]" if t == 2 else "[약]") for t in [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4]],

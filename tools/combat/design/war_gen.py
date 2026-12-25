@@ -2,7 +2,7 @@
   src/shared/Combat/Motions/Berserker.luau 를 통째로 만든다: Order(질서)·Riot(폭동) 두 묶음(CombatMotions.ByType.WarOrder·WarRiot).
 핵심 자세를 부위마다 한 곡선으로 꿰뚫고(뚝뚝 끊기지 않게), 재생(채널 직선 보간)이 그 길에서 벗어나는 곳에만 중간 키를 넣는다.
 키를 다듬는 기계(채널 되감기·숨은 마디 돌림)와 사용자 분포 잣대는 청의 검사 생성기(azure_gen.py)의 앞부분을 불러 쓴다.
-쓰는 법: python tools/combat/design/war_gen.py [모션 이름 …]   (이름을 주면 그것만 짜 보고 파일은 안 쓴다. 잣대를 벗어난 곳이 있으면 종료 코드 1)
+쓰는 법: python tools/combat/design/war_gen.py [모션 이름 …]   (이름을 주면 그것만 짜 본다. 앞에 put 을 붙이면 그 모션과 거기 쓰인 자세만 파일에 갈아 끼운다 — 전체는 3분 반, 하나는 10초. 잣대를 벗어난 곳이 있으면 종료 코드 1)
 """
 import json
 import math
@@ -105,7 +105,9 @@ FULL = {}  # 모션마다 완성된 키 줄 [(t, 곡선, 이름, 자세)] — �
 KEYED = {}  # 모션마다 손으로 정한 키 [(t, 박)] · 길(Path)
 G.update(_blend=_blend, _points=_points, saya_clip=lambda P: False, _check=lambda out, strong=(): (FULL.__setitem__(CUR[0], out), _check(out, strong)),
          _ease=lambda n, x: (1.0 if x >= 1 else 0.0) if n == "step" else _ease0(n, x), POSES=V.SPOTS, NOTES=V.SPOT_NOTES, KEYS=G["KEYS"] + ["WAt", "OAt"], ONLY=[])
-ONLY = sys.argv[1:] if __name__ == "__main__" else []
+PUT = sys.argv[1:2] == ["put"]
+ONLY = sys.argv[1 + PUT:] if __name__ == "__main__" else []
+BLOCKS = {}  # 모션마다 (탭, 글)
 TOL = 0.09  # 재생이 길에서 이만큼(스터드) 넘게 벗어나면 키를 더 넣는다
 STILL = []  # 얼어붙은 곳: 0.12초 동안 온몸이 0.012 도 안 움직임
 EVEN = []  # 고른 박자: 손으로 정한 키 간격 셋이 잇달아 같다
@@ -146,7 +148,7 @@ def build(group, name, kind, comment, keys, events=(), extra="", strikes=(), ind
     gaps = [b[0] - a[0] for a, b in zip(keys, keys[1:])]
     for i in range(len(keys) - 1, 0, -1):  # 질서 대기를 드나드는 칼은 몸 옆으로 돈다
         (a, na), (b, nb) = keys[i - 1][:2], keys[i][:2]
-        if (na == "ORDER") != (nb == "ORDER") and "OPASS" not in (na[:5], nb[:5]):
+        if (na == "ORDER") != (nb == "ORDER") and "OPASS" not in (na[:5], nb[:5]) and "OLAND" not in (na, nb):  # 내려놓임은 칼이 이미 대기 자리(뒤 땅)에 있다
             keys.insert(i, (r(a + (b - a) * (0.45 if na == "ORDER" else 0.55)), "OPASS", "[약]", V.SPOTS["OPASS"]))
     p = Path([(k[0], k[3]) for k in keys], mounts, names, **path)
     KEYED[n] = (keys, p)
@@ -209,7 +211,8 @@ def build(group, name, kind, comment, keys, events=(), extra="", strikes=(), ind
         extra += tab + "\tBlendOut = 0.3,\n"
     events = events if events == ["@"] else sorted(events, key=lambda e: float(e.split("t = ")[1].split(",")[0]))
     evs = "%s\tEvents = {\n%s\n%s\t},\n" % (tab, "\n".join(tab + "\t\t" + e + "," for e in events), tab) if events else ""
-    return "%s-- %s\n%s%s = {\n%s\tDuration = %s,\n%s%s\tKeys = {\n%s\n%s\t},\n%s%s},\n" % (tab, comment, tab, name, tab, r(out[-1][0]), extra, tab, "\n".join(lines), tab, evs, tab)
+    BLOCKS[n] = tab, "%s-- %s\n%s%s = {\n%s\tDuration = %s,\n%s%s\tKeys = {\n%s\n%s\t},\n%s%s},\n" % (tab, comment, tab, name, tab, r(out[-1][0]), extra, tab, "\n".join(lines), tab, evs, tab)
+    return BLOCKS[n][1]
 
 
 def sample(name, t):
@@ -235,7 +238,7 @@ def breath(t):
     return (math.cos(math.pi * down) - math.cos(math.pi * up)) / 2
 
 
-# ── 대기·버릇·들림·내려놓임·맞음·막음·피함·가드·호흡 (상태마다) ─────────────────────────────────────
+# ── 대기·들림·내려놓임·맞음·막음·피함·가드·호흡 (상태마다) ─────────────────────────────────────
 LONG = 4.25
 
 
@@ -256,19 +259,11 @@ def common(riot):
     base, fn, O = ("RIOT", V.riot, "R") if riot else ("ORDER", V.order, "O")
     out = [loop(g, "Idle", "대기: 팔꿈치를 접어 주먹을 얼굴 앞에 두고 버스터의 칼등을 오른 어깨에 걸쳤다(오른쪽 10도). 구부정하게 오른다리에 기대고 왼팔은 늘어뜨린다. 들숨[중] · 날숨과 멈춤[약]" if riot else
                 "대기: 두 손으로 낮게 쥔 칼을 뒤로 늘어뜨려 칼끝을 땅에 놓았다. 들숨[중] · 날숨과 멈춤[약] — 칼은 가만히", idle(riot))]
-    if riot:
-        fid = [(0, base, "[약]"), (0.2, base, "[강]", V.riot(0.6, 0.7)), (0.36, base, "[강]", V.riot(-1.3)), (0.58, base, "[약]", V.riot(-0.4)), (1.05, "CRANE", "[중]"), (1.5, "CRANE", "[약]", V.crane(0.6)), (2.1, base, "[약]")]
-        note, evs = "버릇 강약중약: 버스터를 어깨에서 튕겨 올렸다 툭 받아 고쳐 메고[강] · 가라앉았다가[약] · 목을 옆으로 꺾어 풀고[중] · 제자리[약]", [ev(0.36, "Fx", n="Settle")]
-    else:
-        fid = [(0, base, "[약]"), (0.15, "RISE", "[중]"), (0.31, "SALUTE", "[강]"), (0.62, "SALUTE", "[약]", V.salute(0.3)), (1.1, "SALUTE", "[중]", V.salute(1)), (1.5, "SALUTE", "[약]", V.salute(0.1)), (1.74, base, "[강]", V.order(-1.2)), (2.15, base, "[약]")]
-        note, evs = "버릇 강약중약강약: 칼을 얼굴 앞에 곧추세우고[강] · 숨을 고르고[약] · 날 너머로 적을 본 뒤[중] · 끊어 내리며 다시 겨눈다[강]", [ev(0.5, "Fx", n="Glint")]
-    text = build(g, "Fidget", "대기", note, fid, evs, "\t\t\t\tBlendIn = 0.2,\n\t\t\t\tBlendOut = 0.3,\n")
-    out.append("\t\tFidgets = {\n" + text.replace("\t\t\tFidget = {", "\t\t\t{", 1) + "\t\t},\n")
     swing = lambda t: -math.cos(2 * math.pi * t / 4)  # noqa: E731
     out.append(loop(g, "Held", "들림: 버둥대지 않는다 — 칼 든 팔이 칼 무게로 늘어지고 칼끝은 땅을 가리킨다. 좌우로 천천히 시계추 — 왼[약] · 오른[중]", [
         (t, None if t == 0 else E, O + "LIFT", V.lifted(riot, swing(t), swing(t - 0.4)), "[중]" if t == 2 else "[약]") for t in (0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4)]))
-    back = [(0.78, base, "[중]", V.riot(0.2, 0.5)), (0.9, base, "[중]", V.riot(-1.4)), (1.12, base, "[약]")] if riot else [(0.68, "RISE", "[약]"), (1.0, base, "[중]")]
-    out.append(build(g, "Drop", "반응", "내려놓임 강약중: 칼끝이 먼저 땅에 닿아 받치고[강] · 그 칼을 짚고 무릎이 받아 가라앉은 뒤[약] · " + ("칼을 어깨로 튕겨 툭 멘다[중]" if riot else "일어서며 다시 겨눈다[중]"),
+    back = [(0.78, base, "[중]", V.riot(0.2, 0.5)), (0.9, base, "[중]", V.riot(-1.4)), (1.12, base, "[약]")] if riot else [(1.05, base, "[중]")]
+    out.append(build(g, "Drop", "반응", ("내려놓임 강약중: 칼끝이 먼저 땅에 닿아 받치고[강] · 그 칼을 짚고 무릎이 받아 가라앉은 뒤[약] · 칼을 어깨로 튕겨 툭 멘다[중]" if riot else "내려놓임 강약중: 칼끝을 뒤로 늘어뜨린 대기 자세 그대로 쿵 닿고[강] · 칼은 뒤 땅에 끌린 채 몸만 깊이 가라앉은 뒤[약] · 일어선다[중]"),
                      [(0, O + "LIFT", "[약]"), (0.1, O + "LAND", "[강]"), (0.4 if riot else 0.45, O + "LAND", "[약]", V.landed(riot, 1))] + back, [ev(0.09, "Fx", n="TipDust"), ev(0.14, "Fx", n="Touchdown")], "\t\t\tBlendIn = 0.03,\n", indent=2, lag=0.3))
     hit = [(0, base, "[약]"), (0.083, O + "HIT", "[강]", V.struck(riot, 0.8, 0.25)), (0.18, O + "HIT", "[중]"), (0.33, O + "HIT", "[약]", V.struck(riot, 1.05, 0.55))]
     hit += [(0.44, base, "[중]", V.riot(-0.9)), (0.8, base, "[약]")] if riot else [(0.5, "RISE", "[약]"), (0.78, base, "[중]")]
@@ -474,7 +469,7 @@ def jump_ok(x):
 
 def limits_ok(x):
     """난무의 열아홉 타 사이와 떨어지는 순간은 사용자 센 박 한도(팔 2.17 · 다리 2.07)로 본다"""
-    if re.match(r"\s*Riot\.(Idle|Fidget|Dodge) .* Arm 1\.[0-6]", x):  # 칼등을 어깨에 걸치고 팔을 접어 든 대기(2026-12-24 사용자 그림)는 팔꿈치가 그만큼 내려간다
+    if re.match(r"\s*Riot\.(Idle|Dodge) .* Arm 1\.[0-6]", x):  # 칼등을 어깨에 걸치고 팔을 접어 든 대기(2026-12-24 사용자 그림)는 팔꿈치가 그만큼 내려간다
         return True
     return ".Carnage " in x and "밋밋" not in x and GO < float(x.split()[1]) < CROSS + 0.1 and float(x.split()[-3]) < 2.17
 
@@ -484,7 +479,7 @@ HEAD = '''--!strict
 	전쟁광(ClassId Berserker) — 두 대검을 번갈아 드는 차분한 전투광. (2026-12-24 3판, 회사/지시/전쟁광_모션_2.md)
 
 	질서 = 오른손 츠바이핸더(Claymore) + 등 버스터(이 표 그대로) · 폭동 = 오른손 버스터(Bloodsword) + 등 츠바이핸더(아래 Riot — CombatMotions.ByType.WarRiot).
-	  질서: 두 손 가운데 겨눔. 칼끝만 천천히 작은 원을 그린다. 폭동: 버스터의 칼등을 오른 어깨에 걸친다 — 숨마다 같이 오르내리고 가끔 툭 고쳐 멘다.
+	  질서: 두 손 가운데 겨눔. 칼끝만 천천히 작은 원을 그린다. 폭동: 버스터의 칼등을 오른 어깨에 걸친다 — 숨마다 같이 오르내린다.
 	무게: 츠바이핸더 = 빠르고 손목에서 멎되 칼끝이 한 박 늦게 흐른다. 버스터 = 늦게 떠나고, 멎지 않고 몸을 끌고 간다.
 	스킬: 탈류 → 헤베스 → 에스토카다는 이어 쓰면 앞 스킬의 버팀에서 바로 이어진다(Links).
 	천지개벽 = 쾅 내려놓고 → 끌고 → 천천히 힘 → 왼 뒤 낮은 데서 오른 앞 위로 화악 → 뒤로 넘어감 → 툭.
@@ -528,7 +523,30 @@ def main():
         out = HEAD + lines + "\n\nreturn {\n" + order + "\t-- 폭동 묶음(CombatMotions.ByType.WarRiot)\n\tRiot = {\n" + texts["Riot"] + "\t},\n}\n"
         open(os.path.join(HERE, "..", "..", "..", "src", "shared", "Combat", "Motions", "Berserker.luau"), "w", encoding="utf-8", newline="\n").write(out)
         print("씀: Motions/Berserker.luau %d줄 %d KB" % (out.count("\n") + 1, len(out.encode()) // 1024), "" if not fail else "(잣대를 벗어난 곳 있음)")
+    elif PUT:
+        put()
     return 1 if fail else 0
+
+
+def put():
+    """짠 모션만 Berserker.luau 와 그림용 묶음에 갈아 끼운다"""
+    path, pkl = os.path.join(HERE, "..", "..", "..", "src", "shared", "Combat", "Motions", "Berserker.luau"), os.path.join(HERE, "..", "out", "war_full.pkl")
+    s = open(path, encoding="utf-8").read()
+    for n, (tab, text) in BLOCKS.items():
+        g, name = n.split(".")
+        if g == "Order":  # 질서 묶음은 한 칸 덜 들여 쓴다
+            tab, text = tab[1:], "\n".join(x[1:] if x.startswith("\t\t") else x for x in text.split("\n"))
+        a = s.index("\n%s%s = {\n" % (tab, name), 0 if g == "Order" else s.index("\n\tRiot = {\n"))
+        a, b = s.rindex("\n", 0, a) + 1, s.index("\n%s},\n" % tab, a) + len(tab) + 4
+        s = s[:a] + text + s[b:]
+        for x in [x for x in V.SPOTS if ", %s," % x in text or ", %s)" % x in text]:
+            line = "local %s = { %s }" % (x, ", ".join("%s = %s" % (k, G["f"](V.SPOTS[x][k])) for k in G["KEYS"]))
+            s = re.sub(r"^local %s = .*$" % x, lambda m: line, s, flags=re.M) if "\nlocal %s = " % x in s else s.replace("\n\nreturn {\n", "\n-- %s\n%s\n\nreturn {\n" % (V.SPOT_NOTES[x].split("\n")[0], line), 1)
+    open(path, "w", encoding="utf-8", newline="\n").write(s)
+    full = pickle.load(open(pkl, "rb"))
+    full.update(FULL)
+    pickle.dump(full, open(pkl, "wb"))
+    print("갈아 끼움:", *BLOCKS)
 
 
 if __name__ == "__main__":
