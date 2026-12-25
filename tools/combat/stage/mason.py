@@ -7,15 +7,12 @@ FACE = V(0, 2.2, -.8)   # 망치 타격면 가운데
 CAP, BIT = V(0, .64, 0), V(0, -.86, 0)
 
 # 대기
-IN = nudge(B, y=.07, lean=-2.2, look=(2, 0), arms=2)
-GAZE = nudge(B, y=.03, lean=-1, look=(-3, 7))
 
 # 들림: 망치를 늘어뜨리고 뒷덜미를 잡힌 듯 대롱대롱
 h0 = body(B, 0, 0, 0, lean=4, yaw=-10, roll=0, look=(-12, 0))
 h0 = hold(arm(h0, "R", (1.7, -.95, -.15)), (.15, -1, -.25), (0, -.2, -1))
 h0 = hold(arm(h0, "L", (-1.7, -.9, .1)), (0, .4, -1), (0, 1, 0), slot="O")
-HL = dangle(body(h0, x=-.25, roll=7, look=(-10, 6)), 14, -4)
-HR = dangle(body(h0, x=.25, roll=-7, look=(-14, -8)), -6, 12)
+HANG = dangle(h0, 8, 2)
 
 # 내려놓임: 두 발로 쿵, 무릎이 접히고 망치 머리가 땅을 짚는다 → 으차, 다시 어깨로
 d = foot(foot(body(B, 0, -.75, -.1, lean=24, yaw=-14, look=(-14, -4)), "R", .75, .35, tilt=30), "L", -.75, -.6, tilt=6)
@@ -126,9 +123,9 @@ LEANIN = arm(LEANIN, "L", (-.05, .2, -1.35), elbow=(-.3, -.4, -.45), space="char
 LEANIN = place(LEANIN, "R", V(0, 2.7, 0), (.15, -3, -1.5), (0, -1, -.02), (0, 0, -1), elbow=(.35, -.5, -.5))
 
 M = [
-    Motion("Idle", [(0, B, ""), (1.5, IN, "[약] 들숨"), (2.7, GAZE, "[약] 슬쩍 앞을 본다"), (4.2, B, "")], loop=True, smooth=True,
+    Motion("Idle", breath(B), loop=True, smooth=True,
            note="대기: 망치를 어깨에 걸치고 선 채 숨 쉰다(사용자 기본자세)"),
-    Motion("Held", [(0, HL, ""), (1.6, HR, ""), (3.2, HL, "")], loop=True, smooth=True, note="들림: 연장을 늘어뜨리고 대롱대롱"),
+    Motion("Held", sway(HANG, 6), loop=True, smooth=True, note="들림: 연장을 늘어뜨리고 대롱대롱"),
     Motion("Drop", [(0, DROP3, "", "thru"), (.1, DROP1, "[강] 쿵", "snap"), (.42, DROP2, "[중] 무릎으로 받음"), (.72, DROP3, "[약] 으차"), (1.05, B, "[중] 어깨로")],
            [(.08, "Fx", dict(n="Stomp")), (.1, "Fx", dict(n="GroundTap"))], note="내려놓임: 망치 머리로 땅을 짚으며 쿵 → 다시 어깨에 멘다", extra="BlendIn = 0.05;BlendOut = 0.3"),
     Motion("Hit", [(0, mix(B, HIT1, .3), ""), (.08, HIT1, "[강] 접힘", "snap"), (.33, HIT2, "[약] 뒤로 밀림"), (.75, B, "[중] 추스름")], note="피격: 배를 맞고 접히며 망치가 앞으로 쏠린다", extra="BlendIn = 0.02;BlendOut = 0.25"),

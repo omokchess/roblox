@@ -22,13 +22,10 @@ def bag(P, l, el=(0, 0, 0), o=UP, dip=0.0):
 
 b = foot(foot(body(O0, 0, -.06, 0, lean=7, yaw=-24, look=(-2, 2, 5)), "R", .65, .5, tilt=8), "L", -.55, -.5, tilt=4)
 B = bag(b, (-.35, 1.05, -1.65), (.05, -.05, -.35), (.12, 1, -.1))
-PEER = nudge(B, y=-.03, lean=3, look=(-1, 0, 4), arms=3)
-TILT = bag(nudge(b, y=.04, lean=-3, look=(4, -3, -8)), (-.45, 1.3, -1.55), (.05, 0, -.3), (-.35, 1, -.1))
 
-# 들림: 발버둥치면서도 가방 입구부터 누른다
+# 들림: 가방 입구를 누르고 병을 든 채 대롱대롱
 h0 = body(O0, 0, 0, 0, lean=8, yaw=-14, roll=0, look=(4, 0))
-HL = dangle(bag(body(h0, x=-.2, roll=9, look=(-14, 0, -4)), (-1.75, 1.75, -.95), (-.2, .3, -.1), (-.3, 1, 0)), 34, -22)
-HR = dangle(bag(body(h0, x=.2, roll=-9, look=(6, 0, 4)), (-1.5, .85, -1.45), (-.15, 0, -.2), (.3, 1, 0)), -20, 36)
+HANG = dangle(bag(body(h0, look=(-10, 0, 0)), (-1.65, 1.3, -1.2), (-.2, .1, -.15), (0, 1, 0)), 10, 4)
 
 # 내려놓임: 비틀 — 병을 놓칠세라 높이 들고 한 발로 버틴다
 d = foot(foot(body(O0, .1, -.7, 0, lean=26, yaw=-34, roll=-8, look=(-8, 0)), "R", .85, .95, tilt=34), "L", -.6, -.85, tilt=16)
@@ -100,8 +97,8 @@ LIGHT2 = bag(body(LIGHT, 0, .06, .08, lean=-10, yaw=-26, look=(20, 4)), (-.45, 2
 
 H = lambda t, on, slot="W": (t, "Hide", dict(slot=slot, on=on))  # noqa: E731
 M = [
-    Motion("Idle", [(0, B, ""), (1.2, PEER, "[약] 들여다봄"), (2.5, TILT, "[약] 기울여 비춰 봄"), (4.2, B, "")], [(2.4, "Fx", dict(n="Slosh"))], loop=True, smooth=True, note="대기: 한 손은 가방 속, 한 손은 작은 병을 눈앞에 들고 들여다본다"),
-    Motion("Held", [(0, HL, ""), (.8, HR, ""), (1.6, HL, "")], loop=True, smooth=True, note="들림: 발버둥치면서도 가방 입구부터 누른다"),
+    Motion("Idle", breath(B), loop=True, smooth=True, note="대기: 한 손은 가방 속, 한 손은 작은 병을 눈앞에 들고 들여다본 채 숨만 쉰다"),
+    Motion("Held", sway(HANG, 7, 3.2), loop=True, smooth=True, note="들림: 가방 입구를 누르고 병을 든 채 대롱대롱"),
     Motion("Drop", [(0, mix(B, DROP1, .4), ""), (.1, DROP1, "[강] 디딤", "snap"), (.42, DROP2, "[중] 비틀 — 병을 치켜듦"), (.75, nudge(DROP2, roll=-10, lean=6), "[약]"), (1.15, B, "[약]")], [(.1, "Fx", dict(n="Stumble"))], note="내려놓임: 비틀대며 병만은 높이 든다", extra="BlendIn = 0.05;BlendOut = 0.3"),
     Motion("Hit", [(0, mix(B, HIT1, .35), ""), (.08, HIT1, "[강] 접힘", "snap"), (.3, HIT2, "[약] 튀어 오른 병"), (.48, HIT3, "[중] 두 손으로 받음"), (.95, B, "[약]")], [(.05, "Fx", dict(n="Slosh"))], note="피격: 튀어 오른 병을 두 손으로 허겁지겁 받는다", extra="BlendIn = 0.02;BlendOut = 0.25"),
     Motion("Guard", [(0, GUARD0, ""), (.09, GUARD, "[강] 끌어안음", "snap"), (.24, GUARDB, "[약] 밀림"), (.6, GUARD, "")], [(.05, "Fx", dict(n="Huddle"))], note="방어: 등을 말고 가방과 병을 끌어안는다", extra="BlendIn = 0.03;BlendOut = 0.35"),

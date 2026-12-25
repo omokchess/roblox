@@ -17,12 +17,9 @@ def hs(P, r, l, er=(0, 0, 0), el=(0, 0, 0)):
 
 IN = nudge(carry(B, B), y=.16, lean=-2, look=(3, 0), arms=3)
 IN = copy(IN, RLeg=(B["RLeg"][0] + V(0, .16, 0), B["RLeg"][1] @ rot(-3, 0, 0)), LLeg=(B["LLeg"][0] + V(0, .16, 0), B["LLeg"][1] @ rot(-4, 0, 0)))
-OUT = nudge(B, y=-.08, lean=1, look=(-3, -3), arms=-2)
-OUT = copy(OUT, RLeg=(B["RLeg"][0] + V(0, -.08, 0), B["RLeg"][1] @ rot(3, 0, 0)), LLeg=(B["LLeg"][0] + V(0, -.08, 0), B["LLeg"][1] @ rot(2, 0, 0)))
 
 # 들림: 버둥대지 않는다 — 물에 뜬 듯 팔다리가 느리게 흐른다
-HL = hs(fl(0, x=-.15, lean=-10, yaw=-18, roll=6, look=(18, 0), r=-10, l=12), (2.2, .35, -.9), (-2.15, .75, -.8), (.2, .1, 0), (-.2, .15, 0))
-HR = hs(fl(0, x=.15, lean=-6, yaw=-14, roll=-6, look=(12, 6), r=10, l=-8), (2.1, .8, -.85), (-2.2, .3, -.9), (.2, .15, 0), (-.2, .1, 0))
+HANG = hs(fl(0, x=0, lean=-8, yaw=-16, roll=0, look=(15, 0), r=2, l=8), (2.15, .55, -.88), (-2.18, .55, -.85), (.2, .12, 0), (-.2, .12, 0))
 
 # 내려놓임: 발끝이 땅에 닿을 만큼 가라앉았다가 다시 떠오른다
 SINK = hs(fl(-1.85, z=0, lean=16, yaw=-20, look=(-24, 0), r=26, l=12), (1.95, -.25, -1.15), (-1.95, -.1, -1.2), (.15, 0, 0), (-.15, 0, 0))
@@ -88,8 +85,8 @@ al += [(3.5, nudge(AEND, lean=-6, y=.1), "[약] 버팀"), (3.75, nudge(AEND, lea
 SEPT = [(1.47, 4, 1, .55, SR), (2.02, 5, 2, .35, SL), (2.37, 3, 3, .35, SR), (2.72, 1, 4, .55, SL), (3.27, 6, 5, .3, SR), (3.57, 2, 6, .3, SL), (3.87, 7, 7, .35, SR)]
 
 M = [
-    Motion("Idle", [(0, B, ""), (1.7, IN, "[약] 떠오름"), (3.4, OUT, "[약] 가라앉음"), (4.5, B, "")], [(1.6, "Fx", dict(n="StarTwinkle"))], loop=True, smooth=True, note="대기: 떠서 두 손 사이의 별을 내려다본다(사용자 기본자세)"),
-    Motion("Held", [(0, HL, ""), (1.8, HR, ""), (3.6, HL, "")], [(0, "Orbs", dict(mode="Orbit"))], loop=True, smooth=True, note="들림: 버둥대지 않고 물에 뜬 듯 흐른다"),
+    Motion("Idle", breath(B, up=.16, lean=-1.5, arms=3, RLeg=IN["RLeg"], LLeg=IN["LLeg"]), [(1.6, "Fx", dict(n="StarTwinkle"))], loop=True, smooth=True, note="대기: 떠서 두 손 사이의 별을 내려다본다(사용자 기본자세)"),
+    Motion("Held", sway(HANG, 5), [(0, "Orbs", dict(mode="Orbit"))], loop=True, smooth=True, note="들림: 버둥대지 않고 물에 뜬 듯 흐른다"),
     Motion("Drop", [(0, mix(B, SINK, .6), ""), (.12, SINK, "[중] 발끝이 닿음", "snap"), (.45, SINK2, "[약] 가라앉음"), (1.15, B, "[중] 다시 떠오름")], [(.1, "Fx", dict(n="Touchdown")), (.3, "Orbs", dict(mode="Orbit"))], note="내려놓임: 발끝이 닿을 만큼 가라앉았다 떠오른다", extra="BlendIn = 0.05;BlendOut = 0.3"),
     Motion("Hit", [(0, mix(B, HIT1, .3), ""), (.09, HIT1, "[강] 밀려남", "snap"), (.36, HIT2, "[약] 미끄러짐"), (.85, B, "[중] 되돌아옴")], [(.02, "Fx", dict(n="StarScatter"))], note="피격: 떠 있던 몸이 접힌 채 뒤로 밀린다", extra="BlendIn = 0.02;BlendOut = 0.25"),
     Motion("Guard", [(0, GUARD0, ""), (.1, GUARD, "[강] 두 손바닥을 내밂", "snap"), (.26, GUARDB, "[약] 밀림"), (.65, GUARD, "")], [(0, "Orbs", dict(mode="Shield")), (.08, "Fx", dict(n="StarShield")), (.6, "Orbs", dict(mode="Orbit"))], note="방어: 두 손바닥을 내밀어 별 방패를 민다", extra="BlendIn = 0.03;BlendOut = 0.35"),

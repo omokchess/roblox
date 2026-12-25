@@ -11,13 +11,10 @@ def two(P, r, d, edge, left=1.35, er=(0, 0, 0), el=(0, 0, 0), slide=0.0):
     return grab(P, left, el)
 
 
-IN = nudge(B, y=.07, lean=-2, look=(1, 3), arms=1.5)
-TILT = nudge(B, y=.02, lean=-.8, yaw=-2, look=(-1, -5))
 
 # 들림: 뒷덜미를 잡힌 고양이처럼 늘어져 낫만 까딱인다
 h0 = body(B, 0, 0, 0, lean=-6, yaw=-14, roll=0, look=(-4, 6, 8))
-HL = dangle(body(h0, x=-.2, roll=6), 6, -10)
-HR = dangle(body(h0, x=.2, roll=-6, look=(-6, -6, -6)), -8, 8)
+HANG = dangle(h0, 2, 6)
 
 # 내려놓임: 한 무릎을 깊이 굽히며 낫을 뒤로 길게 끈다
 d = foot(foot(body(B, 0, -1.05, -.15, lean=30, yaw=-34, look=(-6, 0)), "R", .8, 1.15, tilt=54), "L", -.6, -.7, tilt=14)
@@ -63,8 +60,8 @@ REST = arm(REST, "L", (-.35, .25, -1.05), (-.3, -.35, -.35), space="char")
 RESTIN = place(body(REST, -.05, .06, .14, lean=-10, yaw=-24, roll=-5, look=(4, 2)), "R", V(0, -1.6, 0), (1.55, -3, -1.0), (.04, 1, .03), (.3, 0, 1), (.3, -.3, -.2))
 
 M = [
-    Motion("Idle", [(0, B, ""), (1.6, IN, "[약] 들숨"), (2.9, TILT, "[약] 고개를 까딱"), (4.4, B, "")], loop=True, smooth=True, note="대기: 비스듬히 기대서서 낫을 등 뒤로 늘어뜨린다(사용자 기본자세)"),
-    Motion("Held", [(0, HL, ""), (1.7, HR, ""), (3.4, HL, "")], loop=True, smooth=True, note="들림: 축 늘어져 매달린다"),
+    Motion("Idle", breath(B, arms=3), loop=True, smooth=True, note="대기: 비스듬히 기대서서 낫을 등 뒤로 늘어뜨린다(사용자 기본자세)"),
+    Motion("Held", sway(HANG, 6), loop=True, smooth=True, note="들림: 축 늘어져 매달린다"),
     Motion("Drop", [(0, mix(B, DROP1, .4), ""), (.1, DROP1, "[강] 디딤", "snap"), (.45, DROP2, "[중] 깊이 받음"), (1.05, B, "[약] 느긋이 일어섬")], [(.1, "Fx", dict(n="Land"))], note="내려놓임: 한 손으로 땅을 짚고 낫을 뒤로 길게 끈다", extra="BlendIn = 0.05;BlendOut = 0.3"),
     Motion("Hit", [(0, mix(B, HIT1, .3), ""), (.08, HIT1, "[강] 접힘", "snap"), (.35, HIT2, "[약] 고개를 듦"), (.8, B, "[중] 추스름")], note="피격", extra="BlendIn = 0.02;BlendOut = 0.25"),
     Motion("Guard", [(0, GUARD0, ""), (.09, GUARD, "[강] 자루로 받음", "snap"), (.24, GUARDB, "[약] 밀림"), (.6, GUARD, "")], [(.08, "Fx", dict(n="Parry"))], note="방어: 낫자루를 앞으로 돌려 받는다", extra="BlendIn = 0.03;BlendOut = 0.35"),

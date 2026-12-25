@@ -3,9 +3,6 @@
 from stage import *
 
 B = STANCE["Puppeteer"]
-IN = nudge(B, y=.06, lean=-1.5, look=(1.5, 0), arms=2)
-FING = nudge(B, y=.03, lean=-.6, look=(-2, -6, 3))
-FING = arm(FING, "L", (-1.3, -.85, -.95), (-.1, -.15, -.1))
 
 needle = lambda P, d, e=(0, 0, -1): hold(P, d, e)  # noqa: E731
 
@@ -19,8 +16,7 @@ def hands(P, r, l, er=(0, 0, 0), el=(0, 0, 0), d=None, e=(0, 0, -1)):
 # 들림: 실에 매달린 인형
 h0 = body(B, 0, 0, 0, lean=8, yaw=-10, roll=0, look=(-34, 6, 10))
 h0 = hands(h0, (1.95, .75, -.95), (-2.0, .95, -.6), (.2, .1, -.1), (-.2, .15, 0), (.15, -1, -.15))
-HL = dangle(body(h0, x=-.25, roll=8), 10, -6, out=0)
-HR = dangle(body(h0, x=.25, roll=-8, look=(-36, -8, -10)), -8, 12, out=0)
+HANG = dangle(h0, 4, 8, out=0)
 
 # 내려놓임: 줄 끊긴 인형처럼 무릎이 풀렸다가, 줄이 당겨지듯 스르르 선다
 d = foot(foot(body(B, 0, -1.05, 0, lean=34, yaw=-16, look=(-50, 0, 6)), "R", .7, .85, tilt=48), "L", -.6, -.45, tilt=34)
@@ -106,8 +102,8 @@ WINDIN = hands(body(WIND_, 0, .02, .1, lean=-5, yaw=-18, look=(4, 0)), (.6, .1, 
 
 HT = [.62, .84, 1.06, 1.26, 1.44, 1.6, 1.75, 1.89, 2.02, 2.14, 2.26, 2.68]
 M = [
-    Motion("Idle", [(0, B, ""), (1.5, IN, "[약] 들숨"), (2.8, FING, "[약] 왼손가락으로 실을 만진다"), (4.3, B, "")], loop=True, smooth=True, note="대기: 바늘을 거꾸로 늘어뜨리고 힘 빼고 선다(사용자 기본자세)"),
-    Motion("Held", [(0, HL, ""), (1.5, HR, ""), (3.0, HL, "")], loop=True, smooth=True, note="들림: 실에 매달린 인형처럼 고개가 꺾여 흔들린다"),
+    Motion("Idle", breath(B), loop=True, smooth=True, note="대기: 바늘을 거꾸로 늘어뜨리고 힘 빼고 선다(사용자 기본자세)"),
+    Motion("Held", sway(HANG, 7), loop=True, smooth=True, note="들림: 실에 매달린 인형처럼 고개가 꺾여 흔들린다"),
     Motion("Drop", [(0, mix(B, DROP1, .4), ""), (.1, DROP1, "[강] 무릎이 풀림", "snap"), (.42, DROP2, "[약] 축 늘어짐"), (.8, DROP3, "[중] 줄이 당겨지듯 섬"), (1.15, B, "[약]")], [(.1, "Fx", dict(n="Land"))],
            note="내려놓임: 줄 끊긴 인형처럼 주저앉았다가 줄이 당겨지듯 스르르 선다", extra="BlendIn = 0.05;BlendOut = 0.3"),
     Motion("Hit", [(0, mix(B, HIT1, .3), ""), (.08, HIT1, "[강] 꺾임", "snap"), (.34, HIT2, "[약] 고개가 넘어감"), (.8, B, "[중] 바로 섬")], note="피격: 인형처럼 꺾였다가 고개를 바로 세운다", extra="BlendIn = 0.02;BlendOut = 0.25"),

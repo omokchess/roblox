@@ -1,7 +1,7 @@
 --!strict
 --[[
 	Fx/Florist — 플로리스트 이펙트. 꽃잎은 얇고 가볍게 날리고, 꽃말마다 색이 다르다. (2026-12-26)
-	  다프네 = 노란 꽃가루가 위에서 쏟아짐 · 아이리스 = 보랏빛 한 줄 · 리스럼 = 땅에서 솟는 덩굴 · 플로레스코 = 한꺼번에 피어남
+	  다프네 = 털 때마다 노란 꽃가루가 적진으로 날려 감 · 아이리스 = 보랏빛 한 줄 · 리스럼 = 땅에서 솟는 덩굴 · 플로레스코 = 한꺼번에 피어남
 ]]
 local Common = require(script.Parent.Common)
 local c = Common.c
@@ -24,6 +24,13 @@ local function bouquet(ctx: any): Vector3
 	return ctx.Tip("W") or (ctx.Root.Position + ctx.Forward)
 end
 
+-- 꽃가루·꽃잎이 꽃다발에서 적 쪽으로 바람 타고 날려 간다
+local function drift(ctx: any, count: number, life: number, size: number, colors: { Color3 })
+	local from = bouquet(ctx)
+	local to = ctx.Target - from
+	ctx.Vfx.Burst(from, { Count = count, Colors = colors, Size = size, Flat = true, Dir = to + Vector3.new(0, to.Magnitude * 0.12, 0), Spread = 11, Speed = to.Magnitude / life / 0.8, Gravity = 4, Life = life, Material = Enum.Material.SmoothPlastic })
+end
+
 function Fx.PetalLand(ctx: any)
 	Common.Land(ctx.Vfx, Common.Feet(ctx), 0.7, PINK)
 	petals(ctx, bouquet(ctx), 6, 5)
@@ -39,24 +46,26 @@ function Fx.PetalGuard(ctx: any)
 	ctx.Vfx.Ring(CFrame.lookAt(mid, mid + ctx.Forward), { R0 = 0.6, R1 = 2.6, Color = PINK, Life = 0.42, Width = 0.18, Facing = true })
 end
 
--- 다프네: 흔들 때마다 위에서 꽃가루
+-- 다프네: 털 때마다 꽃가루가 적 쪽으로
 function Fx.DaphneRaise(ctx: any)
-	ctx.Vfx.Sparks(bouquet(ctx), { Color = POLLEN, Count = 8, MinSpeed = 1, Speed = 4, Accel = Vector3.new(0, 2, 0) })
+	ctx.Vfx.Sparks(bouquet(ctx), { Color = POLLEN, Count = 6, MinSpeed = 1, Speed = 4, Accel = ctx.Forward * 8 })
 end
 
 function Fx.DaphneHit(ctx: any, ev: any, at: Vector3?)
 	local p = at or ctx.Target
-	ctx.Vfx.Sparks(p + Vector3.new(0, 4, 0), { Color = POLLEN, Count = 10, MinSpeed = 1, Speed = 4, Accel = Vector3.new(0, -14, 0), Lifetime = 0.7 })
+	ctx.Vfx.Sparks(p, { Color = POLLEN, Count = 10, MinSpeed = 1, Speed = 5, Accel = ctx.Forward * 12, Lifetime = 0.7 })
 	ctx.Vfx.Flash(p, { Color = POLLEN, Size = 3, Life = 0.16 })
 	if Common.Once(ctx, "daphne" .. (ev.i or 1), 0.08) then
-		petals(ctx, bouquet(ctx), 5, 9, { POLLEN, WHITE, PINK })
+		drift(ctx, 16, 0.7, 0.2, { POLLEN, POLLEN, WHITE })
+		drift(ctx, 4, 0.9, 0.34, { PINK, WHITE })
 	end
 end
 
 function Fx.DaphneEnd(ctx: any, _ev: any, at: Vector3?)
 	Common.Impact(ctx.Vfx, at or ctx.Target, POLLEN, 0.9)
 	if Common.Once(ctx, "daphneEnd") then
-		petals(ctx, bouquet(ctx), 14, 16, { POLLEN, WHITE, PINK })
+		drift(ctx, 40, 0.6, 0.24, { POLLEN, POLLEN, WHITE })
+		drift(ctx, 12, 0.8, 0.38, { PINK, WHITE, ROSE })
 		local a = Common.TargetsArea(ctx)
 		if a then
 			Common.AreaFill(ctx, a, POLLEN, { Core = WHITE, Quick = true })
@@ -128,7 +137,7 @@ function Fx.LythrumBind(ctx: any, _ev: any, at: Vector3?)
 	ctx.Vfx.Shake(0.25, 0.18)
 end
 
--- 플로레스코: 도는 동안 꽃잎 바람 → 하늘로 흩뿌림 → 적 진영 가득 피어난다
+-- 플로레스코: 도는 동안 꽃잎 바람 → 적진으로 흩뿌림 → 적 진영 가득 피어난다
 function Fx.FlorescoTurn(ctx: any)
 	for i = 0, 4 do
 		task.delay(i * 0.09, function()
@@ -141,8 +150,9 @@ end
 function Fx.FlorescoBloom(ctx: any)
 	local p = bouquet(ctx)
 	ctx.Vfx.Flash(p, { Color = PINK, Size = 4, Life = 0.2 })
-	petals(ctx, p, 22, 20)
-	ctx.Vfx.Sparks(p, { Color = WHITE, Count = 12, Speed = 14, Accel = Vector3.new(0, -8, 0) })
+	drift(ctx, 34, 0.7, 0.4, { PINK, ROSE, WHITE })
+	petals(ctx, p, 6, 8)
+	ctx.Vfx.Sparks(p, { Color = WHITE, Count = 10, Speed = 8, Accel = ctx.Forward * 20 })
 end
 
 function Fx.FlorescoHit(ctx: any, _ev: any, at: Vector3?)

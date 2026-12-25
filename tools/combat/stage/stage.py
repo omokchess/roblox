@@ -76,12 +76,15 @@ def copy(P, **over):
     return Q
 
 
-def body(P, x=None, y=None, z=None, lean=None, yaw=None, roll=None, look=None, plant=True):
+def body(P, x=None, y=None, z=None, lean=None, yaw=None, roll=None, look=None, style=True):
     """몸통을 놓는다. lean + = 앞으로 숙임 · yaw + = 왼쪽(화면 앞쪽) 보기 · roll + = 왼쪽 기울기. look = (위아래 + 위, 좌우 + 왼쪽[, 갸웃]) 적 쪽(−z)이 0 인 시선.
     팔·무기는 몸통에 붙어 따라오고 발은 땅에 남는다"""
     p, R = P["Root"]
     o = euler(R)
     q = V(p[0] if x is None else x, p[1] if y is None else y, p[2] if z is None else z)
+    if style:                                                                                # 사용자 몸 쓰는 법: 힘을 모을 때도 젖히지 않고 앞으로 숙인다 · 몸을 옆으로 많이 틀지 않는다
+        lean = 14 - (14 - lean) * .35 if lean is not None and lean < 14 else lean
+        yaw = math.copysign(26 + (abs(yaw) - 26) * .4, yaw) if yaw is not None and 26 < abs(yaw) < 100 else yaw
     R2 = rot(o[0] if lean is None else -lean, o[1] if yaw is None else yaw, o[2] if roll is None else roll)
     Q = dict(P)
     head = R @ P["Head"][1]
@@ -174,7 +177,7 @@ def nudge(P, y=0, z=0, x=0, lean=0, yaw=0, roll=0, look=None, arms=0):
     """조금만 바꾼 자세(버팀 안에서 살아 있게). arms = 두 팔을 앞으로 드는 각"""
     o = euler(P["Root"][1])
     p = P["Root"][0]
-    Q = body(P, p[0] + x, p[1] + y, p[2] + z, -o[0] + lean, o[1] + yaw, o[2] + roll)
+    Q = body(P, p[0] + x, p[1] + y, p[2] + z, -o[0] + lean, o[1] + yaw, o[2] + roll, style=False)
     if look:
         a = Q["Head"][1]
         Q["Head"] = (V(0, 0, 0), a @ rot(*look))
@@ -250,7 +253,7 @@ class Motion:
     def __init__(self, name, keys, events=(), note="", loop=False, extra="", lag=1.0, smooth=False):
         self.name, self.note, self.loop, self.extra, self.lag = name, note, loop, extra, lag
         self.keys = [(k[0], k[1], k[2], k[3] if len(k) > 3 else "") for k in keys]
-        if name != "Idle":
+        if name not in ("Idle", "Held"):
             memo = {}
             self.keys = [(t, memo.setdefault(id(P), P if any(P is q for q in STANCE.values()) else snug(P)), a, b) for t, P, a, b in self.keys]
         self.events = sorted(events, key=lambda e: e[0])
@@ -448,8 +451,8 @@ def joints(P):
     return out
 
 
-def snug(P, arm_max=.15, leg_max=.35):
-    """떨어져 보이는 팔다리를 몸에 붙인다. 팔 = 통째로 어깨 쪽으로 당김(무기도 따라옴) · 자루를 쥔 왼손 = 닿는 자리로 옮겨 쥠 · 다리 = 발은 두고 무릎을 엉덩이 쪽으로"""
+def snug(P, arm_max=.15):
+    """떨어져 보이는 팔다리를 몸에 붙인다. 팔 = 통째로 어깨 쪽으로 당김(무기도 따라옴) · 자루를 쥔 왼손 = 닿는 자리로 옮겨 쥠 · 다리 = column()"""
     P = dict(P)
     g = P.get("_grab")
     for k in ("RArm", "LArm"):
@@ -465,18 +468,66 @@ def snug(P, arm_max=.15, leg_max=.35):
         side, slot, y, el, front = g
         c = [(joints(Q)[side + "Arm"] + .12 * abs(d), Q) for d in np.arange(-1.2, 1.21, .15) for Q in [grab(P, y + d, el, side, slot, front)] if y + d > -1.2]
         P = min(c, key=lambda a: a[0])[1]
+    return column(P)
+
+
+def column(P):
+    """다리 규칙(2026-12-26 — 사용자 스킬 모션 400장을 재서):
+    · 두 다리는 골반에 붙어 있다. 서 있으면 두 다리가 겹쳐 한 기둥이고, 발 자리를 지키려고 골반에서 떼지 않는다(떼면 R6 에서 두 기둥이 따로 선다)
+    · 앞다리는 곧게, 뒷다리는 몸통이 숙은 만큼 뒤로 끌려 몸통과 한 줄이 된다(숙임 16 → 30도, 30 → 55도). 발이 무릎보다 앞으로 나가거나 옆으로 벌어지지 않는다
+    · 무릎 꿇은 자세(정강이가 50도 넘게 누웠거나 몸이 1 넘게 가라앉음)는 적힌 자리를 지키되 벌어짐만 막는다. 뜬 발은 뜬 높이를 지킨다"""
+    P = dict(P)
     p, R = P["Root"]
-    for k in ("RLeg", "LLeg"):
+    back = 1 if abs((euler(R)[1] + 180) % 360 - 180) < 100 else -1                          # 등을 돌린 자세는 등 쪽이 뒤
+    lean = math.degrees(math.asin(max(-1, min(1, -R[2, 1] * back))))                         # 적 쪽으로 숙인 각
+    foot_ = {k: P[k][0] - 2 * P[k][1][:, 1] for k in ("RLeg", "LLeg")}
+    rear = max(foot_, key=lambda k: foot_[k][2] * back)
+    kneel = p[1] < -1 or any(-P[k][1][2, 1] * back > .77 for k in foot_)
+    hips = {k: p + R @ HIP[k] for k in foot_}
+    mid = (hips["RLeg"] + hips["LLeg"]) / 2
+    for k in foot_:
         e, r = P[k]
-        f = e - 2 * r[:, 1]
-        to = unit(p + R @ V(HIP[k][0], -.8, 0) - f)
-        for u in (0, .25, .5, .75, 1):
-            y = unit(r[:, 1] * (1 - u) + to * u)
-            r2 = frame(y, -r[:, 2])
-            P[k] = (f + 2 * y, r2)
-            if joints(P)[k] <= leg_max:
-                break
+        low = min((e + r @ V(x, -2, c))[1] for x in (-.5, .5) for c in (-.5, .5))
+        f, d = foot_[k], -r[:, 1]
+        z, x = max(d[2] * back, .02), min(max(d[0], -.07), .07)
+        if not kneel:
+            want = min(8 + 1.55 * max(lean, 0), 62) if k == rear else min(math.degrees(math.asin(min(1, z))), 6 if lean < 25 else 14)
+            top = hips[k] + V(0, .1, 0)
+            room = min(1, max(.3, (top[1] + 3 - max(low + 3, 0) - .25) / 2))                 # 엉덩이가 높으면 많이 못 눕는다
+            z = math.sin(min(want, math.degrees(math.acos(room)) + 12) * D)
+        d2 = unit((x, -math.sqrt(max(1e-4, 1 - z * z - x * x)), z * back))
+        r2 = frame(-d2, -r[:, 2])
+        if kneel:
+            e = f - 2 * d2
+            for _ in range(20):
+                P[k] = (e, r2)
+                if joints(P)[k] <= .3:
+                    break
+                q = r2.T @ (p + R @ JOINT[k] - e) + V(0, 1, 0)
+                v = r2 @ (np.sign(q) * np.maximum(abs(q) - (.5, 1, .5), 0))
+                e = e + V(v[0], 0, v[2]) * .5
+        else:
+            h = hips[k]
+            e = V(h[0], h[1], mid[2] + (h[2] - mid[2]) * min(1, .3 / max(abs(h[2] - mid[2]), 1e-6)))  # 몸을 틀어도 두 무릎은 앞뒤 0.6 안
+        now = min((e + r2 @ V(x, -2, c))[1] for x in (-.5, .5) for c in (-.5, .5))
+        P[k] = (e + V(0, max(low - now, -.28) if not kneel else low - now, 0), r2)
     return P
+
+
+def breath(B, up=.06, lean=-1.4, arms=4, **more):
+    """대기 = 숨 하나(사용자 대기: 4.25초, 들숨 반 · 날숨 반, 고개는 가만히)"""
+    return [(0, B, ""), (2.1, copy(nudge(B, y=up, lean=lean, arms=arms), **more), "[중] 들숨"), (4.25, B, "[약] 날숨")]
+
+
+def sway(P, deg=6, dur=4.0):
+    """들림 = 자세 하나가 뒷덜미를 축으로 통째로 흔들리는 시계추(사용자 들림: 팔다리·고개는 몸에 붙어 가만히)"""
+    def tip(a):
+        Q, T, c = dict(P), rot(0, 0, a), V(0, 1.6, 0)
+        for k in ("Root", "RLeg", "LLeg"):
+            Q[k] = (c + T @ (P[k][0] - c), T @ P[k][1])
+        return Q
+    L, Rr = tip(deg), tip(-deg)
+    return [(0, L, ""), (dur / 2, Rr, "[중] 오른쪽"), (dur, L, "[약] 왼쪽")]
 
 
 _PT = np.array([[x, y, z] for x in (-.5, 0, .5) for y in np.linspace(0, -2, 7) for z in (-.5, 0, .5)])
