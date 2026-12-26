@@ -1332,16 +1332,6 @@ function BattleHud:ShowSkillTip(skill: any, anchor: GuiObject, key: any)
 			child:Destroy()
 		end
 	end
-	-- 범위는 글이 아니라 칸 그림으로(단계·모션마다 한 장)
-	local areas, at = skill.Areas or {}, 6
-	if #areas > 0 then
-		local cell = if #areas > 3 then 10 else 15
-		local strip = make("Frame", { Name = "Areas", Size = UDim2.new(1, 0, 0, 3 * (cell + 3) + 7), BackgroundTransparency = 1, LayoutOrder = -1 }, self.tipBody)
-		for _, area in areas do
-			local _, wide = InkUi.Area(strip, area.Rows, at, 3, cell, 3, area.Ally)
-			at += wide + 14
-		end
-	end
 	describe(self.tipBody, skill.Description or "", kind.Color)
 
 	-- 키워드 풀이: 사전에 있는 것 앞에서 셋. 풀이는 상태이상 아이콘처럼 사전 글 전부(2026-10-04 사용자)
@@ -1425,7 +1415,19 @@ function BattleHud:ShowSkillTip(skill: any, anchor: GuiObject, key: any)
 		self.tipNote.ImageRectSize = Vector2.new(512, 375)
 	end
 	local left = if noted then 142 else 20
-	self.tipHeader.Size = UDim2.new(1, 0, 0, if noted then 104 elseif corner then 76 else 64)
+	-- 범위는 글이 아니라 칸 그림으로(단계·모션마다 한 장). 이름·수치 아래 빈자리에
+	for _, child in self.tipHeader:GetChildren() do
+		if child.Name == "Area" then
+			child:Destroy()
+		end
+	end
+	local areas, at, areaY = skill.Areas or {}, left, if noted then 86 else 68
+	local cell = if #areas > 3 then 8 else 12
+	for _, area in areas do
+		local _, wide = InkUi.Area(self.tipHeader, area.Rows, at, areaY, cell, 2, area.Ally)
+		at += wide + 12
+	end
+	self.tipHeader.Size = UDim2.new(1, 0, 0, if #areas > 0 then areaY + 3 * (cell + 2) + 8 elseif noted then 104 elseif corner then 76 else 64)
 	-- 매단 표지판은 갈래를 이름 위로 올리고 이름이 온 폭을 쓴다(긴 이름은 글자를 줄인다)
 	local nameW = TIP_W - left - (if noted then 16 else 110)
 	self.tipName.Position = UDim2.fromOffset(left, if noted then 28 else 14)
@@ -1460,7 +1462,7 @@ function BattleHud:ShowSkillTip(skill: any, anchor: GuiObject, key: any)
 	local bottom = view.Y - slotTop + 14
 	local x = anchor.AbsolutePosition.X + anchor.AbsoluteSize.X / 2 - TIP_W * s / 2
 	x = math.clamp(x, 12, view.X - 12 - TIP_W * s)
-	self.tipMax = math.max(120, (slotTop - 14 - 70) / s - 64 - 26)
+	self.tipMax = math.max(120, (slotTop - 14 - 70) / s - self.tipHeader.Size.Y.Offset - 26)
 	self.tip.Position = UDim2.new(0, x, 1, -bottom)
 	local gx = x + TIP_W * s + 8
 	if gx + GLOSS_W * s > view.X - 12 then
