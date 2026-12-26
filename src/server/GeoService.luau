@@ -154,7 +154,7 @@ local function startLight(source: BasePart)
 			local beam = Instance.new("Part")
 			beam.Name, beam.Anchored = "빛", true
 			beam.CanCollide, beam.CanQuery, beam.CanTouch, beam.CastShadow = false, false, false, false
-			beam.Material, beam.Color, beam.Transparency = Enum.Material.Neon, Color3.fromRGB(214, 176, 104), 0.45
+			beam.Material, beam.Color, beam.Transparency = Enum.Material.Neon, Color3.fromRGB(240, 208, 156), 0.4
 			beam.Size = Vector3.new(0.4, 0.4, (to - from).Magnitude)
 			beam.CFrame = CFrame.lookAt((from + to) / 2, to)
 			beam.Parent = beams

@@ -18,32 +18,38 @@ function DoorView.Start(remotes: Instance)
 	local opened: { [string]: boolean } = {}
 	local risen: { [Model]: boolean } = {}
 
+	-- 문 조각은 멀면 화면에서 빠졌다가 닫힌 자리로 다시 들어온다 → 모델이 아니라 조각마다 올리고, 들어올 때마다 다시 올린다
 	local function rise(door: Model, animate: boolean)
 		if risen[door] then
 			return
 		end
 		risen[door] = true
-		for _, part in door:GetDescendants() do
-			if part:IsA("BasePart") then
-				part.CanCollide = false
-			end
-		end
 		local height = door:GetAttribute("Rise")
 		local lift = if type(height) == "number" then height else math.max(door:GetExtentsSize().Y - 1, 0)
-		local base = door:GetPivot()
+		local closed: { [BasePart]: CFrame } = {}
+		local up = if animate then 0 else lift
+		local function take(part: Instance)
+			if part:IsA("BasePart") then
+				closed[part] = closed[part] or part.CFrame
+				part.CanCollide = false
+				part.CFrame = closed[part] + Vector3.new(0, up, 0)
+			end
+		end
+		door.DescendantAdded:Connect(take)
+		for _, part in door:GetDescendants() do
+			take(part)
+		end
 		if not animate then
-			door:PivotTo(base + Vector3.new(0, lift, 0))
 			return
 		end
 		local started = os.clock()
 		local connection: RBXScriptConnection
 		connection = RunService.Heartbeat:Connect(function()
-			if not door.Parent then
-				connection:Disconnect()
-				return
-			end
 			local t = math.clamp((os.clock() - started) / RISE_SECONDS, 0, 1)
-			door:PivotTo(base + Vector3.new(0, lift * (t * t * (3 - 2 * t)), 0))
+			up = lift * (t * t * (3 - 2 * t))
+			for part in closed do
+				take(part)
+			end
 			if t >= 1 then
 				connection:Disconnect()
 			end
