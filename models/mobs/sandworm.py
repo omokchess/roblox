@@ -39,7 +39,7 @@ COLORS = {
     "Core": ((44, 34, 30), SP), "Gullet": ((92, 70, 54), SP), "GulletDark": ((36, 27, 24), SP), "Glow": ((206, 116, 40), "Neon"), "Charge": ((58, 43, 34), SP),
     "ToothStone": ((184, 172, 146), SP), "Bronze": ((150, 112, 62), SP), "BronzeDark": ((106, 80, 48), SP),
     "Brick": ((170, 112, 80), SP), "BrickPale": ((196, 160, 120), SP), "Teal": ((78, 128, 116), SP), "Ochre": ((200, 154, 84), SP),
-    "Sand": ((212, 184, 130), SP), "SandDark": ((190, 160, 110), SP), "Flag": ((164, 138, 104), SP), "FlagDark": ((132, 108, 82), SP),
+    "Sand": ((188, 160, 112), SP), "SandDark": ((168, 140, 96), SP), "Flag": ((164, 138, 104), SP), "FlagDark": ((132, 108, 82), SP),
     "Bone": ((216, 204, 174), SP), "BoneDark": ((184, 170, 138), SP),
 }
 CHARGE_ON = (255, 152, 48)
