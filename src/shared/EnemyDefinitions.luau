@@ -278,7 +278,7 @@ local definitions: { [string]: EnemyDefinition } = {
 	KingSand = {
 		Id = "KingSand",
 		Name = "샌드웜",
-		MaxHealth = 300, -- 옛 160 이면 3턴에 끝남(몸이 세 줄을 막아 다 맞는다). 300 = 봇 등반 400번 기준 5.4턴 · 보스전 패배가 옛 규칙과 비슷
+		MaxHealth = 20000, -- 2026-12-26 사용자: "체력 300이면 엄청 빨리 죽을거야. 기본값 20000으로"
 		Power = 11,
 		Color = Color3.fromRGB(222, 182, 118),
 		MotionId = "Slime", -- 몸(models/mobs/sandworm.py)을 올리기 전까지 임시
