@@ -1820,6 +1820,8 @@ function BattleHud:ShowSoloInfo(snapshot: any)
 	local tabs = { { Name = "기술", Items = {} }, { Name = "패시브", Items = {} }, { Name = "기믹", Items = {} } }
 	for _, id in def.Skills or {} do
 		local item = moveItem({ Id = id }, planned)
+		local skill = BattleSkills.ById(id) :: any
+		item.Text = item.Text:gsub("^피해 %d+", "피해 " .. skill.Damage + (unit.Power or def.Power)) -- 실제로 들어가는 값(공격력 포함)
 		item.Area = nil -- 칸은 뼈·아군 자리를 따라가 정해진 그림이 없다(판 위 주황 칸이 보여 준다)
 		table.insert(tabs[1].Items, item)
 	end
