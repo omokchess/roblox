@@ -205,6 +205,49 @@ class Sheet:
             for j in range(int(z0 // 12), int(z1 // 12) + 1):
                 self.near.setdefault((i, j), []).append(b)
 
+    def ease_steps(self, pts, most=1.35):
+        """돌층 비탈을 걸어 오르게: 길을 따라 세 줄로 걸으며 높은 턱 밑에 낮은 돌단을 덧댄다(폭은 줄마다 다르게). pts = 월드 점들"""
+        n, old = 0, len(self.rows)
+        for sweep in range(8):
+            new = 0
+            for lane in (0, -5.2, 5.2):
+                last = None
+                for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+                    l = math.hypot(bx - ax, bz - az)
+                    for i in range(int(l)):
+                        X, Z = ax + (bx - ax) * i / l, az + (bz - az) * i / l + lane                    # 두 골 모두 동서로 뻗었다
+                        y = self.at(X, Z)
+                        if y is None:
+                            last = None
+                            continue
+                        if last is not None and abs(y - last[1]) > most and abs(bx - ax) > abs(bz - az):
+                            up = (y > last[1]) == (bx > ax)                                            # 동쪽이 높은가
+                            lo, hi = sorted((y, last[1]))
+                            k = math.ceil((hi - lo) / 1.25)
+                            e = max(X, last[0]) if up else min(X, last[0])
+                            for t in range(1, k):
+                                n, new = n + 1, new + 1
+                                d, w = (k - t) * 3.2 + n * 7 % 5 * .12, (3.2, 4.4, 3.7, 5.2, 4.0)[n % 5]
+                                x0, x1 = (e - d, e + .3) if up else (e - .3, e + d)
+                                z = Z + (n * 3 % 5 - 2) * .35
+                                low = min(v for v in (self.at(a, b) for a in (x0, x1) for b in (z - w, Z, z + w)) if v is not None) if None not in (self.at(x0, Z), self.at(x1, Z)) else lo
+                                b = (x0, x1, min(low, lo) - 1.2, lo + (hi - lo) * t / k + n * 7 % 17 * .012, z - w, z + w, n % 3 == 0, ROCK[n % len(ROCK)])
+                                self.rows.append(b)
+                                for p in range(int(x0 // 12), int(x1 // 12) + 1):
+                                    for q in range(int((z - w) // 12), int((z + w) // 12) + 1):
+                                        self.near.setdefault((p, q), []).append(b)
+                            y = self.at(X, Z)
+                        last = (X, y)
+            if not new:
+                break
+        return self.rows[old:]
+
+    def forget(self, gone):
+        """지운 돌 {(가운데 x, z)} 을 표에서도 뺀다"""
+        keep = lambda b: (round((b[0] + b[1]) / 2, 1), round((b[4] + b[5]) / 2, 1)) not in gone  # noqa: E731
+        self.rows = [b for b in self.rows if keep(b)]
+        self.near = {k: [b for b in v if keep(b)] for k, v in self.near.items()}
+
     def at(self, X, Z):
         """그 자리 모래·돌 윗면(없으면 None)"""
         e = C / F
@@ -230,7 +273,10 @@ class Sheet:
             g = float(low[q0:q1, r0:r1].min())
             P.box("모래", a, b, y - 1, y, c, d, "sand", "Sand")
             P.box("모래 밑 바위", a, b, min(g - 1.5, y - 3), y - 1, c, d, "cyM" if g < y - LIP else "sandD", "Sandstone")
-        for x0, x1, y0, y1, z0, z1, cap, rock in self.rows:
+        self.lay(P, self.rows)
+
+    def lay(self, P, rows):
+        for x0, x1, y0, y1, z0, z1, cap, rock in rows:
             if cap:
                 P.box("모래", x0, x1, y1 - .45, y1, z0, z1, "sandR", "Sand")
             P.box("층 돌", x0, x1, y0, y1 - (.45 if cap else 0), z0, z1, rock, "Sandstone")

@@ -201,12 +201,17 @@ class Floor:
         self.h, self.walk, self.high = h, walk, walk & (h > TOP - 14)                          # high = 이미 지상이나 다름없는 골 끝
         e = self.C / N.F
         road = np.zeros((self.nx * N.F, self.nz * N.F), bool)
-        for _, w, pts in G.PATHS:
+        for n_, w, pts in G.PATHS:
+            if n_ in G.VALLEY:                                                                # 2026-12-26 사용자 "경사로 가운데 길 파둔 것도 주변처럼 돌 길로" → 골은 맨 길을 비우지 않는다
+                continue
             for x, z, _ in G.steps(pts, 2):
                 i, j = (int(((x, z)[a] - w * .42 / K - (G.X0, G.Z0)[a]) // e) for a in (0, 1))
                 k, l = (int(((x, z)[a] + w * .42 / K - (G.X0, G.Z0)[a]) // e) + 1 for a in (0, 1))
                 road[max(0, i):k, max(0, j):l] = True
         self.sand = N.Sheet(walk, h, [N.lean(d) for d in DUNES], flats, lock, TOP - 1.4, road=road)
+        for n_, _, pts in G.PATHS:
+            if n_ in G.VALLEY:
+                self.sand.ease_steps([G.real(x, z) for x, z, _ in G.steps(pts, 2)])
 
     def base(self, X, Z):
         x, z = (X - G.AT[0]) / K + 1700, (Z - G.AT[1]) / K - 1400
@@ -489,7 +494,7 @@ def hanging(rows):
     return out
 
 
-def settle(P):
+def settle(P, sand=None):
     """2026-12-26 사용자 "공중에 뜬 덩어리들 지워줘": 많이 뜬 돌은 그 위의 모래까지 지우고, 판과 조금 뜬 돌은 바닥까지 내린다"""
     for again in range(8):
         h = hanging(P.rows)
@@ -500,6 +505,8 @@ def settle(P):
                 top, low = r[6][1] + r[5][1] / 2, y - .8
                 r[5][1], r[6][1] = round(top - low, 3), round((top + low) / 2, 3)
         cap = {i - 1 for i in gone if P.rows[i - 1][1] == "모래" and P.rows[i - 1][5][1] < .6 and abs(P.rows[i - 1][6][0] - P.rows[i][6][0]) < .3 and abs(P.rows[i - 1][6][2] - P.rows[i][6][2]) < .3}
+        if sand:
+            sand.forget({(round(P.rows[i][6][0], 1), round(P.rows[i][6][2], 1)) for i in gone})
         P.rows = [r for i, r in enumerate(P.rows) if i not in gone | cap]
         print("  뜬 자리 %d 곳: 지움 %d, 내림 %d" % (len(h), len(gone), len(h) - len(gone)))
         if not h:
@@ -553,6 +560,11 @@ def main():
     rough += bad
     outcrops(P, lambda X, Z: max((v for v in (L.sand.at(X, Z), top.at(X, Z)) if v is not None), default=None))
     ceiling(P)
+    rough += settle(P, L.sand)
+    P.zone, P.group = "바닥", "모래"
+    for n, _, pts in G.PATHS:
+        if n in G.VALLEY:                                                                     # 뜬 돌을 지운 자리에 다시 생긴 턱
+            L.sand.lay(P, L.sand.ease_steps([G.real(x, z) for x, z, _ in G.steps(pts, 2)]))
     rough += settle(P)
     more, town = buildings(P, L)
     rough += more
