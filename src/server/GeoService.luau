@@ -115,17 +115,18 @@ local function startLight(source: BasePart)
 		end
 	end
 
-	local function touchesGoal(from: Vector3, to: Vector3): boolean
+	-- 빛이 문의 해 문양에 닿으면 그 자리(문짝 사이 틈으로 새지 않게 여기서 끊는다)
+	local function touchesGoal(from: Vector3, to: Vector3): Vector3?
 		for _, goal in CollectionService:GetTagged("LightGoal") do
 			if goal:IsA("BasePart") then
 				local dir = (to - from).Unit
 				local along = (goal.Position - from):Dot(dir)
 				if along > 0 and (from + dir * along - goal.Position).Magnitude < goal.Size.Y / 2 and along < (to - from).Magnitude + 3 then
-					return true
+					return from + dir * along
 				end
 			end
 		end
-		return false
+		return nil
 	end
 
 	local trace: () -> ()
@@ -151,6 +152,8 @@ local function startLight(source: BasePart)
 				then Vector3.new(mirror:GetPivot().X, from.Y, mirror:GetPivot().Z)
 				elseif hit then hit.Position
 				else from + dir * LIGHT_REACH
+			local goal = touchesGoal(from, to)
+			to = goal or to
 			local beam = Instance.new("Part")
 			beam.Name, beam.Anchored = "빛", true
 			beam.CanCollide, beam.CanQuery, beam.CanTouch, beam.CastShadow = false, false, false, false
@@ -158,12 +161,12 @@ local function startLight(source: BasePart)
 			beam.Size = Vector3.new(0.4, 0.4, (to - from).Magnitude)
 			beam.CFrame = CFrame.lookAt((from + to) / 2, to)
 			beam.Parent = beams
-			if touchesGoal(from, to) and not reached then
+			if goal and not reached then
 				reached = true
 				setLocked(false)
 				task.delay(LIGHT_SECONDS, reset)
 			end
-			if not mirror then
+			if goal or not mirror then
 				break
 			end
 			local normal = mirror:GetPivot().LookVector
