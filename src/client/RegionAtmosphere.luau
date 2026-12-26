@@ -123,11 +123,11 @@ local MOOD: { [string]: Mood } = {
 			{ Where = "Air", Texture = SPARK, Color = RGB(255, 236, 120), Size = { 0.3, 0.12 }, Alpha = { 0.1, 0.9 }, Life = { 4, 7 }, Rate = 9, Speed = { 0.4, 1.4 }, Spread = 180, Light = 1 },
 		},
 	},
-	-- 사막: 눈부시고 뜨거운 연무, 모래바람
+	-- 사막: 뜨거운 연무, 모래바람. 2026-12-26 사용자 "조명이 많이 세 … 약하게 죽이고" → 햇빛·번짐을 낮춤
 	["사막"] = {
-		Brightness = 2.7, Ambient = RGB(150, 132, 112), Outdoor = RGB(188, 170, 146),
+		Brightness = 1.9, Ambient = RGB(112, 100, 88), Outdoor = RGB(150, 136, 118),
 		Density = 0.24, Offset = 0.1, Fog = RGB(228, 206, 172), Decay = RGB(196, 158, 122), Haze = 1.5, Glare = 0.2,
-		Tint = RGB(255, 248, 236), Saturation = 0.04, Contrast = 0.14, Bloom = 0.6, Rays = 0.12, RaySpread = 0.8,
+		Tint = RGB(255, 248, 236), Saturation = 0.02, Contrast = 0.12, Bloom = 0.25, Rays = 0.06, RaySpread = 0.8,
 		Particles = {
 			{ Where = "Ground", Texture = SNOW_SOFT, Color = RGB(226, 200, 154), Size = { 6, 15 }, Alpha = { 0.86, 0.96 }, Life = { 4, 7 }, Rate = 12, Speed = { 10, 18 }, Accel = Vector3.new(0, 0.5, 0), Spread = 18, Dir = Enum.NormalId.Left, Rot = { -30, 30 } },
 			{ Where = "Air", Texture = SPARK, Color = RGB(230, 206, 160), Size = { 0.12, 0.1 }, Alpha = { 0.3, 0.7 }, Life = { 2, 4 }, Rate = 30, Speed = { 14, 24 }, Spread = 12, Dir = Enum.NormalId.Left },

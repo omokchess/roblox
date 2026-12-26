@@ -28,6 +28,8 @@ local function zone(n) local f = top:FindFirstChild(n) or Instance.new("Folder")
 local function group(z, n) local f = zone(z) for w in n:gmatch("[^/]+") do local m = f:FindFirstChild(w) or Instance.new("Model") m.Name = w m.Parent = f f = m end return f end
 """.replace("@TOP@", os.environ.get("GEO_TOP", "지열지대"))                        # 사막은 GEO_TOP=사막협곡 GEO_DATA=tools/canyon_out
 
+DIM = float(os.environ.get("GEO_DIM", .4 if os.environ.get("GEO_TOP") == "사막협곡" else 1))   # 불빛 세기 배율(2026-12-26 사용자 "사막 조명이 많이 세")
+HEAD += "local DIM = %s\n" % DIM
 PARTS = HEAD + """local V, C = Vector3.new, Color3.fromRGB
 local data, cache = HS:JSONDecode(%s), {}
 for _, r in data do
@@ -41,13 +43,14 @@ for _, r in data do
 	p.Name, p.Anchored, p.Size, p.CFrame = r[2], true, V(r[6][1], r[6][2], r[6][3]), CFrame.new(table.unpack(r[7]))
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	p.Shape, p.Material, p.Color = Enum.PartType[r[3]], Enum.Material[r[4]], C(r[5][1], r[5][2], r[5][3])
+	if DIM < 1 and r[4] == "Neon" then p.Color = p.Color:Lerp(C(70, 34, 14), 0.45) end
 	p.Transparency, p.CanCollide, p.CanTouch, p.CanQuery = r[8], r[9], false, r[9]
 	p.CastShadow = r[4] ~= "Neon" and math.max(r[6][1], r[6][2], r[6][3]) > 1.5 and r[8] < 0.9
 	local e = r[10]
 	if type(e) == "table" then
 		if e.light then
 			local l = Instance.new("PointLight")
-			l.Color, l.Range, l.Brightness = C(e.light[1], e.light[2], e.light[3]), math.min(60, e.light[4]), e.light[5]
+			l.Color, l.Range, l.Brightness = C(e.light[1], e.light[2], e.light[3]), math.min(60, e.light[4]) * (0.5 + DIM / 2), e.light[5] * DIM
 			l.Parent = p
 		end
 		if e.fire then
@@ -79,6 +82,12 @@ KITS = HEAD + """local n = 0
 for _, k in HS:JSONDecode(%s) do
 	local m = SS.RomanKit[k[2]]:Clone()
 	if k[7] ~= 1 then m:ScaleTo(k[7]) end
+	if DIM < 1 then
+		for _, d in m:GetDescendants() do
+			if d:IsA("Light") then d.Brightness *= DIM d.Range *= 0.5 + DIM / 2
+			elseif d:IsA("BasePart") and d.Material == Enum.Material.Neon then d.Color = d.Color:Lerp(Color3.fromRGB(70, 34, 14), 0.45) end
+		end
+	end
 	m:PivotTo(CFrame.new(k[3], k[4], k[5]) * CFrame.Angles(0, math.rad(k[6]), 0))
 	m.Parent = group(k[1], ({ U_Lift_Cab = "사슬 승강기/Sn3_MastLift" })[k[2]] or "건물")          -- 승강기 칸은 바닥과 함께 움직인다
 	n += 1

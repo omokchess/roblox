@@ -347,10 +347,10 @@ def bank(P):
     for x0, x1, h in ((-21.4, -13, 11), (-12, -6.6, 14.6), (6.6, 12, 14.6), (13, 21.4, 11)):       # 앞에 덧댄 두꺼운 벽
         P.box("덧벽", x0, x1, -1, h, -22.6, -19.6, "mesa", "Sandstone")
     P.box("쇠 띠", -20.5, 20.5, 14.9, 16, -20.5, 20.5, "bronzeD", "Metal")
-    P.box("윗덩이", -14, 14, H - .1, H + 8, -14, 14, "mesa", "Sandstone")
-    P.box("윗덩이 띠", -14.6, 14.6, H + 8, H + 9.4, -14.6, 14.6, "adoD", "Concrete")
-    P.box("윗덩이", -8, 8, H + 9.4, H + 14, -8, 8, "mesaL", "Sandstone")
-    P.box("윗덩이 띠", -8.6, 8.6, H + 14, H + 15, -8.6, 8.6, "bronzeD", "Metal")
+    P.box("윗덩이", -14, 14, H - .1, H + 17, -14, 14, "mesa", "Sandstone")
+    P.box("윗덩이 띠", -14.6, 14.6, H + 17, H + 18.4, -14.6, 14.6, "adoD", "Concrete")
+    P.box("윗덩이", -8, 8, H + 18.4, H + 22, -8, 8, "mesaL", "Sandstone")
+    P.box("윗덩이 띠", -8.6, 8.6, H + 22, H + 23, -8.6, 8.6, "bronzeD", "Metal")
     P.kit("O_Bank_Emblem", 0, 13.2, -20.7)
     P.box("안_카운터", -12, 17.6, 1, 4.4, 0, 2.8, "adoD", "Sandstone")
     P.box("안_카운터 판", -12.6, 17.7, 4.1, 4.6, -.6, 3.2, "flagL", "Slate", hit=False)
@@ -401,6 +401,169 @@ def stable(P):
     S.furn(P, ("Oar_Rack", 28.4, 6, 90, .9), ("Sconce", 0, 14.9, 0, 1.0, 7))
     lamp(P, -7, 8, -4, 13, 28)
     lamp(P, 15, 8, -4, 13, 28)
+
+
+# ================================================================ 건물마다 멀리서도 무슨 집인지 보이는 표시 하나(2026-12-26 사용자 "어떤 역할을 하는지 잘 보이도록 특색을 하나씩")
+B.C.update({"steel": (112, 116, 124), "steelL": (146, 150, 158), "steelD": (74, 78, 86), "gold": (206, 160, 70), "goldD": (164, 120, 50), "flask": (70, 138, 104), "flaskL": (124, 176, 132)})
+
+
+def arc(P, name, x, y, z, r, a0, a1, n, wide, d, color, mat="Metal"):
+    """앞(-z)을 보는 둥근 테: a0~a1 도를 n 토막으로. wide(t) = 토막의 폭(t 0~1)"""
+    for i in range(n):
+        t = (i + .5) / n
+        a = a0 + (a1 - a0) * t
+        P.put(name, (math.radians(abs(a1 - a0)) * r / n * 1.12, wide(t), d + i % 2 * .06), (x + r * math.cos(math.radians(a)), y + r * math.sin(math.radians(a)), z), color if isinstance(color, str) else color[i % len(color)], mat, (0, 0, a + 90), hit=False)
+
+
+def mark_inn(P):
+    """여관 = 지붕 위 초승달과 별, 난간에 널어 말리는 이불"""
+    x, y, z = -3.4, 37.4, 5.6
+    arc(P, "달", x, y, z, 5.4, 62, 298, 15, lambda t: 1.0 + 3.0 * math.sin(math.pi * t), 1.3, ("ochre", "gold"), "SmoothPlastic")
+    for t in (0, 45):
+        P.put("별", (2.7, 2.7, 1.2 + t * .002), (x + 1.5, y + .2, z), "linen", "SmoothPlastic", (0, 0, t), hit=False)
+    for a, b in ((x - 4.6, 5), (x - 1.2, 3.4)):
+        P.box("달 받침", a - .35, a + .35, 28.6, 28.6 + b, z - .35, z + .35, "wood", "Wood")
+    P.box("달 받침", x - 5.6, x + 2, 28.7, 29.6, z - .9, z + .9, "woodD", "Wood")
+    for a, w, l, c, s, top in ((-18.6, 4.4, 5.6, "indigo", "linen", 19.8), (-13.4, 4, 4.9, "madder", "ochre", 19.8), (14.4, 4.2, 5.4, "teal", "linen", 19.6), (19, 3.6, 4.8, "linen", "madder", 19.6)):
+        P.box("이불", a - w / 2, a + w / 2, top - l, top + .3, -20.55, -20.2, c, "Fabric", hit=False)
+        P.box("이불", a - w / 2, a + w / 2, top, top + .32, -20.5, -18.3, c, "Fabric", hit=False)
+        for q in (.16, .5, .84):
+            P.box("이불 줄", a - w / 2 - .02, a + w / 2 + .02, top - l + l * q - .28, top - l + l * q + .28, -20.62, -20.3, s, "Fabric", hit=False)
+        P.box("이불 테", a - w / 2, a + w / 2, top - l - .3, top - l + .1, -20.6, -20.2, s, "Fabric", hit=False)
+
+
+def mark_smithy(P):
+    """대장간 = 지붕 위 큰 모루와 망치, 앞벽 방패, 옆마당 화덕"""
+    x, y, z = -9, 16, -15
+    P.box("모루 나무", x - 4, x + 4, y - .2, y + 2.8, z - 2.6, z + 2.6, "trunkD", "Wood")
+    for a in (y + .5, y + 1.8):
+        P.box("모루 테", x - 4.15, x + 4.15, a, a + .5, z - 2.75, z + 2.75, "steelD", "Metal", hit=False)
+    for w, a, b, d, c in ((3.6, 2.8, 3.8, 2.3, "steelD"), (2.7, 3.8, 4.8, 1.8, "steel"), (2.1, 4.8, 6.2, 1.4, "steel"), (3.2, 6.2, 7.2, 1.8, "steel"), (5.2, 7.2, 9.6, 2.1, "steelL")):
+        P.box("모루", x - w, x + w, y + a, y + b, z - d, z + d, c, "Metal")
+    for i, (a, b, h, d) in enumerate(((5.1, 6.9, 2.0, 1.7), (6.8, 8.4, 1.5, 1.2), (8.3, 9.7, 1.0, .7))):   # 뿔
+        P.box("모루 뿔", x + a, x + b, y + 9.5 - h, y + 9.55 - i * .06, z - d, z + d, "steelL", "Metal")
+    P.put("망치 자루", (1, 11, 1), (x - 1.6, y + 14.4, z - .4), "wood", "Wood", (0, 0, 24), hit=False)
+    P.put("망치 머리", (6.4, 3.2, 3), (x + .9, y + 10.9, z - .4), "steelD", "Metal", (0, 0, 14), hit=False)
+    P.put("망치 머리", (1.1, 3.5, 3.3), (x + 3.7, y + 11.6, z - .4), "steelL", "Metal", (0, 0, 14), hit=False)
+    for a, c, e in ((7, "madder", "steelL"), (12.4, "steel", "ochre"), (17.8, "teal", "steelL")):       # 난간벽의 방패 셋
+        for i, (w, h) in enumerate(((1.0, .5), (.82, .82), (.5, 1.0))):
+            P.box("방패 테", a - 2.2 * w, a + 2.2 * w, 16.4 - 2.2 * h, 16.4 + 2.2 * h, -20.7 - i * .04, -20, e, "Metal", hit=False)
+            P.box("방패", a - 1.75 * w, a + 1.75 * w, 16.4 - 1.75 * h, 16.4 + 1.75 * h, -20.95 - i * .04, -20.4, c, "Wood" if i < 2 else "Fabric", hit=False)
+        P.box("방패 배꼽", a - .6, a + .6, 15.8, 17, -21.3, -20.6, e, "Metal", hit=False)
+    P.push(29.5, 0, -9)
+    P.box("화덕", -4.4, 4.4, -1, 3, -3.4, 3.4, "brickD", "Brick")
+    P.box("화덕 턱", -4.8, 4.8, 3, 3.7, -3.8, 3.8, "flagD", "Slate")
+    P.box("화덕 불씨", -3.4, 3.4, 3.5, 3.95, -2.4, 2.4, "lavaD", "Neon", hit=False, light=FIRE + [20, 1.4], fire=[3, 4])
+    for a, b, h, t in ((-2.2, -1, 1.1, 20), (.4, .9, 1.4, 50), (2.2, -.8, 1.0, 10), (-.8, 1.4, .9, 70)):
+        P.put("숯", (1.6, h, 1.4), (a, 3.9, b), "dark", "Slate", (8, t, 5), hit=False)
+    for a in (-4, 4):
+        for b in (-3, 3):
+            P.box("화덕 기둥", a - .35, a + .35, 3.6, 10, b - .35, b + .35, "steelD", "Metal")
+    for i, w in enumerate((5, 3.6, 2.2)):
+        P.box("화덕 갓", -w, w, 10 + i * 1.3, 11.4 + i * 1.3, -w * .8, w * .8, ("steelD", "steel", "steelD")[i], "Metal")
+    P.box("화덕 굴뚝", -1.2, 1.2, 13.8, 20, -1.2, 1.2, "steelD", "Metal", steam=.7)
+    P.pop()
+
+
+def mark_bank(P):
+    """금고 = 윗덩이 앞면의 거대한 둥근 금고 문, 앞벽 위에 쌓인 큰 금화"""
+    y, z = 27.4, -14.2
+    arc(P, "금고 테", 0, y, z, 7.2, 0, 360, 20, lambda t: 2.2, 1.6, ("bronzeD", "bronze"))
+    for i, (w, h) in enumerate(((6.2, 2.4), (5.6, 4.0), (4.0, 5.6), (2.4, 6.2))):
+        P.box("금고 문", -w, w, y - h, y + h, z - .7 - i * .05, z + .5, "steel", "Metal", hit=False)
+    arc(P, "금고 속테", 0, y, z - .7, 4.3, 0, 360, 16, lambda t: .7, .9, "bronze")
+    for i in range(12):
+        a = math.radians(i * 30)
+        P.put("금고 징", (1, 1, .9), (7.2 * math.cos(a), y + 7.2 * math.sin(a), z - .8), "gold", "Metal", (0, 0, i * 30 + 45), hit=False)
+    for i in range(5):                                                      # 손잡이 바퀴
+        a = i * 72 + 90
+        P.put("금고 손잡이", (4.4, .6, .6), (2.2 * math.cos(math.radians(a)), y + 2.2 * math.sin(math.radians(a)), z - 1.7), "gold", "Metal", (0, 0, a), hit=False)
+        P.put("금고 손잡이", (1.1, 1.1, 1.1), (4.3 * math.cos(math.radians(a)), y + 4.3 * math.sin(math.radians(a)), z - 1.7), "goldD", "Metal", (0, 0, a), hit=False)
+    P.box("금고 축", -1.1, 1.1, y - 1.1, y + 1.1, z - 2.2, z - .4, "goldD", "Metal", hit=False)
+    for a in (y - 4.4, y + 2.6):
+        P.box("금고 돌쩌귀", 7.4, 11.4, a, a + 1.8, z - 1.1, z + .4, "bronzeD", "Metal", hit=False)
+    for x, n in ((-15.2, 6), (-18.9, 9), (15.2, 8), (18.9, 5)):
+        for i in range(n):
+            P.put("큰 금화", (.62, 3.0, 3.0), (x + (i * 5 % 3 - 1) * .12, 11.3 + i * .64, -21.1 + (i * 7 % 3 - 1) * .1), ("gold", "goldD", "gold")[i % 3], "Metal", (0, 0, 90), hit=False, shape="Cylinder")
+
+
+def mark_herb(P):
+    """약방 = 지붕 위 큰 초록 약병, 문 옆 절구, 벽을 타는 덩굴"""
+    x, y, z = 14, 14, -13.6
+    P.box("약병 받침", x - 3.4, x + 3.4, y - .2, y + 2.4, z - 3, z + 3, "adoD", "Concrete")
+    P.box("약병 받침", x - 3.8, x + 3.8, y + 2.3, y + 3, z - 3.4, z + 3.4, "adoL", "Concrete")
+    for i, (w, a, b) in enumerate(((2.7, 3, 4), (3.9, 3.9, 5.6), (4.3, 5.5, 8.4), (3.7, 8.3, 9.9), (2.5, 9.8, 11), (1.3, 10.9, 14.2))):
+        P.box("약병", x - w, x + w, y + a, y + b, z - w * .84, z + w * .84, "flaskL" if i in (0, 5) else "flask", "SmoothPlastic", t=.12)
+    P.box("약병 물", x - 4.36, x + 4.36, y + 5.6, y + 7.4, z - 3.68, z + 3.68, "flaskL", "SmoothPlastic", hit=False)
+    P.box("약병 테", x - 1.7, x + 1.7, y + 13.6, y + 14.5, z - 1.5, z + 1.5, "flaskL", "SmoothPlastic", hit=False)
+    P.box("약병 마개", x - 1.1, x + 1.1, y + 14.2, y + 16.4, z - 1, z + 1, "trunk", "Wood", hit=False)
+    P.put("약병 쪽지", (4, 2.6, .2), (x, y + 6.8, z - 3.82), "linen", "Fabric", (0, 0, 4), hit=False)
+    P.put("쪽지 잎", (1.5, .8, .2), (x - .4, y + 6.9, z - 3.95), "palmD", "Fabric", (0, 0, 40), hit=False)
+    P.put("쪽지 잎", (1.5, .8, .2), (x + .5, y + 6.7, z - 3.97), "palmD", "Fabric", (0, 0, -40), hit=False)
+    P.push(26, 0, -13)
+    for w, a, b, c in ((3.6, -1, .9, "flagD"), (2.2, .8, 2, "flag"), (2.9, 1.9, 3.2, "flagL"), (3.6, 3.1, 5, "flagL"), (4.1, 4.9, 7, "flagL")):
+        P.box("큰 절구", -w, w, a, b, -w * .94, w * .94, c, "Slate")
+    P.box("절구 속", -3.2, 3.2, 6.9, 7.1, -3, 3, "palmD", "Fabric", hit=False)
+    for a, b, t in ((-1.8, .8, 20), (1.6, -1.2, 70), (.6, 1.8, 130), (-1.4, -1.8, 200)):
+        P.put("절구 잎", (2, .5, 1.1), (a, 7.3, b), ("palm", "palmL")[t % 40 > 10], "Fabric", (12, t, 0), hit=False)
+    P.put("공이", (1.5, 9.6, 1.5), (1.7, 10.4, .4), "adoW", "Slate", (6, 0, -22), hit=False)
+    P.put("공이", (2.2, 1.5, 2.2), (3.6, 15, .9), "adoW", "Slate", (6, 0, -22), hit=False)
+    P.pop()
+    for x, y, w, h in ((-19.4, 11, 3, 4.6), (-18.6, 7.6, 2.2, 3.4), (-17.2, 12, 3.2, 2.4), (-19.6, 4.6, 1.8, 3.4), (-14.4, 12.3, 3, 1.7), (-18.2, 14.2, 4.4, 1.8), (18.6, 12, 2.6, 3.6), (19.4, 8.6, 1.8, 3.6), (17.2, 14, 3.6, 1.6), (19.6, 5.4, 1.4, 2.8)):
+        P.put("덩굴", (w, h, .9), (x, y, -18.55), ("palmD", "palm", "herb")[int(x * 3 + y) % 3], "Fabric", (0, 0, (y * 7) % 9 - 4), hit=False)
+
+
+def mark_store(P):
+    """잡화점 = 지붕 위 큰 저울, 옆에 쌓인 짐"""
+    x, y, z = .5, 20, -14
+    P.box("저울 단", x - 4.4, x + 4.4, 13.8, 19, z - 2.6, z + 2.6, "adoD", "Concrete")
+    P.box("저울 단", x - 5, x + 5, 18.9, 20, z - 3.1, z + 3.1, "adoL", "Concrete")
+    P.box("저울 받침", x - 3.4, x + 3.4, y - .2, y + 1.4, z - 2, z + 2, "woodD", "Wood")
+    P.box("저울 받침", x - 2.2, x + 2.2, y + 1.3, y + 2.4, z - 1.4, z + 1.4, "wood", "Wood")
+    P.box("저울 기둥", x - 1, x + 1, y + 2.3, y + 14, z - 1, z + 1, "goldD", "Metal")
+    P.put("저울 머리", (3, 3, 2.2), (x, y + 15, z), "gold", "Metal", (0, 0, 45), hit=False)
+    P.put("저울대", (18, 1.6, 1.4), (x, y + 13, z - .1), "gold", "Metal", (0, 0, 6), hit=False)
+    for s, top, pan in ((-1, y + 12.1, y + 4.4), (1, y + 13.9, y + 6.2)):
+        a = x + s * 8
+        P.put("저울 고리", (1.3, 1.3, 1.2), (a, top, z), "bronzeD", "Metal", (0, 0, 45), hit=False)
+        for d in (-2.6, 2.6):
+            tilt(P, "저울 줄", (a, top - .4, z - .1), (a + d, pan + .3, z - .1), .4, .4, "goldD", "Metal")
+        P.box("저울 접시", a - 3.3, a + 3.3, pan - .3, pan + .4, z - 2.4, z + 2.4, "gold", "Metal", hit=False)
+        P.box("저울 접시", a - 2.3, a + 2.3, pan - .9, pan - .2, z - 1.6, z + 1.6, "goldD", "Metal", hit=False)
+        if s < 0:
+            P.box("저울 상자", a - 2, a + 2, pan + .3, pan + 3.4, z - 1.5, z + 1.5, "wood", "WoodPlanks", hit=False)
+            P.box("저울 상자 띠", a - 2.1, a + 2.1, pan + 1.5, pan + 2.1, z - 1.6, z + 1.6, "steelD", "Metal", hit=False)
+        else:
+            for i, (d, c) in enumerate(((-1.4, "madder"), (.1, "teal"), (1.5, "ochre"))):
+                P.put("저울 옷감", (3.6, 1.4, 1.4), (a + d, pan + 1.1, z + (i - 1) * .06), c, "Fabric", (0, 90, 0), hit=False, shape="Cylinder")
+            P.put("저울 옷감", (3.6, 1.4, 1.4), (a - .6, pan + 2.3, z), "linen", "Fabric", (0, 90, 0), hit=False, shape="Cylinder")
+    for a, b, y0, w, t, c in ((24.6, -10, 0, 5, 6, "wood"), (25, -4, 0, 4.4, -8, "woodL"), (24.8, -8.2, 5, 4, 14, "woodL")):      # 옆벽의 나무 상자
+        P.push(a, y0, b, t)
+        P.box("짐 상자", -w / 2, w / 2, 0 if y0 else -1, w, -w / 2, w / 2, c, "WoodPlanks")
+        for u in (-w / 2 + .35, w / 2 - .35):
+            for v in (-w / 2 + .35, w / 2 - .35):
+                P.box("짐 상자 기둥", u - .45, u + .45, 0, w + .12, v - .45, v + .45, "woodD", "Wood", hit=False)
+        P.box("짐 상자 띠", -w / 2 - .1, w / 2 + .1, w * .44, w * .56, -w / 2 - .1, w / 2 + .1, "woodD", "Wood", hit=False)
+        P.pop()
+
+
+def mark_stable(P):
+    """마구간 = 지붕 앞 큰 편자, 지붕 위 건초 더미"""
+    y, z = 24, -15.4
+    arc(P, "편자", 0, y, z, 6.4, -52, 232, 17, lambda t: 2.2 + .7 * math.sin(math.pi * t), 1.4, ("steel", "steelL", "steel"))
+    for a in (-30, -8, 16, 164, 188, 210, 60, 120):
+        P.put("편자 구멍", (.7, .7, .3), (6.4 * math.cos(math.radians(a)), y + 6.4 * math.sin(math.radians(a)), z - .8), "dark", "Slate", (0, 0, a), hit=False)
+    P.box("편자 대", -7, 7, 15.8, 17, z - 1, z + 1, "woodD", "Wood")
+    for x in (-4.1, 4.1):
+        P.box("편자 대", x - .7, x + .7, 16.8, 19.6, z - .7, z + .7, "wood", "Wood")
+    for x, d, w, h, t in ((-20, -8, 7, 4, 4), (-13.4, -7, 5.6, 4, -6), (-17.6, -7.6, 5.6, 4, 12), (17, -8.4, 7, 4, -5), (23.6, -7, 5.6, 4, 8)):
+        b = 15.8 + (4 if x == -17.6 else 0)
+        P.put("건초 단", (w, h, 4.6), (x, b + h / 2, d), "hay", "Fabric", (0, t, 0))
+        for q in (-w * .26, w * .26):
+            P.put("건초 끈", (.4, h + .14, 4.8), (x + q * math.cos(math.radians(t)), b + h / 2, d - q * math.sin(math.radians(t))), "trunkD", "Fabric", (0, t, 0), hit=False)
+
+
+MARKS = {inn: mark_inn, smithy: mark_smithy, bank: mark_bank, herb: mark_herb, store: mark_store, stable: mark_stable}
 
 
 # ================================================================ 사막 승강기(2026-12-26 사용자): 마을 북벽을 타고 지상까지. 움직임 = src/server/MastLiftService.luau(꼬리표 SnowMastLift)
@@ -553,6 +716,7 @@ def build(P, L, STONES):
         P.group = fn.__doc__.split(" ")[0]
         put(u, v, f)
         fn(P)
+        MARKS[fn](P)
         P.pop()
     P.group = "못"
     for i, (a, b, c, d) in enumerate(POND):

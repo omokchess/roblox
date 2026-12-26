@@ -25,6 +25,7 @@ import canyon_dress as D  # noqa: E402
 import canyon_plan_draw as G  # noqa: E402
 import canyon_sand as N  # noqa: E402
 import canyon_town as TOWN  # noqa: E402
+import canyon_ruin as RUIN  # noqa: E402
 import geo_build as B  # noqa: E402
 import geo_traps as T  # noqa: E402
 
@@ -102,7 +103,7 @@ DUNES = [
     # 유적 서쪽 좁은 길 · 유적 뒷길
     (2826, 2850, -296, -232, 5, "eW"), (2790, 2806, -432, -402, 3, "wE"), (2790, 2814, -562, -502, 5, "wE"), (2700, 2736, -616, -570, 6, "wsE"), (2700, 2728, -706, -676, 4, "wE"), (2880, 2952, -650, -626, 5, "nE"), (3010, 3100, -650, -637, 3, "nS"), (3042, 3102, -600, -580, 4, "sE"), (3152, 3236, -650, -636, 3, "nE"),
     # 고대 유적: 신전 자리를 파묻는 큰 모래
-    (2880, 2924, -546, -402, 9, "wE"), (2884, 2962, -262, -220, 8, "wsN"), (3046, 3132, -382, -290, 10, "wE"), (3170, 3260, -332, -220, 13, "esW"), (3054, 3164, -262, -220, 7, "sN"), (3196, 3260, -442, -362, 6, "eW"), (2902, 3004, -550, -518, 6, "nS"),
+    (2880, 2924, -546, -402, 9, "wE"), (2884, 2962, -262, -220, 8, "wsN"), (3046, 3132, -366, -290, 13, "wE"), (2934, 3044, -258, -220, 13, "nS"), (3170, 3260, -332, -220, 13, "esW"), (3054, 3164, -262, -220, 7, "sN"), (3196, 3260, -442, -362, 6, "eW"), (2902, 3004, -550, -518, 6, "nS"),
     # 마을 둘레
     (1790, 1816, -372, -250, 5, "wE"), (2140, 2180, -250, -206, 4, "eW"),
     # 북쪽 모랫골 · 대상 모랫골: 벽 밑에 더 높이 밀려 있어 골 바닥이 우묵하다
@@ -506,6 +507,31 @@ def settle(P):
     return ["공중에 뜬 %s %s" % (P.rows[i][1], P.rows[i][6][:3]) for i in hanging(P.rows)] if h else []
 
 
+def buildings(P, L):
+    RUIN.build(P, L)
+    return TOWN.build(P, L, STONES)
+
+
+def part():
+    """`canyon_build.py 건물`: 마을·유적만 다시 지어 canyon_out 의 그 구역을 바꾼다(땅은 그대로일 때, 20초)"""
+    P, L, load = B.Parts(), Floor(), lambda n: json.load(open(os.path.join(OUT, n + ".json"), encoding="utf-8"))  # noqa: E731
+    buildings(P, L)
+    B.unflicker(P.rows)
+    doors = P.__dict__.get("doors", [])
+    for v in [r[6] for r in P.rows]:
+        v[1] = round(v[1] - G.SINK, 3)
+    for q in P.kits:
+        q[3] = round(q[3] - G.SINK, 3)
+    for q in doors:
+        q[2], q[8][1] = round(q[2] - G.SINK, 3), round(q[8][1] - G.SINK, 3)
+    for name, v in (("parts", P.rows), ("kits", P.kits), ("models", P.models)):
+        v = [r for r in load(name) if r[0].split("/")[0] not in ("마을", "유적")] + v
+        json.dump(v, open(os.path.join(OUT, name + ".json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    json.dump(doors, open(os.path.join(OUT, "doors.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    bad = ["반짝임 %s축 %s ↔ %s %s %s" % ("xyz"[x], P.rows[a][1], P.rows[b][1], P.rows[a][6][:3], P.rows[a][5]) for a, b, x, _ in B.flicker(P.rows)]
+    print("건물 부품 %d" % len(P.rows), "문제 %d" % len(bad), *bad[:30], sep="\n  ")
+
+
 def main():
     P, L = B.Parts(), Floor()
     walls(P, L)
@@ -528,9 +554,11 @@ def main():
     outcrops(P, lambda X, Z: max((v for v in (L.sand.at(X, Z), top.at(X, Z)) if v is not None), default=None))
     ceiling(P)
     rough += settle(P)
-    more, town = TOWN.build(P, L, STONES)
+    more, town = buildings(P, L)
     rough += more
-    VIEWS[:] = [v for v in VIEWS if not v[0].startswith("마을1")] + [(n, *((a - 1700) / K + 1700 for a in (TOWN.CX + u,)), (TOWN.CZ + v + 1560) / K - 1400, (TOWN.CX + tu - 1700) / K + 1700, (TOWN.CZ + tv + 1560) / K - 1400, y, w) for n, u, v, tu, tv, y, w in TOWN.VIEWS]
+    VIEWS[:] = [v for v in VIEWS if v[0][:3] not in ("마을1", "유적1")] + [(n, *((a - 1700) / K + 1700 for a in (TOWN.CX + u,)), (TOWN.CZ + v + 1560) / K - 1400, (TOWN.CX + tu - 1700) / K + 1700, (TOWN.CZ + tv + 1560) / K - 1400, y, w) for n, u, v, tu, tv, y, w in TOWN.VIEWS]
+    back = lambda X, Z: ((X - 1700) / K + 1700, (Z + 1560) / K - 1400)  # noqa: E731
+    VIEWS.extend((n, *back(X, Z), *back(tx, tz), y, w) for n, X, Z, tx, tz, y, w in RUIN.VIEWS)
     views = [[n, *G.real(x, z), (top.at(*G.real(x, z)) or TOP) if n.startswith("지상") else up(x, z), *G.real(tx, tz), ty, who] for n, x, z, tx, tz, ty, who in VIEWS]
     B.unflicker(P.rows)
     spots = [dict(zone="바닥", tag="TeleportSpot", name=n, at=[*(lambda a: (a[0], ((top.at(*G.real(x, z)) if n == "협곡 위" else up(x, z)) + 3), a[1]))(G.real(x, z))], yaw=0, attributes=dict(Region="사막", SpotName=n, Order=o, **(dict(Arrival=True) if o == 1 else {}))) for n, x, z, o in SPOTS]
@@ -591,4 +619,4 @@ def walk_check(lo, hi, pts, ground, half=5.0):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    sys.exit(1 if main() else 0)
+    sys.exit(part() if sys.argv[1:] == ["건물"] else 1 if main() else 0)
