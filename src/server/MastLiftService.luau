@@ -58,7 +58,8 @@ local function setup(holder: Model)
 	inside.CanQuery = false
 	inside.CanTouch = false
 	inside.Massless = true
-	inside.CFrame = root.CFrame * CFrame.new(0, 3, 0)
+	local box, size = cab:GetBoundingBox()
+	inside.CFrame = box * CFrame.new(0, 4 - size.Y / 2, 0) -- 바닥에서 허리 높이(큰 칸은 가운데가 머리 위라 손이 안 닿는다)
 	inside.Parent = cab
 
 	local parts: { BasePart } = {}
@@ -82,6 +83,7 @@ local function setup(holder: Model)
 		return p
 	end
 	local pCab, pBottom, pTop = newPrompt(inside), newPrompt(callBottom), newPrompt(callTop)
+	pCab.MaxActivationDistance = math.max(10, size.X / 2 + 1)
 
 	local at = if sealed then "top" else "bottom"
 	local moving = false
