@@ -625,6 +625,7 @@ function BattleClient:_hpView(snapshot: any): any
 		return snapshot
 	end
 	self.hpShown = self.hpShown or {}
+	self.shieldShown = self.shieldShown or {}
 	local busy = self:_busy()
 	local units = {}
 	for id, u in snapshot.Units do
@@ -634,6 +635,10 @@ function BattleClient:_hpView(snapshot: any): any
 				shown = u.Health
 			end
 			self.hpShown[id] = shown
+			local guard = self.shieldShown[id]
+			if not busy or guard == nil or (u.Shield or 0) > guard then
+				self.shieldShown[id] = u.Shield or 0
+			end
 			if shown ~= u.Health then
 				local c = table.clone(u)
 				c.Health = shown
@@ -686,7 +691,8 @@ function BattleClient:_setEnemyInfo(id: string, unit: any)
 	local info = label and label:FindFirstChild("Info")
 	if info and info:IsA("TextLabel") then
 		local hp = (self.hpShown and self.hpShown[id]) or unit.Health
-		info.Text = string.format("%s  %d/%d%s%s", unit.Name, hp, unit.MaxHealth, if unit.GrowLeft then string.format("  [성장 %d]", unit.GrowLeft) else "", if unit.Stunned then "  ★그로기" else "")
+		local guard = (self.shieldShown and self.shieldShown[id]) or unit.Shield or 0
+		info.Text = string.format("%s  %d/%d%s%s%s", unit.Name, hp, unit.MaxHealth, if guard > 0 then string.format("  보호막 %d", guard) else "", if unit.GrowLeft then string.format("  [성장 %d]", unit.GrowLeft) else "", if unit.Stunned then "  ★그로기" else "")
 	end
 	local row = label and label:FindFirstChild("Marks")
 	if not row or not model then
@@ -1559,11 +1565,22 @@ function BattleClient:_setupBattle()
 	end
 	-- 피해 숫자가 뜨는 순간 그 적의 보이는 체력을 깎는다(체력바·이름표)
 	self.hpShown = {}
+	self.shieldShown = {}
+	self.director.ShieldOf = function(id: string): number
+		return self.shieldShown[id] or 0
+	end
 	self.director.OnDamage = function(id: string, dmg: number)
 		local unit = self.snapshot and self.snapshot.Units and self.snapshot.Units[id]
 		local shown = self.hpShown[id]
 		if not unit or (unit.Side ~= "Enemy" and not self.partyMode) or not shown then
 			return
+		end
+		-- 적의 보호막이 먼저 깎인다(아군이 맞은 값은 이미 보호막을 뺀 것)
+		if unit.Side == "Enemy" then
+			local guard = self.shieldShown[id] or 0
+			local eaten = math.min(dmg, math.max(0, guard - (unit.Shield or 0)))
+			self.shieldShown[id] = guard - eaten
+			dmg -= eaten
 		end
 		self.hpShown[id] = math.max(unit.Health, shown - dmg)
 		self.hud:SetBoss(self:_hpView(self.snapshot))

@@ -2753,6 +2753,9 @@ local function damageUnit(
 	if (state.Debug and state.Debug.God and unit.Side == "Ally") or ((unit :: any).SafeUntil or 0) >= state.Turn then
 		scaled = 0
 	end
+	if unit.Side == "Enemy" then
+		scaled = math.floor(scaled) -- 체력처럼 보호막도 정수로 깎는다
+	end
 	-- [방어관통]: 보호막도 그 비율만큼 건너뛴다
 	local bypass = scaled * pierce
 	local absorbed, remaining = BattleStatus.Absorb(unit.Status, scaled - bypass)
@@ -2836,7 +2839,8 @@ local function damageUnit(
 		splitEnemy(state, unit, fellAt)
 		residueEnemy(state, unit)
 	end
-	return dealt
+	-- 적의 보호막이 받은 몫도 준 피해다(2026-12-26: 보호막 두른 샌드웜에게 피해 0 으로 뜨고, 피해에 비례하는 뒤 타격·회복이 안 나갔다)
+	return if unit.Side == "Enemy" then math.floor(absorbed + remaining) else dealt
 end
 
 local function healUnit(unit: Unit, amount: number): number

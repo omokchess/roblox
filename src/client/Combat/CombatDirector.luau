@@ -140,6 +140,7 @@ function CombatDirector.new(opts: { Quiet: boolean? }?)
 	self.Strong = false
 	-- 피해 숫자를 띄울 때마다 부른다(id, 피해). BattleClient 가 체력바를 그 순간 깎는다
 	self.OnDamage = nil :: ((string, number) -> ())?
+	self.ShieldOf = nil :: ((string) -> number)? -- 그 적의 보이는 보호막(남아 있으면 피해 숫자가 파랗다)
 	-- 보스 위성 셋이 함께 도는 바퀴의 각(라디안, _bossHomes)
 	self.BossOrbit = 0
 	-- 컷신 카메라(ctx.Shot — 스킬 연출이 잠시 카메라를 가져간다). { Fn, T, D, Actor, Release? }
@@ -987,7 +988,7 @@ function CombatDirector:_showNumbers(play: any)
 				if i == 1 and result.Gimmick and dmg > 0 then
 					label = string.format("%d  기믹 −%d%%", dmg, math.floor(result.Gimmick * 100 + 0.5))
 				end
-				local color = if enemy then Color3.fromRGB(255, 244, 214) else Color3.fromRGB(255, 90, 80)
+				local color = if not enemy then Color3.fromRGB(255, 90, 80) elseif self.ShieldOf and self.ShieldOf(h.Id) > 0 then Color3.fromRGB(120, 190, 255) else Color3.fromRGB(255, 244, 214)
 				if h.Note and dmg <= 0 and h.Grade ~= "Success" then
 					-- 피해 없는 기술(칼리스토 고찰·던지기): 0 대신 효과 이름
 					label = h.Note

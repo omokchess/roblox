@@ -720,6 +720,9 @@ local function statusWords(unit: any?): { any }
 	if not unit then
 		return out
 	end
+	if (unit.Shield or 0) > 0 then
+		table.insert(out, { Name = "보호막", Count = comma(unit.Shield) })
+	end
 	for _, dot in DOTS do
 		if (unit[dot[1]] or 0) > 0 then
 			table.insert(out, { Name = dot[2], Count = tostring(unit[dot[1]]) })

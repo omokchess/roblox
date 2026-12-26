@@ -128,6 +128,29 @@ for grow = 0, 3 do
 	before = #cells
 end
 
+-- 보호막이 받은 피해도 준 피해로 뜨고(0 이 아니라), 비례하는 뒤 타격도 나간다(2026-12-26)
+local function hitWith(shield: number): (number, number)
+	local s = GridBattle.NewParty(1, { { ClassId = "Puppeteer", X = 2, Y = 2, Cards = {}, Name = "시험", Health = 60, Power = 10 } }, { Name = "시험", Enemies = { "KingSand" }, HealthScale = 1, PowerScale = 1 }, { SkipValidate = true })
+	local foe = s.Units.enemy1
+	foe.Status.Shield = shield
+	local before = foe.Health + shield
+	GridBattle.ResolveSkill(s, 1, "Perfect", function()
+		return 0.5
+	end, "Constrict")
+	local shown = 0
+	for _, list in s.Events[#s.Events].Hits do
+		for _, h in list do
+			shown += h.Damage
+		end
+	end
+	return before - foe.Health - foe.Status.Shield, shown
+end
+local bare, bareShown = hitWith(0)
+for _, shield in { 6500, 9 } do
+	local lost, shown = hitWith(shield)
+	check(lost == bare and shown == bareShown and shown > 0, string.format("보호막 %d: 깎임 %d/%d 표시 %d/%d", shield, lost, bare, shown, bareShown))
+end
+
 state.Bones = { { Side = "Ally", X = 1, Y = 1 } }
 check(GridBattle.Snapshot(state).Bones, "스냅샷에 뼈")
 print("SANDWORM TEST PASSED")
