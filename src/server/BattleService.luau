@@ -55,6 +55,8 @@ local TowerDefinitions = require(ReplicatedStorage.Shared.TowerDefinitions)
 
 local VALID_GRADES: { [string]: boolean } = { Success = true, Partial = true, Fail = true }
 local AUTO_QTE: { [string]: boolean } = { Off = true, Success = true, Partial = true, Fail = true }
+-- 디버그 패널이 적는 적 체력·공격력의 상한
+local MAX_FOE_STAT = 10000000
 local MAX_ENEMIES = BattleGrid.DEFAULT_WIDTH * BattleGrid.DEFAULT_HEIGHT
 -- 필드 만남 몹: 한 사람당 최대 수, 닿았다고 보는 거리
 local MAX_ENCOUNTERS = 6
@@ -77,6 +79,9 @@ local RETURN_DELAY = 3
 export type Config = {
 	Enemies: { string },
 	Cells: { { number } },
+	Healths: { number }, -- 적마다 따로 정한 체력·공격력(0 = 정의대로)
+	Powers: { number },
+	Freeze: boolean, -- 적이 행동하지 않음
 	HealthScale: number,
 	PowerScale: number,
 	Arena: string, -- "Sky" | "Field"
@@ -141,6 +146,9 @@ local function defaultConfig(): Config
 	return {
 		Enemies = { "Slime" },
 		Cells = {},
+		Healths = {},
+		Powers = {},
+		Freeze = false,
 		HealthScale = if STUDIO_TEST then 10 else 1,
 		PowerScale = 1,
 		Arena = "Sky",
@@ -501,6 +509,7 @@ function BattleService:_applyConfig(player: Player, patch: any): string?
 		end
 		if #list > 0 then
 			config.Enemies = list
+			config.Healths, config.Powers = {}, {}
 			-- 칸 지정이 적 수보다 많으면 자른다
 			while #config.Cells > #list do
 				table.remove(config.Cells)
@@ -522,6 +531,24 @@ function BattleService:_applyConfig(player: Player, patch: any): string?
 			end
 		end
 		config.Cells = cells
+	end
+	-- 디버그 패널의 적 편성: { { Id, X, Y, Health?, Power? } } 를 통째로 바꾼다(체력·공격력 0 = 정의대로)
+	if type(patch.Foes) == "table" then
+		local ids, cells, healths, powers = {}, {}, {}, {}
+		for _, foe in patch.Foes do
+			if type(foe) == "table" and type(foe.Id) == "string" and EnemyDefinitions.IsValid(foe.Id) and #ids < MAX_ENEMIES then
+				table.insert(ids, foe.Id)
+				table.insert(cells, { math.floor(clampNumber(foe.X, 1, BattleGrid.DEFAULT_WIDTH, 1)), math.floor(clampNumber(foe.Y, 1, BattleGrid.DEFAULT_HEIGHT, 1)) })
+				table.insert(healths, math.floor(clampNumber(foe.Health, 0, MAX_FOE_STAT, 0)))
+				table.insert(powers, math.floor(clampNumber(foe.Power, 0, MAX_FOE_STAT, 0)))
+			end
+		end
+		if #ids > 0 then
+			config.Enemies, config.Cells, config.Healths, config.Powers = ids, cells, healths, powers
+		end
+	end
+	if type(patch.Freeze) == "boolean" then
+		config.Freeze = patch.Freeze
 	end
 	if patch.HealthScale ~= nil then
 		config.HealthScale = clampNumber(patch.HealthScale, 0.001, 50, config.HealthScale)
@@ -554,6 +581,7 @@ function BattleService:_applyConfig(player: Player, patch: any): string?
 			God = config.God,
 			AllyDamageScale = config.AllyDamageScale,
 			NoCooldown = config.NoCooldown,
+			Freeze = config.Freeze,
 			AutoDodge = config.AutoQte ~= "Off",
 		}
 	end
@@ -621,6 +649,9 @@ function BattleService:StartBattle(player: Player, members: { GridBattle.PartyMe
 			HealthScale = if spec.Mob then TowerDefinitions.FIELD_HEALTH else config.HealthScale,
 			PowerScale = if spec.Mob then TowerDefinitions.FIELD_POWER else config.PowerScale,
 			Cells = table.clone(config.Cells),
+			-- 따로 정한 값은 패널이 짠 편성에만 붙는다(들판 몹·보스는 제 적 목록을 준다)
+			Healths = if spec.Enemies then nil else table.clone(config.Healths),
+			Powers = if spec.Enemies then nil else table.clone(config.Powers),
 		}
 	local built, result = pcall(GridBattle.NewParty, spec.Floor or 1, members, encounter, { Draw = true })
 	if not built then
@@ -640,7 +671,7 @@ function BattleService:StartBattle(player: Player, members: { GridBattle.PartyMe
 	session.OnEnd = spec.OnEnd
 	session.Turning = false
 	if not session.Tower then
-		battle.Debug = { God = config.God, AllyDamageScale = config.AllyDamageScale, NoCooldown = config.NoCooldown, AutoDodge = config.AutoQte ~= "Off" }
+		battle.Debug = { God = config.God, AllyDamageScale = config.AllyDamageScale, NoCooldown = config.NoCooldown, Freeze = config.Freeze, AutoDodge = config.AutoQte ~= "Off" }
 	end
 	session.Battle = battle
 	session.Threats = {}
@@ -1263,6 +1294,14 @@ function BattleService:HandleAction(player: Player, request: any)
 		if not unit then
 			return
 		end
+		-- 최대 체력·공격력도 같이 바꿀 수 있다(적 줄의 숫자 칸)
+		if request.Max ~= nil then
+			unit.MaxHealth = math.floor(clampNumber(request.Max, 1, MAX_FOE_STAT, unit.MaxHealth))
+			unit.Health = math.min(unit.Health, unit.MaxHealth)
+		end
+		if request.Power ~= nil then
+			unit.Power = math.floor(clampNumber(request.Power, 0, MAX_FOE_STAT, unit.Power))
+		end
 		local value = if kind == "KillEnemy" then 0 else clampNumber(request.Value, 0, unit.MaxHealth, unit.Health)
 		GridBattle.DebugSetHealth(battle, targetId, value)
 		-- 쓰러진 적의 공격은 대기열에서 뺀다
@@ -1323,13 +1362,25 @@ function BattleService:HandleAction(player: Player, request: any)
 		end
 		self:_publishBattle(player)
 		return
+	elseif kind == "SpawnEnemy" then
+		if not battle or type(request.Id) ~= "string" or not EnemyDefinitions.IsValid(request.Id) then
+			return
+		end
+		local ok, why = GridBattle.DebugSpawn(battle, request.Id, session.Config.HealthScale, session.Config.PowerScale)
+		self:_publishBattle(player)
+		message = if ok then nil else why
 	elseif kind == "ApplyStatus" then
 		if not battle then
 			return
 		end
 		local amount = math.floor(clampNumber(request.Amount, 0, 999, 1))
 		local targets = {}
-		if request.Target == "Ally" then
+		if request.Target == "One" then
+			local picked = if type(request.UnitId) == "string" then battle.Units[request.UnitId] else nil
+			if picked and picked.Alive then
+				table.insert(targets, picked)
+			end
+		elseif request.Target == "Ally" then
 			local picked = if type(request.UnitId) == "string" then battle.Units[request.UnitId] else nil
 			table.insert(targets, if picked and picked.Side == "Ally" and picked.Alive then picked else GridBattle.Ally(battle))
 		elseif request.Target == "AllAllies" then
@@ -1358,6 +1409,10 @@ function BattleService:HandleAction(player: Player, request: any)
 				unit.Groggy.Value = math.clamp(unit.Groggy.Value + amount, 0, 100)
 			elseif what == "Taunt" then
 				unit.Taunt += amount
+			elseif what == "Clear" then
+				-- 걸린 것만 걷는다(직업 자원·[포식] 같은 스택은 그대로)
+				status.Bleed, status.Poison, status.Burn, status.Oil, status.Shield = 0, 0, 0, 0, 0
+				unit.Taunt, unit.Groggy = 0, GroggyGauge.New()
 			end
 		end
 		self:_publishBattle(player)

@@ -418,13 +418,15 @@ export type DebugFlags = {
 	God: boolean?,
 	AllyDamageScale: number?,
 	NoCooldown: boolean?,
+	Freeze: boolean?, -- 적이 행동하지 않음(허수아비)
 }
 
 --[[
 	층 정의 대신 쓰는 적 편성(디버그 전투·필드 만남). 없으면 슬라임 둘. 탑은 TowerRun.Encounter 가 골라 준다.
 	  Enemies     적 정의 Id 목록(EnemyDefinitions)
 	  HealthScale / PowerScale  체력·공격력 배율
-	  Cells       적마다 설 칸 {x, y}(적 진영 좌표). 비었거나 겹치면 기본 배치(라인 돌려 세우기)
+	  Cells       적마다 설 칸 {x, y}(적 진영 좌표, 여러 칸 몹은 왼쪽 위). 비었거나 겹치면 기본 배치(라인 돌려 세우기)
+	  Healths / Powers  적마다 따로 정한 체력·공격력(배율을 곱하기 전 값, 0 = 정의대로). 페이즈·부위가 있는 보스는 같은 비율로 맞춘다
 	  Shield / Anger  적 모두에게 덧붙는 보호막(최대 체력 비율) · 턴마다 세지는 비율(탑 시련)
 	  Affinity    적 모두가 스킬 속성마다 더(+) 덜(−) 받는 피해(탑 테마 상성). 싸움 중에 나온 적도 같다
 ]]
@@ -434,6 +436,8 @@ export type Encounter = {
 	HealthScale: number?,
 	PowerScale: number?,
 	Cells: { { number } }?,
+	Healths: { number }?,
+	Powers: { number }?,
 	Affinity: { [string]: number }?,
 	Shield: number?,
 	Anger: number?,
@@ -1974,12 +1978,20 @@ function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter:
 		end
 	end
 
+	-- 적마다 따로 정한 값(Healths·Powers)을 배율로 바꾼다
+	local function scaled(values: { number }?, index: number, base: number, scale: number): number
+		local own = values and values[index]
+		return if own and own > 0 and base > 0 then scale * own / base else scale
+	end
+
 	-- 보스가 편성에 있으면 보스 하나만 세운다(적 진영을 통째로 차지한다)
 	local bossDef: EnemyDefinitions.EnemyDefinition? = nil
-	for _, enemyId in enemyIds do
+	for index, enemyId in enemyIds do
 		local enemy = EnemyDefinitions.Get(enemyId)
 		if enemy.Parts and EnemyDefinitions.IsValid(enemyId) then
 			bossDef = enemy
+			healthScale = scaled(encounter and encounter.Healths, index, enemy.MaxHealth, healthScale)
+			powerScale = scaled(encounter and encounter.Powers, index, enemy.Power, powerScale)
 			break
 		end
 	end
@@ -2000,7 +2012,9 @@ function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter:
 	for index, enemyId in (if bossDef then {} else enemyIds) do
 		local enemy = EnemyDefinitions.Get(enemyId)
 		local id = string.format("enemy%d", index)
-		local health = math.max(1, math.floor(enemy.MaxHealth * healthScale))
+		local healthScale = scaled(encounter and encounter.Healths, index, enemy.MaxHealth, healthScale)
+		local powerScale = scaled(encounter and encounter.Powers, index, enemy.Power, powerScale)
+		local health = math.max(1, math.floor(enemy.MaxHealth * healthScale + 1e-6))
 		local callistoDef = enemy.Id == "Callisto" and enemy.Pages ~= nil
 		if callistoDef then
 			state.Callisto = {
@@ -2020,7 +2034,7 @@ function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter:
 			}
 		end
 		-- 칼리스토는 공격력 0(스킬 피해 = 사양 숫자 × 배율 — callistoBase)
-		local unit = newEnemyUnit(id, enemy, health, if callistoDef then 0 else math.max(1, math.floor(enemy.Power * powerScale)))
+		local unit = newEnemyUnit(id, enemy, health, if callistoDef then 0 else math.max(1, math.floor(enemy.Power * powerScale + 1e-6)))
 		state.Units[id] = unit
 		local shield = (enemy.Traits and enemy.Traits.Shield or 0) + (encounter and encounter.Shield or 0)
 		if shield > 0 then
@@ -2036,6 +2050,7 @@ function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter:
 		local wanted = encounter and encounter.Cells and encounter.Cells[index]
 		local placed = false
 		if enemy.Block then
+			placed = wanted ~= nil and placeBlockAt(state, unit, enemy.Block[1], enemy.Block[2], math.floor(wanted[1]), math.floor(wanted[2]))
 			-- 여러 칸 몹(왕 슬라임 2×2): 앞에서부터 들어가는 자리
 			for x = 1, grid.Width do
 				for y = 1, grid.Height do
@@ -3036,6 +3051,34 @@ function GridBattle.DebugSetHealth(state: State, unitId: string, value: number)
 		unit.Health = target
 	end
 	refreshOutcome(state)
+end
+
+-- 싸우는 중에 적을 하나 더 세운다. 앞 열부터 들어가는 자리를 찾고, 다음 예고부터 움직인다
+function GridBattle.DebugSpawn(state: State, enemyId: string, healthScale: number, powerScale: number): (boolean, string?)
+	local enemy = EnemyDefinitions.Get(enemyId)
+	if state.Boss or state.Callisto or enemy.Parts or enemy.Solo then
+		return false, "혼자 싸우는 보스는 다른 적과 함께 세울 수 없습니다."
+	end
+	local number = 1
+	while state.Units["enemy" .. number] do
+		number += 1
+	end
+	local id = "enemy" .. number
+	local health = math.max(1, math.floor(enemy.MaxHealth * healthScale + 1e-6))
+	local unit = newEnemyUnit(id, enemy, health, math.max(1, math.floor(enemy.Power * powerScale + 1e-6)))
+	unit.Status.Shield = math.floor(health * (enemy.Traits and enemy.Traits.Shield or 0))
+	local block = enemy.Block or { 1, 1 }
+	for x = 1, state.Grid.Width do
+		for _, y in { 2, 1, 3 } do
+			local placed = if enemy.Block then placeBlockAt(state, unit, block[1], block[2], x, y) else BattleGrid.Place(state.Grid, id, "Enemy", x, y)
+			if placed then
+				state.Units[id] = unit
+				pushLog(state, string.format("[디버그] %s 나타남", enemy.Name))
+				return true, nil
+			end
+		end
+	end
+	return false, string.format("%s — 들어갈 빈 칸이 없습니다.", enemy.Name)
 end
 
 --=== 아군 공격 ===--
@@ -7023,6 +7066,12 @@ function GridBattle.EnemyPlan(state: State, rng: () -> number): { Unit }
 		return planned
 	end
 	GridBattle.DrawHands(state, rng)
+	if state.Debug and state.Debug.Freeze then
+		for _, enemy in GridBattle.AliveEnemies(state) do
+			enemy.Plans, enemy.Plan = nil, nil
+		end
+		return planned
+	end
 
 	if state.Boss then
 		bossPlan(state, rng, planned)
@@ -8238,6 +8287,7 @@ function GridBattle.Snapshot(state: State): any
 			Side = unit.Side,
 			Health = unit.Health,
 			MaxHealth = unit.MaxHealth,
+			Power = unit.Power,
 			Alive = unit.Alive,
 			Groggy = unit.Groggy.Value,
 			Stunned = GroggyGauge.IsStunned(unit.Groggy),

@@ -1,26 +1,15 @@
 --!strict
 --[[
-	DebugBattlePanel — 전투 **디버그 입장** 패널. (2026-09-28)
+	DebugBattlePanel — 전투 **디버그** 창. (2026-09-28 처음, 2026-12-26 다시 만듦)
 
-	요청: "전투 입장 코드 너가 다시 짜줘. 디버깅 목적으로 짜는거니까, 웬만한 기능은 다 넣어주고."
-
-	F2 또는 왼쪽 위 버튼으로 연다. 지금은 모든 유저에게 보인다(BattleService OPEN_DEBUG_TO_ALL). 서버가 CanDebug 로 알려 주고,
-	명령도 서버가 다시 막는다).
-
-	2026-11-28 사용자: "전투 디버그 패널도 솔플은 빼고, 지금은 파티 편성중이니까 파티 편성 기능, 몹 배치 뭐 이런 것들만 두자."
-	솔로 전투(직업 하나 고르기·솔로 시작·필드 몹 세우기·성장 탭·카드 탭·QTE 자동)는 뺐다.
-	탭
-	  파티·적 편성  파티 편성 창 열기(최대 4명) · 전장 · 적 수·종류·배치(격자 클릭) · 체력/공격 배율 · 무기 공격력 · 무적 · 쿨타임 없음 · 아군 피해 배율
-	  전투 중       즉시 승리·패배 · 재시작(같은 편성) · 그만두기 · 쿨타임 초기화 · 회복 · 적·아군 체력 · 직업 자원 · 상태이상
+	2026-12-26 사용자: "F2 디버그 패널을 쓰기 편하고, 적 체력 조절 뭐 등등 할 수 있게 해서 기능추가 하고 몹들 다 선택할 수 있게 해서 새로 만들고"
+	F2 또는 왼쪽 위 버튼으로 연다. 창은 하나고 탭이 셋이다. [전투 시작]은 어느 탭에서나 누른다.
+	  파티     직업·자리·카드·프리셋
+	  적       몹 전부에서 골라 칸에 놓기 · 한 마리씩 체력·공격력 · 전체 배율 · 전장 · 시험 편의
+	  전투 중  적·아군 체력을 숫자로 · 몹 더 부르기 · 상태이상 · 직업 자원 · 재생 속도 · 승리/패배/재시작
 
 	모든 것은 서버에 **의도만** 보낸다(BattleAction). 판정·값 검사는 `BattleService` 가 한다.
-
-	오른쪽 곁 창(2026-10-31 사용자: "직업 액티브·패시브 설명을 바로 못 읽는다 · 카드 설명을 더 직관적으로 ·
-	어느 카드에 마우스를 올렸는지 보이게 · 가끔 호버해도 카드가 안 보인다")
-	  편성 탭  고른 직업의 액티브·패시브·전용 상태가 늘 보이고, 다른 직업 버튼에 올리면 그 직업으로 바뀐다
-	  카드 탭  올린 줄을 칠하고 카드 + 지금/다음 레벨 값 + 레벨별 수치 + 키워드 풀이
-	호버는 MouseEnter/Leave 대신 매 프레임 마우스 자리로 판정한다 — 줄을 옮길 때 옛 줄의 Leave 가 새 줄의 Enter
-	뒤에 와서 미리보기를 끄고, 서버 상태가 올 때마다 줄을 다시 만들면 마우스가 가만히 있는 줄엔 Enter 가 안 왔다.
+	호버는 MouseEnter/Leave 대신 매 프레임 마우스 자리로 판정한다 — 줄을 옮길 때 옛 줄의 Leave 가 새 줄의 Enter 뒤에 와서 미리보기를 끈다.
 ]]
 
 local GuiService = game:GetService("GuiService")
@@ -46,7 +35,6 @@ local CardView = require(script.Parent.CardView)
 
 local make = CardView.Make
 
-local PANEL_WIDTH = 452
 local SIDE_WIDTH = 340
 local C = Color3.fromRGB
 local BG = C(16, 17, 22)
@@ -59,7 +47,8 @@ local GOOD = C(64, 160, 104)
 local BAD = C(170, 58, 64)
 local BLUE = C(52, 110, 190)
 
-local TABS = { { Id = "Setup", Name = "파티·적 편성" }, { Id = "Battle", Name = "전투 중" } }
+local TABS = { { Id = "Party", Name = "파티" }, { Id = "Foes", Name = "적" }, { Id = "Battle", Name = "전투 중" } }
+local WIDTH, HEIGHT = BattleGrid.DEFAULT_WIDTH, BattleGrid.DEFAULT_HEIGHT
 
 -- 서버에 의도만 보낸다(판정·검사는 BattleService). _build 의 빠른 줄도 쓰므로 위에 둔다.
 local function send(request: { [string]: any })
@@ -75,18 +64,23 @@ function DebugBattlePanel.new(remotes: Folder, towerUi: any)
 	self.towerUi = towerUi
 	self.state = nil :: any
 	self.snapshot = nil :: any
-	self.tab = "Setup"
+	self.tab = "Party"
 	self.partyUnit = nil :: string?
 	self.open = false
-	self.cardFilter = "All"
+	-- 적 탭: 짜 놓은 적({ Id, X, Y, Health, Power } — 0 = 정의대로) · 칸에 놓을 몹 · 고른 적
+	self.foes = { { Id = "Slime", X = 1, Y = 2, Health = 0, Power = 0 } } :: { any }
+	self.foeBrush = nil :: string?
+	self.foePicked = nil :: number?
+	self.foeMsg = ""
+	-- 전투 탭: 상태이상을 걸 대상("Enemies" · "AllAllies" · 유닛 Id)과 양, 더 부를 몹
 	self.statusTarget = "Enemies"
-	-- 곁 창 호버 대상({ Gui, Key, Show, Paint? }) — 탭을 다시 그릴 때마다 새로 채운다
-	self.hoverTargets = {} :: { any }
+	self.statusAmount = 10
+	self.spawnId = "Slime"
+	-- 호버 대상({ Gui, Key, Show, Paint? }) — 탭을 다시 그릴 때마다 새로 채운다
 	self.hoverGui = nil :: GuiObject?
 	self.hoverPaint = nil :: ((boolean) -> ())?
 	self.sideKey = nil :: string?
 	-- 파티 편성 창(화면 가운데) 상태. 코드는 파일 끝 '파티 편성 창' 절
-	self.partyOpen = false
 	self.partyHover = {} :: { any }
 	self.party = { Units = {}, Brush = nil, Selected = nil, Lifted = false, Data = nil, PresetKey = nil, Confirm = nil, Msg = "", Valid = false, ServerMsg = "" } :: any
 	-- 클라이언트에도 카드 풀을 등록한다(순수 자료). 카드 탭이 직업 카드 전부를 보여 준다.
@@ -97,7 +91,7 @@ function DebugBattlePanel.new(remotes: Folder, towerUi: any)
 	end)
 
 	BattleStore.Subscribe(function(state)
-		-- 전투가 시작되면 패널을 접는다(아군 격자를 가린다). 전투 중 명령은 위쪽 빠른 줄로.
+		-- 전투가 시작되면 창을 접는다(판을 가린다). 전투 중 명령은 위쪽 빠른 줄이나 F2 로
 		local wasInBattle = self.state and self.state.InBattle
 		if state and state.InBattle and not wasInBattle and self.open then
 			self:SetOpen(false)
@@ -108,17 +102,12 @@ function DebugBattlePanel.new(remotes: Folder, towerUi: any)
 		if not state then
 			self:SetOpen(false)
 		end
-		if state and state.Message and state.Message ~= "" then
-			self.message.Text = state.Message
+		if state and state.Message and state.Message ~= "" and state.Message ~= self.party.ServerMsg then
+			self.party.ServerMsg = state.Message
+			self.party.Msg = state.Message
+			self.foeMsg = state.Message
 		end
 		self:_refresh()
-		if self.partyOpen then
-			if state and state.Message and state.Message ~= "" and state.Message ~= self.party.ServerMsg then
-				self.party.ServerMsg = state.Message
-				self.party.Msg = state.Message
-			end
-			self:_partyRefresh()
-		end
 	end)
 	local folder = remotes :: any
 	folder.GridState.OnClientEvent:Connect(function(snapshot)
@@ -168,110 +157,6 @@ function DebugBattlePanel:_build()
 		self:SetOpen(not self.open)
 	end)
 
-	local panel = make("Frame", {
-		Name = "Panel",
-		Size = UDim2.new(0, PANEL_WIDTH, 1, -120),
-		Position = UDim2.fromOffset(12, 100),
-		BackgroundColor3 = BG,
-		BackgroundTransparency = 0.04,
-		BorderSizePixel = 0,
-		Visible = false,
-	}, gui)
-	make("UICorner", { CornerRadius = UDim.new(0, 10) }, panel)
-	make("UIStroke", { Color = LINE, Thickness = 1 }, panel)
-	self.panel = panel
-
-	self.title = make("TextLabel", {
-		Size = UDim2.new(1, -60, 0, 26),
-		Position = UDim2.fromOffset(14, 10),
-		BackgroundTransparency = 1,
-		Text = "전투 디버그",
-		TextColor3 = GOLD,
-		Font = Enum.Font.GothamBlack,
-		TextSize = 18,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	}, panel)
-	self.subtitle = make("TextLabel", {
-		Size = UDim2.new(1, -28, 0, 18),
-		Position = UDim2.fromOffset(14, 34),
-		BackgroundTransparency = 1,
-		Text = "",
-		TextColor3 = DIM,
-		Font = Enum.Font.Gotham,
-		TextSize = 13,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		RichText = true,
-	}, panel)
-	local close = make("TextButton", {
-		AnchorPoint = Vector2.new(1, 0),
-		Size = UDim2.fromOffset(30, 30),
-		Position = UDim2.new(1, -10, 0, 10),
-		BackgroundColor3 = CARD,
-		BorderSizePixel = 0,
-		Text = "X",
-		TextColor3 = DIM,
-		Font = Enum.Font.GothamBold,
-		TextSize = 16,
-	}, panel)
-	make("UICorner", { CornerRadius = UDim.new(0, 6) }, close)
-	close.Activated:Connect(function()
-		self:SetOpen(false)
-	end)
-
-	-- 탭 줄
-	local tabs = make("Frame", {
-		Size = UDim2.new(1, -28, 0, 32),
-		Position = UDim2.fromOffset(14, 60),
-		BackgroundTransparency = 1,
-	}, panel)
-	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, tabs)
-	self.tabButtons = {}
-	for index, tab in TABS do
-		local button = make("TextButton", {
-			Size = UDim2.new(0.5, -3, 1, 0),
-			BackgroundColor3 = CARD,
-			BorderSizePixel = 0,
-			Text = tab.Name,
-			TextColor3 = TEXT,
-			Font = Enum.Font.GothamBold,
-			TextSize = 14,
-			LayoutOrder = index,
-		}, tabs)
-		make("UICorner", { CornerRadius = UDim.new(0, 6) }, button)
-		button.Activated:Connect(function()
-			self.tab = tab.Id
-			self:_refresh(true)
-		end)
-		self.tabButtons[tab.Id] = button
-	end
-
-	self.body = make("ScrollingFrame", {
-		Name = "Body",
-		Size = UDim2.new(1, -16, 1, -150),
-		Position = UDim2.fromOffset(8, 100),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ScrollBarThickness = 5,
-		ScrollBarImageColor3 = LINE,
-		CanvasSize = UDim2.new(),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-	}, panel)
-
-	self.message = make("TextLabel", {
-		Size = UDim2.new(1, -28, 0, 36),
-		Position = UDim2.new(0, 14, 1, -44),
-		BackgroundColor3 = CARD,
-		BorderSizePixel = 0,
-		Text = "",
-		TextColor3 = TEXT,
-		Font = Enum.Font.Gotham,
-		TextSize = 13,
-		TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	}, panel)
-	make("UICorner", { CornerRadius = UDim.new(0, 6) }, self.message)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, self.message)
-
 	-- 전투 중 빠른 줄(화면 위 가운데). 전투 판을 가리지 않는 크기.
 	local quick = make("Frame", {
 		Name = "QuickBar",
@@ -294,7 +179,7 @@ function DebugBattlePanel:_build()
 		{ "쿨 초기화", "ClearCooldowns" },
 		{ "회복", "HealAll" },
 		{ "그만두기", "End" },
-		{ "패널 F2", "Panel", C(70, 56, 110) },
+		{ "창 F2", "Panel", C(70, 56, 110) },
 	} do
 		local b = make("TextButton", {
 			Size = UDim2.new(0, if index == 7 then 76 else 64, 1, 0),
@@ -309,7 +194,6 @@ function DebugBattlePanel:_build()
 		make("UICorner", { CornerRadius = UDim.new(0, 6) }, b)
 		b.Activated:Connect(function()
 			if entry[2] == "Panel" then
-				self.tab = "Battle"
 				self:SetOpen(not self.open)
 			else
 				send({ Kind = entry[2] })
@@ -318,11 +202,11 @@ function DebugBattlePanel:_build()
 	end
 	self.quickBar = quick
 
-	-- 곁 창(패널 오른쪽): 편성 탭 = 직업 정보, 카드 탭 = 올린 카드
+	-- 곁 창: 파티 탭에서 올린 카드
 	local side = make("ScrollingFrame", {
 		Name = "Side",
 		Size = UDim2.new(0, SIDE_WIDTH, 1, -120),
-		Position = UDim2.fromOffset(12 + PANEL_WIDTH + 10, 100),
+		Position = UDim2.fromOffset(12, 60),
 		BackgroundColor3 = BG,
 		BackgroundTransparency = 0.04,
 		BorderSizePixel = 0,
@@ -337,29 +221,43 @@ function DebugBattlePanel:_build()
 	self.side = side
 	self.sideBody = make("Frame", { Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, side)
 	self:_buildParty()
+	self:_buildPages()
 end
 
 function DebugBattlePanel:SetOpen(open: boolean)
-	self.open = open
-	-- 1인칭 고정(FirstPersonCamera)이 커서를 풀도록: 패널이 열려 있는 동안 FreeCursor
-	Players.LocalPlayer:SetAttribute("FreeCursor", open)
-	self.panel.Visible = open
-	self.partyOpen = false
-	self.pw.Win.Visible = false
-	self.side.Position = UDim2.fromOffset(12 + PANEL_WIDTH + 10, 100)
+	self.open = open and self.state ~= nil
+	-- 1인칭 고정(FirstPersonCamera)이 커서를 풀도록: 창이 열려 있는 동안 FreeCursor
+	Players.LocalPlayer:SetAttribute("FreeCursor", self.open)
+	self.pw.Win.Visible = self.open
+	if self.open then
+		local fighting = self.state.InBattle == true
+		self:_setTab(if fighting then "Battle" elseif self.tab == "Battle" then "Party" else self.tab)
+	else
+		self.side.Visible = false
+	end
+end
+
+function DebugBattlePanel:_setTab(id: string)
+	self.tab = id
 	self.side.Visible = false
 	self.sideKey = nil
 	self.hoverGui = nil
-	if open then
-		self:_refresh(true)
-		-- 지금은 파티 편성 시험 중 — 전투 중이 아니면 편성 창부터 연다(닫으면 적 편성·시험 편의 탭이 보인다)
-		if self.state and not self.state.InBattle then
-			self:SetPartyOpen(true)
-		end
+	self.hoverPaint = nil
+	self:_refresh()
+	if id == "Party" and not self.party.Data then
+		self:_presetCall({ Op = "List" })
 	end
 end
 
 --=== 작은 부품 ===--
+
+local function hexOf(color: Color3): string
+	return "#" .. color:ToHex()
+end
+
+local function dim(content: string): string
+	return string.format('<font color="%s">%s</font>', hexOf(DIM), content)
+end
 
 -- 부품을 LayoutOrder 순서대로 붙여 주는 도우미
 local function column(parent: Instance): (string?, number?) -> Frame
@@ -451,37 +349,51 @@ local function label(parent: Instance, text: string, width: number, order: numbe
 	}, parent)
 end
 
--- 여러 값 중 하나(분절 버튼)
-local function choice(parent: Instance, order: number, options: { { any } }, current: any, onPick: (any) -> ())
-	local line = row(parent, order)
-	local width = math.floor((PANEL_WIDTH - 60 - 5 * (#options - 1)) / #options)
-	for index, option in options do
-		local picked = option[1] == current
-		button(line, option[2], width, if picked then BLUE else nil, function()
-			onPick(option[1])
-		end, index)
+-- 한 줄을 똑같이 나눠 쓰는 버튼들: { 글, 누르면, 색? }
+local function buttons(parent: Instance, order: number, entries: { { any } }, height: number?): Frame
+	local line = row(parent, order, height)
+	for index, entry in entries do
+		button(line, entry[1], 0, entry[3], entry[2], index).Size = UDim2.new(1 / #entries, -5 * (#entries - 1) / #entries, 1, 0)
 	end
+	return line
 end
 
 local function toggle(parent: Instance, order: number, text: string, value: boolean, onChange: (boolean) -> ())
 	local line = row(parent, order)
-	label(line, text, 250, 1)
-	button(line, if value then "켜짐" else "꺼짐", 120, if value then GOOD else nil, function()
+	label(line, text, 0, 1).Size = UDim2.new(1, -75, 1, 0)
+	button(line, if value then "켜짐" else "꺼짐", 70, if value then GOOD else nil, function()
 		onChange(not value)
 	end, 2)
 end
 
--- 이름 · 값 · 버튼 여러 개(증감)
-local function stepper(parent: Instance, order: number, text: string, value: string, steps: { { any } }, onStep: (any) -> ()): Frame
-	local line = row(parent, order)
-	label(line, text, 118, 1, DIM)
-	label(line, value, 62, 2, GOLD, Enum.TextXAlignment.Center)
-	for index, step in steps do
-		button(line, step[2], math.floor((PANEL_WIDTH - 60 - 118 - 62 - 5 * (#steps + 1)) / #steps), nil, function()
-			onStep(step[1])
-		end, 2 + index)
-	end
-	return line
+-- 숫자를 바로 적는 칸. 엔터나 바깥 클릭으로 확정하고, 숫자가 아니면 원래 값으로 돌아간다. hint = 비웠을 때 흐린 글
+local function numberBox(parent: Instance, name: string, value: string, width: number, order: number, onSet: (number) -> (), hint: string?): TextBox
+	local box = make("TextBox", {
+		Name = name,
+		Size = UDim2.new(0, width, 1, 0),
+		BackgroundColor3 = C(12, 13, 17),
+		BorderSizePixel = 0,
+		Text = value,
+		PlaceholderText = hint or "",
+		PlaceholderColor3 = DIM,
+		TextColor3 = GOLD,
+		Font = Enum.Font.GothamBold,
+		TextSize = 13,
+		ClearTextOnFocus = false,
+		LayoutOrder = order,
+	}, parent)
+	make("UICorner", { CornerRadius = UDim.new(0, 5) }, box)
+	make("UIStroke", { Color = LINE, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, box)
+	box.FocusLost:Connect(function()
+		local typed = box.Text:gsub("[,%s×x]", "")
+		local n = if typed == "" and hint then 0 else tonumber(typed)
+		if not n or n ~= n or n < 0 then
+			box.Text = value
+		elseif typed ~= value then
+			onSet(math.min(n, 1e7))
+		end
+	end)
+	return box
 end
 
 local function fmt(n: number): string
@@ -493,36 +405,44 @@ end
 
 --=== 다시 그리기 ===--
 
-function DebugBattlePanel:_refresh(resetScroll: boolean?)
+function DebugBattlePanel:_refresh()
 	if not self.open or not self.state then
 		return
 	end
-	local state = self.state
-	for id, b in self.tabButtons do
-		b.BackgroundColor3 = if id == self.tab then C(70, 56, 110) else CARD
+	-- 숫자를 적는 중이면 칸을 새로 만들지 않는다(적던 글이 날아간다). 다 적으면 그때 그린다
+	local typing = UserInputService:GetFocusedTextBox()
+	if typing and self.tab ~= "Party" and typing:IsDescendantOf(self.pw.Win) then
+		if not self.waiting then
+			self.waiting = true
+			typing.FocusLost:Once(function()
+				self.waiting = false
+				task.defer(function()
+					self:_refresh()
+				end)
+			end)
+		end
+		return
 	end
-	self.subtitle.Text = string.format(
-		"파티 전투 시험%s",
-		if state.InBattle then '  ·  <font color="rgb(255,120,120)">전투 중</font>' else ""
-	)
-
-	local scroll = self.body.CanvasPosition
-	for _, child in self.body:GetChildren() do
-		child:Destroy()
+	local pw, fighting = self.pw, self.state.InBattle == true
+	for id, b in pw.Tabs do
+		b.BackgroundColor3 = if id == self.tab then C(92, 72, 150) else CARD
+		pw.Pages[id].Visible = id == self.tab
 	end
-	self.hoverTargets = {}
-	local section = column(self.body)
-	if self.tab == "Setup" then
-		self:_setupTab(section)
+	pw.Start.Text = if fighting then "새로 시작" else "전투 시작"
+	if self.tab == "Party" then
+		self:_partyRefresh()
 	else
-		self:_battleTab(section)
-	end
-	if not resetScroll then
-		task.defer(function()
-			self.body.CanvasPosition = scroll
-		end)
-	else
-		self.body.CanvasPosition = Vector2.zero
+		pw.Reason.Text = if self.tab == "Foes" then self.foeMsg elseif fighting then "" else dim("전투를 시작하면 여기서 체력·상태를 바꿉니다.")
+		if self.tab == "Foes" then
+			self:_foesPage()
+		else
+			self:_battlePage()
+		end
+		for _, d in pw.Pages[self.tab]:GetDescendants() do
+			if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
+				d.AutoLocalize = false
+			end
+		end
 	end
 end
 
@@ -536,287 +456,6 @@ local function isBoss(id: string): boolean
 	return def.Parts ~= nil or def.Solo == true
 end
 
-function DebugBattlePanel:_setupTab(section: (string?, number?) -> Frame)
-	local state = self.state
-	local config = state.Config
-
-	-- 파티 편성 창(최대 4명 · 프리셋)이 전투를 여는 유일한 길이다(솔로 전투 시작은 2026-11-28 뺐다)
-	local top = section(nil)
-	local partyLine = row(top, 1, 40)
-	button(partyLine, "파티 편성 열기 — 최대 4명 · 배치 · 카드 · 프리셋 · 전투 시작", PANEL_WIDTH - 60, BAD, function()
-		self:SetPartyOpen(true)
-	end, 1)
-	if state.InBattle then
-		local line = row(top, 2, 30)
-		button(line, "재시작 (같은 편성)", 196, nil, function()
-			send({ Kind = "Restart" })
-		end, 1)
-	end
-
-	-- 전장
-	local arena = section("전장")
-	choice(arena, 1, { { "Sky", "하늘 전장" }, { "Field", "필드 (지금 서 있는 앞)" } }, config.Arena, function(value)
-		patch({ Arena = value })
-	end)
-
-	-- 적 편성
-	local enemies = section(string.format("적 편성  <font color=\"rgb(150,154,170)\" size=\"12\">%d마리 · 칸을 눌러 순서대로 배치(비우면 자동)</font>", #config.Enemies))
-	local types = state.EnemyTypes or {}
-	local currentType = config.Enemies[1] or "Slime"
-	local typeOptions = {}
-	for _, enemy in types do
-		table.insert(typeOptions, { enemy.Id, string.format("%s (체력 %d · 공격 %d)", enemy.Name, enemy.MaxHealth, enemy.Power) })
-	end
-	if #typeOptions > 0 then
-		choice(enemies, 1, typeOptions, currentType, function(value)
-			local list = {}
-			for _ = 1, #config.Enemies do
-				table.insert(list, value)
-			end
-			patch({ Enemies = list })
-		end)
-	end
-	stepper(enemies, 2, "마리 수", tostring(#config.Enemies), { { -1, "−1" }, { 1, "+1" }, { 3, "3" }, { 18, "가득" } }, function(step)
-		local count = if step == 3 or step == 18 then step else #config.Enemies + step
-		count = math.clamp(count, 1, BattleGrid.DEFAULT_WIDTH * BattleGrid.DEFAULT_HEIGHT)
-		local list = {}
-		for _ = 1, count do
-			table.insert(list, currentType)
-		end
-		patch({ Enemies = list })
-	end)
-	-- 배치 격자(적 진영: x=1 이 중앙선 쪽 → 왼쪽에 그린다)
-	local board = make("Frame", { Size = UDim2.new(1, 0, 0, 3 * 34 + 2 * 4), BackgroundTransparency = 1, LayoutOrder = 3 }, enemies)
-	local used: { [string]: number } = {}
-	for index, cell in config.Cells do
-		used[cell[1] .. "," .. cell[2]] = index
-	end
-	for y = 1, BattleGrid.DEFAULT_HEIGHT do
-		for x = 1, BattleGrid.DEFAULT_WIDTH do
-			local key = x .. "," .. y
-			local order = used[key]
-			local cellButton = make("TextButton", {
-				Size = UDim2.new(1 / 6, -4, 0, 34),
-				Position = UDim2.new((x - 1) / 6, 2, 0, (y - 1) * 38),
-				BackgroundColor3 = if order then C(150, 60, 64) else C(40, 44, 56),
-				BorderSizePixel = 0,
-				Text = if order then tostring(order) else (if x == 1 then "전열" elseif x == 6 then "후열" else ""),
-				TextColor3 = if order then TEXT else DIM,
-				Font = Enum.Font.GothamBold,
-				TextSize = if order then 15 else 11,
-			}, board)
-			make("UICorner", { CornerRadius = UDim.new(0, 5) }, cellButton)
-			cellButton.Activated:Connect(function()
-				local cells = table.clone(config.Cells)
-				if order then
-					table.remove(cells, order)
-				elseif #cells < #config.Enemies then
-					table.insert(cells, { x, y })
-				end
-				patch({ Cells = cells })
-			end)
-		end
-	end
-	local clear = row(enemies, 4, 26)
-	label(clear, string.format("정한 칸 %d / %d", #config.Cells, #config.Enemies), 200, 1, DIM)
-	button(clear, "자동 배치로", 120, nil, function()
-		patch({ Cells = {} })
-	end, 2)
-
-	-- 배율
-	local scale = section("수치")
-	stepper(scale, 1, "적 체력 ×", fmt(config.HealthScale), { { 0.001, ".001" }, { 0.5, "½" }, { 1, "×1" }, { 2, "×2" }, { 10, "×10" } }, function(value)
-		patch({ HealthScale = value })
-	end)
-	stepper(scale, 2, "적 공격력 ×", fmt(config.PowerScale), { { 0, "0" }, { 0.5, "½" }, { 1, "×1" }, { 3, "×3" } }, function(value)
-		patch({ PowerScale = value })
-	end)
-	stepper(scale, 3, "무기 공격력", if config.WeaponPower > 0 then tostring(config.WeaponPower) else "기본", { { -10, "−10" }, { 10, "+10" }, { 100, "+100" }, { 0, "기본" } }, function(step)
-		patch({ WeaponPower = if step == 0 then 0 else math.max(0, config.WeaponPower + step) })
-	end)
-	stepper(scale, 4, "아군 피해 ×", fmt(config.AllyDamageScale), { { 1, "×1" }, { 2, "×2" }, { 10, "×10" }, { 100, "×100" } }, function(value)
-		patch({ AllyDamageScale = value })
-	end)
-
-	local cheats = section("시험 편의")
-	toggle(cheats, 1, "무적 (아군이 피해를 안 받음)", config.God, function(value)
-		patch({ God = value })
-	end)
-	toggle(cheats, 2, "재사용 대기 없음", config.NoCooldown, function(value)
-		patch({ NoCooldown = value })
-	end)
-end
-
-function DebugBattlePanel:_battleTab(section: (string?, number?) -> Frame)
-	local state = self.state
-	if not state.InBattle then
-		local box = section("전투 중이 아닙니다")
-		local line = row(box, 1, 38)
-		button(line, "파티 편성 열기", 200, BAD, function()
-			self:SetPartyOpen(true)
-		end, 1)
-		return
-	end
-	local snapshot = self.snapshot
-
-	local flow = section("흐름")
-	local a = row(flow, 1, 34)
-	button(a, "즉시 승리", 100, GOOD, function()
-		send({ Kind = "Win" })
-	end, 1)
-	button(a, "즉시 패배", 100, BAD, function()
-		send({ Kind = "Lose" })
-	end, 2)
-	button(a, "재시작", 90, nil, function()
-		send({ Kind = "Restart" })
-	end, 3)
-	button(a, "그만두기", 90, nil, function()
-		send({ Kind = "End" })
-	end, 4)
-	local b = row(flow, 2, 34)
-	button(b, "재사용 대기 초기화", 130, nil, function()
-		send({ Kind = "ClearCooldowns" })
-	end, 1)
-	button(b, "아군 회복", 90, nil, function()
-		send({ Kind = "HealAll" })
-	end, 2)
-	button(b, "적도 회복", 90, nil, function()
-		send({ Kind = "HealAll", Enemies = true })
-	end, 3)
-
-	-- 파티 세션: 아군 유닛 고르기 줄(행동 순서대로 ①②③). 자원 주기 · 상태이상 '고른 유닛' · 체력이 이 유닛에 걸린다
-	local members: { any } = {}
-	local pickedMember: any = nil
-	local circled = { "①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩" }
-	local function className(classId: string): string
-		for _, classEntry in state.Classes or {} do
-			if classEntry.Id == classId then
-				return classEntry.Name
-			end
-		end
-		return classId
-	end
-	if snapshot and snapshot.PartyMode and snapshot.Party then
-		local rank: { [string]: number } = {}
-		for index, id in snapshot.Party.Order or {} do
-			rank[id] = index
-		end
-		members = table.clone(snapshot.Party.Members or {})
-		table.sort(members, function(m1, m2)
-			return (rank[m1.Id] or 99) < (rank[m2.Id] or 99)
-		end)
-		for _, member in members do
-			if member.Id == self.partyUnit then
-				pickedMember = member
-			end
-		end
-		pickedMember = pickedMember or members[1]
-		local box = section('조종할 아군  <font size="12" color="rgb(150,154,170)">자원 주기 · 상태이상 · 체력이 이 유닛에 걸린다</font>')
-		local line = row(box, 1, 34)
-		local width = math.floor((PANEL_WIDTH - 60 - 5 * (#members - 1)) / math.max(#members, 1))
-		for index, member in members do
-			button(line, string.format("%s %s", circled[index] or tostring(index), className(member.ClassId)), width, if member == pickedMember then BLUE else nil, function()
-				self.partyUnit = member.Id
-				self:_refresh()
-			end, index)
-		end
-	end
-	local pickedId: string? = pickedMember and pickedMember.Id
-
-	if snapshot then
-		local foes = section(string.format("적  <font size=\"12\" color=\"rgb(150,154,170)\">%d턴</font>", snapshot.Turn or 0))
-		local ids = {}
-		for id, unit in snapshot.Units or {} do
-			if unit.Side == "Enemy" then
-				table.insert(ids, id)
-			end
-		end
-		table.sort(ids)
-		for index, id in ids do
-			local unit = snapshot.Units[id]
-			local line = row(foes, index, 28)
-			label(line, string.format("%s %s", unit.Name, if unit.X then string.format("(%d,%d)", unit.X, unit.Y) else ""), 110, 1, if unit.Alive then TEXT else DIM)
-			label(line, if unit.Alive then string.format("%d/%d%s", unit.Health, unit.MaxHealth, if unit.Stunned then " ★" else "") else "쓰러짐", 76, 2, GOLD)
-			if unit.Alive then
-				button(line, "−10", 44, nil, function()
-					send({ Kind = "SetHealth", Id = id, Value = unit.Health - 10 })
-				end, 3)
-				button(line, "1", 34, nil, function()
-					send({ Kind = "SetHealth", Id = id, Value = 1 })
-				end, 4)
-				button(line, "처치", 56, BAD, function()
-					send({ Kind = "KillEnemy", Id = id })
-				end, 5)
-			end
-		end
-		if #members > 0 then
-			local mine = section("아군 체력")
-			for index, member in members do
-				local unit = snapshot.Units[member.Id]
-				if not unit then
-					continue
-				end
-				local line = row(mine, index, 28)
-				label(line, string.format("%s %s", circled[index] or "", className(member.ClassId)), 96, 1, if member == pickedMember then GOLD else TEXT)
-				label(line, if unit.Alive then string.format("%d/%d", unit.Health, unit.MaxHealth) else "쓰러짐", 76, 2, GOLD)
-				button(line, "1", 34, nil, function()
-					send({ Kind = "SetHealth", Id = member.Id, UnitId = member.Id, Value = 1 })
-				end, 3)
-				button(line, "절반", 44, nil, function()
-					send({ Kind = "SetHealth", Id = member.Id, UnitId = member.Id, Value = math.floor(unit.MaxHealth / 2) })
-				end, 4)
-				button(line, "가득", 44, nil, function()
-					send({ Kind = "SetHealth", Id = member.Id, UnitId = member.Id, Value = unit.MaxHealth })
-				end, 5)
-				button(line, "처치", 52, BAD, function()
-					send({ Kind = "KillEnemy", Id = member.Id, UnitId = member.Id })
-				end, 6)
-			end
-		end
-		-- 직업 자원
-		local resources = if pickedMember then ClassResources.ForClass(pickedMember.ClassId) else {}
-		if #resources > 0 then
-			local box = section("자원 주기")
-			local stacks = pickedMember.Status and pickedMember.Status.Stacks or {}
-			for index, id in resources do
-				local line = row(box, index, 26)
-				label(line, ClassResources.Label(id), 110, 1)
-				label(line, tostring(stacks[id] or 0), 40, 2, GOLD, Enum.TextXAlignment.Center)
-				for step, amount in { -1, 1, 5 } do
-					button(line, if amount > 0 then "+" .. amount else tostring(amount), 56, nil, function()
-						send({ Kind = "GiveStack", Id = id, Amount = amount, UnitId = pickedId })
-					end, 2 + step)
-				end
-			end
-		end
-	end
-
-	local status = section("상태이상 걸기")
-	local targetOptions = { { "Enemies", "적 전체" }, { "Ally", "고른 유닛" }, { "AllAllies", "아군 전체" } }
-	choice(status, 1, targetOptions, self.statusTarget, function(value)
-		self.statusTarget = value
-		self:_refresh()
-	end)
-	local list = {
-		{ "Bleed", "출혈 +3", 3 },
-		{ "Poison", "독 +5", 5 },
-		{ "Burn", "화상 +5", 5 },
-		{ "Oil", "기름 +2", 2 },
-		{ "Shield", "보호막 +20", 20 },
-		{ "Groggy", "그로기 +50", 50 },
-		{ "Taunt", "도발 +3", 3 },
-	}
-	local line: Frame? = nil
-	for index, entry in list do
-		if (index - 1) % 4 == 0 then
-			line = row(status, 1 + math.ceil(index / 4), 30)
-		end
-		button(line :: Frame, entry[2], 94, nil, function()
-			send({ Kind = "ApplyStatus", Target = self.statusTarget, Status = entry[1], Amount = entry[3], UnitId = pickedId })
-		end, index)
-	end
-end
-
 local function inside(gui: GuiObject, point: Vector2): boolean
 	local at, size = gui.AbsolutePosition, gui.AbsoluteSize
 	return point.X >= at.X and point.X < at.X + size.X and point.Y >= at.Y and point.Y < at.Y + size.Y
@@ -824,7 +463,7 @@ end
 
 -- 매 프레임: 파티 편성 창의 마우스 아래 직업(설명)·카드(미리보기)를 보인다
 function DebugBattlePanel:_pollHover()
-	if self.open and self.partyOpen then
+	if self.open and self.tab == "Party" then
 		self:_pollPartyHover()
 	end
 end
@@ -883,14 +522,6 @@ local function tile(parent: Instance, order: number, accent: Color3): Frame
 	}, box)
 	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, box)
 	return box
-end
-
-local function hexOf(color: Color3): string
-	return "#" .. color:ToHex()
-end
-
-local function dim(content: string): string
-	return string.format('<font color="%s">%s</font>', hexOf(DIM), content)
 end
 
 -- 직업 정보: 액티브(1·2·3번 · 강화 · [집중력] 변형) · 패시브 · 전용 상태
@@ -1013,17 +644,17 @@ function DebugBattlePanel:_showCard(entry: any, level: number, maxLevel: number)
 	end
 end
 
---=== 파티 편성 창 (화면 가운데) ===--
+--=== 창과 파티 탭 ===--
 --[[
 	2026-11-08 사용자: "프리셋 저장 기능을 만들어두고, 예시 프리셋으로 3개정도 · F2 디버그 패널에서 전부 다 조정 할 수 있어야 해.
 	왼쪽 패널에만 안 떠도 되고, 화면 가운데에 떠도 되니까." · "한계 코스트를 8로 설정 후, 각 코스트에 맞춰 직업들을 배치."
-	사양: 파티전투_사양.md 4·5절. 열기: 편성 탭의 [파티 편성]. 시작하면 서버에 StartParty { Party = { Units } } 를 보낸다.
+	사양: 파티전투_사양.md 4·5절. 시작하면 서버에 StartParty { Party = { Units }, Config = { Foes } } 를 보낸다.
 
 	  왼쪽   직업 목록(역할, 올리면 설명) → 고르고 칸을 눌러 놓는다
 	  가운데 6×3 아군 격자(왼쪽이 뒤열 x=6, 오른쪽이 앞열 x=1) · 칸마다 행동 순번 · 놓인 유닛을 누르면 오른쪽에서 편집
 	         (눌러서 든 상태에서 다른 칸을 누르면 옮기고, 유닛이 있는 칸이면 자리를 바꾼다)
 	  오른쪽 고른 유닛의 스탯 · 카드(레벨 올리고 내리기·빼기·무작위·지우기, 올리면 카드 미리보기)
-	  아래   프리셋 줄(예시 3개 + 저장분) · 이름 · 저장/불러오기/지우기 · 파티 전투 시작
+	  아래   프리셋 줄(예시 3개 + 저장분) · 이름 · 저장/불러오기/지우기
 ]]
 
 local RED_TEXT = "rgb(255,120,120)"
@@ -1046,7 +677,7 @@ end
 
 function DebugBattlePanel:_buildParty()
 	local win = make("Frame", {
-		Name = "PartyWindow",
+		Name = "Window",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.92, 0.92),
@@ -1063,59 +694,35 @@ function DebugBattlePanel:_buildParty()
 	local pw: any = { Win = win, Cells = {} }
 	self.pw = pw
 
-	make("TextLabel", {
-		Size = UDim2.fromOffset(130, 26),
-		Position = UDim2.fromOffset(14, 10),
-		BackgroundTransparency = 1,
-		Text = "파티 편성",
-		TextColor3 = GOLD,
-		Font = Enum.Font.GothamBlack,
-		TextSize = 18,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	}, win)
+	-- 머리 줄: 탭 셋 · 안내 글 · 탑 오르기 · 전투 시작 · 닫기
+	pw.Tabs, pw.Pages = {}, {}
+	local head = make("Frame", { Position = UDim2.fromOffset(10, 9), Size = UDim2.new(1, -20, 0, 32), BackgroundTransparency = 1 }, win)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, head)
+	for index, tab in TABS do
+		local b = button(head, tab.Name, 92, CARD, function()
+			self:_setTab(tab.Id)
+		end, index)
+		b.Name = "Tab_" .. tab.Id
+		b.TextSize = 15
+		pw.Tabs[tab.Id] = b
+		pw.Pages[tab.Id] = make("Frame", { Name = "Page_" .. tab.Id, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, win)
+	end
+	pw.Reason = label(head, "", 0, 10)
+	pw.Reason.Size = UDim2.new(1, -3 * 97 - 100 - 150 - 32 - 15, 1, 0)
 	-- 짠 파티 그대로 탑 시작 화면으로
-	local climb = make("TextButton", {
-		Size = UDim2.fromOffset(110, 26),
-		Position = UDim2.fromOffset(346, 10),
-		BackgroundColor3 = C(44, 48, 62),
-		BorderSizePixel = 0,
-		Text = "탑 오르기",
-		TextColor3 = GOLD,
-		Font = Enum.Font.GothamBold,
-		TextSize = 14,
-	}, win)
-	make("UICorner", { CornerRadius = UDim.new(0, 6) }, climb)
-	climb.Activated:Connect(function()
+	button(head, "탑 오르기", 100, nil, function()
 		self:SetOpen(false)
 		self.towerUi:SetOpen(true, self.party.Units)
-	end)
-	pw.Reason = make("TextLabel", {
-		Size = UDim2.new(1, -520, 0, 26),
-		Position = UDim2.fromOffset(470, 10),
-		BackgroundTransparency = 1,
-		Text = "",
-		RichText = true,
-		TextColor3 = TEXT,
-		Font = Enum.Font.Gotham,
-		TextSize = 13,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, win)
-	local close = make("TextButton", {
-		AnchorPoint = Vector2.new(1, 0),
-		Size = UDim2.fromOffset(30, 30),
-		Position = UDim2.new(1, -10, 0, 8),
-		BackgroundColor3 = CARD,
-		BorderSizePixel = 0,
-		Text = "X",
-		TextColor3 = DIM,
-		Font = Enum.Font.GothamBold,
-		TextSize = 16,
-	}, win)
-	make("UICorner", { CornerRadius = UDim.new(0, 6) }, close)
-	close.Activated:Connect(function()
+	end, 11)
+	pw.Start = button(head, "전투 시작", 150, BAD, function()
+		self:_partyStart()
+	end, 12)
+	pw.Start.Name = "Start"
+	pw.Start.TextSize = 15
+	button(head, "X", 32, CARD, function()
 		self:SetOpen(false)
-	end)
+	end, 13)
+	win = pw.Pages.Party -- 아래는 모두 파티 탭 안
 
 	-- 왼쪽: 직업 목록 + 설명
 	local left = make("Frame", { Position = UDim2.fromOffset(10, 48), Size = UDim2.new(0, 236, 1, -258), BackgroundTransparency = 1 }, win)
@@ -1288,15 +895,10 @@ function DebugBattlePanel:_buildParty()
 	button(actions, "지우기", 130, nil, function()
 		self:_partyDelete()
 	end, 3)
-	pw.Foes = make("Frame", { Position = UDim2.fromOffset(0, 66), Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1 }, controls)
-	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, pw.Foes)
-	pw.Start = button(make("Frame", { Position = UDim2.fromOffset(0, 100), Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1 }, controls), "파티 전투 시작", 420, BAD, function()
-		self:_partyStart()
-	end, 1)
 	-- 안내·오류 글(예시 설명이 길어서 스크롤)
 	local msgBox = make("ScrollingFrame", {
-		Position = UDim2.fromOffset(0, 134),
-		Size = UDim2.new(1, 0, 0, 56),
+		Position = UDim2.fromOffset(0, 68),
+		Size = UDim2.new(1, 0, 0, 122),
 		BackgroundColor3 = CARD,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 4,
@@ -1319,27 +921,6 @@ function DebugBattlePanel:_buildParty()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
 	}, msgBox)
-end
-
-function DebugBattlePanel:SetPartyOpen(open: boolean)
-	if open and not self.state then
-		return
-	end
-	self.partyOpen = open
-	self.pw.Win.Visible = open
-	self.panel.Visible = self.open and not open
-	-- 카드 미리보기는 창 왼쪽 가장자리에 띄운다(오른쪽 열 위에서 올려 보므로 가리지 않는다)
-	self.side.Position = if open then UDim2.fromOffset(12, 60) else UDim2.fromOffset(12 + PANEL_WIDTH + 10, 100)
-	self.side.Visible = false
-	self.sideKey = nil
-	self.hoverGui = nil
-	self.hoverPaint = nil
-	if open then
-		self:_partyRefresh()
-		if not self.party.Data then
-			self:_presetCall({ Op = "List" })
-		end
-	end
 end
 
 --=== 편성 상태 ===--
@@ -1471,7 +1052,7 @@ end
 --=== 그리기 ===--
 
 function DebugBattlePanel:_partyRefresh()
-	if not self.partyOpen or not self.state then
+	if not self.open or self.tab ~= "Party" or not self.state then
 		return
 	end
 	local pw, p = self.pw, self.party
@@ -1488,12 +1069,11 @@ function DebugBattlePanel:_partyRefresh()
 	local data = p.Data
 	pw.Persist.Text = if not data then "저장: 불러오는 중…" elseif data.Persistent then "저장: DataStore (DebugPartyPresets)" else '<font color="rgb(255,190,110)">저장: 이 서버 메모리만</font> — 서버를 닫으면 사라집니다'
 
-	self:_partyFoes()
 	self:_partyClasses()
 	self:_partyGrid()
 	self:_partyEditor()
 	self:_partyPresets()
-	for _, d in self.pw.Win:GetDescendants() do
+	for _, d in pw.Pages.Party:GetDescendants() do
 		if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
 			d.AutoLocalize = false
 		end
@@ -1911,50 +1491,628 @@ function DebugBattlePanel:_partyDelete()
 	self:_presetCall({ Op = "Delete", Name = entry.Name }, string.format("'%s' 지웠습니다.", entry.Name))
 end
 
--- 상대 고르기(2026-12-05 사용자 "보스 선택을 못하게 됐으니까 이것도 편집할 수 있게"): 보스는 하나만 서고, 보통 적은 마릿수를 바꾼다
-function DebugBattlePanel:_partyFoes()
-	local holder, config = self.pw.Foes, self.state.Config
-	for _, child in holder:GetChildren() do
-		if child:IsA("GuiObject") then
-			child:Destroy()
-		end
-	end
-	local current = config.Enemies[1] or "Slime"
-	local function pick(id: string, count: number)
-		local list = {}
-		for _ = 1, count do
-			table.insert(list, id)
-		end
-		patch({ Enemies = list, Cells = {} })
-	end
-	local types = self.state.EnemyTypes or {}
-	for i, enemy in types do
-		button(holder, enemy.Name, 92, if enemy.Id == current then BAD else nil, function()
-			pick(enemy.Id, if isBoss(enemy.Id) then 1 else 3)
-		end, i)
-	end
-	if not isBoss(current) then
-		local count = #config.Enemies
-		button(holder, "−", 30, nil, function()
-			pick(current, math.max(1, count - 1))
-		end, 100)
-		label(holder, tostring(count) .. "마리", 48, 101, TEXT)
-		button(holder, "+", 30, nil, function()
-			pick(current, math.min(BattleGrid.DEFAULT_WIDTH * BattleGrid.DEFAULT_HEIGHT, count + 1))
-		end, 102)
-	end
-end
-
--- 서버에 파티 전투 시작을 부탁한다(적 편성·배율·무적 등은 편성 탭 설정 그대로)
+-- 어느 탭에서나: 짜 놓은 파티와 적으로 전투를 연다. 모자란 게 있으면 그 탭으로 데려간다
 function DebugBattlePanel:_partyStart()
 	local p = self.party
 	local ok, reason = PartyDefinitions.Validate(p.Units)
 	if not ok then
+		self:_setTab("Party")
 		self:_partyMsg(reason or "파티 구성이 맞지 않습니다.", true)
 		return
+	elseif #self.foes == 0 then
+		self.foeMsg = string.format('<font color="%s">적이 없습니다. 왼쪽에서 골라 놓으세요.</font>', RED_TEXT)
+		self:_setTab("Foes")
+		return
 	end
-	self:_partyMsg("파티 전투를 시작합니다…", false)
-	send({ Kind = "StartParty", Party = { Units = copyUnits(p.Units) } })
+	self:_partyMsg("전투를 시작합니다…", false)
+	send({ Kind = "StartParty", Party = { Units = copyUnits(p.Units) }, Config = { Foes = self.foes } })
+end
+
+--=== 적 탭 ===--
+
+-- 몹 목록의 묶음. 여기 없는 새 몹은 [그 밖]으로 저절로 들어간다
+local FOE_GROUPS = {
+	{ "보스", { "Debug", "Callisto" } },
+	{ "큰 몹", { "KingSand", "SlimeKing", "KingMoss", "KingBog", "KingOre", "KingFrost", "KingLava" } },
+	{ "숲", { "Freshroom", "Oldroom", "VineWolf", "FacelessFrog" } },
+	{ "슬라임", { "Slime", "SlimeHard", "SlimeAngry", "SlimePoison", "SlimeFire", "SlimeHealer", "SlimeFrost", "SlimeSmall" } },
+	{ "잠식된 슬라임", { "SlimeAshen", "SlimeClinker", "SlimeMourner" } },
+}
+do
+	local known: { [string]: boolean } = {}
+	for _, group in FOE_GROUPS do
+		for _, id in group[2] :: any do
+			known[id] = true
+		end
+	end
+	local rest = {}
+	for _, def in EnemyDefinitions.All() do
+		if not known[def.Id] then
+			table.insert(rest, def.Id)
+		end
+	end
+	if #rest > 0 then
+		table.insert(FOE_GROUPS, { "그 밖", rest })
+	end
+end
+
+local function sizeOf(id: string): (number, number)
+	local def = EnemyDefinitions.Get(id)
+	if def.Parts then
+		return WIDTH, HEIGHT
+	end
+	local block = def.Block or { 1, 1 }
+	return block[1], block[2]
+end
+
+local function comma(n: number): string
+	local out = tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (out:gsub("^,", ""))
+end
+
+local function scrollList(parent: Instance, name: string, position: UDim2, size: UDim2): ScrollingFrame
+	local list = make("ScrollingFrame", {
+		Name = name,
+		Position = position,
+		Size = size,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 5,
+		ScrollBarImageColor3 = LINE,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, parent)
+	return list
+end
+
+-- 스크롤 자리를 지키며 비운다
+local function wipe(list: ScrollingFrame)
+	local at = list.CanvasPosition
+	list:ClearAllChildren()
+	task.defer(function()
+		list.CanvasPosition = at
+	end)
+end
+
+function DebugBattlePanel:_buildPages()
+	local pw = self.pw
+	local foes, battle = pw.Pages.Foes, pw.Pages.Battle
+	pw.FoeList = scrollList(foes, "FoeList", UDim2.fromOffset(10, 50), UDim2.new(0, 290, 1, -60))
+	pw.FoeMid = scrollList(foes, "FoeMid", UDim2.fromOffset(310, 50), UDim2.new(1, -650, 1, -60))
+	pw.FoeSet = scrollList(foes, "FoeSet", UDim2.new(1, -330, 0, 50), UDim2.new(0, 320, 1, -60))
+	pw.BattleLeft = scrollList(battle, "BattleLeft", UDim2.fromOffset(10, 50), UDim2.new(0.6, -15, 1, -60))
+	pw.BattleRight = scrollList(battle, "BattleRight", UDim2.new(0.6, 5, 0, 50), UDim2.new(0.4, -15, 1, -60))
+end
+
+-- (x, y)에 이 몹을 놓았을 때 겹치는 적(skip 은 빼고 본다)
+function DebugBattlePanel:_foeAt(id: string, x: number, y: number, skip: number?): number?
+	local w, h = sizeOf(id)
+	for index, foe in self.foes do
+		local fw, fh = sizeOf(foe.Id)
+		if index ~= skip and x < foe.X + fw and foe.X < x + w and y < foe.Y + fh and foe.Y < y + h then
+			return index
+		end
+	end
+	return nil
+end
+
+function DebugBattlePanel:_foesChanged(message: string?, bad: boolean?)
+	self.foeMsg = if not message then "" elseif bad then string.format('<font color="%s">%s</font>', RED_TEXT, message) else message
+	if #self.foes > 0 then
+		patch({ Foes = self.foes })
+	end
+	self:_refresh()
+end
+
+-- 몹을 놓는다. x·y 가 없으면 앞 열부터 빈 자리를 찾는다. 놓았으면 참
+function DebugBattlePanel:_foePlace(id: string, x: number?, y: number?): boolean
+	local w, h = sizeOf(id)
+	-- 혼자 싸우는 보스는 다른 적과 못 선다: 새로 놓는 쪽만 남긴다
+	if isBoss(id) or (self.foes[1] and isBoss(self.foes[1].Id)) then
+		table.clear(self.foes)
+	end
+	local spots: { { number } } = {}
+	if x and y then
+		spots = { { math.min(x, WIDTH - w + 1), math.min(y, HEIGHT - h + 1) } }
+	else
+		for column = 1, WIDTH - w + 1 do
+			for _, lane in { 2, 1, 3 } do
+				if lane + h - 1 <= HEIGHT then
+					table.insert(spots, { column, lane })
+				end
+			end
+		end
+	end
+	for _, spot in spots do
+		if not self:_foeAt(id, spot[1], spot[2]) then
+			table.insert(self.foes, { Id = id, X = spot[1], Y = spot[2], Health = 0, Power = 0 })
+			return true
+		end
+	end
+	return false
+end
+
+function DebugBattlePanel:_foesPage()
+	local pw, config, foes = self.pw, self.state.Config, self.foes
+	local picked = self.foePicked and foes[self.foePicked]
+
+	--== 왼쪽: 몹 전부 ==--
+	wipe(pw.FoeList)
+	local section = column(pw.FoeList)
+	for _, group in FOE_GROUPS do
+		local box = section(group[1] :: string)
+		for index, id in group[2] :: any do
+			local def = EnemyDefinitions.Get(id)
+			local w, h = sizeOf(id)
+			local line = row(box, index, 38)
+			local swatch = make("Frame", { Size = UDim2.new(0, 6, 1, 0), BackgroundColor3 = def.Color, BorderSizePixel = 0, LayoutOrder = 1 }, line)
+			make("UICorner", { CornerRadius = UDim.new(0, 3) }, swatch)
+			local size = if isBoss(id) then " · 혼자" elseif w * h > 1 then string.format(" · %d×%d칸", w, h) else ""
+			local b = button(line, string.format("<b>%s</b>\n%s", def.Name, dim(string.format("체력 %s · 공격 %d%s", comma(def.MaxHealth), def.Power, size))), 0, if self.foeBrush == id then BLUE else nil, function()
+				self.foeBrush = if self.foeBrush == id then nil else id
+				self.foePicked = nil
+				self.foeMsg = if self.foeBrush then string.format("%s — 놓을 칸을 누르세요.", def.Name) else ""
+				self:_refresh()
+			end, 2)
+			b.Name = "Pick_" .. id
+			b.Size = UDim2.new(1, -52, 1, 0)
+			b.Font = Enum.Font.Gotham
+			b.TextXAlignment = Enum.TextXAlignment.Left
+			make("UIPadding", { PaddingLeft = UDim.new(0, 8) }, b)
+			button(line, "+", 36, C(60, 110, 70), function()
+				local ok = self:_foePlace(id)
+				self.foePicked = if ok then #self.foes else nil
+				self:_foesChanged(if ok then nil else "들어갈 빈 칸이 없습니다.", true)
+			end, 3).Name = "Add_" .. id
+		end
+	end
+
+	--== 가운데: 놓는 판 · 고른 적 ==--
+	wipe(pw.FoeMid)
+	section = column(pw.FoeMid)
+	local board = section(string.format("적 진영  %s", dim(string.format("%d마리 · 왼쪽이 앞 열", #foes))))
+	local grid = make("Frame", { Size = UDim2.new(1, 0, 0, HEIGHT * 62), BackgroundTransparency = 1, LayoutOrder = 1 }, board)
+	local function cell(name: string, x: number, y: number, w: number, h: number, props: { [string]: any }): TextButton
+		local b = make("TextButton", {
+			Name = name,
+			Size = UDim2.new(w / WIDTH, -4, 0, h * 62 - 4),
+			Position = UDim2.new((x - 1) / WIDTH, 2, 0, (y - 1) * 62 + 2),
+			BackgroundColor3 = C(40, 44, 56),
+			BorderSizePixel = 0,
+			Text = "",
+			TextColor3 = DIM,
+			RichText = true,
+			TextWrapped = true,
+			Font = Enum.Font.GothamBold,
+			TextSize = 12,
+		}, grid)
+		for key, value in props do
+			(b :: any)[key] = value
+		end
+		make("UICorner", { CornerRadius = UDim.new(0, 5) }, b)
+		return b
+	end
+	for x = 1, WIDTH do
+		for y = 1, HEIGHT do
+			cell(string.format("Cell_%d_%d", x, y), x, y, 1, 1, { Text = if x == 1 then "앞" elseif x == WIDTH then "뒤" else "" }).Activated:Connect(function()
+				if self.foeBrush then
+					local ok = self:_foePlace(self.foeBrush, x, y)
+					self:_foesChanged(if ok then nil else "그 자리에는 들어가지 않습니다.", true)
+				elseif picked then
+					local w, h = sizeOf(picked.Id)
+					local tx, ty = math.min(x, WIDTH - w + 1), math.min(y, HEIGHT - h + 1)
+					if self:_foeAt(picked.Id, tx, ty, self.foePicked) then
+						self:_foesChanged("그 자리에는 들어가지 않습니다.", true)
+					else
+						picked.X, picked.Y = tx, ty
+						self:_foesChanged()
+					end
+				end
+			end)
+		end
+	end
+	local function remove(index: number)
+		table.remove(foes, index)
+		self.foePicked = nil
+		self:_foesChanged()
+	end
+	for index, foe in foes do
+		local def = EnemyDefinitions.Get(foe.Id)
+		local w, h = sizeOf(foe.Id)
+		local health = (if foe.Health > 0 then foe.Health else def.MaxHealth) * config.HealthScale
+		local b = cell("Foe_" .. index, foe.X, foe.Y, w, h, {
+			BackgroundColor3 = CARD:Lerp(def.Color, 0.45),
+			TextColor3 = TEXT,
+			ZIndex = 2,
+			Text = string.format('%s\n<font size="11" color="rgb(255,205,90)">%s</font>', def.Name, comma(math.max(1, health))),
+		})
+		if index == self.foePicked then
+			make("UIStroke", { Color = GOLD, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+		end
+		b.Activated:Connect(function()
+			self.foePicked = if self.foePicked == index then nil else index
+			self.foeBrush = nil
+			self.foeMsg = ""
+			self:_refresh()
+		end)
+		b.MouseButton2Click:Connect(function()
+			remove(index)
+		end)
+	end
+	text(board, dim("왼쪽에서 몹을 고르고 칸을 누르면 놓입니다. [+]는 빈 자리에 바로 놓습니다.\n놓인 적: 누르면 고르기(다른 칸을 누르면 옮김) · 오른쪽 클릭하면 빼기"), 2, 12)
+	buttons(board, 3, {
+		{
+			"빈 칸 가득 채우기",
+			function()
+				local id = self.foeBrush or (picked and picked.Id) or (foes[1] and foes[1].Id)
+				if id and not isBoss(id) then
+					while self:_foePlace(id) do
+					end
+					self:_foesChanged()
+				end
+			end,
+		},
+		{
+			"무작위 다섯",
+			function()
+				local all = {}
+				for _, def in EnemyDefinitions.All() do
+					if not isBoss(def.Id) then
+						table.insert(all, def.Id)
+					end
+				end
+				table.clear(foes)
+				self.foePicked = nil
+				for _ = 1, 40 do
+					if #foes < 5 then
+						self:_foePlace(all[math.random(#all)])
+					end
+				end
+				self:_foesChanged()
+			end,
+		},
+		{
+			"모두 빼기",
+			function()
+				table.clear(foes)
+				self.foePicked = nil
+				self:_foesChanged()
+			end,
+			BAD,
+		},
+	})
+	if picked then
+		local index = self.foePicked :: number
+		local def = EnemyDefinitions.Get(picked.Id)
+		local box = section(string.format("고른 적  %s", def.Name))
+		local function stat(order: number, name: string, key: string, base: number, scale: number)
+			local now = if picked[key] > 0 then picked[key] else base
+			local line = row(box, order)
+			label(line, name, 50, 1)
+			numberBox(line, "Foe" .. key, fmt(now), 90, 2, function(n)
+				picked[key] = math.floor(n)
+				self:_foesChanged()
+			end, tostring(base))
+			for step, entry in { { "÷2", 0.5 }, { "×2", 2 }, { "×10", 10 } } do
+				button(line, entry[1] :: string, 44, nil, function()
+					picked[key] = math.clamp(math.floor(now * (entry[2] :: number)), 1, 1e7)
+					self:_foesChanged()
+				end, 2 + step)
+			end
+			button(line, "원래대로", 66, nil, function()
+				picked[key] = 0
+				self:_foesChanged()
+			end, 6)
+			label(line, if scale ~= 1 then dim(string.format("전투 %s", comma(math.max(1, now * scale)))) else "", 110, 7)
+		end
+		stat(1, "체력", "Health", def.MaxHealth, config.HealthScale)
+		if def.Power > 0 then
+			stat(2, "공격력", "Power", def.Power, config.PowerScale)
+		end
+		buttons(box, 3, {
+			{
+				"같은 몹 모두에게",
+				function()
+					for _, foe in foes do
+						if foe.Id == picked.Id then
+							foe.Health, foe.Power = picked.Health, picked.Power
+						end
+					end
+					self:_foesChanged("같은 몹에 모두 넣었습니다.")
+				end,
+			},
+			{
+				"빼기",
+				function()
+					remove(index)
+				end,
+				BAD,
+			},
+		})
+	end
+	-- 몹 설명: 고른 적이나 놓으려는 몹
+	local shown = self.foeBrush or (picked and picked.Id)
+	if shown then
+		local def = EnemyDefinitions.Get(shown)
+		local info = section(string.format("%s  %s", def.Name, dim("설명")))
+		local order = 0
+		for _, list in { def.Passives or {}, def.Gimmicks or {} } do
+			for _, entry in list :: any do
+				order += 1
+				text(info, string.format("<b>%s</b>\n%s", entry.Name, dim(entry.Description)), order, 12)
+			end
+		end
+		if order == 0 then
+			text(info, dim("패시브와 기믹이 없습니다."), 1, 12)
+		end
+	end
+
+	--== 오른쪽: 전체 설정 ==--
+	wipe(pw.FoeSet)
+	section = column(pw.FoeSet)
+	local arena = section("전장")
+	local places = {}
+	for index, place in { { "Sky", "하늘" }, { "Field", "지금 서 있는 앞" } } do
+		places[index] = { place[2], function()
+			patch({ Arena = place[1] })
+		end, if config.Arena == place[1] then BLUE else nil } :: any
+	end
+	buttons(arena, 1, places)
+	local scale = section("전체 배율")
+	local function ratio(order: number, name: string, key: string, steps: { number })
+		local line = row(scale, order)
+		label(line, name, 76, 1)
+		numberBox(line, key, fmt(config[key]), 56, 2, function(n)
+			patch({ [key] = n })
+		end)
+		for index, step in steps do
+			button(line, "×" .. fmt(step), 42, if config[key] == step then BLUE else nil, function()
+				patch({ [key] = step })
+			end, 2 + index)
+		end
+	end
+	ratio(1, "적 체력", "HealthScale", { 0.1, 1, 10 })
+	ratio(2, "적 공격력", "PowerScale", { 0.5, 1, 3 })
+	ratio(3, "아군 피해", "AllyDamageScale", { 1, 10, 100 })
+	local weapon = row(scale, 4)
+	label(weapon, "무기 공격력", 76, 1)
+	numberBox(weapon, "WeaponPower", if config.WeaponPower > 0 then tostring(config.WeaponPower) else "", 56, 2, function(n)
+		patch({ WeaponPower = n })
+	end, "기본")
+	label(weapon, dim("비우면 직업·장비 값"), 140, 3)
+	local cheats = section("시험 편의")
+	for index, entry in {
+		{ "God", "아군 무적" },
+		{ "NoCooldown", "재사용 대기 없음" },
+		{ "Freeze", "적이 행동하지 않음" },
+	} do
+		toggle(cheats, index, entry[2], config[entry[1]] == true, function(value)
+			patch({ [entry[1]] = value })
+		end)
+	end
+	text(cheats, dim("전투 중에 바꿔도 바로 먹습니다. 배율과 편성은 다음 전투부터 먹습니다."), 9, 12)
+end
+
+--=== 전투 중 탭 ===--
+
+local STATUS = {
+	{ "Bleed", "출혈" },
+	{ "Poison", "독" },
+	{ "Burn", "화상" },
+	{ "Oil", "기름" },
+	{ "Shield", "보호막" },
+	{ "Groggy", "그로기" },
+	{ "Taunt", "도발" },
+	{ "Clear", "모두 걷기" },
+}
+
+function DebugBattlePanel:_battlePage()
+	local pw, state, snapshot = self.pw, self.state, self.snapshot
+	wipe(pw.BattleLeft)
+	wipe(pw.BattleRight)
+	local left, right = column(pw.BattleLeft), column(pw.BattleRight)
+	if not state.InBattle or not snapshot then
+		text(left(nil), dim("전투 중이 아닙니다. 위쪽 [전투 시작]을 누르세요."), 1)
+		return
+	end
+
+	local rank: { [string]: number } = {}
+	for index, id in snapshot.Party and snapshot.Party.Order or {} do
+		rank[id] = index
+	end
+	local sides: { [string]: { any } } = { Enemy = {}, Ally = {} }
+	for id, unit in snapshot.Units or {} do
+		if sides[unit.Side] then
+			table.insert(sides[unit.Side], unit)
+		end
+	end
+	for _, list in sides do
+		table.sort(list, function(a, b)
+			local ra, rb = rank[a.Id] or 99, rank[b.Id] or 99
+			if ra ~= rb then
+				return ra < rb
+			elseif #a.Id ~= #b.Id then
+				return #a.Id < #b.Id
+			end
+			return a.Id < b.Id
+		end)
+	end
+	-- 사라진 유닛을 고르고 있었으면 적 전체로
+	local target = snapshot.Units[self.statusTarget]
+	if not target and self.statusTarget ~= "Enemies" and self.statusTarget ~= "AllAllies" then
+		self.statusTarget = "Enemies"
+	end
+
+	--== 왼쪽: 적·아군 체력 ==--
+	local function unitRow(box: Instance, index: number, unit: any)
+		local id, ally = unit.Id, unit.Side == "Ally"
+		local line = row(box, index)
+		local function set(request: { [string]: any })
+			request.Kind, request.Id = "SetHealth", id
+			send(request)
+		end
+		local name = button(line, string.format("%s %s", unit.Name, dim(if unit.X then string.format("%d,%d", unit.X, unit.Y) else "")), 0, if self.statusTarget == id then BLUE else nil, function()
+			self.statusTarget = id
+			self:_refresh()
+		end, 1)
+		name.Name = "Unit_" .. id
+		name.Size = UDim2.new(1, if ally then -345 else -412, 1, 0)
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		name.TextWrapped = false
+		name.TextTruncate = Enum.TextTruncate.AtEnd
+		make("UIPadding", { PaddingLeft = UDim.new(0, 8) }, name)
+		if not unit.Alive then
+			label(line, dim("쓰러짐"), 80, 2)
+			return
+		end
+		numberBox(line, "Health_" .. id, tostring(unit.Health), 78, 2, function(n)
+			-- 최대보다 크게 적으면 최대 체력도 함께 올린다
+			set({ Value = n, Max = if n > unit.MaxHealth then n else nil })
+		end)
+		label(line, "/", 8, 3, DIM)
+		numberBox(line, "Max_" .. id, tostring(unit.MaxHealth), 78, 4, function(n)
+			set({ Max = math.max(1, n) })
+		end)
+		if not ally then
+			numberBox(line, "Power_" .. id, tostring(unit.Power or 0), 62, 5, function(n)
+				set({ Power = n })
+			end)
+		end
+		button(line, "1", 28, nil, function()
+			set({ Value = 1 })
+		end, 6)
+		button(line, "½", 28, nil, function()
+			set({ Value = math.max(1, math.floor(unit.MaxHealth / 2)) })
+		end, 7)
+		button(line, "가득", 40, nil, function()
+			set({ Value = unit.MaxHealth })
+		end, 8)
+		button(line, "처치", 40, BAD, function()
+			send({ Kind = "KillEnemy", Id = id })
+		end, 9)
+	end
+	local foes = left(string.format("적  %s", dim(string.format("%d턴 · 체력 / 최대 · 공격력 — 숫자를 눌러 고침", snapshot.Turn or 0))))
+	for index, unit in sides.Enemy do
+		unitRow(foes, index, unit)
+	end
+	local mine = left(string.format("아군  %s", dim("체력 / 최대 — 이름을 누르면 오른쪽에서 상태·자원을 줍니다")))
+	for index, unit in sides.Ally do
+		unitRow(mine, index, unit)
+	end
+
+	--== 오른쪽 ==--
+	local flow = right("흐름")
+	local function kind(name: string, extra: { [string]: any }?): () -> ()
+		return function()
+			local request: { [string]: any } = { Kind = name }
+			for key, value in extra or {} do
+				request[key] = value
+			end
+			send(request)
+		end
+	end
+	buttons(flow, 1, { { "승리", kind("Win"), GOOD }, { "패배", kind("Lose"), BAD }, { "재시작", kind("Restart") }, { "그만두기", kind("End") } })
+	buttons(flow, 2, { { "아군 회복", kind("HealAll") }, { "모두 회복", kind("HealAll", { Enemies = true }) }, { "대기 초기화", kind("ClearCooldowns") } })
+	local speeds = {}
+	local speed = workspace:GetAttribute("CombatTimeScale") or 1
+	for index, value in { 0.25, 0.5, 1 } do
+		speeds[index] = { if value == 1 then "보통 속도" else "×" .. fmt(value), function()
+			workspace:SetAttribute("CombatTimeScale", value)
+			self:_refresh()
+		end, if speed == value then BLUE else nil } :: any
+	end
+	buttons(flow, 3, speeds)
+
+	local config = state.Config
+	local cheats = right("시험 편의")
+	for index, entry in {
+		{ "God", "아군 무적" },
+		{ "NoCooldown", "재사용 대기 없음" },
+		{ "Freeze", "적이 행동하지 않음 (다음 턴부터)" },
+	} do
+		toggle(cheats, index, entry[2], config[entry[1]] == true, function(value)
+			patch({ [entry[1]] = value })
+		end)
+	end
+
+	-- 몹 더 부르기: 앞뒤 화살표로 고른다(혼자 싸우는 보스는 뺀다)
+	local kinds, at = {}, 1
+	for _, group in FOE_GROUPS do
+		for _, id in group[2] :: any do
+			if not isBoss(id) then
+				table.insert(kinds, id)
+				at = if id == self.spawnId then #kinds else at
+			end
+		end
+	end
+	local spawn = right("몹 더 부르기")
+	local function step(by: number): () -> ()
+		return function()
+			self.spawnId = kinds[(at - 1 + by) % #kinds + 1]
+			self:_refresh()
+		end
+	end
+	local line = row(spawn, 1)
+	button(line, "◀", 34, nil, step(-1), 1)
+	label(line, EnemyDefinitions.Get(self.spawnId).Name, 0, 2, GOLD, Enum.TextXAlignment.Center).Size = UDim2.new(1, -34 * 2 - 70 - 15, 1, 0)
+	button(line, "▶", 34, nil, step(1), 3)
+	button(line, "부르기", 70, C(60, 110, 70), function()
+		send({ Kind = "SpawnEnemy", Id = self.spawnId })
+	end, 4).Name = "Spawn"
+
+	-- 상태이상
+	local status = right(string.format("상태이상  %s", dim(if target then target.Name else "")))
+	local targets = {}
+	for index, entry in { { "Enemies", "적 전체" }, { "AllAllies", "아군 전체" } } do
+		targets[index] = { entry[2], function()
+			self.statusTarget = entry[1]
+			self:_refresh()
+		end, if self.statusTarget == entry[1] then BLUE else nil } :: any
+	end
+	if target then
+		table.insert(targets, { target.Name, function() end, BLUE })
+	end
+	buttons(status, 1, targets)
+	local amount = row(status, 2)
+	label(amount, "양", 30, 1)
+	numberBox(amount, "StatusAmount", tostring(self.statusAmount), 60, 2, function(n)
+		self.statusAmount = math.clamp(math.floor(n), 1, 999)
+		self:_refresh()
+	end)
+	for index, value in { 1, 5, 10, 50 } do
+		button(amount, tostring(value), 40, if self.statusAmount == value then BLUE else nil, function()
+			self.statusAmount = value
+			self:_refresh()
+		end, 2 + index)
+	end
+	for first = 1, #STATUS, 4 do
+		local entries = {}
+		for index = first, math.min(first + 3, #STATUS) do
+			local entry = STATUS[index]
+			table.insert(entries, { entry[2], function()
+				send({ Kind = "ApplyStatus", Target = if target then "One" else self.statusTarget, UnitId = target and target.Id, Status = entry[1], Amount = self.statusAmount })
+			end, if entry[1] == "Clear" then BAD else nil } :: any)
+		end
+		buttons(status, 2 + first, entries)
+	end
+
+	-- 직업 자원: 고른 아군
+	if target and target.Side == "Ally" and target.ClassId then
+		local ids = ClassResources.ForClass(target.ClassId)
+		if #ids > 0 then
+			local box = right(string.format("자원  %s", dim(target.Name)))
+			for index, id in ids do
+				local each = row(box, index, 26)
+				label(each, ClassResources.Label(id), 0, 1).Size = UDim2.new(1, -36 - 4 * 41, 1, 0)
+				label(each, tostring(target.Stacks and target.Stacks[id] or 0), 36, 2, GOLD, Enum.TextXAlignment.Center)
+				for nth, by in { -1, 1, 5 } do
+					button(each, if by > 0 then "+" .. by else tostring(by), 36, nil, function()
+						send({ Kind = "GiveStack", Id = id, Amount = by, UnitId = target.Id })
+					end, 2 + nth)
+				end
+			end
+		end
+	end
 end
 
 -- 매 프레임: 마우스 아래 직업(설명)·카드(미리보기)를 보인다
