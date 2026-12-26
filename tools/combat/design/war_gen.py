@@ -107,7 +107,7 @@ G.update(_blend=_blend, _points=_points, saya_clip=lambda P: False, _check=lambd
          _ease=lambda n, x: (1.0 if x >= 1 else 0.0) if n == "step" else _ease0(n, x), POSES=V.SPOTS, NOTES=V.SPOT_NOTES, KEYS=G["KEYS"] + ["WAt", "OAt"], ONLY=[])
 PUT = sys.argv[1:2] == ["put"]
 ONLY = sys.argv[1 + PUT:] if __name__ == "__main__" else []
-BLOCKS = {}  # 모션마다 (탭, 글)
+BLOCKS = {}  # (모션, 들여쓰기) → (탭, 글). 막기는 반응과 스킬 두 벌이라 들여쓰기로 가른다
 TOL = 0.09  # 재생이 길에서 이만큼(스터드) 넘게 벗어나면 키를 더 넣는다
 STILL = []  # 얼어붙은 곳: 0.12초 동안 온몸이 0.012 도 안 움직임
 EVEN = []  # 고른 박자: 손으로 정한 키 간격 셋이 잇달아 같다
@@ -134,6 +134,7 @@ def loop(group, name, comment, spec, extra="", indent=2):
     if skip(group, name):
         return ""
     head(group, name, "대기", ())
+    spec = [(*k[:3], V.bend(k[2], k[3]), *k[4:]) for k in spec]
     text = G["motion"](CUR[0], comment, r(spec[-1][0]), spec, (), "\t\t\tLoop = true,\n\t\t\tSmooth = true,\n" + extra, indent)
     return text.replace("\t" * indent + CUR[0], "\t" * indent + name, 1)
 
@@ -144,12 +145,14 @@ def build(group, name, kind, comment, keys, events=(), extra="", strikes=(), ind
         return ""
     head(group, name, kind, strikes)
     n = CUR[0]
-    keys = [(r(k[0]), k[1], k[2], k[3] if len(k) > 3 else V.SPOTS[k[1]]) for k in keys]
+    keys = [(r(k[0]), k[1], k[2], V.bend(k[1], k[3]) if len(k) > 3 else V.SPOTS[k[1]]) for k in keys]
     gaps = [b[0] - a[0] for a, b in zip(keys, keys[1:])]
     for i in range(len(keys) - 1, 0, -1):  # 질서 대기를 드나드는 칼은 몸 옆으로 돈다
         (a, na), (b, nb) = keys[i - 1][:2], keys[i][:2]
         if (na == "ORDER") != (nb == "ORDER") and "OPASS" not in (na[:5], nb[:5]) and "OLAND" not in (na, nb):  # 내려놓임은 칼이 이미 대기 자리(뒤 땅)에 있다
             keys.insert(i, (r(a + (b - a) * (0.45 if na == "ORDER" else 0.55)), "OPASS", "[약]", V.SPOTS["OPASS"]))
+    if name.startswith("Estocada"):
+        path["fold"] = None  # 찌르기는 칼이 팔과 한 줄이다(규칙 W3 밖)
     p = Path([(k[0], k[3]) for k in keys], mounts, names, **path)
     KEYED[n] = (keys, p)
     if not name.startswith("Carnage") and any(max(g) - min(g) < 0.012 for g in zip(gaps, gaps[1:], gaps[2:])):
@@ -211,8 +214,8 @@ def build(group, name, kind, comment, keys, events=(), extra="", strikes=(), ind
         extra += tab + "\tBlendOut = 0.3,\n"
     events = events if events == ["@"] else sorted(events, key=lambda e: float(e.split("t = ")[1].split(",")[0]))
     evs = "%s\tEvents = {\n%s\n%s\t},\n" % (tab, "\n".join(tab + "\t\t" + e + "," for e in events), tab) if events else ""
-    BLOCKS[n] = tab, "%s-- %s\n%s%s = {\n%s\tDuration = %s,\n%s%s\tKeys = {\n%s\n%s\t},\n%s%s},\n" % (tab, comment, tab, name, tab, r(out[-1][0]), extra, tab, "\n".join(lines), tab, evs, tab)
-    return BLOCKS[n][1]
+    BLOCKS[n, indent] = tab, "%s-- %s\n%s%s = {\n%s\tDuration = %s,\n%s%s\tKeys = {\n%s\n%s\t},\n%s%s},\n" % (tab, comment, tab, name, tab, r(out[-1][0]), extra, tab, "\n".join(lines), tab, evs, tab)
+    return BLOCKS[n, indent][1]
 
 
 def sample(name, t):
@@ -314,7 +317,7 @@ def order_skills():
                           links=link, dash=(0.06, 0.18) if link else (0.34, 0.22), free=0.3))
     for link in (None, "Reves"):
         h = 0.66 if link else 0.82
-        start = [(0, "REVES", "[약]", V.reves(0.95)), (0.2, "RISE", "[약]"), (0.38, "ESTO0", "[중]")] if link else [(0, "ORDER", "[약]"), (0.14, "ORDER", "[약]", V.order(-1.2)), (0.33, "RISE", "[약]"), (0.5, "ESTO0", "[중]")]
+        start = [(0, "REVES", "[약]", V.reves(0.95)), (0.07, "GATHER", "[약]"), (0.2, "RISE", "[약]"), (0.38, "ESTO0", "[중]")] if link else [(0, "ORDER", "[약]"), (0.14, "ORDER", "[약]", V.order(-1.2)), (0.33, "RISE", "[약]"), (0.5, "ESTO0", "[중]")]
         out.append(strike("Order", "Estocada", ("에스토카다(헤베스에 이어): 뒤로 넘어간 칼을 그대로 오른 가슴 앞에 접으며" if link else "에스토카다 약중약강약: 왼쪽으로 비껴 디뎌 칼을 가슴 앞에 접고") + "[중] · 숨을 멈춘다[약] · 뒷발 끝에서 칼끝까지 한 줄로 찌른다[강] → 꽂은 채 가라앉고[약] 팔이 풀리고[약] → 다시 겨눈다[약]",
                           start + [(h - 0.07, "ESTO0", "[약]", V.esto0(1)), (h, "ESTO", "[강]")], h, [(h + 0.2, "ESTO", "[약]", V.esto(1)), (h + STAY["Estocada"], "ESTO", "[약]", V.esto(0.45)), (h + 0.8, "RISE", "[약]"), (h + 1.06, "ORDER", "[약]")], 7, "ThrustHit",
                           links=link, dash=(0.08, 0.24) if link else (0.24, 0.24), stop=0.09, shake=(0.35, 0.25)))
@@ -438,7 +441,10 @@ def carnage(riot):
     evs += [ev(DROP - 0.12, "Fx", n="Glint"), ev(CROSS, "Hit", i=20, fx="CrossHit"), ev(CROSS + 0.01, "Stop", d=0.12), ev(CROSS + 0.01, "Shake", a=1.1, d=0.5), ev(CROSS + 0.16, "Trail", on=False, slot="W"), ev(CROSS + 0.16, "Trail", on=False, slot="O"),
             ev(LEAVE, "Dash", to="Home", d=0.42, arc=2.6, e="sineInOut"), ev(LEAVE + 0.06, "Fx", n="CutEnd"), ev(LEAVE + 0.42, "Fx", n="Touchdown"), ev(hook, "Weapon", id=arms), ev(hook + 0.02, "Fx", n="Sling")] + ([] if riot else [ev(LEAVE + 0.65, "Fx", n="Settle")])
     evs.sort(key=lambda e: float(e.split("t = ")[1].split(",")[0]))
-    return text.replace("\t\t\t\t\t@,", "\n".join("\t\t\t\t\t" + e + "," for e in evs))
+    text = text.replace("\t\t\t\t\t@,", "\n".join("\t\t\t\t\t" + e + "," for e in evs))
+    if text:
+        BLOCKS[CUR[0], 3] = BLOCKS[CUR[0], 3][0], text
+    return text
 
 
 def cut_dir(name, slot, h):
@@ -532,7 +538,7 @@ def put():
     """짠 모션만 Berserker.luau 와 그림용 묶음에 갈아 끼운다"""
     path, pkl = os.path.join(HERE, "..", "..", "..", "src", "shared", "Combat", "Motions", "Berserker.luau"), os.path.join(HERE, "..", "out", "war_full.pkl")
     s = open(path, encoding="utf-8").read()
-    for n, (tab, text) in BLOCKS.items():
+    for (n, _indent), (tab, text) in BLOCKS.items():
         g, name = n.split(".")
         if g == "Order":  # 질서 묶음은 한 칸 덜 들여 쓴다
             tab, text = tab[1:], "\n".join(x[1:] if x.startswith("\t\t") else x for x in text.split("\n"))
@@ -546,7 +552,7 @@ def put():
     full = pickle.load(open(pkl, "rb"))
     full.update(FULL)
     pickle.dump(full, open(pkl, "wb"))
-    print("갈아 끼움:", *BLOCKS)
+    print("갈아 끼움:", *[n for n, _ in BLOCKS])
 
 
 if __name__ == "__main__":

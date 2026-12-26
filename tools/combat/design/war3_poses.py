@@ -12,6 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import war_poses as W  # noqa: E402
+from war_bend import bend  # noqa: E402
 from war_poses import A, BUST, CLAY, add, arm, dangle, held, leg, low, mix, norm, place, rest_tip, scale, solve, sub, two, wcf  # noqa: E402,F401
 
 # 등에 멘 자리(몸통 공간): 손잡이 쥐는 점 · 날 방향 · 앞날 쪽. 날 판을 등판(z 0.5)에 딱 붙인다 — 2026-12-24 사용자: "떨어져있어. 등이랑 붙여줘"
@@ -21,7 +22,7 @@ SPOTS, SPOT_NOTES = {}, {}
 
 
 def keep(name, note, P):
-    SPOTS[name], SPOT_NOTES[name] = P, note
+    SPOTS[name], SPOT_NOTES[name] = bend(name, P), note
 
 
 def new(*a, **k):

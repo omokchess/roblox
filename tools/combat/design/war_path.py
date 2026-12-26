@@ -112,7 +112,7 @@ class Path:
     spin = 온몸이 여러 바퀴 돈다: 자세에 적힌 골반 돌기를 그대로 믿고, 모든 방향을 골반에서 본 것으로 잇는다
     shake = [(처음, 끝, 도)] 힘을 주어 떨리는 사이(끝으로 갈수록 커진다) · lag = 늦는 정도 배수"""
 
-    def __init__(self, keys, mounts=None, names=None, hops=(), shake=(), lag=1.0, spin=False):
+    def __init__(self, keys, mounts=None, names=None, hops=(), shake=(), lag=1.0, spin=False, fold=120):
         self.t = [k[0] for k in keys]
         self.P = [k[1] for k in keys]
         self.sig = [grips(P) for P in self.P]
@@ -122,7 +122,7 @@ class Path:
         first = {n: W.mount(self.P[0], slot_of(self.P[0], n)) for n in (CLAY, BUST)}
         self.mounts = [(self.t[0], first)] + list(mounts or [])
         self.names = [(self.t[0], self.P[0]["_"]["sword"]["W"])] + list(names or [])
-        self.hops, self.shake, self.lag, self.spin = hops, shake, lag, spin
+        self.hops, self.shake, self.lag, self.spin, self.fold = hops, shake, lag, spin, fold
         vals = [read(P) for P in self.P]
         for i in range(1, len(vals)):  # 골반 돌기는 가까운 쪽으로 이어 적는다
             a, b = vals[i - 1]["yaw"][0], vals[i]["yaw"][0]
@@ -163,6 +163,50 @@ class Path:
     def mount(self, t):
         return next(m[1] for m in reversed(self.mounts) if t >= m[0] - 1e-9)
 
+    def pole(self, i, s):
+        """자세 i 에서 칼을 쥔 s 팔뚝이 향한 쪽(손 → 팔꿈치, 몸통 공간)"""
+        P = self.P[i]
+        if not self.sig[i][s]:
+            return None
+        w = W.solve(P)
+        return mv(tr(w["Torso"].R), mv(w[s + "Arm"].R, (0, 1, 0)))
+
+    def bend(self, Q, s, slot, at, i, u, strength, T):
+        """s 팔을 칼 쪽으로 접는다. fold - 25 도부터 부드럽게 눌러 fold 도에 다가가고(넘는 순간 덜컥 멎지 않게), 거드는 팔은 팔꿈치가 어깨에서 2.1 넘게 떨어질 만큼은 접지 않는다"""
+        main = HANDS.get(at)
+        limb, blade = W.solve(Q)[s + "Arm"], W.wcf(Q, slot)
+        up, d = mv(limb.R, (0, 1, 0)), mv(blade.R, (0, 1, 0))
+        c = sum(x * y for x, y in zip(up, d))
+        deg, soft = math.degrees(math.acos(max(-1, min(1, c)))), self.fold - 25
+        if deg <= soft:
+            return
+        k = norm(sub(up, scale(d, c)))
+        pa, pb = self.pole(i, s), self.pole(i + 1, s)  # 팔이 칼의 연장선을 지날 때 접는 쪽이 홱 뒤집히지 않게: 앞뒤 자세에서 접힌 쪽을 이어 쓴다
+        pa, pb = (pb if pa is None else pa), (pa if pb is None else pb)  # 막 잡거나 놓는 손은 쥔 쪽 자세 것
+        if pa is not None:
+            v = mv(T.R, mix(pa, pb, smooth(u)))
+            v = sub(v, scale(d, sum(x * y for x, y in zip(v, d))))
+            far = dist(v, (0, 0, 0))
+            if far > 0.05:
+                k = norm(mix(k, scale(v, 1 / far), smooth((deg - soft) / 35) * smooth(far / 0.4)))
+        want, h, sh = soft + 25 * (1 - math.exp((soft - deg) / 25)), limb.pt((0, -1, 0)), A.shoulder_pt(Q, s)
+        room = max(2.6 if s == main else 2.1, dist(limb.pt((0, 1, 0)), sh))  # 칼이 매달린 손은 규칙이 먼저
+
+        def folded(f):
+            x = math.radians(deg + (want - deg) * f)
+            v = norm(mix(up, add(scale(d, math.cos(x)), scale(k, math.sin(x))), min(1, f * 4)))
+            return v, sub(add(h, scale(v, 2)), sh)
+
+        lo, hi = 0.0, strength
+        if dist(folded(hi)[1], (0, 0, 0)) > room:
+            for _ in range(8):
+                m = (lo + hi) / 2
+                lo, hi = (m, hi) if dist(folded(m)[1], (0, 0, 0)) <= room else (lo, m)
+            hi = lo
+        v, e = folded(hi)
+        hang(Q, s, mv(tr(T.R), e), A.turn_to(limb.R, scale(v, -1)), 3)
+        W.place(Q, slot, blade.R, blade.p, at)
+
     def turned(self, k, t):
         """부위 k 의 월드 회전(시각 t)"""
         R = mat(self.c[k](t))
@@ -171,7 +215,7 @@ class Path:
     def __call__(self, t):
         c = self.c
         i = min(max(0, int(np.searchsorted(self.t, t + 1e-9, "right")) - 1), len(self.t) - 2)
-        u = (t - self.t[i]) / (self.t[i + 1] - self.t[i])
+        u = min(1.0, max(0.0, (t - self.t[i]) / (self.t[i + 1] - self.t[i])))
         main = next(m[1] for m in reversed(self.names) if t >= m[0] - 1e-9)
         names = {"W": main, "O": BUST if main == CLAY else CLAY}
         hop = {"R": 0.0, "L": 0.0}
@@ -217,6 +261,7 @@ class Path:
             else:
                 held[HANDS[m]] = n
         tremble = sum(k * smooth((t - a) / (b - a)) * smooth((b - t) / 0.05) * math.sin(t * 95) for a, b, k in self.shake if a < t < b)
+        grab = {}  # 거드는 손이 자루에 붙은 정도
         for s in sorted("RL", key=lambda x: x not in held):  # 칼이 매달린 손 먼저, 거드는 손은 그 칼을 따라
             R, e = self.turned("A" + s, t), c["e" + s](t)
             n = held.get(s)
@@ -235,6 +280,8 @@ class Path:
                     n2, pull = None, 0.0
                 if pull > 0 and n2 and at[n2] in (1, 2, 3):
                     goal = mix(p, W.wcf(Q, slot[n2]).pt((0, y, 0)), pull)
+                    if at[n2] != 3:
+                        grab[s] = n2, pull
                 elif arm_low(p, R) < FLOOR:
                     goal = (p[0], p[1] + FLOOR - arm_low(p, R), p[2])
             if goal:
@@ -266,6 +313,9 @@ class Path:
                     Rw = mm(swing(d, norm((d[0], d[1] + off / 5.0, d[2]))), Rw)
         for s in "RL":
             a, b = ga[s], gb[s]
+            n, k = (held[s], 1.0) if s in held else grab.get(s, (None, 0.0))
+            if n and k > 0 and self.fold:  # 규칙 W3: 팔꿈치-손-칼끝이 fold 도를 넘으면 손과 칼은 그대로 두고 팔뚝만 그만큼 접는다
+                self.bend(Q, s, slot[n], at[n], i, u, k, T)
             n = held.get(s)
             if n:
                 k = a if a and a[0] == n else b if b and b[0] == n else None
