@@ -125,7 +125,7 @@ function TowerService:Handle(player: Player, request: any)
 				return
 			end
 		end
-		ok, why = TowerRun.Start(profile, units, Random.new():NextInteger(1, 1e6), self.Battles:CanDebug(player))
+		ok, why = TowerRun.Start(profile, units, Random.new():NextInteger(1, 1e6), self.Battles:CanDebug(player), request.Odds)
 	elseif op == "Fight" then
 		ok, why = self:_fight(player, profile)
 		self:Publish(player, why)

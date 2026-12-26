@@ -160,17 +160,51 @@ local function cardPicks(run: Run, grade: string): { any }
 	return picks
 end
 
-local function relicPicks(run: Run, tier: number, count: number): { any }
+function TowerRun.RelicPicks(run: Run, tier: number, count: number): { any }
 	local random = dice(run)
 	local pool = {}
 	for _, relic in RelicDefinitions.All() do
-		if relic.Tier == tier and not TowerRun.HasRelic(run, relic.Id) then
-			table.insert(pool, relic.Id)
+		if relic.Tier == tier and not TowerRun.HasRelic(run, relic.Id) and RelicDefinitions.Weight(relic, run.Odds) > 0 then
+			table.insert(pool, relic)
 		end
 	end
-	local picks = {}
+	local picks: { any } = {}
+	-- tag 가 있으면 그 태그 안에서만
+	local function draw(tag: string?)
+		local total = 0
+		for _, relic in pool do
+			total += if not tag or table.find(relic.Tags, tag) then RelicDefinitions.Weight(relic, run.Odds) else 0
+		end
+		local roll = random:NextNumber() * total
+		for index, relic in pool do
+			if not tag or table.find(relic.Tags, tag) then
+				roll -= RelicDefinitions.Weight(relic, run.Odds)
+				if roll < 0 then
+					table.insert(picks, { Id = relic.Id })
+					table.remove(pool, index)
+					return
+				end
+			end
+		end
+	end
+	-- 확정 태그부터(먼저 뽑힌 유물이 이미 그 태그면 넘어간다). 칸이 모자랄 수 있어 순서는 섞는다
+	local sure = {}
+	for _, tag in RelicDefinitions.TAGS do
+		if run.Odds and run.Odds[tag] == "Sure" then
+			table.insert(sure, random:NextInteger(1, #sure + 1), tag)
+		end
+	end
+	for _, tag in sure do
+		local have = #picks >= count
+		for _, pick in picks do
+			have = have or table.find((RelicDefinitions.Get(pick.Id) :: any).Tags, tag) ~= nil
+		end
+		if not have then
+			draw(tag)
+		end
+	end
 	while #picks < count and #pool > 0 do
-		table.insert(picks, { Id = table.remove(pool, random:NextInteger(1, #pool)) })
+		draw()
 	end
 	return picks
 end
@@ -180,7 +214,7 @@ local function offer(run: Run, kind: string, gradeOrTier: any)
 	if kind == "Card" then
 		made = { Kind = "Card", Grade = gradeOrTier, Picks = cardPicks(run, gradeOrTier) }
 	else
-		made = { Kind = "Relic", Tier = gradeOrTier, Picks = relicPicks(run, gradeOrTier, 3) }
+		made = { Kind = "Relic", Tier = gradeOrTier, Picks = TowerRun.RelicPicks(run, gradeOrTier, 3) }
 	end
 	-- 고를 것이 바닥났으면 프론으로
 	if #made.Picks == 0 then
@@ -318,14 +352,18 @@ end
 
 --=== 시작과 끝 ===--
 
--- allClasses: 아직 못 얻은 직업도 데려간다(디버그 권한)
-function TowerRun.Start(profile: Profile, units: { any }, seed: number, allClasses: boolean?): (boolean, string?)
+-- allClasses: 아직 못 얻은 직업도 데려간다(디버그 권한) · odds: 유물 확률(RelicDefinitions.ODDS)
+function TowerRun.Start(profile: Profile, units: { any }, seed: number, allClasses: boolean?, odds: any): (boolean, string?)
 	if profile.TowerRun then
 		return false, "이미 등반중입니다."
 	end
 	local ok, reason = PartyDefinitions.Validate(units)
 	if not ok then
 		return false, reason
+	end
+	local cost = RelicDefinitions.OddsCost(odds or {})
+	if not cost or cost > RelicDefinitions.POINTS then
+		return false, "유물 확률을 다시 골라주세요."
 	end
 	local party: { Unit } = {}
 	for _, unit in units do
@@ -346,6 +384,7 @@ function TowerRun.Start(profile: Profile, units: { any }, seed: number, allClass
 		Elites = 0,
 		Units = party,
 		Relics = {},
+		Odds = if odds and next(odds) then table.clone(odds) else nil,
 		Seen = {},
 		Offers = {},
 		AllClasses = allClasses or nil,
@@ -421,7 +460,7 @@ local function makeStock(run: Run): { any }
 			table.insert(stock, { Kind = "Card", ClassId = unit.ClassId, CardId = card.Id, Price = R.PRICE[grade], Sold = false })
 		end
 	end
-	for _, pick in relicPicks(run, 1, 2) do
+	for _, pick in TowerRun.RelicPicks(run, 1, 2) do
 		table.insert(stock, { Kind = "Relic", Id = pick.Id, Price = R.PRICE.Relic, Sold = false })
 	end
 	table.insert(stock, { Kind = "Heal", Price = R.PRICE.Heal, Sold = false })
@@ -662,7 +701,7 @@ function TowerRun.Reroll(profile: Profile): (boolean, string?)
 	if run.Coin < price then
 		return false, string.format("프론이 부족합니다. (%d 필요.)", price)
 	end
-	local picks = if now.Kind == "Card" then cardPicks(run, now.Grade :: string) else relicPicks(run, now.Tier :: number, 3)
+	local picks = if now.Kind == "Card" then cardPicks(run, now.Grade :: string) else TowerRun.RelicPicks(run, now.Tier :: number, 3)
 	run.Coin -= price
 	run.RerollCount += 1
 	now.Picks = picks

@@ -79,6 +79,8 @@ function TowerUi.new(remotes: Folder)
 	self.placing = nil :: string? -- 놓을 칸을 고르는 중인 유닛
 	self.info = nil :: string? -- 정보를 보고 있는 유닛
 	self.relics = false -- 유물 목록을 보는 중
+	self.odds = {} :: { [string]: string } -- 등반 전에 고른 유물 확률(다음 등반에도 남는다)
+	self.picking = false -- 유물 확률 화면
 	self.gear = { Class = PartyDefinitions.PROTAGONIST_ID }
 	self.sig = ""
 
@@ -173,7 +175,7 @@ function TowerUi:SetOpen(open: boolean, units: { any }?)
 	end
 	self.open = open
 	self.deck, self.relics, self.giveUp, self.sig = nil, false, false, ""
-	self.menu, self.placing, self.info = nil, nil, nil
+	self.menu, self.placing, self.info, self.picking = nil, nil, nil, false
 	if units and not self.packet.Run then
 		self.ended = nil
 		self:_takeUnits(units)
@@ -414,6 +416,7 @@ function TowerUi:_render()
 		self.deck or "",
 		self.info or "",
 		tostring(self.relics),
+		tostring(self.picking),
 		if run then run.Phase .. run.Floor .. "/" .. #run.Offers else "",
 		if offer then tostring(offer.Picks[1].CardId or offer.Picks[1].Id) else "",
 		tostring(self.ended ~= nil),
@@ -436,6 +439,8 @@ function TowerUi:_render()
 			self:_info(page, 572)
 		elseif self.ended then
 			self:_result(page)
+		elseif self.picking then
+			self:_odds(page)
 		else
 			self:_start(page)
 		end
@@ -1239,6 +1244,56 @@ function TowerUi:_unitMenu(page: Instance, inParty: boolean, free: boolean)
 	InkUi.Menu(page, menu.X, menu.Y, menu.W, className(menu.ClassId), entries, entries[#entries][2])
 end
 
+-- 유물 확률(2026-12-26 사용자): 태그마다 +75% · 확정 · 금지 중 하나. 다시 누르면 푼다
+function TowerUi:_odds(page: Instance)
+	local spent = RelicDefinitions.OddsCost(self.odds) or 0
+	self:_title(page, "유물 확률")
+	text(page, string.format("남은 포인트 %d / %d", RelicDefinitions.POINTS - spent, RelicDefinitions.POINTS), X + 130, TOP_Y + 3, 260, 26, { TextSize = 16, TextColor3 = if spent < RelicDefinitions.POINTS then GOLD else MUTED })
+	button(page, "초기화", X + W - 216, TOP_Y, 104, 32, if spent > 0 then function()
+		self.odds = {}
+		self:_render()
+	end else nil, { Name = "OddsReset", TextSize = 14 })
+	button(page, "닫기", X + W - 104, TOP_Y, 104, 32, function()
+		self.picking = false
+		self:_render()
+	end, { Name = "OddsBack", TextSize = 14 })
+	local row, bw = 52, 92
+	for index, tag in RelicDefinitions.TAGS do
+		local y, mine = TOP_Y + 44 + (index - 1) * row, self.odds[tag]
+		local box = plate(page, X, y, W, row - 6, nil, { Name = "Tag_" .. index, BackgroundColor3 = if mine then LIT else PLATE })
+		text(box, tag, 14, 11, 80, 24, { Font = BLACK, TextSize = 18, TextColor3 = if mine == "Ban" then MUTED else BONE })
+		local at = 0
+		for _, relic in RelicDefinitions.All() do
+			if table.find(relic.Tags, tag) then
+				-- 다른 태그 때문에 막힌 유물도 흐리게 보인다
+				local icon = relicIcon(box, relic.Id, 96 + at * 36, 7, 32, { ImageTransparency = if RelicDefinitions.Weight(relic, self.odds) == 0 then 0.75 else 0 })
+				icon.Active = true
+				local tipX, bottom = X + 96 + at * 36, if index <= 3 then y + row + 130 else y - 4
+				self:_hover(icon, function()
+					return self:_relicTip({ relic.Id }, tipX, bottom)
+				end)
+				at += 1
+			end
+		end
+		for n, option in RelicDefinitions.ODDS do
+			local on = mine == option.Id
+			local trial = table.clone(self.odds)
+			trial[tag] = if on then nil else option.Id
+			local can = (RelicDefinitions.OddsCost(trial) :: number) <= RelicDefinitions.POINTS
+			button(box, string.format("%s (%d)", option.Name, option.Cost), W - (4 - n) * (bw + 6) - 4, 7, bw, row - 20, if can then function()
+				self.odds = trial
+				self:_render()
+			end else nil, {
+				Name = option.Id .. index,
+				TextSize = 14,
+				TextColor3 = if on then INK elseif can then BONE else MUTED,
+				BackgroundColor3 = if not on then PLATE elseif option.Id == "Ban" then RED else GOLD,
+			})
+		end
+	end
+	text(page, "+75%: 등장 확률이 75% 오름.   확정: 거기에 더해, 유물을 고를 때마다 하나 이상 나옴.   금지: 나오지 않음.", X, TOP_Y + 44 + #RelicDefinitions.TAGS * row + 4, W, 24, { TextSize = 14, TextColor3 = MUTED })
+end
+
 function TowerUi:_start(page: Instance)
 	if not self.units then
 		self:_takeUnits(self.last or PartyBalance.EXAMPLES[1].Units)
@@ -1314,10 +1369,15 @@ function TowerUi:_start(page: Instance)
 	else
 		local ok, why = PartyDefinitions.Validate(self.units)
 		button(page, "등반 시작", sx, gy + 24, sw, 88, if ok then function()
-			self:Send({ Op = "Start", Units = self.units })
+			self:Send({ Op = "Start", Units = self.units, Odds = self.odds })
 		end else nil, { Name = "Start", Font = BLACK, TextSize = 30, TextColor3 = if ok then RED else MUTED })
+		local spent = RelicDefinitions.OddsCost(self.odds) or 0
+		button(page, string.format("유물 확률  %d / %d", spent, RelicDefinitions.POINTS), sx, gy + 124, sw, 48, function()
+			self.picking = true
+			self:_render()
+		end, { Name = "Odds", TextSize = 16, TextColor3 = if spent > 0 then GOLD else BONE })
 		if not ok then
-			text(page, why or "", sx, gy + 124, sw, 90, { TextSize = 14, TextColor3 = RED, TextWrapped = true, TextYAlignment = TOP })
+			text(page, why or "", sx, gy + 184, sw, 90, { TextSize = 14, TextColor3 = RED, TextWrapped = true, TextYAlignment = TOP })
 		end
 	end
 	if self.menu then

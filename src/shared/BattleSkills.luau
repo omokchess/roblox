@@ -1034,7 +1034,6 @@ local classSkills: { [string]: { Skill } } = {
 			Description = "- 처음 사용 시 피해를 가하지 않고 차징함. 이때는 스테미나를 쓰지 않음.\n"
 				.. "- 차징한 뒤 다시 사용하면 차징한 턴(최대 3)에 따라 단계가 정해짐.\n"
 				.. "  - 피해량: 22 / 28 / 34\n"
-				.. "  - 범위: `(n,n)` / `(n,n) ~ (n+1,n)` / `(n-1,n-1) ~ (n+1,n+1)`\n"
 				.. "  - 스테미나 소모량: 10 / 20 / 30\n"
 				.. "- 사용 후 맞힌 적에게 [끌림] 1 부여\n"
 				.. "- `차징 1턴`\n"
@@ -1066,7 +1065,6 @@ local classSkills: { [string]: { Skill } } = {
 			Name = "특이점",
 			Description = "- [질량]에 따라 단계가 정해짐. [질량]은 소모하지 않음.\n"
 				.. "  - 피해량: 18 / 28 / 38\n"
-				.. "  - 범위: `(n-1,n-1) ~ (n+1,n+1) - {(n-1,n+1), (n+1,n+1), (n-1,n-1), (n+1,n-1)}` / `(n-1,n-1) ~ (n+1,n+1)` / 적 진영 전체\n"
 				.. "  - 스테미나 소모량: 10 / 20 / 35\n"
 				.. "- [질량] 300~599\n"
 				.. "  - 범위 내 [끌림]이 있는 대상에게 [가하는 피해량] +15%.\n"
@@ -1127,7 +1125,6 @@ local classSkills: { [string]: { Skill } } = {
 			Description = "- [공명]을 모두 소모해 그 수만큼 공격함. 없으면 한 번 공격함.\n"
 				.. "- 공격할 때마다 세지고 더 깊이 뚫음.\n"
 				.. "  - 피해량: 10 / 15 / 25\n"
-				.. "  - 범위: 1칸 / 3칸 / 5칸\n"
 				.. "- 소모한 [공명] 1당 피해량 +15%\n"
 				.. "- [공명]을 3 소모하면 첫 번째 공격이 [감극] 2 부여",
 			Damage = 10,
@@ -1355,7 +1352,7 @@ local classSkills: { [string]: { Skill } } = {
 				.. "- 대상의 [융해] 1당 이 스킬의 피해량 +10%(최대 200%)\n"
 				.. "- 적중 시 [화상] 3 부여\n"
 				.. "- `셉텐트리오네스`를 쓰기 전까지 이 스킬로는 [칠성]을 더 얻지 못함.\n"
-				.. "- 행을 꿰뚫은 별의 궤적이 터지며 6연타(5 + 1 × 4 + 2)",
+				.. "- 별의 궤적이 터지며 6연타(5 + 1 × 4 + 2)",
 			Damage = 11,
 			Range = "Ranged",
 			Shape = { Kind = "Row" },
@@ -1372,7 +1369,7 @@ local classSkills: { [string]: { Skill } } = {
 				.. "- 대상마다 그 대상의 [융해] 1당 이 스킬의 피해량 +15%(최대 300%)\n"
 				.. "- 적중 시 [화상] 5 부여\n"
 				.. "- `셉텐트리오네스`를 쓰기 전까지 이 스킬로는 [칠성]을 더 얻지 못함.\n"
-				.. "- 진형을 가로지르는 별이 10연타(1.4 × 10, 갈수록 빨라짐)",
+				.. "- 별이 10연타(1.4 × 10, 갈수록 빨라짐)",
 			Damage = 14,
 			Range = "Ranged",
 			Shape = { Kind = "All" },
@@ -1402,8 +1399,7 @@ local classSkills: { [string]: { Skill } } = {
 		{
 			Id = "TrueIaido",
 			Name = "진 발도술",
-			Description = "- 대상 행 전체를 벰.\n"
-				.. "- 2연타(16 + 24)",
+			Description = "- 2연타(16 + 24)",
 			Damage = 40, -- 2026-10-30 사용자: 청의 검사 기본 피해 +50%(옛 22)
 			Range = "Melee",
 			-- 2026-10-30 사용자: 검기 1차 + 납도 때 선 2차(옛 앞 1~5칸 × 3줄 중 가장 앞 하나 · 4/3/3).
@@ -1437,8 +1433,7 @@ local classSkills: { [string]: { Skill } } = {
 		{
 			Id = "Daphne",
 			Name = "Daphne",
-			Description = "- 대상 둘레 3×3 범위\n"
-				.. "- 5연타(2.4 × 5)\n"
+			Description = "- 5연타(2.4 × 5)\n"
 				.. "- 적중 시 범위 내 모든 적에게 [꽃가루], 2턴 동안 [가하는 피해량] −30%, [그로기] 게이지 +10%\n"
 				.. "- 사용 후 `flos - Daphne` 획득",
 			Damage = 12,
@@ -1451,8 +1446,7 @@ local classSkills: { [string]: { Skill } } = {
 		{
 			Id = "Iris",
 			Name = "Iris",
-			Description = "- 대상 + 위아래 + 뒤 한 칸(ㅏ 모양)\n"
-				.. "- 대상에게 [꽃가루]가 있으면 이 스킬의 피해량 +20%\n"
+			Description = "- 대상에게 [꽃가루]가 있으면 이 스킬의 피해량 +20%\n"
 				.. "- 메인 대상의 [출혈] 1당 이 스킬의 피해량 +2%(최대 20%)\n"
 				.. "- 적중 시 범위 내 모든 적에게 [출혈] 5\n"
 				.. "- 사용 후 `flos - Iris` 획득",
@@ -1465,8 +1459,7 @@ local classSkills: { [string]: { Skill } } = {
 		{
 			Id = "Lythrum",
 			Name = "Lythrum",
-			Description = "- 대상 행 전체\n"
-				.. "- 메인 대상에게 [꽃가루]가 있으면 +25%\n"
+			Description = "- 메인 대상에게 [꽃가루]가 있으면 +25%\n"
 				.. "- 메인 대상의 [화상] 1당 +3%(최대 40%)\n"
 				.. "- 자신의 [flos]가 4종 이상이면 +30%\n"
 				.. "- 적중 시 범위 내 모든 적에게 [묶임]\n"
@@ -1487,7 +1480,7 @@ local classSkills: { [string]: { Skill } } = {
 		{
 			Id = "ThreadInstinct",
 			Name = "실과 본능",
-			Description = "- 가로줄 모든 대상에게 실을 두 번 할큄(9 × 2)\n"
+			Description = "- 실을 두 번 할큄(9 × 2)\n"
 				.. "- 적중 시 2턴 [출혈]\n"
 				.. "- [실] 1당 이 스킬의 피해량 +25%",
 			Damage = 9,
@@ -1500,7 +1493,7 @@ local classSkills: { [string]: { Skill } } = {
 		{
 			Id = "Constrict",
 			Name = "옥죄임",
-			Description = "- 가로줄 모든 대상에게 실을 두 번 할퀴고(7 × 2),\n"
+			Description = "- 실을 두 번 할퀴고(7 × 2),\n"
 				.. "  범위 내 자신과 가장 가까운 대상을 앞열로 끌어와 2 × 4 + 8 피해(보스는 안 끌림)\n"
 				.. "- [실] 1당 이 스킬의 피해량 +30%\n"
 				.. "- 마지막 타수는 필드의 [마리오네트] 1당 +10%",
@@ -1514,7 +1507,7 @@ local classSkills: { [string]: { Skill } } = {
 		{
 			Id = "RevelDance",
 			Name = "환락의 춤",
-			Description = "- 적 진형 전체를 할큄(3 × 12), 5턴 [출혈]\n"
+			Description = "- 할큄(3 × 12), 5턴 [출혈]\n"
 				.. "- [실] 1당 이 스킬의 피해량 +50%\n"
 				.. "- 최종 피해 = 필드의 [마리오네트] 1당 +12.5%. 그 증가분의 절반만큼 자신과 퍼펫의 체력을 회복함\n"
 				.. "- 퍼펫이 있으면 퍼펫이 추가로 두 번 더 공격함",
@@ -1597,7 +1590,7 @@ local focusSkills: { Skill } = {
 		Id = "SpaceCut",
 		Name = "공간의 이해",
 		Description = "- [집중력]이 있을 때 `발도술의 절정`이 바뀌는 스킬\n"
-			.. "- 필드 전체를 17번 벰(3.6 × 17).\n"
+			.. "- 17번 벰(3.6 × 17).\n"
 			.. "- 적의 방어와 상관없는 고정 피해(트루 피해)\n"
 			.. "- 이 스킬의 피해량 +200%\n"
 			.. "- [집중력]을 전부 소모",
@@ -1627,7 +1620,7 @@ local upgradeSkills: { Skill } = {
 		Id = "Carnage", Cooldown = 2,
 		Name = "난무",
 		Description = "- 조건: [규율]·[혼돈] 둘 다 10\n"
-			.. "- 적 진형 전체를 20번 벰(2 × 19 + 12).\n"
+			.. "- 20번 벰(2 × 19 + 12).\n"
 			.. "- [규율]·[혼돈]을 모두 소모.\n"
 			.. "- 가진 [분노]를 모두 소모.\n"
 			.. "  - 소모 1당 이 스킬 [가하는 피해량] +10%.\n"
@@ -1690,7 +1683,7 @@ local upgradeSkills: { Skill } = {
 		Name = "Cresc. al forte",
 		Description = "- 조건: [음표] 16개 이상\n"
 			.. "- [음표]를 전부 소모하고, 소모한 [음표] 1개당 [가하는 피해량] +13%\n"
-			.. "- 16분음표 3개당 범위가 앞·위·아래로 1칸씩 넓어짐.\n"
+			.. "- 16분음표 3개당 범위가 넓어짐.\n"
 			.. "- 사용 후 2턴 동안 (가진 [음표] 수 − 4)만큼 버프를 얻음(4 이하면 1).",
 		Damage = 37, -- 2026-10-04 리워크 34 → 37
 		Range = "Ranged",
@@ -1730,7 +1723,7 @@ local upgradeSkills: { Skill } = {
 			.. "      - [가하는 피해량] +15% 추가\n"
 			.. "- 종류와 상관없이 3개 이상 소모하면 추가로\n"
 			.. "  - [가하는 피해량] +50%\n"
-			.. "  - `(n,n)`의 대상에게 고정 피해 40(어떤 버프로도 늘지 않음)\n"
+			.. "  - 대상에게 고정 피해 40(어떤 버프로도 늘지 않음)\n"
 			.. "  - 3턴 동안 [받는 피해량] +50%\n"
 			.. "- 소모하고 회복하는 체력은 모두 최대 체력 비례임.",
 		Damage = 40,
@@ -1756,7 +1749,6 @@ local upgradeSkills: { Skill } = {
 		Name = "Flos - Floresco",
 		Description = "- 조건: [flos] 14\n"
 			.. "- 스테미나 60 필요. 모자라면 모자란 만큼 체력을 깎고 씀(이 소모로는 죽지 않음).\n"
-			.. "- 적 진형 전체\n"
 			.. "- 메인 대상에게 [꽃가루]가 있으면 +30%, 메인 대상의 [화상] 1당 +5%(최대 50%), [출혈] 1당 +3%(최대 30%)\n"
 			.. "- 적중 시 범위 내 모든 적에게 [출혈] 7, [꽃가루] 제거, 2턴 동안 [받는 피해량] +30%, [묶임]\n"
 			.. "- 적중 시 가장 가까운 적에게 가한 피해량의 5%만큼 아군 전체 회복(최대 40), 3%만큼 아군 전체 [보호막](최대 40)\n"
@@ -1813,7 +1805,7 @@ local upgradeSkills: { Skill } = {
 			.. "- 적중 시 [핵융합 반응] 1 획득\n"
 			.. "- 사용 후 [칠성] 초기화\n"
 			.. "- 사용 후 3턴 동안 [칠성]을 얻을 수 없음.\n"
-			.. "- 별 일곱이 차례로 레이저 7발을 쏜 뒤 북두칠성 꼴로 진형 전체를 강타함(1.1 × 7 + 16).",
+			.. "- 별 일곱이 차례로 레이저 7발을 쏜 뒤 북두칠성 꼴로 강타함(1.1 × 7 + 16).",
 		Damage = 23.7,
 		Range = "Ranged",
 		Shape = { Kind = "All" },
@@ -2180,42 +2172,53 @@ function BattleSkills.RangeLabel(skill: Skill): string
 end
 
 --[[
-	범위를 사람이 읽는 한 줄로. 스킬 설명 아래에 붙는다.
-
-	`Shape`는 Kind와 Radius 두 값인데, 그 조합이 무엇을 덮는지는 `Targets`를 읽어야
-	알 수 있다. 그걸 매번 짐작하게 두지 않으려고 말로 풀어 둔다.
+	설명 창에 그릴 범위(2026-12-26 사용자: "범위를 글로 표현하지 말고, 보스 스킬 범위 표시처럼"). 단계·모션마다 한 장, 같은 그림은 한 번만.
+	  Rows  6×3 세 줄("..#...|.###..|..#..."). # = 맞는 칸, o = 맞는 칸이면서 대상이 선 칸(아군 스킬은 자신). 화면과 같은 방향(왼쪽 → 적 진영 안쪽)
+	  Ally  아군 진영을 겨눈다
+	대상은 가운데 행에서 범위가 가장 덜 잘리는 열에 세운다.
 ]]
-local SHAPE_TEXT: { [string]: string } = {
-	Single = "단일 대상",
-	Row = "대상이 선 행 전체",
-	Column = "대상이 선 열 전체",
-	Cross = "십자 %d칸",
-	Square = "주변 %d칸 사각",
-	Line = "앞으로 %d칸 직선",
-	All = "적 전체",
-}
-
-function BattleSkills.ShapeText(skill: Skill): string
-	local text
-	if skill.ShotResource then
-		local counts = {}
-		for _, shape in BattleSkills.AllShapes(skill) do
-			table.insert(counts, #(shape.Cells or {}))
+export type Area = { Rows: string, Ally: boolean }
+function BattleSkills.Areas(skill: Skill): { Area }
+	local grid = BattleGrid.New()
+	local shapes: { { Shape: BattleGrid.Shape, Grow: number } } = {}
+	for _, shape in BattleSkills.AllShapes(skill) do
+		for grow = 0, if shape.Stages then #shape.Stages else 0 do
+			table.insert(shapes, { Shape = shape, Grow = grow })
 		end
-		return string.format("관통 %s칸", table.concat(counts, "·"))
 	end
-	-- 직접 찍은 범위는 이름이 없다. 몇 칸인지만 알려 준다.
-	if skill.Shape.Cells then
-		text = string.format("지정 %d칸", #skill.Shape.Cells)
-	else
-		local template = SHAPE_TEXT[skill.Shape.Kind] or skill.Shape.Kind
-		text = if template:find("%%d") then string.format(template, skill.Shape.Radius or 1) else template
+	local origin, most = 1, -1
+	for x = 1, grid.Width do
+		local count = 0
+		for _, entry in shapes do
+			count += #BattleGrid.CellsInShape(grid, "Enemy", x, 2, entry.Shape, entry.Grow)
+		end
+		if count > most then
+			origin, most = x, count
+		end
 	end
-	-- 앞뒤관통처럼 모션이 여럿이면(요청: "모션상 단계") 몇 번 때리는지도 알려 준다.
-	if skill.Motions and #skill.Motions > 0 then
-		text ..= string.format(" · %d모션", #skill.Motions + 1)
+	local out: { Area }, seen = {}, {}
+	for _, entry in shapes do
+		local ally = entry.Shape.TargetSide == "Ally"
+		local lines = {}
+		for y = 1, grid.Height do
+			lines[y] = table.create(grid.Width, ".")
+		end
+		for _, cell in BattleGrid.CellsInShape(grid, "Enemy", origin, 2, entry.Shape, entry.Grow) do
+			lines[cell.Y][if ally then grid.Width + 1 - cell.X else cell.X] = "#"
+		end
+		-- 행 전체·진형 전체는 대상이 어느 열에 서든 같다
+		local fixed = not entry.Shape.Cells and (entry.Shape.Kind == "Row" or entry.Shape.Kind == "All")
+		local at = if ally then grid.Width + 1 - origin else origin
+		if not fixed and lines[2][at] == "#" then
+			lines[2][at] = "o"
+		end
+		local rows = table.concat({ table.concat(lines[1]), table.concat(lines[2]), table.concat(lines[3]) }, "|")
+		if not seen[rows] then
+			seen[rows] = true
+			table.insert(out, { Rows = rows, Ally = ally })
+		end
 	end
-	return text
+	return out
 end
 
 --[[
@@ -2301,22 +2304,6 @@ function BattleSkills.Targets(
 		end
 	end
 	return hit
-end
-
--- 사거리를 사람이 읽는 문장으로. UI와 로그가 함께 쓴다.
-function BattleSkills.RangeText(skill: Skill): string
-	local shape = skill.Shape
-	if shape.Kind == "Row" then
-		return "라인 전체"
-	elseif shape.Kind == "Line" then
-		return string.format("앞 %d칸", shape.Radius or 1)
-	elseif shape.Kind == "Cross" then
-		return "십자 범위"
-	elseif shape.Kind == "Square" then
-		local width = (shape.Radius or 1) * 2 + 1
-		return string.format("%d×%d 범위", width, width)
-	end
-	return "범위"
 end
 
 return BattleSkills

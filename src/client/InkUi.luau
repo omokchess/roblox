@@ -151,6 +151,23 @@ function InkUi.Line(parent: Instance, x: number, y: number, w: number, h: number
 	}, parent)
 end
 
+-- 범위 그림 6×3: 맞는 칸은 붉게(아군을 겨누면 금색), 대상이 선 칸(o)에 흰 점. 보스 설명·스킬 설명이 같이 쓴다. 너비를 돌려준다
+function InkUi.Area(parent: Instance, rows: string, x: number, y: number, cell: number, gap: number, ally: boolean?): (Frame, number)
+	local w, dot = 6 * (cell + gap) - gap, math.max(3, math.floor(cell * 0.42))
+	local board = make("Frame", { Name = "Area", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, 3 * (cell + gap) - gap), BackgroundTransparency = 1 }, parent)
+	for row, line in rows:split("|") do
+		for column = 1, 6 do
+			local mark = line:sub(column, column)
+			local px, py = (column - 1) * (cell + gap), (row - 1) * (cell + gap)
+			InkUi.Line(board, px, py, cell, cell, if mark == "." then InkUi.BONE elseif ally then InkUi.GOLD else InkUi.RED, if mark == "." then 0.86 else 0)
+			if mark == "o" then
+				InkUi.Line(board, px + (cell - dot) / 2, py + (cell - dot) / 2, dot, dot, InkUi.BONE, 0).ZIndex = 2
+			end
+		end
+	end
+	return board, w
+end
+
 -- 두 점을 잇는 선(지도의 길)
 function InkUi.Link(parent: Instance, x1: number, y1: number, x2: number, y2: number, thick: number, color: Color3, transparency: number): Frame
 	local dx, dy = x2 - x1, y2 - y1

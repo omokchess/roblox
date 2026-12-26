@@ -1,0 +1,6668 @@
+{
+ "Height": 19.6,
+ "Footprint": [
+  18,
+  24
+ ],
+ "Joints": [
+  {
+   "Name": "Mound",
+   "Parent": null,
+   "Pivot": [
+    0.6,
+    0,
+    -3.4
+   ]
+  },
+  {
+   "Name": "Seg1",
+   "Parent": null,
+   "Pivot": [
+    0.6,
+    -0.8,
+    -3.4
+   ]
+  },
+  {
+   "Name": "Seg2",
+   "Parent": "Seg1",
+   "Pivot": [
+    0.6,
+    1.9,
+    -3.4
+   ]
+  },
+  {
+   "Name": "Seg3",
+   "Parent": "Seg2",
+   "Pivot": [
+    0.6,
+    4.6,
+    -3.4
+   ]
+  },
+  {
+   "Name": "Seg4",
+   "Parent": "Seg3",
+   "Pivot": [
+    0.6,
+    7.3,
+    -3.4
+   ]
+  },
+  {
+   "Name": "Seg5",
+   "Parent": "Seg4",
+   "Pivot": [
+    0.6,
+    10.0,
+    -3.4
+   ]
+  },
+  {
+   "Name": "Seg6",
+   "Parent": "Seg5",
+   "Pivot": [
+    0.6,
+    12.7,
+    -3.4
+   ]
+  },
+  {
+   "Name": "Seg7",
+   "Parent": "Seg6",
+   "Pivot": [
+    0.6,
+    15.4,
+    -3.4
+   ]
+  },
+  {
+   "Name": "Face",
+   "Parent": "Seg7",
+   "Pivot": [
+    0.6,
+    18.1,
+    -3.4
+   ]
+  },
+  {
+   "Name": "JawA",
+   "Parent": "Face",
+   "Pivot": [
+    0.6,
+    20.7,
+    -0.95
+   ]
+  },
+  {
+   "Name": "JawB",
+   "Parent": "Face",
+   "Pivot": [
+    3.25,
+    20.7,
+    -3.4
+   ]
+  },
+  {
+   "Name": "JawC",
+   "Parent": "Face",
+   "Pivot": [
+    0.6,
+    20.7,
+    -5.85
+   ]
+  },
+  {
+   "Name": "JawD",
+   "Parent": "Face",
+   "Pivot": [
+    -2.05,
+    20.7,
+    -3.4
+   ]
+  },
+  {
+   "Name": "Teeth1",
+   "Parent": "Face",
+   "Pivot": [
+    0.6,
+    20.0,
+    -3.4
+   ]
+  },
+  {
+   "Name": "Teeth2",
+   "Parent": "Face",
+   "Pivot": [
+    0.6,
+    19.0,
+    -3.4
+   ]
+  },
+  {
+   "Name": "Hump",
+   "Parent": null,
+   "Pivot": [
+    0.4,
+    -0.9,
+    5.2
+   ]
+  },
+  {
+   "Name": "HumpMound",
+   "Parent": null,
+   "Pivot": [
+    0.4,
+    0,
+    5.2
+   ]
+  },
+  {
+   "Name": "Tail1",
+   "Parent": null,
+   "Pivot": [
+    -5.9,
+    -0.4,
+    9.2
+   ]
+  },
+  {
+   "Name": "Tail2",
+   "Parent": "Tail1",
+   "Pivot": [
+    -5.9,
+    1.9,
+    9.2
+   ]
+  },
+  {
+   "Name": "Tail3",
+   "Parent": "Tail2",
+   "Pivot": [
+    -5.9,
+    4.0,
+    9.2
+   ]
+  },
+  {
+   "Name": "TailMound",
+   "Parent": null,
+   "Pivot": [
+    -5.9,
+    0,
+    9.2
+   ]
+  }
+ ],
+ "Parts": [
+  {
+   "Name": "SandWorm__Mound__Brick",
+   "Joint": "Mound",
+   "Color": [
+    170,
+    112,
+    80
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -0.322,
+    0.496,
+    -6.779
+   ],
+   "Size": [
+    10.748,
+    0.682,
+    3.934
+   ]
+  },
+  {
+   "Name": "SandWorm__Mound__Flag",
+   "Joint": "Mound",
+   "Color": [
+    164,
+    138,
+    104
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.171,
+    1.176,
+    -4.445
+   ],
+   "Size": [
+    10.921,
+    1.846,
+    10.65
+   ]
+  },
+  {
+   "Name": "SandWorm__Mound__FlagDark",
+   "Joint": "Mound",
+   "Color": [
+    132,
+    108,
+    82
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    1.798,
+    0.974,
+    -3.028
+   ],
+   "Size": [
+    11.272,
+    1.698,
+    10.218
+   ]
+  },
+  {
+   "Name": "SandWorm__Mound__Sand",
+   "Joint": "Mound",
+   "Color": [
+    212,
+    184,
+    130
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.396,
+    1.0,
+    -3.657
+   ],
+   "Size": [
+    10.393,
+    1.6,
+    10.187
+   ]
+  },
+  {
+   "Name": "SandWorm__Mound__SandDark",
+   "Joint": "Mound",
+   "Color": [
+    190,
+    160,
+    110
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.653,
+    0.16,
+    -3.558
+   ],
+   "Size": [
+    12.915,
+    0.92,
+    12.075
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg1__Belly",
+   "Joint": "Seg1",
+   "Color": [
+    206,
+    176,
+    130
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.553,
+    -4.707,
+    -5.94
+   ],
+   "Size": [
+    2.6,
+    10.099,
+    0.997
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg1__Core",
+   "Joint": "Seg1",
+   "Color": [
+    44,
+    34,
+    30
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    -3.925,
+    -3.4
+   ],
+   "Size": [
+    5.28,
+    12.25,
+    4.62
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg1__Edge",
+   "Joint": "Seg1",
+   "Color": [
+    156,
+    124,
+    90
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    -4.71,
+    -2.438
+   ],
+   "Size": [
+    7.329,
+    10.467,
+    4.386
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg1__EdgeDark",
+   "Joint": "Seg1",
+   "Color": [
+    124,
+    98,
+    74
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.828,
+    -4.975,
+    -0.882
+   ],
+   "Size": [
+    5.889,
+    10.916,
+    3.18
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg1__Hem",
+   "Joint": "Seg1",
+   "Color": [
+    82,
+    63,
+    49
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.594,
+    -6.042,
+    -3.155
+   ],
+   "Size": [
+    6.288,
+    9.823,
+    5.022
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg1__HemPale",
+   "Joint": "Seg1",
+   "Color": [
+    158,
+    130,
+    96
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    -5.865,
+    -5.885
+   ],
+   "Size": [
+    2.592,
+    9.485,
+    0.437
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg1__Shell",
+   "Joint": "Seg1",
+   "Color": [
+    124,
+    96,
+    70
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.612,
+    -4.71,
+    -2.438
+   ],
+   "Size": [
+    7.416,
+    10.467,
+    4.386
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg1__ShellDark",
+   "Joint": "Seg1",
+   "Color": [
+    98,
+    75,
+    57
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.828,
+    -4.975,
+    -0.882
+   ],
+   "Size": [
+    5.889,
+    10.916,
+    3.18
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg1__ShellMid",
+   "Joint": "Seg1",
+   "Color": [
+    148,
+    117,
+    84
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.429,
+    -4.746,
+    -4.176
+   ],
+   "Size": [
+    6.861,
+    10.417,
+    4.172
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg1__Worn",
+   "Joint": "Seg1",
+   "Color": [
+    186,
+    152,
+    110
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.429,
+    -4.746,
+    -4.176
+   ],
+   "Size": [
+    6.861,
+    10.417,
+    4.172
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg2__Belly",
+   "Joint": "Seg2",
+   "Color": [
+    206,
+    176,
+    130
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.646,
+    2.068,
+    -5.884
+   ],
+   "Size": [
+    2.567,
+    2.053,
+    0.947
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg2__BrickPale",
+   "Joint": "Seg2",
+   "Color": [
+    196,
+    160,
+    120
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -2.269,
+    2.15,
+    -4.92
+   ],
+   "Size": [
+    1.463,
+    1.456,
+    1.775
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg2__Charge",
+   "Joint": "Seg2",
+   "Color": [
+    58,
+    43,
+    34
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.763,
+    2.475,
+    -3.339
+   ],
+   "Size": [
+    6.194,
+    2.55,
+    5.584
+   ],
+   "On": {
+    "Color": [
+     255,
+     152,
+     48
+    ],
+    "Material": "Neon"
+   }
+  },
+  {
+   "Name": "SandWorm__Seg2__Core",
+   "Joint": "Seg2",
+   "Color": [
+    44,
+    34,
+    30
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    2.825,
+    -3.4
+   ],
+   "Size": [
+    5.18,
+    4.15,
+    4.532
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg2__Edge",
+   "Joint": "Seg2",
+   "Color": [
+    156,
+    124,
+    90
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.638,
+    2.03,
+    -2.446
+   ],
+   "Size": [
+    7.107,
+    2.347,
+    4.081
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg2__EdgeDark",
+   "Joint": "Seg2",
+   "Color": [
+    124,
+    98,
+    74
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.37,
+    1.805,
+    -0.831
+   ],
+   "Size": [
+    5.797,
+    2.876,
+    3.316
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg2__Hem",
+   "Joint": "Seg2",
+   "Color": [
+    82,
+    63,
+    49
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.738,
+    0.708,
+    -3.159
+   ],
+   "Size": [
+    5.924,
+    1.723,
+    4.942
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg2__HemPale",
+   "Joint": "Seg2",
+   "Color": [
+    158,
+    130,
+    96
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.579,
+    0.885,
+    -5.843
+   ],
+   "Size": [
+    2.507,
+    1.385,
+    0.433
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg2__Ochre",
+   "Joint": "Seg2",
+   "Color": [
+    200,
+    154,
+    84
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -2.443,
+    1.79,
+    -5.023
+   ],
+   "Size": [
+    1.299,
+    0.415,
+    1.48
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg2__Shell",
+   "Joint": "Seg2",
+   "Color": [
+    124,
+    96,
+    70
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.611,
+    2.03,
+    -2.446
+   ],
+   "Size": [
+    7.162,
+    2.347,
+    4.081
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg2__ShellDark",
+   "Joint": "Seg2",
+   "Color": [
+    98,
+    75,
+    57
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.37,
+    1.805,
+    -0.831
+   ],
+   "Size": [
+    5.797,
+    2.876,
+    3.316
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg2__ShellMid",
+   "Joint": "Seg2",
+   "Color": [
+    148,
+    117,
+    84
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.79,
+    2.015,
+    -4.825
+   ],
+   "Size": [
+    6.571,
+    2.337,
+    2.682
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg2__Teal",
+   "Joint": "Seg2",
+   "Color": [
+    78,
+    128,
+    116
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -2.321,
+    2.27,
+    -4.959
+   ],
+   "Size": [
+    1.322,
+    0.841,
+    1.533
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg2__Worn",
+   "Joint": "Seg2",
+   "Color": [
+    186,
+    152,
+    110
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.79,
+    2.015,
+    -4.825
+   ],
+   "Size": [
+    6.571,
+    2.337,
+    2.682
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg3__Belly",
+   "Joint": "Seg3",
+   "Color": [
+    206,
+    176,
+    130
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.567,
+    4.84,
+    -5.825
+   ],
+   "Size": [
+    2.471,
+    2.006,
+    0.907
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg3__Brick",
+   "Joint": "Seg3",
+   "Color": [
+    170,
+    112,
+    80
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    3.4,
+    4.815,
+    -4.904
+   ],
+   "Size": [
+    1.406,
+    1.441,
+    1.811
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg3__BrickPale",
+   "Joint": "Seg3",
+   "Color": [
+    196,
+    160,
+    120
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    3.735,
+    4.49,
+    -4.216
+   ],
+   "Size": [
+    1.076,
+    0.607,
+    1.207
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg3__Charge",
+   "Joint": "Seg3",
+   "Color": [
+    58,
+    43,
+    34
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.717,
+    5.175,
+    -3.569
+   ],
+   "Size": [
+    5.554,
+    2.55,
+    4.993
+   ],
+   "On": {
+    "Color": [
+     255,
+     152,
+     48
+    ],
+    "Material": "Neon"
+   }
+  },
+  {
+   "Name": "SandWorm__Seg3__Core",
+   "Joint": "Seg3",
+   "Color": [
+    44,
+    34,
+    30
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    5.525,
+    -3.4
+   ],
+   "Size": [
+    5.04,
+    4.15,
+    4.41
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg3__Edge",
+   "Joint": "Seg3",
+   "Color": [
+    156,
+    124,
+    90
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.565,
+    4.69,
+    -2.324
+   ],
+   "Size": [
+    6.981,
+    2.387,
+    4.151
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg3__EdgeDark",
+   "Joint": "Seg3",
+   "Color": [
+    124,
+    98,
+    74
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.756,
+    4.505,
+    -0.48
+   ],
+   "Size": [
+    5.037,
+    2.836,
+    2.958
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg3__Hem",
+   "Joint": "Seg3",
+   "Color": [
+    82,
+    63,
+    49
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.544,
+    3.458,
+    -3.164
+   ],
+   "Size": [
+    5.948,
+    1.623,
+    4.83
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg3__HemPale",
+   "Joint": "Seg3",
+   "Color": [
+    158,
+    130,
+    96
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.58,
+    3.585,
+    -5.785
+   ],
+   "Size": [
+    2.449,
+    1.385,
+    0.428
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg3__Shell",
+   "Joint": "Seg3",
+   "Color": [
+    124,
+    96,
+    70
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.592,
+    4.69,
+    -2.324
+   ],
+   "Size": [
+    7.036,
+    2.387,
+    4.151
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg3__ShellDark",
+   "Joint": "Seg3",
+   "Color": [
+    98,
+    75,
+    57
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.756,
+    4.505,
+    -0.48
+   ],
+   "Size": [
+    5.037,
+    2.836,
+    2.958
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg3__ShellMid",
+   "Joint": "Seg3",
+   "Color": [
+    148,
+    117,
+    84
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.425,
+    4.734,
+    -4.938
+   ],
+   "Size": [
+    6.411,
+    2.337,
+    2.49
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg3__Worn",
+   "Joint": "Seg3",
+   "Color": [
+    186,
+    152,
+    110
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.425,
+    4.734,
+    -4.938
+   ],
+   "Size": [
+    6.411,
+    2.337,
+    2.49
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg4__Belly",
+   "Joint": "Seg4",
+   "Color": [
+    206,
+    176,
+    130
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.625,
+    7.447,
+    -5.776
+   ],
+   "Size": [
+    2.348,
+    2.032,
+    0.94
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg4__Bronze",
+   "Joint": "Seg4",
+   "Color": [
+    150,
+    112,
+    62
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -2.119,
+    7.395,
+    -3.858
+   ],
+   "Size": [
+    1.516,
+    0.584,
+    3.371
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg4__BronzeDark",
+   "Joint": "Seg4",
+   "Color": [
+    106,
+    80,
+    48
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -2.338,
+    7.4,
+    -3.957
+   ],
+   "Size": [
+    0.98,
+    0.453,
+    2.908
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg4__Charge",
+   "Joint": "Seg4",
+   "Color": [
+    58,
+    43,
+    34
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.762,
+    7.925,
+    -3.338
+   ],
+   "Size": [
+    5.803,
+    2.45,
+    5.284
+   ],
+   "On": {
+    "Color": [
+     255,
+     152,
+     48
+    ],
+    "Material": "Neon"
+   }
+  },
+  {
+   "Name": "SandWorm__Seg4__Core",
+   "Joint": "Seg4",
+   "Color": [
+    44,
+    34,
+    30
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    8.225,
+    -3.4
+   ],
+   "Size": [
+    4.84,
+    4.15,
+    4.235
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg4__Edge",
+   "Joint": "Seg4",
+   "Color": [
+    156,
+    124,
+    90
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.677,
+    7.385,
+    -2.312
+   ],
+   "Size": [
+    6.864,
+    2.397,
+    4.493
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg4__EdgeDark",
+   "Joint": "Seg4",
+   "Color": [
+    124,
+    98,
+    74
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.238,
+    7.162,
+    -0.427
+   ],
+   "Size": [
+    4.736,
+    2.882,
+    3.087
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg4__Hem",
+   "Joint": "Seg4",
+   "Color": [
+    82,
+    63,
+    49
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.606,
+    6.118,
+    -3.119
+   ],
+   "Size": [
+    5.848,
+    1.703,
+    4.565
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg4__HemPale",
+   "Joint": "Seg4",
+   "Color": [
+    158,
+    130,
+    96
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.58,
+    6.285,
+    -5.701
+   ],
+   "Size": [
+    2.366,
+    1.385,
+    0.42
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg4__Shell",
+   "Joint": "Seg4",
+   "Color": [
+    124,
+    96,
+    70
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.649,
+    7.385,
+    -2.312
+   ],
+   "Size": [
+    6.919,
+    2.397,
+    4.493
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg4__ShellDark",
+   "Joint": "Seg4",
+   "Color": [
+    98,
+    75,
+    57
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.238,
+    7.162,
+    -0.427
+   ],
+   "Size": [
+    4.736,
+    2.882,
+    3.087
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg4__ShellMid",
+   "Joint": "Seg4",
+   "Color": [
+    148,
+    117,
+    84
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.843,
+    7.48,
+    -3.981
+   ],
+   "Size": [
+    6.312,
+    2.287,
+    4.215
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg4__Worn",
+   "Joint": "Seg4",
+   "Color": [
+    186,
+    152,
+    110
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.843,
+    7.48,
+    -3.981
+   ],
+   "Size": [
+    6.312,
+    2.287,
+    4.215
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg5__Belly",
+   "Joint": "Seg5",
+   "Color": [
+    206,
+    176,
+    130
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.566,
+    10.22,
+    -5.669
+   ],
+   "Size": [
+    2.226,
+    2.006,
+    0.87
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg5__BrickPale",
+   "Joint": "Seg5",
+   "Color": [
+    196,
+    160,
+    120
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    3.062,
+    10.15,
+    -5.169
+   ],
+   "Size": [
+    1.712,
+    1.584,
+    1.896
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg5__Charge",
+   "Joint": "Seg5",
+   "Color": [
+    58,
+    43,
+    34
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.55,
+    10.575,
+    -3.4
+   ],
+   "Size": [
+    5.635,
+    2.55,
+    4.305
+   ],
+   "On": {
+    "Color": [
+     255,
+     152,
+     48
+    ],
+    "Material": "Neon"
+   }
+  },
+  {
+   "Name": "SandWorm__Seg5__Core",
+   "Joint": "Seg5",
+   "Color": [
+    44,
+    34,
+    30
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    10.925,
+    -3.4
+   ],
+   "Size": [
+    4.64,
+    4.15,
+    4.06
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg5__Edge",
+   "Joint": "Seg5",
+   "Color": [
+    156,
+    124,
+    90
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.555,
+    10.13,
+    -2.186
+   ],
+   "Size": [
+    6.56,
+    2.347,
+    3.977
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg5__EdgeDark",
+   "Joint": "Seg5",
+   "Color": [
+    124,
+    98,
+    74
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.986,
+    9.92,
+    -0.489
+   ],
+   "Size": [
+    4.832,
+    2.846,
+    3.231
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg5__Hem",
+   "Joint": "Seg5",
+   "Color": [
+    82,
+    63,
+    49
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    8.848,
+    -3.051
+   ],
+   "Size": [
+    5.66,
+    1.643,
+    4.254
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg5__HemPale",
+   "Joint": "Seg5",
+   "Color": [
+    158,
+    130,
+    96
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.581,
+    8.985,
+    -5.617
+   ],
+   "Size": [
+    2.283,
+    1.385,
+    0.413
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg5__Ochre",
+   "Joint": "Seg5",
+   "Color": [
+    200,
+    154,
+    84
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    3.245,
+    9.745,
+    -5.311
+   ],
+   "Size": [
+    1.557,
+    0.403,
+    1.671
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg5__Shell",
+   "Joint": "Seg5",
+   "Color": [
+    124,
+    96,
+    70
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.573,
+    10.13,
+    -2.186
+   ],
+   "Size": [
+    6.634,
+    2.347,
+    3.977
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg5__ShellDark",
+   "Joint": "Seg5",
+   "Color": [
+    98,
+    75,
+    57
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.986,
+    9.92,
+    -0.489
+   ],
+   "Size": [
+    4.832,
+    2.846,
+    3.231
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg5__ShellMid",
+   "Joint": "Seg5",
+   "Color": [
+    148,
+    117,
+    84
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.542,
+    10.115,
+    -4.996
+   ],
+   "Size": [
+    6.065,
+    2.34,
+    2.063
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg5__Teal",
+   "Joint": "Seg5",
+   "Color": [
+    78,
+    128,
+    116
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    3.115,
+    10.285,
+    -5.23
+   ],
+   "Size": [
+    1.544,
+    0.89,
+    1.703
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg5__Worn",
+   "Joint": "Seg5",
+   "Color": [
+    186,
+    152,
+    110
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.542,
+    10.115,
+    -4.996
+   ],
+   "Size": [
+    6.065,
+    2.34,
+    2.063
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg6__Belly",
+   "Joint": "Seg6",
+   "Color": [
+    206,
+    176,
+    130
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    12.88,
+    -5.578
+   ],
+   "Size": [
+    2.164,
+    2.005,
+    0.945
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg6__Brick",
+   "Joint": "Seg6",
+   "Color": [
+    170,
+    112,
+    80
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -1.554,
+    12.32,
+    -5.379
+   ],
+   "Size": [
+    1.204,
+    0.616,
+    1.192
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg6__BrickPale",
+   "Joint": "Seg6",
+   "Color": [
+    196,
+    160,
+    120
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -1.868,
+    13.0,
+    -5.032
+   ],
+   "Size": [
+    1.417,
+    0.779,
+    1.45
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg6__Charge",
+   "Joint": "Seg6",
+   "Color": [
+    58,
+    43,
+    34
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.685,
+    13.275,
+    -3.359
+   ],
+   "Size": [
+    5.569,
+    2.55,
+    5.01
+   ],
+   "On": {
+    "Color": [
+     255,
+     152,
+     48
+    ],
+    "Material": "Neon"
+   }
+  },
+  {
+   "Name": "SandWorm__Seg6__Core",
+   "Joint": "Seg6",
+   "Color": [
+    44,
+    34,
+    30
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    13.625,
+    -3.4
+   ],
+   "Size": [
+    4.48,
+    4.15,
+    3.92
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg6__Edge",
+   "Joint": "Seg6",
+   "Color": [
+    156,
+    124,
+    90
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.674,
+    12.81,
+    -2.793
+   ],
+   "Size": [
+    6.498,
+    2.387,
+    2.733
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg6__EdgeDark",
+   "Joint": "Seg6",
+   "Color": [
+    124,
+    98,
+    74
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.28,
+    12.635,
+    -0.599
+   ],
+   "Size": [
+    4.604,
+    2.775,
+    3.381
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg6__Hem",
+   "Joint": "Seg6",
+   "Color": [
+    82,
+    63,
+    49
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.621,
+    11.518,
+    -3.061
+   ],
+   "Size": [
+    5.458,
+    1.702,
+    4.133
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg6__HemPale",
+   "Joint": "Seg6",
+   "Color": [
+    158,
+    130,
+    96
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.582,
+    11.685,
+    -5.55
+   ],
+   "Size": [
+    2.216,
+    1.385,
+    0.407
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg6__Shell",
+   "Joint": "Seg6",
+   "Color": [
+    124,
+    96,
+    70
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.646,
+    12.81,
+    -2.793
+   ],
+   "Size": [
+    6.552,
+    2.387,
+    2.733
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg6__ShellDark",
+   "Joint": "Seg6",
+   "Color": [
+    98,
+    75,
+    57
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.28,
+    12.635,
+    -0.599
+   ],
+   "Size": [
+    4.604,
+    2.775,
+    3.381
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg6__ShellMid",
+   "Joint": "Seg6",
+   "Color": [
+    148,
+    117,
+    84
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.709,
+    12.795,
+    -4.67
+   ],
+   "Size": [
+    6.021,
+    2.377,
+    2.539
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg6__Worn",
+   "Joint": "Seg6",
+   "Color": [
+    186,
+    152,
+    110
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.709,
+    12.795,
+    -4.67
+   ],
+   "Size": [
+    6.021,
+    2.377,
+    2.539
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg7__Belly",
+   "Joint": "Seg7",
+   "Color": [
+    206,
+    176,
+    130
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.559,
+    15.596,
+    -5.554
+   ],
+   "Size": [
+    2.207,
+    2.014,
+    0.9
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg7__Bronze",
+   "Joint": "Seg7",
+   "Color": [
+    150,
+    112,
+    62
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    2.997,
+    15.349,
+    -4.436
+   ],
+   "Size": [
+    1.763,
+    0.546,
+    2.671
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg7__BronzeDark",
+   "Joint": "Seg7",
+   "Color": [
+    106,
+    80,
+    48
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    3.094,
+    15.35,
+    -4.625
+   ],
+   "Size": [
+    1.316,
+    0.453,
+    1.977
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg7__Charge",
+   "Joint": "Seg7",
+   "Color": [
+    58,
+    43,
+    34
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.542,
+    16.025,
+    -3.4
+   ],
+   "Size": [
+    5.462,
+    2.45,
+    4.06
+   ],
+   "On": {
+    "Color": [
+     255,
+     152,
+     48
+    ],
+    "Material": "Neon"
+   }
+  },
+  {
+   "Name": "SandWorm__Seg7__Core",
+   "Joint": "Seg7",
+   "Color": [
+    44,
+    34,
+    30
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    15.575,
+    -3.4
+   ],
+   "Size": [
+    4.36,
+    2.65,
+    3.815
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg7__Edge",
+   "Joint": "Seg7",
+   "Color": [
+    156,
+    124,
+    90
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.495,
+    15.505,
+    -2.878
+   ],
+   "Size": [
+    6.617,
+    2.437,
+    2.317
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg7__EdgeDark",
+   "Joint": "Seg7",
+   "Color": [
+    124,
+    98,
+    74
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.801,
+    15.31,
+    -0.583
+   ],
+   "Size": [
+    4.895,
+    2.826,
+    2.913
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg7__Hem",
+   "Joint": "Seg7",
+   "Color": [
+    82,
+    63,
+    49
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    14.218,
+    -3.141
+   ],
+   "Size": [
+    5.38,
+    1.703,
+    4.189
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg7__HemPale",
+   "Joint": "Seg7",
+   "Color": [
+    158,
+    130,
+    96
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.582,
+    14.385,
+    -5.5
+   ],
+   "Size": [
+    2.166,
+    1.385,
+    0.402
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg7__Shell",
+   "Joint": "Seg7",
+   "Color": [
+    124,
+    96,
+    70
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.522,
+    15.505,
+    -2.878
+   ],
+   "Size": [
+    6.672,
+    2.437,
+    2.317
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg7__ShellDark",
+   "Joint": "Seg7",
+   "Color": [
+    98,
+    75,
+    57
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.801,
+    15.31,
+    -0.583
+   ],
+   "Size": [
+    4.895,
+    2.826,
+    2.913
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg7__ShellMid",
+   "Joint": "Seg7",
+   "Color": [
+    148,
+    117,
+    84
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.519,
+    15.51,
+    -4.856
+   ],
+   "Size": [
+    5.89,
+    2.368,
+    2.087
+   ]
+  },
+  {
+   "Name": "SandWorm__Seg7__Worn",
+   "Joint": "Seg7",
+   "Color": [
+    186,
+    152,
+    110
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.519,
+    15.51,
+    -4.882
+   ],
+   "Size": [
+    5.89,
+    2.368,
+    2.036
+   ]
+  },
+  {
+   "Name": "SandWorm__Face__Belly",
+   "Joint": "Face",
+   "Color": [
+    206,
+    176,
+    130
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.558,
+    18.56,
+    -5.91
+   ],
+   "Size": [
+    3.047,
+    2.933,
+    1.096
+   ]
+  },
+  {
+   "Name": "SandWorm__Face__Bronze",
+   "Joint": "Face",
+   "Color": [
+    150,
+    112,
+    62
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.391,
+    18.016,
+    -3.41
+   ],
+   "Size": [
+    1.695,
+    0.414,
+    2.382
+   ]
+  },
+  {
+   "Name": "SandWorm__Face__Core",
+   "Joint": "Face",
+   "Color": [
+    44,
+    34,
+    30
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.579,
+    17.938,
+    -3.229
+   ],
+   "Size": [
+    5.777,
+    3.045,
+    4.751
+   ]
+  },
+  {
+   "Name": "SandWorm__Face__Edge",
+   "Joint": "Face",
+   "Color": [
+    156,
+    124,
+    90
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.622,
+    18.518,
+    -2.534
+   ],
+   "Size": [
+    7.572,
+    3.267,
+    2.646
+   ]
+  },
+  {
+   "Name": "SandWorm__Face__EdgeDark",
+   "Joint": "Face",
+   "Color": [
+    124,
+    98,
+    74
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.558,
+    18.466,
+    -0.306
+   ],
+   "Size": [
+    6.91,
+    3.408,
+    3.878
+   ]
+  },
+  {
+   "Name": "SandWorm__Face__Glow",
+   "Joint": "Face",
+   "Color": [
+    206,
+    116,
+    40
+   ],
+   "Material": "Neon",
+   "At": [
+    0.6,
+    17.32,
+    -3.4
+   ],
+   "Size": [
+    2.0,
+    0.36,
+    1.75
+   ]
+  },
+  {
+   "Name": "SandWorm__Face__Gullet",
+   "Joint": "Face",
+   "Color": [
+    92,
+    70,
+    54
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    19.885,
+    -3.4
+   ],
+   "Size": [
+    5.44,
+    1.67,
+    4.76
+   ]
+  },
+  {
+   "Name": "SandWorm__Face__GulletDark",
+   "Joint": "Face",
+   "Color": [
+    36,
+    27,
+    24
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    18.02,
+    -3.4
+   ],
+   "Size": [
+    3.96,
+    2.24,
+    3.465
+   ]
+  },
+  {
+   "Name": "SandWorm__Face__Shell",
+   "Joint": "Face",
+   "Color": [
+    124,
+    96,
+    70
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.622,
+    18.518,
+    -2.534
+   ],
+   "Size": [
+    7.572,
+    3.267,
+    2.646
+   ]
+  },
+  {
+   "Name": "SandWorm__Face__ShellDark",
+   "Joint": "Face",
+   "Color": [
+    98,
+    75,
+    57
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.558,
+    18.466,
+    -0.295
+   ],
+   "Size": [
+    6.91,
+    3.408,
+    3.857
+   ]
+  },
+  {
+   "Name": "SandWorm__Face__ShellMid",
+   "Joint": "Face",
+   "Color": [
+    148,
+    117,
+    84
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.61,
+    18.496,
+    -4.866
+   ],
+   "Size": [
+    6.916,
+    3.276,
+    2.446
+   ]
+  },
+  {
+   "Name": "SandWorm__Face__ToothStone",
+   "Joint": "Face",
+   "Color": [
+    184,
+    172,
+    146
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.574,
+    18.02,
+    -3.263
+   ],
+   "Size": [
+    2.535,
+    0.421,
+    1.876
+   ]
+  },
+  {
+   "Name": "SandWorm__Face__Worn",
+   "Joint": "Face",
+   "Color": [
+    186,
+    152,
+    110
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.61,
+    18.496,
+    -4.866
+   ],
+   "Size": [
+    6.916,
+    3.276,
+    2.446
+   ]
+  },
+  {
+   "Name": "SandWorm__JawA__Bronze",
+   "Joint": "JawA",
+   "Color": [
+    150,
+    112,
+    62
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.797,
+    23.038,
+    -2.049
+   ],
+   "Size": [
+    1.996,
+    4.276,
+    2.226
+   ]
+  },
+  {
+   "Name": "SandWorm__JawA__Edge",
+   "Joint": "JawA",
+   "Color": [
+    156,
+    124,
+    90
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.507,
+    23.849,
+    -1.615
+   ],
+   "Size": [
+    2.258,
+    2.69,
+    1.999
+   ]
+  },
+  {
+   "Name": "SandWorm__JawA__EdgeDark",
+   "Joint": "JawA",
+   "Color": [
+    124,
+    98,
+    74
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.589,
+    21.906,
+    -0.826
+   ],
+   "Size": [
+    4.461,
+    3.98,
+    2.341
+   ]
+  },
+  {
+   "Name": "SandWorm__JawA__Gullet",
+   "Joint": "JawA",
+   "Color": [
+    92,
+    70,
+    54
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    23.191,
+    -2.216
+   ],
+   "Size": [
+    4.245,
+    6.254,
+    2.111
+   ]
+  },
+  {
+   "Name": "SandWorm__JawA__Hem",
+   "Joint": "JawA",
+   "Color": [
+    82,
+    63,
+    49
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    23.191,
+    -1.963
+   ],
+   "Size": [
+    4.245,
+    6.254,
+    2.617
+   ]
+  },
+  {
+   "Name": "SandWorm__JawA__Shell",
+   "Joint": "JawA",
+   "Color": [
+    124,
+    96,
+    70
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.507,
+    23.849,
+    -1.611
+   ],
+   "Size": [
+    2.258,
+    2.69,
+    1.992
+   ]
+  },
+  {
+   "Name": "SandWorm__JawA__ShellDark",
+   "Joint": "JawA",
+   "Color": [
+    98,
+    75,
+    57
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.589,
+    21.906,
+    -0.829
+   ],
+   "Size": [
+    4.461,
+    3.98,
+    2.347
+   ]
+  },
+  {
+   "Name": "SandWorm__JawA__ToothStone",
+   "Joint": "JawA",
+   "Color": [
+    184,
+    172,
+    146
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.621,
+    22.615,
+    -1.926
+   ],
+   "Size": [
+    3.436,
+    3.531,
+    1.982
+   ]
+  },
+  {
+   "Name": "SandWorm__JawA__Worn",
+   "Joint": "JawA",
+   "Color": [
+    186,
+    152,
+    110
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    25.964,
+    -2.876
+   ],
+   "Size": [
+    1.397,
+    1.218,
+    0.897
+   ]
+  },
+  {
+   "Name": "SandWorm__JawB__Bronze",
+   "Joint": "JawB",
+   "Color": [
+    150,
+    112,
+    62
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    2.115,
+    22.421,
+    -3.318
+   ],
+   "Size": [
+    1.823,
+    3.31,
+    3.104
+   ]
+  },
+  {
+   "Name": "SandWorm__JawB__Edge",
+   "Joint": "JawB",
+   "Color": [
+    156,
+    124,
+    90
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    3.215,
+    21.725,
+    -3.377
+   ],
+   "Size": [
+    2.103,
+    3.575,
+    4.139
+   ]
+  },
+  {
+   "Name": "SandWorm__JawB__Gullet",
+   "Joint": "JawB",
+   "Color": [
+    92,
+    70,
+    54
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    1.887,
+    23.003,
+    -3.4
+   ],
+   "Size": [
+    2.294,
+    5.782,
+    3.905
+   ]
+  },
+  {
+   "Name": "SandWorm__JawB__Hem",
+   "Joint": "JawB",
+   "Color": [
+    82,
+    63,
+    49
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    2.162,
+    23.003,
+    -3.4
+   ],
+   "Size": [
+    2.845,
+    5.782,
+    3.905
+   ]
+  },
+  {
+   "Name": "SandWorm__JawB__Shell",
+   "Joint": "JawB",
+   "Color": [
+    124,
+    96,
+    70
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    3.215,
+    21.725,
+    -3.377
+   ],
+   "Size": [
+    2.103,
+    3.575,
+    4.139
+   ]
+  },
+  {
+   "Name": "SandWorm__JawB__ShellMid",
+   "Joint": "JawB",
+   "Color": [
+    148,
+    117,
+    84
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    2.052,
+    24.256,
+    -3.517
+   ],
+   "Size": [
+    1.191,
+    1.101,
+    2.203
+   ]
+  },
+  {
+   "Name": "SandWorm__JawB__ToothStone",
+   "Joint": "JawB",
+   "Color": [
+    184,
+    172,
+    146
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    2.104,
+    22.793,
+    -3.495
+   ],
+   "Size": [
+    2.342,
+    4.036,
+    2.996
+   ]
+  },
+  {
+   "Name": "SandWorm__JawB__Worn",
+   "Joint": "JawB",
+   "Color": [
+    186,
+    152,
+    110
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    1.662,
+    24.917,
+    -3.517
+   ],
+   "Size": [
+    1.972,
+    2.424,
+    2.203
+   ]
+  },
+  {
+   "Name": "SandWorm__JawC__Belly",
+   "Joint": "JawC",
+   "Color": [
+    206,
+    176,
+    130
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.611,
+    23.372,
+    -5.129
+   ],
+   "Size": [
+    3.394,
+    2.485,
+    1.895
+   ]
+  },
+  {
+   "Name": "SandWorm__JawC__Bronze",
+   "Joint": "JawC",
+   "Color": [
+    150,
+    112,
+    62
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.513,
+    22.401,
+    -4.774
+   ],
+   "Size": [
+    3.241,
+    3.126,
+    1.713
+   ]
+  },
+  {
+   "Name": "SandWorm__JawC__Gullet",
+   "Joint": "JawC",
+   "Color": [
+    92,
+    70,
+    54
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    22.886,
+    -4.584
+   ],
+   "Size": [
+    4.245,
+    5.487,
+    2.111
+   ]
+  },
+  {
+   "Name": "SandWorm__JawC__Hem",
+   "Joint": "JawC",
+   "Color": [
+    82,
+    63,
+    49
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    22.886,
+    -4.837
+   ],
+   "Size": [
+    4.245,
+    5.487,
+    2.617
+   ]
+  },
+  {
+   "Name": "SandWorm__JawC__ShellMid",
+   "Joint": "JawC",
+   "Color": [
+    148,
+    117,
+    84
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    21.025,
+    -5.972
+   ],
+   "Size": [
+    4.489,
+    2.021,
+    1.313
+   ]
+  },
+  {
+   "Name": "SandWorm__JawC__ToothStone",
+   "Joint": "JawC",
+   "Color": [
+    184,
+    172,
+    146
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.684,
+    22.73,
+    -4.777
+   ],
+   "Size": [
+    3.178,
+    3.773,
+    2.166
+   ]
+  },
+  {
+   "Name": "SandWorm__JawC__Worn",
+   "Joint": "JawC",
+   "Color": [
+    186,
+    152,
+    110
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    22.933,
+    -5.049
+   ],
+   "Size": [
+    4.489,
+    5.836,
+    3.158
+   ]
+  },
+  {
+   "Name": "SandWorm__JawD__Bronze",
+   "Joint": "JawD",
+   "Color": [
+    150,
+    112,
+    62
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -0.891,
+    22.869,
+    -3.559
+   ],
+   "Size": [
+    2.348,
+    4.08,
+    1.933
+   ]
+  },
+  {
+   "Name": "SandWorm__JawD__Edge",
+   "Joint": "JawD",
+   "Color": [
+    156,
+    124,
+    90
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -2.032,
+    21.77,
+    -3.42
+   ],
+   "Size": [
+    2.184,
+    3.7,
+    4.096
+   ]
+  },
+  {
+   "Name": "SandWorm__JawD__Gullet",
+   "Joint": "JawD",
+   "Color": [
+    92,
+    70,
+    54
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -0.687,
+    23.05,
+    -3.4
+   ],
+   "Size": [
+    2.294,
+    5.9,
+    3.905
+   ]
+  },
+  {
+   "Name": "SandWorm__JawD__Hem",
+   "Joint": "JawD",
+   "Color": [
+    82,
+    63,
+    49
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -0.962,
+    23.05,
+    -3.4
+   ],
+   "Size": [
+    2.845,
+    5.9,
+    3.905
+   ]
+  },
+  {
+   "Name": "SandWorm__JawD__Shell",
+   "Joint": "JawD",
+   "Color": [
+    124,
+    96,
+    70
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -2.032,
+    21.77,
+    -3.42
+   ],
+   "Size": [
+    2.184,
+    3.7,
+    4.096
+   ]
+  },
+  {
+   "Name": "SandWorm__JawD__ShellMid",
+   "Joint": "JawD",
+   "Color": [
+    148,
+    117,
+    84
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -0.834,
+    24.358,
+    -3.503
+   ],
+   "Size": [
+    1.179,
+    1.103,
+    2.203
+   ]
+  },
+  {
+   "Name": "SandWorm__JawD__ToothStone",
+   "Joint": "JawD",
+   "Color": [
+    184,
+    172,
+    146
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -1.021,
+    22.48,
+    -3.412
+   ],
+   "Size": [
+    2.074,
+    3.378,
+    3.222
+   ]
+  },
+  {
+   "Name": "SandWorm__JawD__Worn",
+   "Joint": "JawD",
+   "Color": [
+    186,
+    152,
+    110
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -0.449,
+    25.023,
+    -3.503
+   ],
+   "Size": [
+    1.948,
+    2.434,
+    2.203
+   ]
+  },
+  {
+   "Name": "SandWorm__Teeth1__Bronze",
+   "Joint": "Teeth1",
+   "Color": [
+    150,
+    112,
+    62
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.216,
+    20.233,
+    -3.266
+   ],
+   "Size": [
+    3.912,
+    0.823,
+    4.03
+   ]
+  },
+  {
+   "Name": "SandWorm__Teeth1__BronzeDark",
+   "Joint": "Teeth1",
+   "Color": [
+    106,
+    80,
+    48
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    19.965,
+    -3.4
+   ],
+   "Size": [
+    4.68,
+    0.49,
+    4.095
+   ]
+  },
+  {
+   "Name": "SandWorm__Teeth1__ToothStone",
+   "Joint": "Teeth1",
+   "Color": [
+    184,
+    172,
+    146
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.668,
+    20.224,
+    -3.417
+   ],
+   "Size": [
+    4.514,
+    0.839,
+    4.315
+   ]
+  },
+  {
+   "Name": "SandWorm__Teeth2__Bronze",
+   "Joint": "Teeth2",
+   "Color": [
+    150,
+    112,
+    62
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.6,
+    19.172,
+    -3.381
+   ],
+   "Size": [
+    3.72,
+    0.704,
+    3.338
+   ]
+  },
+  {
+   "Name": "SandWorm__Teeth2__ToothStone",
+   "Joint": "Teeth2",
+   "Color": [
+    184,
+    172,
+    146
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.596,
+    19.201,
+    -3.497
+   ],
+   "Size": [
+    3.62,
+    0.674,
+    3.109
+   ]
+  },
+  {
+   "Name": "SandWorm__Hump__Belly",
+   "Joint": "Hump",
+   "Color": [
+    206,
+    176,
+    130
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.4,
+    0.006,
+    5.2
+   ],
+   "Size": [
+    6.842,
+    5.093,
+    2.154
+   ]
+  },
+  {
+   "Name": "SandWorm__Hump__Brick",
+   "Joint": "Hump",
+   "Color": [
+    170,
+    112,
+    80
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    6.267,
+    2.389,
+    7.112
+   ],
+   "Size": [
+    1.45,
+    1.388,
+    1.398
+   ]
+  },
+  {
+   "Name": "SandWorm__Hump__BrickPale",
+   "Joint": "Hump",
+   "Color": [
+    196,
+    160,
+    120
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    2.336,
+    3.779,
+    5.185
+   ],
+   "Size": [
+    8.934,
+    5.353,
+    5.995
+   ]
+  },
+  {
+   "Name": "SandWorm__Hump__Bronze",
+   "Joint": "Hump",
+   "Color": [
+    150,
+    112,
+    62
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    4.513,
+    4.131,
+    7.018
+   ],
+   "Size": [
+    1.646,
+    2.004,
+    2.189
+   ]
+  },
+  {
+   "Name": "SandWorm__Hump__BronzeDark",
+   "Joint": "Hump",
+   "Color": [
+    106,
+    80,
+    48
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    4.53,
+    4.29,
+    7.101
+   ],
+   "Size": [
+    1.404,
+    1.594,
+    1.846
+   ]
+  },
+  {
+   "Name": "SandWorm__Hump__Core",
+   "Joint": "Hump",
+   "Color": [
+    44,
+    34,
+    30
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.4,
+    0.526,
+    5.2
+   ],
+   "Size": [
+    13.436,
+    10.496,
+    3.98
+   ]
+  },
+  {
+   "Name": "SandWorm__Hump__Edge",
+   "Joint": "Hump",
+   "Color": [
+    156,
+    124,
+    90
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.4,
+    0.526,
+    5.13
+   ],
+   "Size": [
+    15.029,
+    11.914,
+    6.219
+   ]
+  },
+  {
+   "Name": "SandWorm__Hump__EdgeDark",
+   "Joint": "Hump",
+   "Color": [
+    124,
+    98,
+    74
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.556,
+    0.677,
+    5.2
+   ],
+   "Size": [
+    17.449,
+    15.071,
+    5.172
+   ]
+  },
+  {
+   "Name": "SandWorm__Hump__Hem",
+   "Joint": "Hump",
+   "Color": [
+    82,
+    63,
+    49
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.4,
+    0.201,
+    5.2
+   ],
+   "Size": [
+    14.24,
+    12.157,
+    5.0
+   ]
+  },
+  {
+   "Name": "SandWorm__Hump__HemPale",
+   "Joint": "Hump",
+   "Color": [
+    158,
+    130,
+    96
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.4,
+    -0.337,
+    5.2
+   ],
+   "Size": [
+    6.493,
+    5.375,
+    2.041
+   ]
+  },
+  {
+   "Name": "SandWorm__Hump__Ochre",
+   "Joint": "Hump",
+   "Color": [
+    200,
+    154,
+    84
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -0.815,
+    5.704,
+    2.832
+   ],
+   "Size": [
+    0.701,
+    1.503,
+    1.438
+   ]
+  },
+  {
+   "Name": "SandWorm__Hump__Shell",
+   "Joint": "Hump",
+   "Color": [
+    124,
+    96,
+    70
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.4,
+    0.526,
+    5.13
+   ],
+   "Size": [
+    15.029,
+    11.914,
+    6.219
+   ]
+  },
+  {
+   "Name": "SandWorm__Hump__ShellDark",
+   "Joint": "Hump",
+   "Color": [
+    98,
+    75,
+    57
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.556,
+    0.677,
+    5.2
+   ],
+   "Size": [
+    17.449,
+    15.071,
+    5.172
+   ]
+  },
+  {
+   "Name": "SandWorm__Hump__ShellMid",
+   "Joint": "Hump",
+   "Color": [
+    148,
+    117,
+    84
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.92,
+    0.291,
+    5.196
+   ],
+   "Size": [
+    10.807,
+    7.415,
+    5.925
+   ]
+  },
+  {
+   "Name": "SandWorm__Hump__Teal",
+   "Joint": "Hump",
+   "Color": [
+    78,
+    128,
+    116
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -1.347,
+    5.504,
+    2.938
+   ],
+   "Size": [
+    1.209,
+    1.61,
+    1.445
+   ]
+  },
+  {
+   "Name": "SandWorm__Hump__Worn",
+   "Joint": "Hump",
+   "Color": [
+    186,
+    152,
+    110
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.92,
+    0.291,
+    5.196
+   ],
+   "Size": [
+    10.807,
+    7.415,
+    5.925
+   ]
+  },
+  {
+   "Name": "SandWorm__HumpMound__Flag",
+   "Joint": "HumpMound",
+   "Color": [
+    164,
+    138,
+    104
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.577,
+    0.83,
+    5.174
+   ],
+   "Size": [
+    15.61,
+    1.463,
+    7.431
+   ]
+  },
+  {
+   "Name": "SandWorm__HumpMound__FlagDark",
+   "Joint": "HumpMound",
+   "Color": [
+    132,
+    108,
+    82
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -0.442,
+    0.733,
+    5.278
+   ],
+   "Size": [
+    14.638,
+    1.246,
+    7.159
+   ]
+  },
+  {
+   "Name": "SandWorm__HumpMound__Sand",
+   "Joint": "HumpMound",
+   "Color": [
+    212,
+    184,
+    130
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.602,
+    0.675,
+    5.128
+   ],
+   "Size": [
+    16.256,
+    0.95,
+    6.587
+   ]
+  },
+  {
+   "Name": "SandWorm__HumpMound__SandDark",
+   "Joint": "HumpMound",
+   "Color": [
+    190,
+    160,
+    110
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    0.579,
+    0.125,
+    5.042
+   ],
+   "Size": [
+    17.208,
+    0.85,
+    7.875
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail1__Belly",
+   "Joint": "Tail1",
+   "Color": [
+    206,
+    176,
+    130
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.598,
+    -2.536,
+    7.934
+   ],
+   "Size": [
+    2.516,
+    6.598,
+    1.056
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail1__Core",
+   "Joint": "Tail1",
+   "Color": [
+    44,
+    34,
+    30
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.9,
+    -1.976,
+    9.2
+   ],
+   "Size": [
+    3.04,
+    7.752,
+    2.66
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail1__Edge",
+   "Joint": "Tail1",
+   "Color": [
+    156,
+    124,
+    90
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.89,
+    -2.536,
+    9.017
+   ],
+   "Size": [
+    4.039,
+    6.599,
+    2.737
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail1__EdgeDark",
+   "Joint": "Tail1",
+   "Color": [
+    124,
+    98,
+    74
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.875,
+    -2.498,
+    10.362
+   ],
+   "Size": [
+    3.562,
+    6.673,
+    1.417
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail1__Shell",
+   "Joint": "Tail1",
+   "Color": [
+    124,
+    96,
+    70
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.89,
+    -2.536,
+    9.017
+   ],
+   "Size": [
+    4.16,
+    6.599,
+    2.737
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail1__ShellDark",
+   "Joint": "Tail1",
+   "Color": [
+    98,
+    75,
+    57
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.875,
+    -2.498,
+    10.358
+   ],
+   "Size": [
+    3.562,
+    6.673,
+    1.426
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail1__ShellMid",
+   "Joint": "Tail1",
+   "Color": [
+    148,
+    117,
+    84
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.871,
+    -2.499,
+    9.184
+   ],
+   "Size": [
+    4.198,
+    6.672,
+    2.939
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail1__Worn",
+   "Joint": "Tail1",
+   "Color": [
+    186,
+    152,
+    110
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.864,
+    -2.499,
+    9.184
+   ],
+   "Size": [
+    4.091,
+    6.672,
+    2.939
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail2__Belly",
+   "Joint": "Tail2",
+   "Color": [
+    206,
+    176,
+    130
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.966,
+    2.049,
+    8.136
+   ],
+   "Size": [
+    1.494,
+    1.82,
+    0.776
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail2__Core",
+   "Joint": "Tail2",
+   "Color": [
+    44,
+    34,
+    30
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.9,
+    2.561,
+    9.2
+   ],
+   "Size": [
+    2.523,
+    2.878,
+    2.208
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail2__Edge",
+   "Joint": "Tail2",
+   "Color": [
+    156,
+    124,
+    90
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -4.805,
+    2.049,
+    8.661
+   ],
+   "Size": [
+    1.228,
+    1.977,
+    1.504
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail2__EdgeDark",
+   "Joint": "Tail2",
+   "Color": [
+    124,
+    98,
+    74
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.855,
+    2.049,
+    10.351
+   ],
+   "Size": [
+    3.263,
+    1.978,
+    1.93
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail2__Shell",
+   "Joint": "Tail2",
+   "Color": [
+    124,
+    96,
+    70
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -4.778,
+    2.049,
+    8.661
+   ],
+   "Size": [
+    1.297,
+    1.977,
+    1.504
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail2__ShellDark",
+   "Joint": "Tail2",
+   "Color": [
+    98,
+    75,
+    57
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.855,
+    2.049,
+    10.35
+   ],
+   "Size": [
+    3.263,
+    1.978,
+    1.933
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail2__ShellMid",
+   "Joint": "Tail2",
+   "Color": [
+    148,
+    117,
+    84
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -7.091,
+    2.049,
+    8.741
+   ],
+   "Size": [
+    1.275,
+    1.793,
+    1.553
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail2__Worn",
+   "Joint": "Tail2",
+   "Color": [
+    186,
+    152,
+    110
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -7.075,
+    2.049,
+    8.741
+   ],
+   "Size": [
+    1.225,
+    1.793,
+    1.553
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail3__Belly",
+   "Joint": "Tail3",
+   "Color": [
+    206,
+    176,
+    130
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.9,
+    4.151,
+    8.42
+   ],
+   "Size": [
+    1.373,
+    1.654,
+    0.785
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail3__BronzeDark",
+   "Joint": "Tail3",
+   "Color": [
+    106,
+    80,
+    48
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.9,
+    5.12,
+    9.2
+   ],
+   "Size": [
+    2.12,
+    0.64,
+    1.855
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail3__Core",
+   "Joint": "Tail3",
+   "Color": [
+    44,
+    34,
+    30
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.9,
+    4.535,
+    9.2
+   ],
+   "Size": [
+    2.006,
+    2.33,
+    1.756
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail3__Edge",
+   "Joint": "Tail3",
+   "Color": [
+    156,
+    124,
+    90
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.935,
+    4.184,
+    9.183
+   ],
+   "Size": [
+    2.783,
+    1.73,
+    1.888
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail3__EdgeDark",
+   "Joint": "Tail3",
+   "Color": [
+    124,
+    98,
+    74
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -6.101,
+    4.119,
+    9.962
+   ],
+   "Size": [
+    1.872,
+    1.717,
+    0.872
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail3__Shell",
+   "Joint": "Tail3",
+   "Color": [
+    124,
+    96,
+    70
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.926,
+    5.86,
+    9.183
+   ],
+   "Size": [
+    2.892,
+    5.082,
+    1.888
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail3__ShellDark",
+   "Joint": "Tail3",
+   "Color": [
+    98,
+    75,
+    57
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -6.106,
+    6.231,
+    9.799
+   ],
+   "Size": [
+    1.862,
+    5.94,
+    1.304
+   ]
+  },
+  {
+   "Name": "SandWorm__Tail3__ShellMid",
+   "Joint": "Tail3",
+   "Color": [
+    148,
+    117,
+    84
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.9,
+    6.785,
+    8.825
+   ],
+   "Size": [
+    0.945,
+    3.631,
+    0.856
+   ]
+  },
+  {
+   "Name": "SandWorm__TailMound__Flag",
+   "Joint": "TailMound",
+   "Color": [
+    164,
+    138,
+    104
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -3.98,
+    0.738,
+    7.977
+   ],
+   "Size": [
+    1.526,
+    0.939,
+    1.67
+   ]
+  },
+  {
+   "Name": "SandWorm__TailMound__FlagDark",
+   "Joint": "TailMound",
+   "Color": [
+    132,
+    108,
+    82
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -7.917,
+    0.689,
+    8.283
+   ],
+   "Size": [
+    1.343,
+    0.886,
+    1.452
+   ]
+  },
+  {
+   "Name": "SandWorm__TailMound__Sand",
+   "Joint": "TailMound",
+   "Color": [
+    212,
+    184,
+    130
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.798,
+    0.575,
+    9.033
+   ],
+   "Size": [
+    4.504,
+    0.75,
+    4.496
+   ]
+  },
+  {
+   "Name": "SandWorm__TailMound__SandDark",
+   "Joint": "TailMound",
+   "Color": [
+    190,
+    160,
+    110
+   ],
+   "Material": "SmoothPlastic",
+   "At": [
+    -5.742,
+    0.1,
+    9.148
+   ],
+   "Size": [
+    5.565,
+    0.8,
+    5.565
+   ]
+  }
+ ],
+ "Poses": {
+  "Idle": {
+   "Mound": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg1": [
+    0,
+    0,
+    0,
+    20,
+    0,
+    7,
+    0,
+    0,
+    0
+   ],
+   "Seg2": [
+    0,
+    0,
+    0,
+    14,
+    0,
+    5,
+    0,
+    0,
+    0
+   ],
+   "Seg3": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    -3,
+    0,
+    0,
+    0
+   ],
+   "Seg4": [
+    0,
+    0,
+    0,
+    -16,
+    4,
+    -8,
+    0,
+    0,
+    0
+   ],
+   "Seg5": [
+    0,
+    0,
+    0,
+    -26,
+    4,
+    -8,
+    0,
+    0,
+    0
+   ],
+   "Seg6": [
+    0,
+    0,
+    0,
+    -28,
+    0,
+    -3,
+    0,
+    0,
+    0
+   ],
+   "Seg7": [
+    0,
+    0,
+    0,
+    -24,
+    0,
+    2,
+    0,
+    0,
+    0
+   ],
+   "Face": [
+    0,
+    0,
+    0,
+    -18,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawA": [
+    0,
+    0,
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawC": [
+    0,
+    0,
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawB": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawD": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Teeth1": [
+    0,
+    0,
+    0,
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Teeth2": [
+    0,
+    0,
+    0,
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Hump": [
+    0,
+    0,
+    0,
+    0,
+    -24,
+    0,
+    0,
+    0,
+    0
+   ],
+   "HumpMound": [
+    0,
+    0,
+    0,
+    0,
+    -24,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Tail1": [
+    0,
+    -0.0,
+    0,
+    -10,
+    0,
+    -8,
+    0,
+    0,
+    0
+   ],
+   "Tail2": [
+    0,
+    0,
+    0,
+    -16,
+    0,
+    -10,
+    0,
+    0,
+    0
+   ],
+   "Tail3": [
+    0,
+    0,
+    0,
+    -20,
+    0,
+    -12,
+    0,
+    0,
+    0
+   ],
+   "TailMound": [
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "Threat": {
+   "Mound": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg1": [
+    0,
+    0,
+    0,
+    20,
+    0,
+    -5,
+    0,
+    0,
+    0
+   ],
+   "Seg2": [
+    0,
+    0,
+    0,
+    14,
+    0,
+    -4,
+    0,
+    0,
+    0
+   ],
+   "Seg3": [
+    0,
+    0,
+    0,
+    4,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg4": [
+    0,
+    0,
+    0,
+    -12,
+    0,
+    4,
+    0,
+    0,
+    0
+   ],
+   "Seg5": [
+    0,
+    0,
+    0,
+    -24,
+    0,
+    5,
+    0,
+    0,
+    0
+   ],
+   "Seg6": [
+    0,
+    0,
+    0,
+    -28,
+    0,
+    2,
+    0,
+    0,
+    0
+   ],
+   "Seg7": [
+    0,
+    0,
+    0,
+    -26,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Face": [
+    0,
+    0,
+    0,
+    -12,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawA": [
+    0,
+    0,
+    0,
+    60.32,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawC": [
+    0,
+    0,
+    0,
+    -55.68,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawB": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    -58,
+    0,
+    0,
+    0
+   ],
+   "JawD": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    58,
+    0,
+    0,
+    0
+   ],
+   "Teeth1": [
+    0,
+    0,
+    0,
+    0,
+    17.4,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Teeth2": [
+    0,
+    0,
+    0,
+    0,
+    -23.2,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Hump": [
+    0,
+    0.7,
+    0,
+    0,
+    -24,
+    10,
+    0,
+    0,
+    0
+   ],
+   "HumpMound": [
+    0,
+    0,
+    0,
+    0,
+    -24,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Tail1": [
+    0,
+    -0.0,
+    0,
+    6,
+    0,
+    6,
+    0,
+    0,
+    0
+   ],
+   "Tail2": [
+    0,
+    0,
+    0,
+    12,
+    0,
+    10,
+    0,
+    0,
+    0
+   ],
+   "Tail3": [
+    0,
+    0,
+    0,
+    14,
+    0,
+    12,
+    0,
+    0,
+    0
+   ],
+   "TailMound": [
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "Coil": {
+   "Mound": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg1": [
+    0,
+    -3.6,
+    1.2,
+    44,
+    0,
+    10,
+    0,
+    0,
+    0
+   ],
+   "Seg2": [
+    0,
+    0,
+    0,
+    22,
+    0,
+    6,
+    0,
+    0,
+    0
+   ],
+   "Seg3": [
+    0,
+    0,
+    0,
+    -6,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg4": [
+    0,
+    0,
+    0,
+    -44,
+    0,
+    -8,
+    0,
+    0,
+    0
+   ],
+   "Seg5": [
+    0,
+    0,
+    0,
+    -46,
+    0,
+    -8,
+    0,
+    0,
+    0
+   ],
+   "Seg6": [
+    0,
+    0,
+    0,
+    -34,
+    0,
+    -4,
+    0,
+    0,
+    0
+   ],
+   "Seg7": [
+    0,
+    0,
+    0,
+    -16,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Face": [
+    0,
+    0,
+    0,
+    -6,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawA": [
+    0,
+    0,
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawC": [
+    0,
+    0,
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawB": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawD": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Teeth1": [
+    0,
+    0,
+    0,
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Teeth2": [
+    0,
+    0,
+    0,
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Hump": [
+    0,
+    -2.2,
+    0,
+    0,
+    -24,
+    -14,
+    0,
+    0,
+    0
+   ],
+   "HumpMound": [
+    0,
+    0,
+    0,
+    0,
+    -24,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Tail1": [
+    0,
+    -0.0,
+    0,
+    -20,
+    0,
+    -10,
+    0,
+    0,
+    0
+   ],
+   "Tail2": [
+    0,
+    0,
+    0,
+    -26,
+    0,
+    -14,
+    0,
+    0,
+    0
+   ],
+   "Tail3": [
+    0,
+    0,
+    0,
+    -26,
+    0,
+    -14,
+    0,
+    0,
+    0
+   ],
+   "TailMound": [
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "Slam": {
+   "Mound": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg1": [
+    0,
+    3.2,
+    0,
+    2,
+    0,
+    3,
+    0,
+    0,
+    0
+   ],
+   "Seg2": [
+    0,
+    0,
+    0,
+    -10,
+    0,
+    2,
+    0,
+    0,
+    0
+   ],
+   "Seg3": [
+    0,
+    0,
+    0,
+    -24,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg4": [
+    0,
+    0,
+    0,
+    -34,
+    0,
+    -2,
+    0,
+    0,
+    0
+   ],
+   "Seg5": [
+    0,
+    0,
+    0,
+    -34,
+    0,
+    -2,
+    0,
+    0,
+    0
+   ],
+   "Seg6": [
+    0,
+    0,
+    0,
+    -28,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg7": [
+    0,
+    0,
+    0,
+    -18,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Face": [
+    0,
+    0,
+    0,
+    -4,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawA": [
+    0,
+    0,
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawC": [
+    0,
+    0,
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawB": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawD": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Teeth1": [
+    0,
+    0,
+    0,
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Teeth2": [
+    0,
+    0,
+    0,
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Hump": [
+    0,
+    -0.8,
+    0,
+    0,
+    -24,
+    16,
+    0,
+    0,
+    0
+   ],
+   "HumpMound": [
+    0,
+    0,
+    0,
+    0,
+    -24,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Tail1": [
+    0,
+    -0.0,
+    0,
+    14,
+    0,
+    4,
+    0,
+    0,
+    0
+   ],
+   "Tail2": [
+    0,
+    0,
+    0,
+    16,
+    0,
+    6,
+    0,
+    0,
+    0
+   ],
+   "Tail3": [
+    0,
+    0,
+    0,
+    18,
+    0,
+    6,
+    0,
+    0,
+    0
+   ],
+   "TailMound": [
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "Eat": {
+   "Mound": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg1": [
+    0,
+    5.2,
+    -1.6,
+    -34,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg2": [
+    0,
+    0,
+    0,
+    -20,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg3": [
+    0,
+    0,
+    0,
+    -10,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg4": [
+    0,
+    0,
+    0,
+    -10,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg5": [
+    0,
+    0,
+    0,
+    -20,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg6": [
+    0,
+    0,
+    0,
+    -32,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg7": [
+    0,
+    0,
+    0,
+    -32,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Face": [
+    0,
+    0,
+    0,
+    -20,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawA": [
+    0,
+    0,
+    0,
+    62.4,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawC": [
+    0,
+    0,
+    0,
+    -57.6,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawB": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    -60,
+    0,
+    0,
+    0
+   ],
+   "JawD": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    60,
+    0,
+    0,
+    0
+   ],
+   "Teeth1": [
+    0,
+    0,
+    0,
+    0,
+    18.0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Teeth2": [
+    0,
+    0,
+    0,
+    0,
+    -24.0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Hump": [
+    0,
+    -0.6,
+    0,
+    0,
+    -24,
+    20,
+    0,
+    0,
+    0
+   ],
+   "HumpMound": [
+    0,
+    0,
+    0,
+    0,
+    -24,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Tail1": [
+    0,
+    -0.0,
+    0,
+    10,
+    0,
+    -6,
+    0,
+    0,
+    0
+   ],
+   "Tail2": [
+    0,
+    0,
+    0,
+    14,
+    0,
+    -8,
+    0,
+    0,
+    0
+   ],
+   "Tail3": [
+    0,
+    0,
+    0,
+    16,
+    0,
+    -10,
+    0,
+    0,
+    0
+   ],
+   "TailMound": [
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "Combo": {
+   "Mound": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg1": [
+    0,
+    0,
+    0,
+    22,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg2": [
+    0,
+    0,
+    0,
+    20,
+    0,
+    2,
+    0,
+    0,
+    0
+   ],
+   "Seg3": [
+    0,
+    0,
+    0,
+    14,
+    0,
+    2,
+    0,
+    0,
+    0
+   ],
+   "Seg4": [
+    0,
+    0,
+    0,
+    4,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg5": [
+    0,
+    0,
+    0,
+    -14,
+    0,
+    -2,
+    0,
+    0,
+    0
+   ],
+   "Seg6": [
+    0,
+    0,
+    0,
+    -34,
+    0,
+    -2,
+    0,
+    0,
+    0
+   ],
+   "Seg7": [
+    0,
+    0,
+    0,
+    -42,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Face": [
+    0,
+    0,
+    0,
+    -34,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawA": [
+    0,
+    0,
+    0,
+    16.64,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawC": [
+    0,
+    0,
+    0,
+    -15.36,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawB": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    -16,
+    0,
+    0,
+    0
+   ],
+   "JawD": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    16,
+    0,
+    0,
+    0
+   ],
+   "Teeth1": [
+    0,
+    0,
+    0,
+    0,
+    4.8,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Teeth2": [
+    0,
+    0,
+    0,
+    0,
+    -6.4,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Hump": [
+    0,
+    0.4,
+    0,
+    0,
+    -24,
+    -8,
+    0,
+    0,
+    0
+   ],
+   "HumpMound": [
+    0,
+    0,
+    0,
+    0,
+    -24,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Tail1": [
+    0,
+    -0.0,
+    0,
+    -6,
+    0,
+    8,
+    0,
+    0,
+    0
+   ],
+   "Tail2": [
+    0,
+    0,
+    0,
+    -10,
+    0,
+    12,
+    0,
+    0,
+    0
+   ],
+   "Tail3": [
+    0,
+    0,
+    0,
+    -14,
+    0,
+    14,
+    0,
+    0,
+    0
+   ],
+   "TailMound": [
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "TailOnly": {
+   "Mound": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg1": [
+    0,
+    -36,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg2": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg3": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg4": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg5": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg6": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg7": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Face": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawA": [
+    0,
+    0,
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawC": [
+    0,
+    0,
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawB": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawD": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Teeth1": [
+    0,
+    0,
+    0,
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Teeth2": [
+    0,
+    0,
+    0,
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Hump": [
+    0,
+    -11,
+    0,
+    0,
+    -24,
+    0,
+    0,
+    0,
+    0
+   ],
+   "HumpMound": [
+    0,
+    0,
+    0,
+    0,
+    -24,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Tail1": [
+    0,
+    4.4,
+    0,
+    14,
+    0,
+    -12,
+    0,
+    0,
+    0
+   ],
+   "Tail2": [
+    0,
+    0,
+    0,
+    -16,
+    0,
+    10,
+    0,
+    0,
+    0
+   ],
+   "Tail3": [
+    0,
+    0,
+    0,
+    -30,
+    0,
+    18,
+    0,
+    0,
+    0
+   ],
+   "TailMound": [
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "Fallen": {
+   "Mound": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg1": [
+    0,
+    2.4,
+    0,
+    -50,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg2": [
+    0,
+    0,
+    0,
+    -38,
+    0,
+    -4,
+    0,
+    0,
+    0
+   ],
+   "Seg3": [
+    0,
+    0,
+    0,
+    -6,
+    0,
+    -12,
+    0,
+    0,
+    0
+   ],
+   "Seg4": [
+    0,
+    0,
+    0,
+    2,
+    0,
+    -20,
+    0,
+    0,
+    0
+   ],
+   "Seg5": [
+    0,
+    0,
+    0,
+    2,
+    0,
+    -22,
+    0,
+    0,
+    0
+   ],
+   "Seg6": [
+    0,
+    0,
+    0,
+    2,
+    0,
+    -22,
+    0,
+    0,
+    0
+   ],
+   "Seg7": [
+    0,
+    0,
+    0,
+    2,
+    0,
+    -18,
+    0,
+    0,
+    0
+   ],
+   "Face": [
+    0,
+    0,
+    0,
+    -4,
+    0,
+    -10,
+    0,
+    0,
+    0
+   ],
+   "JawA": [
+    0,
+    0,
+    0,
+    35.36,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawC": [
+    0,
+    0,
+    0,
+    -32.64,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawB": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    -34,
+    0,
+    0,
+    0
+   ],
+   "JawD": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    34,
+    0,
+    0,
+    0
+   ],
+   "Teeth1": [
+    0,
+    0,
+    0,
+    0,
+    10.2,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Teeth2": [
+    0,
+    0,
+    0,
+    0,
+    -13.6,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Hump": [
+    0,
+    -2.6,
+    0,
+    0,
+    -24,
+    0,
+    0,
+    0,
+    0
+   ],
+   "HumpMound": [
+    0,
+    0,
+    0,
+    0,
+    -24,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Tail1": [
+    0,
+    -0.0,
+    0,
+    -46,
+    0,
+    20,
+    0,
+    0,
+    0
+   ],
+   "Tail2": [
+    0,
+    0,
+    0,
+    -22,
+    0,
+    10,
+    0,
+    0,
+    0
+   ],
+   "Tail3": [
+    0,
+    0,
+    0,
+    -10,
+    0,
+    6,
+    0,
+    0,
+    0
+   ],
+   "TailMound": [
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "EatNear": {
+   "Mound": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg1": [
+    0,
+    4.8,
+    0.4,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg2": [
+    0,
+    0,
+    0,
+    -14,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg3": [
+    0,
+    0,
+    0,
+    -30,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg4": [
+    0,
+    0,
+    0,
+    -38,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg5": [
+    0,
+    0,
+    0,
+    -36,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg6": [
+    0,
+    0,
+    0,
+    -30,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Seg7": [
+    0,
+    0,
+    0,
+    -18,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Face": [
+    0,
+    0,
+    0,
+    -10,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawA": [
+    0,
+    0,
+    0,
+    62.4,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawC": [
+    0,
+    0,
+    0,
+    -57.6,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "JawB": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    -60,
+    0,
+    0,
+    0
+   ],
+   "JawD": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    60,
+    0,
+    0,
+    0
+   ],
+   "Teeth1": [
+    0,
+    0,
+    0,
+    0,
+    18.0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Teeth2": [
+    0,
+    0,
+    0,
+    0,
+    -24.0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Hump": [
+    0,
+    -0.6,
+    0,
+    0,
+    -24,
+    20,
+    0,
+    0,
+    0
+   ],
+   "HumpMound": [
+    0,
+    0,
+    0,
+    0,
+    -24,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Tail1": [
+    0,
+    -0.0,
+    0,
+    10,
+    0,
+    -6,
+    0,
+    0,
+    0
+   ],
+   "Tail2": [
+    0,
+    0,
+    0,
+    14,
+    0,
+    -8,
+    0,
+    0,
+    0
+   ],
+   "Tail3": [
+    0,
+    0,
+    0,
+    16,
+    0,
+    -10,
+    0,
+    0,
+    0
+   ],
+   "TailMound": [
+    0,
+    0.0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "Ring": {
+  "Height": 6.8,
+  "Pitch": 5.4,
+  "Joints": [
+   {
+    "Name": "Body",
+    "Parent": null,
+    "Pivot": [
+     0,
+     3.23,
+     0
+    ]
+   }
+  ],
+  "Parts": [
+   {
+    "Name": "SandWormRing__Body__Belly",
+    "Joint": "Body",
+    "Color": [
+     206,
+     176,
+     130
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     -0.033,
+     0.791,
+     -0.207
+    ],
+    "Size": [
+     2.487,
+     0.95,
+     4.641
+    ]
+   },
+   {
+    "Name": "SandWormRing__Body__Brick",
+    "Joint": "Body",
+    "Color": [
+     170,
+     112,
+     80
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     2.825,
+     4.605,
+     -1.75
+    ],
+    "Size": [
+     1.315,
+     1.442,
+     0.709
+    ]
+   },
+   {
+    "Name": "SandWormRing__Body__BrickPale",
+    "Joint": "Body",
+    "Color": [
+     196,
+     160,
+     120
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     -0.197,
+     4.654,
+     0.215
+    ],
+    "Size": [
+     6.886,
+     2.289,
+     3.282
+    ]
+   },
+   {
+    "Name": "SandWormRing__Body__Bronze",
+    "Joint": "Body",
+    "Color": [
+     150,
+     112,
+     62
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     3.186,
+     3.471,
+     1.354
+    ],
+    "Size": [
+     0.88,
+     2.932,
+     0.567
+    ]
+   },
+   {
+    "Name": "SandWormRing__Body__BronzeDark",
+    "Joint": "Body",
+    "Color": [
+     106,
+     80,
+     48
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     3.205,
+     3.434,
+     1.35
+    ],
+    "Size": [
+     0.675,
+     2.264,
+     0.453
+    ]
+   },
+   {
+    "Name": "SandWormRing__Body__Charge",
+    "Joint": "Body",
+    "Color": [
+     58,
+     43,
+     34
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     0.094,
+     3.275,
+     -0.575
+    ],
+    "Size": [
+     6.143,
+     5.526,
+     5.25
+    ],
+    "On": {
+     "Color": [
+      255,
+      152,
+      48
+     ],
+     "Material": "Neon"
+    }
+   },
+   {
+    "Name": "SandWormRing__Body__Core",
+    "Joint": "Body",
+    "Color": [
+     44,
+     34,
+     30
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     0.0,
+     3.23,
+     -0.925
+    ],
+    "Size": [
+     5.08,
+     4.445,
+     6.85
+    ]
+   },
+   {
+    "Name": "SandWormRing__Body__Edge",
+    "Joint": "Body",
+    "Color": [
+     156,
+     124,
+     90
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     -0.035,
+     4.238,
+     -0.1
+    ],
+    "Size": [
+     7.021,
+     4.027,
+     5.107
+    ]
+   },
+   {
+    "Name": "SandWormRing__Body__EdgeDark",
+    "Joint": "Body",
+    "Color": [
+     124,
+     98,
+     74
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     0.26,
+     6.089,
+     0.095
+    ],
+    "Size": [
+     5.272,
+     3.057,
+     5.536
+    ]
+   },
+   {
+    "Name": "SandWormRing__Body__Hem",
+    "Joint": "Body",
+    "Color": [
+     82,
+     63,
+     49
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     -0.023,
+     3.468,
+     1.142
+    ],
+    "Size": [
+     6.055,
+     4.862,
+     4.322
+    ]
+   },
+   {
+    "Name": "SandWormRing__Body__HemPale",
+    "Joint": "Body",
+    "Color": [
+     158,
+     130,
+     96
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     0.0,
+     0.829,
+     1.015
+    ],
+    "Size": [
+     2.507,
+     0.429,
+     4.085
+    ]
+   },
+   {
+    "Name": "SandWormRing__Body__Ochre",
+    "Joint": "Body",
+    "Color": [
+     200,
+     154,
+     84
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     -3.129,
+     4.518,
+     1.51
+    ],
+    "Size": [
+     1.253,
+     1.548,
+     0.364
+    ]
+   },
+   {
+    "Name": "SandWormRing__Body__Shell",
+    "Joint": "Body",
+    "Color": [
+     124,
+     96,
+     70
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     -0.008,
+     4.238,
+     -0.1
+    ],
+    "Size": [
+     7.076,
+     4.027,
+     5.107
+    ]
+   },
+   {
+    "Name": "SandWormRing__Body__ShellDark",
+    "Joint": "Body",
+    "Color": [
+     98,
+     75,
+     57
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     0.26,
+     6.089,
+     0.095
+    ],
+    "Size": [
+     5.272,
+     3.057,
+     5.536
+    ]
+   },
+   {
+    "Name": "SandWormRing__Body__ShellMid",
+    "Joint": "Body",
+    "Color": [
+     148,
+     117,
+     84
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     -0.163,
+     1.807,
+     -0.124
+    ],
+    "Size": [
+     6.666,
+     2.752,
+     5.017
+    ]
+   },
+   {
+    "Name": "SandWormRing__Body__Teal",
+    "Joint": "Body",
+    "Color": [
+     78,
+     128,
+     116
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     -3.003,
+     4.466,
+     1.03
+    ],
+    "Size": [
+     1.263,
+     1.59,
+     0.797
+    ]
+   },
+   {
+    "Name": "SandWormRing__Body__Worn",
+    "Joint": "Body",
+    "Color": [
+     186,
+     152,
+     110
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     -0.163,
+     1.807,
+     -0.124
+    ],
+    "Size": [
+     6.666,
+     2.752,
+     5.017
+    ]
+   }
+  ]
+ },
+ "BonePile": {
+  "Height": 2.0,
+  "Joints": [
+   {
+    "Name": "Body",
+    "Parent": null,
+    "Pivot": [
+     0,
+     0,
+     0
+    ]
+   }
+  ],
+  "Parts": [
+   {
+    "Name": "BonePile__Body__Bone",
+    "Joint": "Body",
+    "Color": [
+     216,
+     204,
+     174
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     0.161,
+     1.011,
+     -0.009
+    ],
+    "Size": [
+     4.702,
+     2.418,
+     4.594
+    ]
+   },
+   {
+    "Name": "BonePile__Body__BoneDark",
+    "Joint": "Body",
+    "Color": [
+     184,
+     170,
+     138
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     -0.063,
+     0.607,
+     -0.524
+    ],
+    "Size": [
+     1.601,
+     0.591,
+     0.913
+    ]
+   },
+   {
+    "Name": "BonePile__Body__Sand",
+    "Joint": "Body",
+    "Color": [
+     212,
+     184,
+     130
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     -0.071,
+     0.425,
+     0.15
+    ],
+    "Size": [
+     4.463,
+     0.85,
+     4.41
+    ]
+   },
+   {
+    "Name": "BonePile__Body__SandDark",
+    "Joint": "Body",
+    "Color": [
+     190,
+     160,
+     110
+    ],
+    "Material": "SmoothPlastic",
+    "At": [
+     0.025,
+     -0.04,
+     -0.053
+    ],
+    "Size": [
+     5.442,
+     0.52,
+     5.565
+    ]
+   }
+  ]
+ }
+}

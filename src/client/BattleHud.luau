@@ -29,6 +29,7 @@ local QteDefinitions = require(ReplicatedStorage.Shared.QteDefinitions)
 
 local BossBar = require(script.Parent.BossBar)
 local BossPage = require(script.Parent.BossPage)
+local InkUi = require(script.Parent.InkUi)
 local WordTip = require(script.Parent.WordTip)
 local UiSkin = require(script.Parent.UiSkin)
 
@@ -1309,9 +1310,6 @@ function BattleHud:ShowSkillTip(skill: any, anchor: GuiObject, key: any)
 	self.tipKind.TextColor3 = kind.Color
 
 	local stats = { statPart("", skill.RangeLabel or "") }
-	if skill.ShapeText and skill.ShapeText ~= "" then
-		table.insert(stats, statPart("", skill.ShapeText))
-	end
 	if (skill.Damage or 0) > 0 then
 		table.insert(stats, statPart("피해", BattleSkills.DamageText(skill)))
 		if skill.Attr then
@@ -1332,6 +1330,16 @@ function BattleHud:ShowSkillTip(skill: any, anchor: GuiObject, key: any)
 	for _, child in self.tipBody:GetChildren() do
 		if child:IsA("Frame") then
 			child:Destroy()
+		end
+	end
+	-- 범위는 글이 아니라 칸 그림으로(단계·모션마다 한 장)
+	local areas, at = skill.Areas or {}, 6
+	if #areas > 0 then
+		local cell = if #areas > 3 then 10 else 15
+		local strip = make("Frame", { Name = "Areas", Size = UDim2.new(1, 0, 0, 3 * (cell + 3) + 7), BackgroundTransparency = 1, LayoutOrder = -1 }, self.tipBody)
+		for _, area in areas do
+			local _, wide = InkUi.Area(strip, area.Rows, at, 3, cell, 3, area.Ally)
+			at += wide + 14
 		end
 	end
 	describe(self.tipBody, skill.Description or "", kind.Color)

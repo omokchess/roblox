@@ -79,6 +79,8 @@ export type TowerRun = {
 	Elites: number,
 	Units: { TowerUnit },
 	Relics: { string },
+	-- 시작할 때 고른 유물 확률 { [태그] = "Up" | "Sure" | "Ban" }(RelicDefinitions.ODDS)
+	Odds: { [string]: string }?,
 	-- 고른 시련 Id(TrialDefinitions)
 	Trials: { string }?,
 	-- 겪은 사건 Id

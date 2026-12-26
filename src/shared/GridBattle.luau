@@ -8187,13 +8187,12 @@ local function skillViews(state: State): { any }
 			Name = override or skill.Name,
 			-- 스킬 바에서 마우스를 올렸을 때 띄울 설명과 범위.
 			Description = skill.Description or "",
-			ShapeText = BattleSkills.ShapeText(skill),
+			Areas = BattleSkills.Areas(skill),
 			Damage = skill.Damage,
 			MotionDamage = skill.MotionDamage, -- 발마다 피해(BattleSkills.DamageText)
 			-- 속성과, 탑 테마 상성으로 적이 더(+) 덜(−) 받는 비율
 			Attr = BattleSkills.ATTR_NAMES[attrOf(skill, ally)],
 			Edge = state.Affinity and state.Affinity[attrOf(skill, ally)] or 0,
-			Range = BattleSkills.RangeText(skill),
 			-- 근거리 / 원거리 (요청).
 			RangeKind = skill.Range,
 			RangeLabel = BattleSkills.RangeLabel(skill),

@@ -460,6 +460,67 @@ do
 	check(king.Outcome == "Victory", "작은 것까지 잡으면 승리")
 end
 
+--=== 스킬 범위 그림(2026-12-26): 설명 창이 그리는 칸이 스킬마다 있다 ===--
+do
+	local function rows(id: string): string
+		local out = {}
+		for _, area in BattleSkills.Areas(BattleSkills.ById(id) :: any) do
+			table.insert(out, area.Rows)
+		end
+		return table.concat(out, " / ")
+	end
+	check(rows("Collapse") == "......|.o....|...... / ......|.o#...|...... / ###...|#o#...|###...", "붕괴 세 단계 " .. rows("Collapse"))
+	check(rows("ThreadInstinct") == "......|######|......", "같은 모션은 한 장")
+	check(rows("DeepBreath") == "......|.....o|......", "자신은 아군 맨 앞(오른쪽)")
+	for classId in PartyBalance.STATS do
+		for _, skill in BattleSkills.ForClass(classId) do
+			check(rows(skill.Id):find("[#o]"), "범위 그림 없음 " .. skill.Id)
+		end
+	end
+end
+
+--=== 유물 확률 조작(2026-12-26) ===--
+do
+	local seen: { [string]: boolean } = {}
+	for _, relic in RelicDefinitions.All() do
+		check(#relic.Tags >= 1 and #relic.Tags <= 2, "태그 하나나 둘 " .. relic.Id)
+		for _, tag in relic.Tags do
+			check(table.find(RelicDefinitions.TAGS, tag), "모르는 태그 " .. tag)
+			seen[tag .. relic.Tier] = true
+		end
+	end
+	for _, tag in RelicDefinitions.TAGS do
+		check(seen[tag .. 1] or seen[tag .. 2], "유물 없는 태그 " .. tag)
+	end
+	local units = PartyBalance.EXAMPLES[1].Units
+	for _, bad in { { ["공격"] = "Sure", ["방어"] = "Sure", ["회복"] = "Sure", ["대열"] = "Up" }, { ["없음"] = "Up" }, { ["공격"] = "Win" }, "x" } :: { any } do
+		check(not TowerRun.Start(PlayerProfile.New(), units, 5, true, bad), "잘못된 확률은 거절")
+	end
+	-- 상점 유물 둘(1티어)을 많이 뽑아 비율을 잰다
+	local function count(odds: any): (number, number, number)
+		local hits, all, missed = 0, 0, 0
+		for climb = 1, 1500 do
+			local profile = PlayerProfile.New()
+			check(TowerRun.Start(profile, units, climb * 131, true, odds), "확률 넣고 시작")
+			local run = profile.TowerRun
+			local picks, any = TowerRun.RelicPicks(run, 1, 3), false
+			check(#picks == 3 and picks[1].Id ~= picks[2].Id and picks[2].Id ~= picks[3].Id, "서로 다른 셋")
+			for _, pick in picks do
+				local has = table.find(RelicDefinitions.Get(pick.Id).Tags, "재물") ~= nil
+				hits, all, any = hits + (if has then 1 else 0), all + 1, any or has
+			end
+			missed += if any then 0 else 1
+		end
+		return hits / all, missed, all
+	end
+	local base, up = count(nil), count({ ["재물"] = "Up" })
+	local _, missed = count({ ["재물"] = "Sure" })
+	local banned = count({ ["재물"] = "Ban" })
+	check(up > base * 1.35 and up < base * 1.8, string.format("+75%%: %.3f → %.3f", base, up))
+	check(missed == 0 and banned == 0, "확정은 늘 하나 이상 · 금지는 하나도 없음")
+	print(string.format("유물 확률: 재물 %.0f%% → +75%% 고르면 %.0f%%", base * 100, up * 100))
+end
+
 print(string.format(
 	"등반 %d번 완주 · 끝날 때 평균 프론 %.0f · 유물 %.1f · 카드 %.1f장(레벨 합 %.1f)",
 	cleared, coinSum / cleared, relicSum / cleared, cardSum / cleared, levelSum / cleared

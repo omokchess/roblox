@@ -8,6 +8,7 @@
 	그림은 UiSkin 번호표와 BossIcons(아이콘 한 장).
 ]]
 
+local InkUi = require(script.Parent.InkUi)
 local UiSkin = require(script.Parent.UiSkin)
 local WordTip = require(script.Parent.WordTip)
 
@@ -295,34 +296,9 @@ end
 local CELL, GAP = 28, 4
 -- 유도 기술은 노린 사람이 선 칸(4, 2)에 흰 점
 function BossPage._area(self: BossPage, parent: Instance, area: string, homing: boolean?)
-	local board = make("Frame", {
-		Name = "Area",
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.fromScale(1, 1),
-		Size = UDim2.fromOffset(6 * (CELL + GAP) - GAP, 3 * (CELL + GAP) - GAP),
-		BackgroundTransparency = 1,
-	}, parent)
-	for y, row in area:split("|") do
-		for x = 1, 6 do
-			local hit = row:sub(x, x) == "#"
-			make("Frame", {
-				Position = UDim2.fromOffset((x - 1) * (CELL + GAP), (y - 1) * (CELL + GAP)),
-				Size = UDim2.fromOffset(CELL, CELL),
-				BackgroundColor3 = if hit then RED else BONE,
-				BackgroundTransparency = if hit then 0 else 0.86,
-				BorderSizePixel = 0,
-			}, board)
-			if homing and x == 4 and y == 2 then
-				make("Frame", {
-					Position = UDim2.fromOffset((x - 1) * (CELL + GAP) + 8, (y - 1) * (CELL + GAP) + 8),
-					Size = UDim2.fromOffset(CELL - 16, CELL - 16),
-					BackgroundColor3 = BONE,
-					BorderSizePixel = 0,
-					ZIndex = 2,
-				}, board)
-			end
-		end
-	end
+	local rows = if homing then area:sub(1, 10) .. "o" .. area:sub(12) else area
+	local board = InkUi.Area(parent, rows, 0, 0, CELL, GAP)
+	board.AnchorPoint, board.Position = Vector2.new(1, 1), UDim2.fromScale(1, 1)
 end
 
 -- 항목 하나: [아이콘] 이름(아이콘 밑단) / 설명(전체 폭)

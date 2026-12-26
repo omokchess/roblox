@@ -49,11 +49,7 @@ local function describe(parent: Instance, content: string, x: number, y: number,
 end
 
 local function skillLine(classId: string, skill: any): string
-	local parts = { BattleSkills.RangeLabel(skill) }
-	local shape = BattleSkills.ShapeText(skill)
-	if shape ~= "" then
-		table.insert(parts, shape)
-	end
+	local parts = { BattleSkills.RangeLabel(skill), if skill.Id == "Throw" then "던진 병의 속성" else BattleSkills.ATTR_NAMES[BattleSkills.AttrOf(skill)] .. " 속성" }
 	if skill.Damage > 0 then
 		table.insert(parts, "피해량: " .. BattleSkills.DamageText(skill))
 	end
@@ -116,9 +112,15 @@ function UnitInfo.Render(page: Instance, classId: string, x: number, y: number, 
 				left = ART + 16
 			end
 			text(list, skill.Name, left, py, iw - left, 22, { Name = "Skill_" .. skill.Id, Font = BLACK, TextSize = 17, TextColor3 = BONE })
-			text(list, if skill.Id == "Throw" then "던진 병의 속성" else BattleSkills.ATTR_NAMES[BattleSkills.AttrOf(skill)] .. " 속성", iw - 110, py, 110, 22, { TextSize = 13, TextColor3 = MUTED, TextXAlignment = RIGHT })
 			text(list, skillLine(classId, skill), left, py + 24, iw - left, 20, { TextSize = 13, TextColor3 = MUTED })
-			local bottom = describe(list, skill.Description or "", left, py + 50, iw - left)
+			-- 범위는 칸 그림으로(단계·모션마다 한 장)
+			local areas, ax = BattleSkills.Areas(skill), left
+			local cell = if #areas > 3 then 10 else 13
+			for _, area in areas do
+				local _, wide = InkUi.Area(list, area.Rows, ax, py + 50, cell, 2, area.Ally)
+				ax += wide + 14
+			end
+			local bottom = describe(list, skill.Description or "", left, py + 50 + 3 * (cell + 2) + 8, iw - left)
 			py = math.max(bottom, if left > 0 then py + ART else 0) + 16
 		end
 	end
@@ -150,6 +152,8 @@ function UnitInfo.Render(page: Instance, classId: string, x: number, y: number, 
 	-- 탭: 굴려야만 보이던 것을 이름으로 드러낸다. 그 유닛에 없는 탭은 흐리다
 	local tabs: { { any } } = {
 		{ "스킬", true, function()
+			text(list, "붉은 칸: 적   금색 칸: 아군   흰 점: 대상(아군 칸이면 자신)", 0, 0, iw, 20, { TextSize = 13, TextColor3 = MUTED })
+			py = 28
 			rows(BattleSkills.ForClass(classId))
 		end },
 		{ "특수·강화 스킬", #upgrades + #swaps > 0, function()

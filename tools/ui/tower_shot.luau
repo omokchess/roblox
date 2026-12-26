@@ -29,7 +29,7 @@ local remotes = {
 			last = request
 			local before, ok, why = profile.TowerRun, true, nil
 			if request.Op == "Start" then
-				ok, why = TowerRun.Start(profile, request.Units, 77, true)
+				ok, why = TowerRun.Start(profile, request.Units, 77, true, request.Odds)
 			elseif request.Op == "Equip" then
 				ok, why = Gear.Equip(items, request.Uid, request.ClassId)
 			elseif request.Op ~= "Hello" and request.Op ~= "Fight" then
@@ -107,6 +107,12 @@ local function choose(classId: string, what: string)
 	press("Class_" .. classId)
 	press("Menu_" .. what)
 end
+press("Odds")
+press("Up1") press("Sure1") press("Sure2") press("Ban9")
+assert(ui.odds["공격"] == "Sure" and ui.odds["대가"] == "Ban" and Relics.OddsCost(ui.odds) == 5, "유물 확률 고르기")
+assert(not find("Sure3").Active and find("Up3").Active, "포인트가 모자라면 못 누름")
+shot("odds")
+press("Sure2") press("Sure2") press("OddsBack")
 press("Class_Musician")
 assert(find("Menu_배치") and find("Menu_정보 보기") and find("Menu_닫기") and not find("Menu_빼기"), "안 넣은 유닛의 할 일")
 shot("menu")
