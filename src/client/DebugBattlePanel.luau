@@ -91,7 +91,7 @@ function DebugBattlePanel.new(remotes: Folder, towerUi: any)
 	end)
 
 	BattleStore.Subscribe(function(state)
-		-- 전투가 시작되면 창을 접는다(판을 가린다). 전투 중 명령은 위쪽 빠른 줄이나 F2 로
+		-- 전투가 시작되면 창을 접는다(판을 가린다). 전투 중 명령은 왼쪽 빠른 줄이나 F2 로
 		local wasInBattle = self.state and self.state.InBattle
 		if state and state.InBattle and not wasInBattle and self.open then
 			self:SetOpen(false)
@@ -157,12 +157,12 @@ function DebugBattlePanel:_build()
 		self:SetOpen(not self.open)
 	end)
 
-	-- 전투 중 빠른 줄(화면 위 가운데). 전투 판을 가리지 않는 크기.
+	-- 전투 중 빠른 줄: 왼쪽 아래, 책상(화면 아래 35%) 바로 위에 세로로(2026-12-26 — 위쪽은 보스 체력바 자리)
 	local quick = make("Frame", {
 		Name = "QuickBar",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromOffset(500, 34),
-		Position = UDim2.new(0.5, 0, 0, 8),
+		AnchorPoint = Vector2.new(0, 1),
+		Size = UDim2.fromOffset(84, 7 * 30 + 4),
+		Position = UDim2.new(0, 8, 0.65, -8),
 		BackgroundColor3 = BG,
 		BackgroundTransparency = 0.15,
 		BorderSizePixel = 0,
@@ -171,7 +171,7 @@ function DebugBattlePanel:_build()
 	make("UICorner", { CornerRadius = UDim.new(0, 8) }, quick)
 	make("UIStroke", { Color = LINE, Thickness = 1 }, quick)
 	make("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3) }, quick)
-	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, quick)
+	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, quick)
 	for index, entry in {
 		{ "승리", "Win", GOOD },
 		{ "패배", "Lose", BAD },
@@ -182,7 +182,7 @@ function DebugBattlePanel:_build()
 		{ "창 F2", "Panel", C(70, 56, 110) },
 	} do
 		local b = make("TextButton", {
-			Size = UDim2.new(0, if index == 7 then 76 else 64, 1, 0),
+			Size = UDim2.new(1, 0, 0, 26),
 			BackgroundColor3 = entry[3] or C(44, 48, 62),
 			BorderSizePixel = 0,
 			Text = entry[1],

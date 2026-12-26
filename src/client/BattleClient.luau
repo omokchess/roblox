@@ -639,9 +639,10 @@ function BattleClient:_hpView(snapshot: any): any
 			if not busy or guard == nil or (u.Shield or 0) > guard then
 				self.shieldShown[id] = u.Shield or 0
 			end
-			if shown ~= u.Health then
+			local shield = if u.Side == "Enemy" then self.shieldShown[id] else u.Shield
+			if shown ~= u.Health or shield ~= u.Shield then
 				local c = table.clone(u)
-				c.Health = shown
+				c.Health, c.Shield = shown, shield
 				units[id] = c
 				continue
 			end

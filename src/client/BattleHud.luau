@@ -631,9 +631,9 @@ function BattleHud:_buildTop()
 
 	self.exit = make("TextButton", {
 		Name = "BattleExit",
-		AnchorPoint = Vector2.new(1, 0),
-		-- 오른쪽 위 핫바 아래. 광장 버튼(모션 제작)은 전투 중 감춰져 그 자리가 빈다
-		Position = UDim2.new(1, -16, 0, 164),
+		AnchorPoint = Vector2.new(1, 1),
+		-- 오른쪽, 책상(화면 아래 35%) 바로 위. 오른쪽 위 구석은 행동 순서 자리(2026-12-26)
+		Position = UDim2.new(1, -12, 0.65, -8),
 		Size = UDim2.fromOffset(150, 38),
 		AutoButtonColor = false,
 		BackgroundColor3 = INK,
@@ -649,11 +649,11 @@ function BattleHud:_buildTop()
 		self.callbacks.Exit()
 	end)
 
-	-- 판 층 고르기(2026-10-09 사용자: 기믹 레이어·공격범위 레이어를 골라 보기). 나가기 아래 버튼 둘, 누를 때마다 켜고 끈다
+	-- 판 층 고르기(2026-10-09 사용자: 기믹 레이어·공격범위 레이어를 골라 보기). 나가기 위 버튼 둘, 누를 때마다 켜고 끈다
 	self.layerBar = make("Frame", {
 		Name = "BoardLayers",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -16, 0, 208),
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -12, 0.65, -52),
 		Size = UDim2.fromOffset(150, 30),
 		BackgroundTransparency = 1,
 		Visible = false,
@@ -715,12 +715,12 @@ end
 -- 몸에 걸린 상태이상(지속 피해 넷 + 스택): 이름 수치, 사전 색
 local DOTS = { { "Bleed", "출혈" }, { "Poison", "독" }, { "Burn", "화상" }, { "Oil", "기름" } }
 -- 체력바 아이콘: 걸린 상태이상(아이콘 키 = 사전 이름)
-local function statusWords(unit: any?): { any }
+local function statusWords(unit: any?, bare: boolean?): { any } -- bare = 보호막은 빼고(바로 따로 그린다)
 	local out = {}
 	if not unit then
 		return out
 	end
-	if (unit.Shield or 0) > 0 then
+	if not bare and (unit.Shield or 0) > 0 then
 		table.insert(out, { Name = "보호막", Count = comma(unit.Shield) })
 	end
 	for _, dot in DOTS do
@@ -886,9 +886,8 @@ end
 function BattleHud:SetPartyMode(on: boolean)
 	self.partyMode = on
 	self.dock.Visible = self.active and not on
-	-- 파티 전투는 위에 순서 띠(디버그 빠른 줄 아래)가 있어 기록 줄을 그 밑으로
-	-- 파티 전투: 아래 판 바로 위(위쪽은 순서 띠와 보스 체력바 자리)
-	self.log.Position = if on then UDim2.new(0.5, 0, 1, -262) else UDim2.new(0.5, 0, 0, 68)
+	-- 파티 전투: 아래 판 바로 위(위쪽은 보스 체력바 자리)
+	self.log.Position = if on then UDim2.new(0.5, 0, 1, -262) else UDim2.new(0.5, 0, 0, 136)
 end
 
 -- 파티 전투: 기록 한 줄을 화면 바닥에서 px 위(아래 띠 바로 위)에
@@ -1735,11 +1734,10 @@ function BattleHud:SetCallisto(snapshot: any?)
 		if solo.Stunned then
 			table.insert(words, { Name = "그로기" })
 		end
-		for _, word in statusWords(solo) do
+		for _, word in statusWords(solo, true) do
 			table.insert(words, word)
 		end
 		local def = EnemyDefinitions.Get(solo.DefId)
-		self.callistoBar.Root.Position = UDim2.new(0.31, 0, 0, 104) -- 키가 커서 가운데 두면 머리가 가린다 → 아군 쪽으로
 		self.callistoBar:Show({
 			Art = def.Id,
 			Name = def.Name,
@@ -1747,6 +1745,8 @@ function BattleHud:SetCallisto(snapshot: any?)
 			Note = "",
 			Health = math.max(0, solo.Health or 0),
 			MaxHealth = math.max(1, solo.MaxHealth or 1),
+			Shield = solo.Shield or 0,
+			MaxShield = math.max(solo.Shield or 0, math.floor((solo.MaxHealth or 0) * ((def.Traits or {} :: any).Shield or 0))),
 			Marks = { GridBattle.WORM_HUNGER },
 			Parts = {},
 			Words = words,
@@ -1788,11 +1788,10 @@ function BattleHud:SetCallisto(snapshot: any?)
 			add({ Name = "성위 - 점멸", Count = tostring(view.Blink) })
 		end
 	end
-	for _, word in statusWords(unit) do
+	for _, word in statusWords(unit, true) do
 		table.insert(words, word)
 	end
 	local def = EnemyDefinitions.Get("Callisto")
-	self.callistoBar.Root.Position = UDim2.new(0.5, 0, 0, 104)
 	self.callistoBar:Show({
 		Art = def.Id,
 		Name = def.Name,
@@ -1800,6 +1799,8 @@ function BattleHud:SetCallisto(snapshot: any?)
 		Note = (view.PageName:gsub(" " .. def.Name .. "$", "")),
 		Health = math.max(0, unit.Health or 0),
 		MaxHealth = math.max(1, unit.MaxHealth or 1),
+		Shield = unit.Shield or 0,
+		MaxShield = unit.Shield or 0,
 		-- 1페이즈 50%(작은 곰 자리) · 2·3페이즈 65%(칠성군) · 3페이즈 1%(끝)
 		Marks = if view.Page == 1 then { 0.5 } elseif view.Page == 2 then { 0.65 } else { 0.65, 0.01 },
 		Parts = {},

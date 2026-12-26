@@ -18,7 +18,6 @@ local UiSkin = {}
 UiSkin.Images = {
 	BossPage = "rbxassetid://128815764575340", -- 보스 설명 창 바탕: 나무 간판 780×900
 	Dock = "rbxassetid://85085079873185", -- 크기가 변하는 판의 나무 무늬(아래 Tile): 전투 아래 판
-	BossTop = "rbxassetid://85085079873185", -- 보스 체력바 바탕
 	OrderSign = "rbxassetid://123540998978782", -- 행동 순서: 화살표 표지판, 높이 48
 	WordTip = "rbxassetid://85085079873185", -- 낱말 설명 장
 	SignRim = "rbxassetid://85075619939165", -- 판 테두리·네 모서리 못(9칸 늘리기)
@@ -45,7 +44,6 @@ UiSkin.Images = {
 	Plaque = "rbxassetid://122045129270453", -- 작은 나무 명패(단추·머리글)
 	Rope = "rbxassetid://95674684022704", -- 표지판을 매단 밧줄
 	PropCandle = "rbxassetid://80886680363868", -- 책상 소품
-	PropCompass = "rbxassetid://81839790365072",
 	DmgBrush = "rbxassetid://92149572643756", -- 총 피해 뒤 먹 붓질 768×256
 	DmgDigits = "rbxassetid://84331323893523", -- 총 피해 숫자 0~9(200×256 다섯 칸 두 줄)
 	TowerIcons = "rbxassetid://135406567889194", -- 탑 방·주화·유물 아이콘 한 장(tools/ui/out/TowerIcons.png, 128px 8칸 줄)
@@ -185,7 +183,7 @@ UiSkin.Slice = {
 	그래서 이 판들에는 여백·줄 세우기(UIPadding·UIListLayout)를 바로 달지 말고 한 겹 안쪽 Frame 에 단다.
 	자기 그림으로 바꾸면 여기서 이름을 빼면 된다(그러면 그림 한 장을 그대로 깐다).
 ]]
-UiSkin.Tile = { Dock = true, SkillTip = true, GlossBox = true, BossTop = true, WordTip = true } :: { [string]: boolean }
+UiSkin.Tile = { Dock = true, SkillTip = true, GlossBox = true, WordTip = true } :: { [string]: boolean }
 
 -- 번호가 적혀 있나
 function UiSkin.Has(name: string?): boolean

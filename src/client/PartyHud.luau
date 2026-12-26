@@ -2,7 +2,7 @@
 --[[
 	PartyHud — 파티 전투 화면(2026-11-08, 파티전투_사양.md). 그리기와 클릭만 한다 — 서버 통신·무대는 BattleClient.
 
-	  위 띠        행동 순서: 유닛 카드 → … → 적. 준비 단계엔 지금 자리로 센 순서(자리를 바꾸면 바로 다시 맨다),
+	  오른쪽 위     행동 순서(위에서 아래로): 유닛 카드 → … → 적. 준비 단계엔 지금 자리로 센 순서(자리를 바꾸면 바로 다시 맨다),
 	               실행 중엔 서버가 고정한 순서 + 지금 행동하는 유닛을 금색으로 밝힌다. 빗나갈 유닛에는 '빗나감'
 	  아래 띠      (준비 단계에서만, AT): 이름·체력·스테미나·유닛 단추·유도 | 가드|호흡 · 서브클래스 / 1~3스킬 | 초상화+상태이상 · [턴 시작]
 	  아래 가운데 글  실행 중 지금 누가 움직이는지
@@ -58,6 +58,7 @@ local AT: { [string]: { number } } = {
 	Hp = { 20, 32, 218, 18 }, -- 체력(빨강)
 	Stamina = { 20, 54, 218, 16 }, -- 스테미나(초록, 2026-12-05 사용자 "파랑은 저거 초록색으로")
 	Picks = { 20, 76, 218, 30 }, -- 유닛 바꾸기 ①②③
+	Homing = { 20, 110, 104, 28 },
 	Actor = { 128, 110, 110, 28 }, -- 퍼펫티어 배우 선택(유도 오른쪽)
 	Common = { 258, 6, 168, 50 }, -- 가드 | 호흡
 	Upgrade = { 434, 6, 344, 50 }, -- 서브클래스 스킬
@@ -70,7 +71,7 @@ local AT: { [string]: { number } } = {
 	화면 아래 전체에 책상(DeskTop)을 깔고 그 위 1000 × DESK_H 안에 모든 것을 놓는다 — 이 밖(전장 칸 위)으로는 아무 단추도 나가지 않는다.
 	왼쪽 표지판 = 고른 유닛·초상화·상태이상 · 윗줄 = 행동 칸·리롤·되돌리기·더미·턴 시작, 아랫줄 = 패(온 폭 — 카드가 되도록 안 겹치게).
 	화면이 옆으로 넓으면 책상도 DESK_MAX 까지 넓어진다(오른쪽 끝 것들은 _rescale 이 민다).
-	남은 유도는 화면 맨 위 순서 줄의 첫 표지판. 유닛 바꾸기는 패 머리글(이름)이 한다.
+	유도는 되돌리기 오른쪽 명패(2026-12-26 사용자 "책상쪽에"). 유닛 바꾸기는 패 머리글(이름)이 한다.
 ]]
 local DESK_H, DESK_MAX = 180, 1240
 local AT_CARDS: { [string]: { number } } = {
@@ -370,19 +371,17 @@ function PartyHud.new(gui: ScreenGui, callbacks: Callbacks)
 
 	self.strip = make("Frame", {
 		Name = "PartyOrderStrip",
-		AnchorPoint = Vector2.new(0.5, 0),
-		-- 디버그 빠른 줄(DebugBattlePanel QuickBar: 위 8~42)의 아래
-		Position = UDim2.new(0.5, 0, 0, 48),
-		Size = UDim2.fromOffset(0, CARD_H),
-		AutomaticSize = Enum.AutomaticSize.X,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -8, 0, 8), -- 오른쪽 위 구석(2026-12-26 사용자)
+		Size = UDim2.fromOffset(CARD_W, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		Visible = false,
 	}, gui)
 	make("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
-		VerticalAlignment = Enum.VerticalAlignment.Center,
+		HorizontalAlignment = Enum.HorizontalAlignment.Right,
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 2),
+		Padding = UDim.new(0, -2),
 	}, self.strip)
 
 	-- 실행 중엔 아래 판이 없으니 그 자리에(위쪽은 기록 줄·보스 막대가 쓴다)
@@ -527,7 +526,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	local order = PartyHud.OrderOf(snapshot)
 	local prep = party.Phase == "Prepare" and not ui.Busy and not snapshot.Turning and snapshot.Outcome == "Ongoing"
 
-	-- 위 띠
+	-- 행동 순서
 	self.strip.Visible = true
 	local actingIndex = if ui.Acting then table.find(order, ui.Acting) else nil
 	for index, id in order do
@@ -560,7 +559,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		label(card, sub, UDim2.fromOffset(52, 27), UDim2.new(1, -84, 0, 16), { TextSize = 13, TextColor3 = subColor, TextTruncate = Enum.TextTruncate.AtEnd })
 	end
 	-- 끝: 적
-	local foe = board(self.strip, { Name = "FoeCard", Size = UDim2.fromOffset(84, CARD_H), LayoutOrder = #order * 2 + 1 }, "OrderSign")
+	local foe = board(self.strip, { Name = "FoeCard", Size = UDim2.fromOffset(CARD_W, CARD_H), LayoutOrder = #order * 2 + 1 }, "OrderSign")
 	label(foe, "적", UDim2.new(), UDim2.fromScale(1, 1), {
 		Font = Enum.Font.GothamBlack,
 		TextSize = 22,
@@ -635,24 +634,24 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		self:_cards(party.Cards, members, units, selected)
 	end
 
-	-- 유도: 순서 줄 맨 앞 표지판 [유도 n/3](2026-12-22 사용자 "남은 유도 수를 표시하는걸 위로 올려서") — 누르면 '적 고르기',
-	-- 적 진형 칸을 누르면 그 적에게 붙는다. 붙은 유닛이면 '유도 적 이름'(누르면 뗀다)
+	-- 유도(책상 위 명패): 누르면 '적 고르기', 적 진형 칸을 누르면 그 적에게 붙는다. 붙은 유닛이면 '유도 적 이름'(누르면 뗀다)
 	local left2, per = party.HomingLeft or 0, party.HomingPerTurn or 3
 	local attached = selUnit ~= nil and selUnit.Homing == true
 	local picking = ui.Picking ~= nil and ui.Picking == selected
 	local usable = selUnit ~= nil and (attached or picking or left2 > 0)
 	local targetName = if attached and selUnit.HomingTarget and units[selUnit.HomingTarget] then units[selUnit.HomingTarget].Name else nil
-	local homing = make("ImageButton", { Name = "HomingButton", AutoButtonColor = true, BackgroundColor3 = INK, BorderSizePixel = 0, LayoutOrder = 0, Size = UDim2.fromOffset(150, CARD_H), ImageColor3 = if picking or attached then Color3.fromRGB(255, 190, 170) else Color3.fromRGB(255, 226, 180), ImageTransparency = if usable then 0 else 0.35 }, self.strip)
-	UiSkin.Set(homing, "OrderSign")
-	label(
-		homing,
-		if picking then "적을 고른다"
-			elseif attached then (if targetName then "유도 " .. targetName else "유도")
-			else string.format("유도  %d / %d", left2, per),
-		UDim2.fromOffset(22, 0),
-		UDim2.new(1, -48, 1, -2),
-		{ TextColor3 = if picking or attached then RED else GOLD, TextTransparency = if usable then 0 else 0.55, Font = Enum.Font.GothamBlack, TextSize = 19, TextTruncate = Enum.TextTruncate.AtEnd }
+	local homing = place(
+		make("ImageButton", { Name = "HomingButton", AutoButtonColor = usable, BackgroundColor3 = Color3.fromRGB(170, 126, 84), BorderSizePixel = 0 }, self.panel),
+		if cardMode then { HandView.SLOT_X + (party.Cards.ActionMax or 0) * (HandView.SLOT_W + HandView.SLOT_GAP) + 262, 6, 104, 34 } else AT.Homing
 	)
+	UiSkin.Set(homing, "Plaque")
+	homing.ImageColor3 = if picking or attached then Color3.fromRGB(255, 176, 150) elseif usable then Color3.new(1, 1, 1) else Color3.fromRGB(122, 112, 104)
+	for i, text in {
+		if attached and targetName then "유도 " .. targetName else "유도",
+		if picking then "적을 고른다" elseif attached then "누르면 뗌" else string.format("남은 수 %d / %d", left2, per),
+	} do
+		label(homing, text, UDim2.fromOffset(4, if i == 1 then 4 else 18), UDim2.new(1, -8, 0, if i == 1 then 14 else 11), { Font = Enum.Font.GothamBlack, TextSize = if i == 1 then 13 else 10, TextColor3 = if picking or attached then PAPER_RED else BURNT, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd }):SetAttribute("NoOutline", true)
+	end
 	onClick(self, homing, function()
 		if not selected then
 			return
@@ -1154,8 +1153,7 @@ function PartyHud:_cards(cards: any, members: { [string]: any }, units: any, sel
 	end
 	label(frame, string.format("리롤 %d번 (칸 하나씩)     고정 %d / %d", left, kept, cards.KeepMax or 0), UDim2.fromOffset(noteX + max * 12 + 8, 43), UDim2.fromOffset(230, 14), { TextSize = 10, TextColor3 = if kept > 0 then GOLD else BONE })
 	-- 책상 소품과 카드 더미
-	picture("Compass", "PropCompass", x + 72, 6, 62, 49.6)
-	picture("Candle", "PropCandle", x + 136, 2, 50, 54.5)
+	picture("Candle", "PropCandle", x + 176, 2, 50, 54.5)
 	local deck = HandView.DECK
 	for i = 3, 1, -1 do
 		if i == 3 then

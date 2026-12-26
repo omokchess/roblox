@@ -1,10 +1,10 @@
 --!strict
 --[[
-	BossBar — 전투 위쪽 보스 체력바(2026-12-05, 목판화 그림체). 디버그·칼리스토가 같이 쓴다.
+	BossBar — 화면 맨 위 보스 체력바. 디버그·칼리스토·샌드웜이 같이 쓴다.
 
-	판 한 장: 이름 · 페이즈 · 체력 % → 굵은 체력바(눈금 = 다음 일이 일어나는 체력) → 부위(있으면) → 아이콘 줄.
-	아이콘 줄(2026-12-05 사용자: "보스한테 보이는 것들 다 아이콘으로"): 이번 턴 기술(밑줄 붉게) · 스테미나 · 특수 스택 · 상태이상.
-	아이콘 옆에 수, 올리거나 누르면 WordTip 이 설명을 띄운다. 판 빈 곳을 누르면 보스 설명 창이 열린다.
+	2026-12-26 사용자 그림: 바탕 판 없이 굵은 체력바(붉은 줄, 가운데 수치) → 조금 좁은 보호막 바(푸른 줄) →
+	왼쪽 네모 아이콘들 · 가운데 보스 이름 · 오른쪽 페이즈. 부위가 있는 보스는 그 밑에 부위 줄.
+	네모 = 이번 턴 기술(붉은 테두리) · 스테미나 · 특수 스택 · 상태이상. 올리거나 누르면 WordTip 설명, 빈 곳을 누르면 보스 설명 창.
 ]]
 
 local UiSkin = require(script.Parent.UiSkin)
@@ -19,16 +19,21 @@ export type View = {
 	Note: string, -- 페이즈 옆 옅은 글(판 변주 등)
 	Health: number,
 	MaxHealth: number,
+	Shield: number?,
+	MaxShield: number?, -- 없거나 0 이면 보호막 바를 안 그린다
 	Marks: { number }, -- 체력바 눈금(0~1)
 	Parts: { Part },
 	Words: { Word },
 }
 type Tip = { Show: (any, string, GuiObject, any?, string?, string?) -> (), Hide: (any) -> () }
 
-local W, PAD = 800, 34
+local W, INSET, BOX = 900, 22, 44 -- 바 폭 · 보호막 바가 양옆으로 들어간 만큼 · 아이콘 네모
 local INK = Color3.fromRGB(21, 17, 15)
 local BONE = Color3.fromRGB(235, 226, 205)
 local RED = Color3.fromRGB(216, 57, 44)
+local HP = Color3.fromRGB(158, 16, 28)
+local SHIELD = Color3.fromRGB(63, 72, 204)
+local BLACK = Color3.fromRGB(8, 6, 6)
 
 local function make(class: string, props: { [string]: any }, parent: Instance): any
 	local instance = Instance.new(class) :: any
@@ -83,22 +88,18 @@ local BossBar = {}
 BossBar.__index = BossBar
 
 function BossBar.new(gui: Instance, name: string, open: () -> (), tip: Tip)
-	local root = make("ImageLabel", {
+	local root = make("Frame", {
 		Name = name,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 104),
+		Position = UDim2.new(0.5, 0, 0, 6),
 		Size = UDim2.fromOffset(W, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = INK,
-		BorderSizePixel = 0,
+		BackgroundTransparency = 1,
 		Active = true,
 		Visible = false,
 	}, gui)
-	UiSkin.Set(root, "BossTop")
-	-- 판 테두리(Rim)가 안쪽 여백·줄 세우기에 끌려가지 않게 글은 한 겹 안에 둔다
 	local body = make("Frame", { Name = "Body", Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, root)
-	make("UIPadding", { PaddingLeft = UDim.new(0, PAD), PaddingRight = UDim.new(0, PAD), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 12) }, body)
-	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 5) }, body)
+	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4) }, body)
 	local self = setmetatable({ Root = root, Body = body, Scale = make("UIScale", {}, root) :: UIScale, tip = tip, drawn = "", over = nil :: GuiObject? }, BossBar)
 	listen(root, "InputBegan", function(input: InputObject)
 		local press = input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
@@ -124,26 +125,44 @@ function BossBar._leave(self: BossBar)
 	end
 end
 
--- 아이콘 + 수 하나. 올리면(누르면) 설명
-function BossBar._icon(self: BossBar, parent: Instance, word: Word, size: number, order: number)
-	local item = make("TextButton", {
-		Size = UDim2.fromOffset(0, size),
-		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundTransparency = 1,
-		AutoButtonColor = false,
-		Text = "",
-		LayoutOrder = order,
-	}, parent)
-	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4) }, item)
-	local picture = make("ImageLabel", { Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, LayoutOrder = 1 }, item)
-	if not UiSkin.Icon(picture, word.Icon or word.Name) then
-		picture:Destroy() -- 그림이 없으면 이름을 적는다
-		label(item, word.Name, size * 0.5, if word.Hot then RED else BONE, { Size = UDim2.fromOffset(0, size), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 1 })
-	elseif word.Hot then
-		make("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 2, 1, 3), Size = UDim2.new(1, -4, 0, 3), BackgroundColor3 = RED, BorderSizePixel = 0 }, picture)
+-- 그림이 없는 이름을 네모 안에 적는다: 띄어 쓴 곳에서 줄을 바꾸고, 네 글자는 두 자씩
+local function squareName(name: string): (string, number)
+	local lines, longest = {}, 1
+	for word in name:gmatch("%S+") do
+		local n = utf8.len(word) or 1
+		if n == 4 then
+			local at = utf8.offset(word, 3) :: number
+			table.insert(lines, word:sub(1, at - 1))
+			table.insert(lines, word:sub(at))
+			n = 2
+		else
+			table.insert(lines, word)
+		end
+		longest = math.max(longest, n)
 	end
-	if word.Count and word.Count ~= "" then
-		label(item, word.Count, math.floor(size * 0.5), if word.Hot then RED else BONE, { Size = UDim2.fromOffset(0, size), AutomaticSize = Enum.AutomaticSize.X, Font = Enum.Font.GothamBlack, LayoutOrder = 2 })
+	return table.concat(lines, "\n"), longest
+end
+
+-- 네모 하나: 그림(없으면 이름) + 오른쪽 아래 수. 긴 수는 네모 옆에. 올리면(누르면) 설명
+function BossBar._icon(self: BossBar, parent: Instance, word: Word, size: number, order: number)
+	local count = word.Count or ""
+	local long = (utf8.len(count) or 0) > 4
+	local item = make("TextButton", { Size = UDim2.fromOffset(size, size), AutomaticSize = if long then Enum.AutomaticSize.X else Enum.AutomaticSize.None, BackgroundTransparency = 1, AutoButtonColor = false, Text = "", LayoutOrder = order }, parent)
+	local box = make("Frame", { Size = UDim2.fromOffset(size, size), BackgroundColor3 = if word.Hot then RED else BLACK, BorderSizePixel = 0 }, item)
+	local face = make("Frame", { Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -4), BackgroundColor3 = INK, BorderSizePixel = 0 }, box)
+	local picture = make("ImageLabel", { Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -4), BackgroundTransparency = 1 }, face)
+	if not UiSkin.Icon(picture, word.Icon or word.Name) then
+		picture:Destroy()
+		local text, longest = squareName(word.Name)
+		local room = size - 6
+		local lines = select(2, text:gsub("\n", "")) + 1
+		local high = if count ~= "" and not long then room - 10 else room
+		label(face, text, math.clamp(math.floor(math.min(room / longest, high / lines / 1.05)), 9, 17), if word.Hot then RED else BONE, { Size = UDim2.new(1, 0, 0, high + 2), TextXAlignment = Enum.TextXAlignment.Center, LineHeight = 0.95 })
+	end
+	if long then
+		label(item, count, 15, if word.Hot then RED else BONE, { Position = UDim2.fromOffset(size + 5, 0), Size = UDim2.fromOffset(0, size), AutomaticSize = Enum.AutomaticSize.X, Font = Enum.Font.GothamBlack })
+	elseif count ~= "" then
+		label(box, count, math.floor(size * 0.36), BONE, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -3, 1, -1), Size = UDim2.fromOffset(size, math.floor(size * 0.4)), Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3 })
 	end
 	local function show()
 		self.over = item
@@ -165,9 +184,9 @@ function BossBar._icon(self: BossBar, parent: Instance, word: Word, size: number
 end
 
 -- 아이콘 줄(넘치면 다음 줄). 같은 이름은 한 번만
-function BossBar._icons(self: BossBar, parent: Instance, list: { Word }, size: number, order: number)
-	local row = make("Frame", { Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order }, parent)
-	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, math.floor(size * 0.45)), Wraps = true }, row)
+function BossBar._icons(self: BossBar, parent: Instance, list: { Word }, size: number, order: number, width: UDim2?)
+	local row = make("Frame", { Size = width or UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order }, parent)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 5), Wraps = true }, row)
 	local seen: { [string]: boolean } = {}
 	for i, word in list do
 		if not seen[word.Name] then
@@ -178,7 +197,7 @@ function BossBar._icons(self: BossBar, parent: Instance, list: { Word }, size: n
 end
 
 local function sign(view: View): string
-	local all = { view.Name, view.Phase, view.Note, tostring(view.Health), tostring(view.MaxHealth), table.concat(view.Marks, ",") }
+	local all = { view.Name, view.Phase, view.Note, tostring(view.Health), tostring(view.MaxHealth), tostring(view.Shield), tostring(view.MaxShield), table.concat(view.Marks, ",") }
 	local function words(list: { Word })
 		for _, w in list do
 			table.insert(all, string.format("%s/%s/%s/%s/%s", w.Name, w.Icon or "", w.Count or "", w.Text or "", tostring(w.Hot)))
@@ -208,41 +227,32 @@ function BossBar.Show(self: BossBar, view: View, scale: number)
 			child:Destroy()
 		end
 	end
-	local ratio = view.Health / math.max(view.MaxHealth, 1)
-	local top = make("Frame", { Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, LayoutOrder = 1 }, root)
-	local title = make("ImageLabel", { Size = UDim2.fromOffset(if view.Art == "Callisto" then 121 else 90, 32), BackgroundTransparency = 1 }, top)
-	local x = title.Size.X.Offset + 18
+	-- 검은 테두리 안에 바 하나, 가운데 수치
+	local function gauge(name: string, order: number, width: number, height: number, now: number, max: number, color: Color3): Frame
+		local back = make("Frame", { Name = name, Size = UDim2.fromOffset(width, height), BackgroundColor3 = BLACK, BorderSizePixel = 0, LayoutOrder = order }, root)
+		local bar = track(back, { Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8) }, now / math.max(max, 1), color)
+		label(back, string.format("%s / %s", comma(now), comma(max)), math.floor(height * 0.56), Color3.new(1, 1, 1), { Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 })
+		return bar
+	end
+	local bar = gauge("HpBox", 1, W, 42, view.Health, view.MaxHealth, HP)
+	for _, at in view.Marks do
+		make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(at, 0), Size = UDim2.new(0, 6, 1, 0), BackgroundColor3 = BLACK, BorderSizePixel = 0, ZIndex = 2 }, bar)
+		make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(at, 0), Size = UDim2.new(0, 2, 1, 0), BackgroundColor3 = BONE, BorderSizePixel = 0, ZIndex = 3 }, bar)
+	end
+	if (view.MaxShield or 0) > 0 then
+		gauge("ShieldBox", 2, W - INSET * 2, 28, view.Shield or 0, view.MaxShield :: number, SHIELD)
+	end
+	local under = make("Frame", { Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 3 }, root)
+	self:_icons(under, view.Words, BOX, 1, UDim2.fromOffset(W / 2 - 120, 0))
+	local title = make("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 2), Size = UDim2.fromOffset(if view.Art == "Callisto" then 151 else 112, 40), BackgroundTransparency = 1 }, under)
 	if not UiSkin.Set(title, "BossTitle_" .. view.Art) then
 		title:Destroy()
-		label(top, view.Name, 26, BONE, { Size = UDim2.fromOffset(190, 34) })
-		x = 200
+		label(under, view.Name, 30, BONE, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(240, BOX), Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Center })
 	end
-	label(top, view.Phase, 18, RED, { Position = UDim2.fromOffset(x, 4), Size = UDim2.fromOffset(80, 28) })
-	label(top, view.Note, 16, BONE, { Position = UDim2.fromOffset(x + 78, 4), Size = UDim2.new(1, -x - 330, 0, 28), TextTransparency = 0.45, TextTruncate = Enum.TextTruncate.AtEnd })
-	label(top, string.format("%d%%", math.ceil(ratio * 100)), 28, BONE, {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.fromOffset(90, 34),
-		Font = Enum.Font.GothamBlack,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	})
-	label(top, string.format("%s / %s", comma(view.Health), comma(view.MaxHealth)), 16, BONE, {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -92, 0, 4),
-		Size = UDim2.fromOffset(200, 28),
-		TextTransparency = 0.45,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	})
-	-- 체력바 뒤 검은 상자(바보다 사방 5 큼) — 2026-12-05 사용자 "보스 체력바 아래로 체력바보다 약간 더 큰 박스를 놔서 체력바가 조금 더 잘 보이게"
-	local backing = make("Frame", { Name = "HpBox", Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = Color3.fromRGB(10, 8, 7), BackgroundTransparency = 0.05, BorderSizePixel = 0, LayoutOrder = 2 }, root)
-	local bar = track(backing, { Position = UDim2.fromOffset(5, 5), Size = UDim2.new(1, -10, 1, -10) }, ratio, RED)
-	for _, at in view.Marks do
-		make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(at, 0, 0, -4), Size = UDim2.new(0, 4, 1, 8), BackgroundColor3 = INK, BorderSizePixel = 0, ZIndex = 2 }, bar)
-		make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(at, 0, 0, -4), Size = UDim2.new(0, 2, 1, 8), BackgroundColor3 = BONE, BorderSizePixel = 0, ZIndex = 3 }, bar)
-	end
+	label(under, if view.Note ~= "" then view.Phase .. "  " .. view.Note else view.Phase, 17, BONE, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(W / 2 - 130, 26), TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd })
 	if #view.Parts > 0 then
-		local row = make("Frame", { Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 3 }, root)
-		local w = math.floor((W - PAD * 2 - (#view.Parts - 1) * 18) / #view.Parts)
+		local row = make("Frame", { Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 4 }, root)
+		local w = math.floor((W - (#view.Parts - 1) * 18) / #view.Parts)
 		for i, part in view.Parts do
 			local box = make("Frame", { Position = UDim2.fromOffset((i - 1) * (w + 18), 0), Size = UDim2.fromOffset(w, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, row)
 			make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4) }, box)
@@ -252,9 +262,6 @@ function BossBar.Show(self: BossBar, view: View, scale: number)
 				self:_icons(box, part.Words, 26, 3)
 			end
 		end
-	end
-	if #view.Words > 0 then
-		self:_icons(root, view.Words, 36, 4)
 	end
 end
 
