@@ -66,7 +66,7 @@ function Mob.Build(name: string, id: string): Model
 		-- 격자 칸을 찾는 광선이 몹에 막히지 않게
 		p.CanCollide, p.CanTouch, p.CanQuery = false, false, false
 		p.CastShadow = p.Material ~= Enum.Material.Neon
-		p.CFrame = CFrame.new(vec(s.At))
+		p.CFrame = CFrame.new(vec(s.At)) * (if mesh then mesh.CFrame.Rotation else CFrame.identity) -- 가져온 메시는 제 축이 돌아가 있다(MobMeshes)
 		p.Parent = model
 	end
 	return model
@@ -89,7 +89,7 @@ function Mob.new(model: Model)
 	self.Charges = {} -- 샌드웜 [포식]: On 이 적힌 부품은 그 마디(Seg2 = 1 … Seg7 = 6) 수만큼 먹었을 때 켜진다
 	for _, s in rig.Parts do
 		local p = model:FindFirstChild(s.Name) :: BasePart
-		table.insert(self.Parts, { Part = p, Joint = s.Joint, Offset = vec(s.At) - rest[s.Joint], Size = p.Size, Alpha = p.Transparency })
+		table.insert(self.Parts, { Part = p, Joint = s.Joint, Offset = vec(s.At) - rest[s.Joint], Turn = self.Pivot:ToObjectSpace(p.CFrame).Rotation, Size = p.Size, Alpha = p.Transparency })
 		if s.On then
 			table.insert(self.Charges, { Part = p, Need = tonumber(string.match(s.Joint, "%d+")) :: number - 1, Spec = s })
 		end
@@ -135,7 +135,7 @@ function Mob:Apply(pose: any)
 	for _, e in self.Parts do
 		local s = grow[e.Joint]
 		e.Part.Size = e.Size * s
-		e.Part.CFrame = at[e.Joint] * CFrame.new(e.Offset * s)
+		e.Part.CFrame = at[e.Joint] * CFrame.new(e.Offset * s) * e.Turn
 		if self.Fade > 0 then
 			e.Part.Transparency = e.Alpha + (1 - e.Alpha) * self.Fade
 		end

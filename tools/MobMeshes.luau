@@ -42,7 +42,7 @@ for id, rig in rigs do
 		if far > 0.05 or size > 0.05 then
 			table.insert(wrong, string.format("%s 자리 %.3f 크기 %.3f 회전 %.0f", s.Name, far, size, turn))
 		end
-		table.insert(take, { p, s, turn })
+		table.insert(take, { p, s, turn, rel.Rotation })
 	end
 end
 local turns = {}
@@ -68,7 +68,7 @@ for _, t in take do
 		old:Destroy()
 	end
 	p.Size = Vector3.new(table.unpack(s.Size))
-	p.CFrame = CFrame.new(table.unpack(s.At))
+	p.CFrame = CFrame.new(table.unpack(s.At)) * t[4]
 	p.Anchored = true
 	p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
 	p.Parent = root

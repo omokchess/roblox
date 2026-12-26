@@ -18,11 +18,13 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, "mobs.py")
+SRC = os.path.join(HERE, "sandworm.py" if "SandWorm" in sys.argv else "mobs.py")
 A = {"__name__": "mobs", "__file__": SRC}
 code = open(SRC, encoding="utf-8").read()
 assert code.rstrip().endswith("\nmain()"), "mobs.py 끝이 main() 이 아니다"
 exec(compile(code.rstrip()[:-len("main()")], SRC, "exec"), A)      # 모델만 빌려 쓴다(main 은 안 돌린다)
+if "M" in A:
+    A = {**A["M"].__dict__, **A}      # sandworm.py 는 mobs.py 를 M 으로 품는다
 
 TILE = (520, 350)
 FAR = {"VineWhip": (23, -7.4), "VineHowl": (23, -7.4), "SporeCloud": (23, -7.4), "MudSpit": (22, -7), "MudPool": (22, -7), "FrogPounce": (21, -7.4)}   # 먼 기술: 화면 너비, 가운데 z
@@ -53,13 +55,13 @@ def matrix(v):
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     mid, opt = args[0], dict(a.split("=") for a in args[1:])
-    data = json.load(open(os.path.join(HERE, "render", "_motion_%s.json" % mid), encoding="utf-8"))
+    data = json.load(open(os.path.join(HERE, "render", "_motion_%s.json" % opt.get("data", mid)), encoding="utf-8"))
     bpy.ops.wm.read_factory_settings(use_empty=True)
     A["O"].PIECES.clear()
     for key, (rgb, _) in A["COLORS"].items():
         A["H"].flat(key, rgb)
     parts, verts = {}, {}
-    for _, mat, ob in A["build"](mid)["parts"]:
+    for _, mat, ob in (A["build"](mid, A["sandworm"]) if "sandworm" in A else A["build"](mid))["parts"]:
         parts[ob.name] = ob
         paint(ob, [c / 255 for c in A["COLORS"][mat][0]])
         co = np.empty(len(ob.data.vertices) * 3)
