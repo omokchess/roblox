@@ -47,6 +47,14 @@ def wrist(Ps, n=4):
 SPIN = ("Throw", "Daphne", "ProtagonistStrike", "TearDown")   # 그림으로 확인한 예외: 병이 손을 떠남 · 꽃을 흔듦 · 몸이 통째로 도는 낫 · 한 손 풍차
 
 
+def grip(P):
+    """팔꿈치 - 손 - 칼끝 각(180 = 팔과 칼이 일자)"""
+    return float(np.degrees(np.arccos(np.clip(P["RArm"][1][:, 1] @ P["W"][1][:, 1], -1, 1))))
+
+
+THRUST = ("Estocada", "EstocadaLink")
+
+
 def ground(P):
     return min(v for _, v in soles(P)) < -2.6
 
@@ -90,7 +98,7 @@ def whole(name, Ps, dash):
     return out
 
 
-NAME = dict([(a, b) for a, b, _, _ in FRAME], L2="축 발은 안 미끄러진다(몸째 뛰어드는 것은 뺌)", T1="스킬은 절반 넘게 모으는 데 쓴다", W1="크게 휘두를 때 팔뚝도 무기 회전의 1/4 넘게 돈다(무기만 손목에서 꺾지 않는다)", T2="대기는 숨 하나(4~4.5초), 고개는 가만히")
+NAME = dict([(a, b) for a, b, _, _ in FRAME], L2="축 발은 안 미끄러진다(몸째 뛰어드는 것은 뺌)", T1="스킬은 절반 넘게 모으는 데 쓴다", W1="크게 휘두를 때 팔뚝도 무기 회전의 1/4 넘게 돈다(무기만 손목에서 꺾지 않는다)", T2="대기는 숨 하나(4~4.5초), 고개는 가만히", W3="큰 칼: 팔꿈치-손-칼끝이 120도를 안 넘는다(찌르기 뺌)")
 
 
 def check(name, Ps, dash=False):
@@ -111,6 +119,9 @@ def table(sets, verbose=False):
     n, bad, lines = {}, {}, []
     for c, m, Ps, dash in sets:
         r = check(m, Ps, dash)
+        if c.startswith("Berserker") and not m.endswith(THRUST):
+            g = [grip(P) for P in Ps if "W" in P]
+            r.append(("W3", sum(x > 121 for x in g) > 2, "%.0f도" % max(g)))
         for no, b, _ in r:
             n[no] = n.get(no, 0) + 1
             bad[no] = bad.get(no, 0) + b

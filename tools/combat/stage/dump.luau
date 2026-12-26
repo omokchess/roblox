@@ -34,5 +34,10 @@ for i = 2, #args do
 	end
 	add(src, "")
 	out[args[i]] = o
+	if src.Riot then -- 전쟁광 혼돈(버스터) 묶음도 따로 잰다(2026-12-26, 그동안 빠져 있었다)
+		o = {}
+		add(src.Riot, "")
+		out[args[i] .. "Riot"] = o
+	end
 end
 fs.writeFile(args[1], serde.encode("json", out, false))
