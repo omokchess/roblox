@@ -31,7 +31,7 @@ local frame = 0
 local function refresh()
 	local snap = GridBattle.Snapshot(state)
 	snap.PartyMode, snap.Threats, snap.Preview = true, {}, {}
-	hud:Update(snap, { Selected = snap.Party.Members[1].Id, Busy = false, Miss = {}, Effects = {} })
+	hud:Update(snap, { Selected = snap.Party.Members[1].Id, Busy = false, Miss = {} })
 end
 local function run(seconds: number)
 	for _ = 1, math.max(1, math.floor(seconds * 60 + 0.5)) do
@@ -106,6 +106,27 @@ local first = hud.hand.groups[2].Faces[2]
 hud.hand:_setHover(first)
 run(0.4)
 shot("hover")
+-- 올린 카드의 주인이 유닛 정보 칸에 뜨고, 다시 그려도 그대로, 떼면 고른 유닛으로
+do
+	local function infoName()
+		local names = {}
+		for _, item in hud.infoShown do
+			if item:IsA("TextLabel") then
+				table.insert(names, item.Text)
+			end
+		end
+		return table.concat(names, "/")
+	end
+	local units = GridBattle.Snapshot(state).Units
+	local owner, chosen = first.card.Unit, hud.info.Ui.Selected
+	assert(owner ~= chosen and infoName() == units[owner].Name, "올린 카드의 유닛이 안 뜸: " .. infoName())
+	refresh()
+	assert(infoName() == units[owner].Name, "다시 그리니 풀림: " .. infoName())
+	hud.hand:_setHover(nil)
+	require("@lune/task").wait(0.2)
+	assert(infoName() == units[chosen].Name, "떼도 고른 유닛으로 안 돌아옴: " .. infoName())
+	hud.hand:_setHover(first)
+end
 -- 끌기
 hud.hand:Press(hud.hand.groups[2].X + 10, 120)
 hud.hand:Drag(hud.hand.groups[2].X + 70, 110)

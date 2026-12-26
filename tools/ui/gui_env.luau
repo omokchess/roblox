@@ -164,7 +164,7 @@ local function load(target)
 	end
 	if cache[target] == nil then
 		local env = setmetatable({
-			script = target, require = load, game = fakeGame, workspace = workspace, Instance = fakeInstance,
+			script = target, task = require("@lune/task"), require = load, game = fakeGame, workspace = workspace, Instance = fakeInstance,
 			CFrame = roblox.CFrame, Vector3 = roblox.Vector3, Vector2 = roblox.Vector2, Color3 = roblox.Color3, UDim2 = roblox.UDim2, UDim = roblox.UDim,
 			Rect = roblox.Rect, Enum = roblox.Enum, NumberSequence = roblox.NumberSequence, NumberSequenceKeypoint = roblox.NumberSequenceKeypoint,
 			ColorSequence = roblox.ColorSequence, ColorSequenceKeypoint = roblox.ColorSequenceKeypoint, NumberRange = roblox.NumberRange,

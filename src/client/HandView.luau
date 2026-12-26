@@ -446,6 +446,13 @@ function HandView:_setHover(face: any)
 	self.callbacks.Hover(if face then face.card else nil, if face then face.gui else nil)
 end
 
+-- 판을 다시 그리며 지워진 범위 미리보기·유닛 정보를 되살린다
+function HandView:_tellHover()
+	if self.hover then
+		self.callbacks.Hover(self.hover.card, self.hover.gui)
+	end
+end
+
 --=== 입력 ===--
 
 function HandView:_groupOf(face: any): any
@@ -568,6 +575,7 @@ function HandView:Sync(state: any)
 		end
 		self.pending = nil
 		self:_layout()
+		self:_tellHover()
 		return
 	end
 	local event = state.Event
@@ -741,9 +749,7 @@ function HandView:Sync(state: any)
 			end
 		end
 	end
-	if self.hover then
-		self.callbacks.Hover(self.hover.card, self.hover.gui) -- 판을 다시 그리며 지워진 범위 미리보기를 되살린다
-	end
+	self:_tellHover()
 end
 
 -- 리롤 결과 보이기: 종류 = 뒤집기, 등급 = 빛이 훑고 종이가 바뀜(오르면 튀고 내리면 떤다)

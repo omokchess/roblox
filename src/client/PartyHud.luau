@@ -359,8 +359,11 @@ function PartyHud.new(gui: ScreenGui, callbacks: Callbacks)
 	self.hovers = {} :: { [string]: (boolean) -> () }
 	self.tips = {} :: { [any]: string }
 	self.tipLabel = nil :: any
-	self.standClone = nil :: Model?
-	self.standId = nil :: string?
+	self.stands = {} :: { [string]: { Clone: Model, Stage: Model, ClassId: string? } }
+	self.infoShown = {} :: { any }
+	self.info = nil :: any -- 유닛 정보 칸이 읽는 것 { Ui, Units, Members, CardMode }
+	self.infoFor = nil :: string? -- 지금 정보 칸에 뜬 유닛
+	self.peek = nil :: string? -- 마우스를 올린 카드의 주인
 	self.standFailed = false
 	self.hand = nil :: any -- 카드 전투 패(HandView, 처음 카드가 올 때 만든다)
 	self.conns = {} :: { RBXScriptConnection }
@@ -452,10 +455,10 @@ function PartyHud:Destroy()
 		self.hand:Destroy()
 		self.hand = nil
 	end
-	if self.standClone then
-		self.standClone:Destroy()
-		self.standClone = nil
+	for _, stand in self.stands do
+		stand.Clone:Destroy()
 	end
+	table.clear(self.stands)
 	self.strip:Destroy()
 	self.banner:Destroy()
 	self.desk:Destroy()
@@ -466,10 +469,7 @@ function PartyHud:_clear()
 	table.clear(self.clicks)
 	table.clear(self.hovers)
 	table.clear(self.tips)
-	-- 스탠딩 복제본은 뷰포트와 함께 지워지지 않게 먼저 떼어 둔다(같은 유닛이면 다시 쓴다)
-	if self.standClone then
-		self.standClone.Parent = nil
-	end
+	self:_clearInfo()
 	for _, item in self.shown do
 		item:Destroy()
 	end
@@ -511,9 +511,10 @@ end
 	스냅샷이 올 때마다(그리고 고른 유닛이 바뀔 때마다) 다시 그린다.
 	ui = { Selected = 고른 유닛 Id?, Busy = 연출 중인가, Acting = 지금 행동하는 유닛 Id | "Enemy" | nil, Miss = { [유닛 Id] = 빗나감 } }
 ]]
-function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: string?, Busy: boolean, Acting: string?, Miss: { [string]: boolean }, Stand: Model?, Threatened: { [string]: boolean }?, Effects: { any }?, Picking: string? })
+function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: string?, Busy: boolean, Acting: string?, Miss: { [string]: boolean }, StandOf: ((string) -> Model?)?, Threatened: { [string]: boolean }?, EffectsOf: ((string) -> { any })?, Picking: string? })
 	self:_clear()
 	self.standFailed = false
+	self.peek = nil -- 아직 올려져 있으면 패(HandView:Sync)가 다시 알린다
 	if not self.active or not snapshot or not snapshot.Party then
 		return
 	end
@@ -590,6 +591,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	local selMember = if selected then members[selected] else nil
 	local selUnit = if selected then units[selected] else nil
 	self:_rescale(PANEL_W, cardMode)
+	self.info = { Ui = ui, Units = units, Members = members, CardMode = cardMode }
 	local at: { [string]: { number } } = if cardMode then AT_CARDS else AT
 
 	local function place(gui: any, spot: { number })
@@ -664,39 +666,10 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		end
 	end)
 
-	-- 퍼펫티어 배우 선택: 마리오네트 자리가 비어 있으면 단추가 뜬다(누르고 아군을 누르면 지목)
-	if selMember and selMember.ActorPick and #selMember.ActorPick > 0 and self.callbacks.ActorPick then
-		local actorOn = ui.ActorPicking == selected
-		local actor = place(make("TextButton", {
-			Name = "ActorButton",
-			AutoButtonColor = false,
-			BackgroundTransparency = 1,
-			Text = if actorOn then "아군을 고른다" else "배우 선택",
-			TextColor3 = if actorOn then RED else BONE,
-			TextXAlignment = Enum.TextXAlignment.Right,
-			Font = Enum.Font.GothamBlack,
-			TextSize = 18,
-		}, self.panel), at.Actor)
-		onClick(self, actor, function()
-			local pick = self.callbacks.ActorPick :: (string?) -> ()
-			pick(if actorOn then nil else selected)
-		end)
-	end
-
+	self:_unitInfo(self.peek or selected)
 	if not (selMember and selUnit) then
 		return
 	end
-
-	-- 이름 · 체력(빨강) · 스테미나(초록) 막대: 수는 막대 안에
-	table.insert(self.shown, label(self.panel, selUnit.Name, UDim2.fromOffset(at.Name[1], at.Name[2]), UDim2.fromOffset(at.Name[3], at.Name[4]), { Font = Enum.Font.GothamBlack, TextSize = 20, TextTruncate = Enum.TextTruncate.AtEnd }))
-	local function bar(name: string, spot: { number }, ratio: number, color: Color3, text: string)
-		local track = place(make("Frame", { Name = name, BackgroundColor3 = BONE, BackgroundTransparency = 0.82, BorderSizePixel = 0 }, self.panel), spot)
-		make("Frame", { Size = UDim2.fromScale(math.clamp(ratio, 0, 1), 1), BackgroundColor3 = color, BorderSizePixel = 0 }, track)
-		local words = label(track, text, UDim2.fromOffset(6, 0), UDim2.new(1, -12, 1, 0), { TextSize = spot[4] - 4 })
-		make("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1, Transparency = 0.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, words)
-	end
-	bar("HpBar", at.Hp, selUnit.Health / math.max(selUnit.MaxHealth, 1), RED, string.format("체력  %d / %d", math.ceil(selUnit.Health), selUnit.MaxHealth))
-	bar("StaminaBar", at.Stamina, (selMember.Stamina or 0) / math.max(selMember.MaxStamina or 1, 1), GREEN, string.format("스테미나  %d / %d", math.floor(selMember.Stamina or 0), selMember.MaxStamina or 0))
 
 	-- 스킬 칸: Class = 1~3스킬, Upgrade = 서브클래스, Common = 가드·호흡. 버튼 이름 Slot<스킬 번호>(smoke_director 가 누른다)
 	-- 짜임: 윗줄 = 이름(왼쪽) + 피해(오른쪽), 붓줄 / 아랫줄 = 스테미나(왼쪽) + 범위 그림(오른쪽). 가드·호흡은 이름만
@@ -845,6 +818,58 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 			end
 		end
 	end
+end
+
+--[[
+	유닛 정보 칸(이름 · 체력 · 스테미나 · 초상화 · 상태이상). 평소엔 고른 유닛, 패·행동 칸 카드에 마우스를 올리면 그 카드의 주인
+	(2026-12-26 사용자). 고른 유닛은 그대로라 유도·배우 선택 대상이 바뀌지 않는다.
+]]
+function PartyHud:_unitInfo(selected: string?)
+	self:_clearInfo()
+	local ui, units, members, cardMode = self.info.Ui, self.info.Units, self.info.Members, self.info.CardMode
+	local selUnit = if selected then units[selected] else nil
+	local selMember = if selected then members[selected] else nil
+	self.infoFor = selected
+	if not (selMember and selUnit and selUnit.Alive) then
+		return
+	end
+	local at: { [string]: { number } } = if cardMode then AT_CARDS else AT
+	local function place(gui: any, spot: { number })
+		gui.Position = UDim2.fromOffset(spot[1], spot[2])
+		gui.Size = UDim2.fromOffset(spot[3], spot[4])
+		table.insert(self.infoShown, gui)
+		return gui
+	end
+
+	-- 퍼펫티어 배우 선택: 마리오네트 자리가 비어 있으면 단추가 뜬다(누르고 아군을 누르면 지목)
+	if selMember and selMember.ActorPick and #selMember.ActorPick > 0 and self.callbacks.ActorPick then
+		local actorOn = ui.ActorPicking == selected
+		local actor = place(make("TextButton", {
+			Name = "ActorButton",
+			AutoButtonColor = false,
+			BackgroundTransparency = 1,
+			Text = if actorOn then "아군을 고른다" else "배우 선택",
+			TextColor3 = if actorOn then RED else BONE,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Font = Enum.Font.GothamBlack,
+			TextSize = 18,
+		}, self.panel), at.Actor)
+		onClick(self, actor, function()
+			local pick = self.callbacks.ActorPick :: (string?) -> ()
+			pick(if actorOn then nil else selected)
+		end)
+	end
+
+	-- 이름 · 체력(빨강) · 스테미나(초록) 막대: 수는 막대 안에
+	table.insert(self.infoShown, label(self.panel, selUnit.Name, UDim2.fromOffset(at.Name[1], at.Name[2]), UDim2.fromOffset(at.Name[3], at.Name[4]), { Font = Enum.Font.GothamBlack, TextSize = 20, TextTruncate = Enum.TextTruncate.AtEnd }))
+	local function bar(name: string, spot: { number }, ratio: number, color: Color3, text: string)
+		local track = place(make("Frame", { Name = name, BackgroundColor3 = BONE, BackgroundTransparency = 0.82, BorderSizePixel = 0 }, self.panel), spot)
+		make("Frame", { Size = UDim2.fromScale(math.clamp(ratio, 0, 1), 1), BackgroundColor3 = color, BorderSizePixel = 0 }, track)
+		local words = label(track, text, UDim2.fromOffset(6, 0), UDim2.new(1, -12, 1, 0), { TextSize = spot[4] - 4 })
+		make("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1, Transparency = 0.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, words)
+	end
+	bar("HpBar", at.Hp, selUnit.Health / math.max(selUnit.MaxHealth, 1), RED, string.format("체력  %d / %d", math.ceil(selUnit.Health), selUnit.MaxHealth))
+	bar("StaminaBar", at.Stamina, (selMember.Stamina or 0) / math.max(selMember.MaxStamina or 1, 1), GREEN, string.format("스테미나  %d / %d", math.floor(selMember.Stamina or 0), selMember.MaxStamina or 0))
 
 	-- 오른쪽 칸: 위 초상화(그림이 올라오기 전엔 무대 인형 스탠딩) · 아래 상태이상 한 줄
 	local right = place(if cardMode then make("Frame", { Name = "PortraitBox", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.72, BorderSizePixel = 0 }, self.panel) else board(self.panel, { Name = "Right" }), at.Right)
@@ -856,14 +881,14 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		UiSkin.Set(image, portrait)
 	else
 		local stand = make("ViewportFrame", { Name = "Stand", Position = UDim2.fromOffset(picX, picY), Size = UDim2.fromOffset(picW, picH), BackgroundTransparency = 1 }, right)
-		self:_fillStand(stand, selected :: string, ui.Stand)
+		self:_fillStand(stand, selected :: string, if ui.StandOf then ui.StandOf(selected) else nil, selMember.ClassId)
 	end
 	if not cardMode then
 		make("Frame", { Position = UDim2.fromOffset(10, picH + 9), Size = UDim2.new(1, -20, 0, 2), BackgroundColor3 = BONE, BackgroundTransparency = 0.72, BorderSizePixel = 0 }, right)
 	end
 	-- 효과 아이콘: 보호막·상태이상·직업 자원·음표는 솔로 효과 줄과 같은 아이콘+숫자(BattleHud.EffectIcon). 마우스를 올리면 설명
 	local effects: { any } = {}
-	for _, e in ui.Effects or {} do
+	for _, e in if ui.EffectsOf then ui.EffectsOf(selected) else {} do
 		table.insert(effects, e)
 	end
 	if selUnit.Taunt and selUnit.Taunt > 0 then
@@ -881,7 +906,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	local rows = 1
 	if at.Chips then
 		chipRow.Position = UDim2.fromOffset(at.Chips[1], at.Chips[2])
-		table.insert(self.shown, chipRow)
+		table.insert(self.infoShown, chipRow)
 		rows = if selMember.ActorPick and #selMember.ActorPick > 0 then 2 else 3
 	end
 	make("UIScale", { Scale = CHIP }, chipRow)
@@ -896,6 +921,36 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 			self.callbacks.TipEffect(if on then e else nil, icon)
 		end)
 	end
+end
+
+-- 카드에 마우스를 올린 동안 유닛 정보 칸을 그 주인으로(nil = 고른 유닛으로 되돌림)
+function PartyHud:_peek(id: string?)
+	self.peek = id
+	if id then
+		if self.infoFor ~= id then
+			self:_unitInfo(id)
+		end
+		return
+	end
+	-- 카드 사이 틈을 지날 때 깜빡이지 않게 조금 있다가 되돌린다
+	task.delay(0.12, function()
+		if not self.peek and self.panel.Parent and self.panel.Visible and self.infoFor ~= self.info.Ui.Selected then
+			self:_unitInfo(self.info.Ui.Selected)
+		end
+	end)
+end
+
+function PartyHud:_clearInfo()
+	-- 스탠딩 복제본은 뷰포트와 함께 지워지지 않게 먼저 떼어 둔다(같은 유닛이면 다시 쓴다)
+	for _, stand in self.stands do
+		stand.Clone.Parent = nil
+	end
+	for _, item in self.infoShown do
+		item:Destroy()
+	end
+	table.clear(self.infoShown)
+	self.clicks.ActorButton = nil
+	self.infoFor = nil
 end
 
 --[[
@@ -1063,6 +1118,7 @@ function PartyHud:_cards(cards: any, members: { [string]: any }, units: any, sel
 			onHover(self, slot, nil, function(over: boolean)
 				self.callbacks.Hover(if over then card.SkillId else nil, card.Unit)
 				self.callbacks.TipSkill(if over then card.View else nil, slot)
+				self:_peek(if over then card.Unit else nil)
 			end)
 		end
 	end
@@ -1131,6 +1187,7 @@ function PartyHud:_cards(cards: any, members: { [string]: any }, units: any, sel
 			Hover = function(card: any?, gui: any)
 				call.Hover(if card then card.SkillId else nil, if card then card.Unit else nil)
 				call.TipSkill(if card then card.View else nil, gui)
+				self:_peek(if card then card.Unit else nil)
 			end,
 		})
 	end
@@ -1177,16 +1234,17 @@ function PartyHud:_shapeIcon(slot: any, skill: any, bottom: number)
 end
 
 -- 스탠딩 뷰포트: 무대 인형(stage)을 복제해 정면 3/4 에서 비춘다. 같은 유닛이면 복제본을 다시 쓴다
-function PartyHud:_fillStand(stand: any, id: string, stage: Model?)
+function PartyHud:_fillStand(stand: any, id: string, stage: Model?, classId: string?)
 	if not stage then
 		self.standFailed = true -- 무대 인형이 아직 없다 — 다음 갱신 때 다시(BattleClient 가 NeedsStand 로 본다)
 		return
 	end
-	if self.standId ~= id or not self.standClone then
-		if self.standClone then
-			self.standClone:Destroy()
+	local held = self.stands[id]
+	if not held or held.Stage ~= stage or held.ClassId ~= classId then
+		if held then
+			held.Clone:Destroy()
+			self.stands[id] = nil
 		end
-		self.standClone = nil
 		local was = stage.Archivable
 		stage.Archivable = true -- 플레이어 캐릭터는 Archivable 이 꺼져 있을 수 있다: 잠깐 켜고 복제
 		local clone = stage:Clone()
@@ -1209,9 +1267,10 @@ function PartyHud:_fillStand(stand: any, id: string, stage: Model?)
 			self.standFailed = true
 			return
 		end
-		self.standClone, self.standId = clone, id
+		held = { Clone = clone, Stage = stage, ClassId = classId }
+		self.stands[id] = held
 	end
-	local clone = self.standClone :: Model
+	local clone = held.Clone
 	clone.Parent = stand
 	local root = clone:FindFirstChild("HumanoidRootPart")
 	local at = if root and root:IsA("BasePart") then root.CFrame else CFrame.new()

@@ -3400,26 +3400,32 @@ function BattleClient:_refreshParty()
 				threatened[id] = true
 			end
 		end
-		-- 고른 유닛의 효과 아이콘(솔로 효과 줄과 같은 함수)
-		local effects = nil
-		for _, member in snapshot.Party.Members do
-			if member.Id == selected then
-				effects = buildEffects(snapshot, member.Status, member.ClassId, false)
+		-- 유닛의 효과 아이콘(솔로 효과 줄과 같은 함수) — 고른 유닛, 또는 마우스를 올린 카드의 주인
+		local function effectsOf(id: string): { any }
+			for _, member in snapshot.Party.Members do
+				if member.Id ~= id then
+					continue
+				end
+				local effects = buildEffects(snapshot, member.Status, member.ClassId, false)
 				-- 숙달: 마리오네트 3이 된 아군의 이름이 목록으로 붙는다(효과는 없다)
 				for _, e in effects do
 					if e.Id == ClassResources.MASTERY and member.Mastery and #member.Mastery > 0 then
 						e.Desc = (e.Desc or "") .. "\n숙달 목록: " .. table.concat(member.Mastery, ", ")
 					end
 				end
+				return effects
 			end
+			return {}
 		end
 		self.partyHud:Update(snapshot, {
 			Selected = selected,
 			Busy = self:_busy(),
 			Acting = if snapshot.Party.Phase == "Prepare" then nil else self.partyActing,
 			Miss = self:_partyMiss(snapshot),
-			Stand = if selected and self.director then self.director:Model(selected) else nil,
-			Effects = effects,
+			StandOf = function(id: string): Model?
+				return if self.director then self.director:Model(id) else nil
+			end,
+			EffectsOf = effectsOf,
 			Threatened = threatened,
 			Picking = self.partyPicking,
 			ActorPicking = self.partyActorPicking,

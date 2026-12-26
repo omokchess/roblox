@@ -47,7 +47,7 @@ local ok, err = pcall(function()
 	hud:SetActive(true)
 	local id = snap.Party.Members[2].Id
 	snap.Units[id].Chosen = snap.Party.Members[2].Skills[2].Id
-	hud:Update(snap, { Selected = id, Busy = false, Miss = {}, Effects = {} })
+	hud:Update(snap, { Selected = id, Busy = false, Miss = {} })
 	return #gui:GetDescendants()
 end)
 HS:PostAsync("http://127.0.0.1:34999/bossinfo", tostring(ok) .. " " .. tostring(err))
