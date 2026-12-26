@@ -218,7 +218,12 @@ def stair(P, x0, x1, z, H, d=1.7, back=1):
 
 def flip(P, *rows):
     """가구 표: 왼쪽·오른쪽을 뒤집은 자리로(지열지대 가게와 방 생김새가 다르게)"""
-    S.furn(P, *((n, -x, z, -(a[0] if a else 0), *a[1:]) for n, x, z, *a in rows))
+    out = []
+    for n, x, z, *a in rows:
+        t = -(a[0] if a else 0)
+        d = .55 if n in ("Sconce", "Tapestry", "Wall_Shelf", "Wall_Map") else 0                 # 어도비 벽은 지열지대 벽보다 얇다: 등판이 벽에 닿게 민다
+        out.append((n, -x + d * math.sin(math.radians(t)), z + d * math.cos(math.radians(t)), t, *a[1:]))
+    S.furn(P, *out)
 
 
 def mats(P, *rows):
@@ -272,7 +277,7 @@ def inn(P):
     cushion(P, (-16.6, -8.6, "indigo", 12), (-12.4, -13, "ochre", -8), (-8, -9.4, "teal", 30), (-11, -4.4, "linen", 5), (17.6, -9.6, "ochre", 14), (13.2, -13.6, "madder", -20), (9.6, -8, "linen", 8))
     P.box("난로불", -17.4, -15.8, 2.2, 2.5, 12.6, 13.6, "lavaH", "Neon", hit=False, light=FIRE + [32, 1.5], fire=[4, 6])
     for x, z in ((-11, -6), (12, -6), (3, 8), (-12, 11)):
-        lamp(P, x, 8, z, 13)
+        lamp(P, x, 8, z, 14.15)
     S.sign(P, "Inn", 7.6, -20.6, 9.6)
     jars(P, ("Z_Jar_Stand", -15, -23.4, 0, .9), ("Z_Jar_Big", 20, -23.6, 200, .9))
 
@@ -292,11 +297,11 @@ def smithy(P):
     P.box("막이", -27.6, -24.4, 0, 3, -3, 11, "stone", "SmoothPlastic", t=1.0)
     flip(P, ("Forge", 14.4, 8.6, 0, 1.2), ("Anvil", 5, -2, 0, 1.2), ("Grindstone", 18.8, -6, 90, 1.1), ("Weapon_Rack", -20.9, -10, -90, 1.0), ("Armor_Stand", -20, -2.6, -90, 1.0), ("Armor_Stand", -20, 8.6, -90, 1.0), ("Smith_Bench", -5.4, 4, 90, 1.0),
          ("Coal_Bin", 19, 0, 90, 1.0), ("Tool_Barrel", 4.6, 16.4, 0, 1.0), ("Tool_Wall", -.8, 18, 0, 1.0, 1.4), ("Blade_Stand", 8.2, -16.4, 180, .9), ("Chest", 19.2, -15.6, 90, .9), ("Weapon_Rack", -14.6, 17.6, 0, 1.0), ("Shelf_Smith", -5.6, 17.6, 0, .9),
-         ("Sconce", -21, 3, -90, 1, 7.2), ("Sconce", 21, -11, 90, 1, 7.2), ("Sconce", -1.6, -18, 180, .9, 7.4), ("Floor_Ash", 12, .6, 0, 1.2), ("Mat", -12, -15.4, 0, 1.0), ("Wall_Pegs", -10, 17.9, 0, .6, 5), ("Broom_Corner", -20.6, 16, -90, .9))
+         ("Sconce", -21, 12.6, -90, 1, 7.2), ("Sconce", 21, -11, 90, 1, 7.2), ("Sconce", -6.4, -18, 180, .9, 7.4), ("Floor_Ash", 12, .6, 0, 1.2), ("Mat", -12, -15.4, 0, 1.0), ("Wall_Pegs", -10, 17.9, 0, .6, 5), ("Broom_Corner", -20.6, 16, -90, .9))
     P.box("화덕숯", -14.9, -13.9, 4.6, 4.9, 5.2, 6.2, "lava", "Neon", hit=False, light=FIRE + [40, 2.2], fire=[7, 8])
     mats(P, (13.6, -6, 9, 6, "adoR", "ochre", 90))
     for x, z in ((12, -4), (-2, -9), (6, 11)):
-        lamp(P, x, 8, z, 12)
+        lamp(P, x, 8, z, 13.2)
     S.sign(P, "Smith", 18.8, -20.6, 9.5)
 
 
@@ -317,7 +322,7 @@ def herb(P):
     mats(P, (-3.6, -5, 10, 8, "teal", "linen", 90))
     cushion(P, (-15.4, -6.2, "ochre", 14), (-15.8, -9.6, "linen", 40))
     for x, z in ((-4, -2), (9, -9), (8, 9), (-12, 9)):
-        lamp(P, x, 7.6, z, 11.4)
+        lamp(P, x, 7.6, z, 12.15)
     S.sign(P, "Herb", 1.6, -18.6, 9)
     jars(P, ("Z_Jars_Row", 11, -21.6, 0, .8))
     street(P, "O_Pot_Urn", -15.4, 0, -21.6)
@@ -333,11 +338,11 @@ def store(P):
     P.kit("F_Counter", -9.8, 1.1, 5, 0, 1.1)
     S.shelf(P, -17.6, 8.6, 15.6, "Shelf_Ware", "Shelf_Goods", "Shelf_Store")
     flip(P, ("Stall_Food", -8, 1.4, 90, 1.0), ("Stall_Goods", 7, -5, 0, 1.0), ("Grain_Barrels", -1.4, -14.4, 180, 1.0), ("Shelf_Cloth", -17.9, 5.6, -90, .9), ("Cargo_Pile", -14.2, 12.9, 0, .95), ("Chest", 16.6, -13.6, 90, .9), ("Sacks", 15.8, -8.6, 90, .8),
-         ("Tool_Barrel", 16.4, 7.4, 0, 1.0), ("Tapestry", 17.9, 11.4, 90, .8, 3.2), ("Food_Hang", -8, 4.6, 0, 1.0, 11.9), ("Wall_Shelf", -17.9, -10.4, -90, 1.0, 1.8), ("Sconce", 17.9, -3.4, 90, .9, 7), ("Sconce", -17.9, .8, -90, .9, 7), ("Sconce", -13, -15.9, 180, .9, 7.2),
-         ("Mat", -8, -13.4, 0, 1.1), ("Broom_Corner", -17.2, -14.4, 180, .9), ("Sill_Candle", 13, -15.7, 0, 1, 4.8), ("Sill_Herbs", 17.7, 2, -90, 1, 4.8), ("Wall_Pegs", 4, -15.9, 180, .6, 2.6))
+         ("Tool_Barrel", 16.4, 7.4, 0, 1.0), ("Tapestry", 17.9, 11.4, 90, .8, 3.2), ("Food_Hang", -8, 4.6, 0, 1.0, 11.9), ("Wall_Shelf", -17.9, -10.4, -90, 1.0, 1.8), ("Sconce", 17.9, -8.6, 90, .9, 7), ("Sconce", -17.9, .8, -90, .9, 7), ("Sconce", -13, -15.9, 180, .9, 7.2),
+         ("Mat", -8, -13.4, 0, 1.1), ("Broom_Corner", -17.2, -14.4, 180, .9), ("Sill_Candle", 13, -15.7, 0, 1, 4.8), ("Sill_Herbs", 17.7, 2, -90, 1, 4.8), ("Wall_Pegs", -1.5, -16.2, 180, .6, 4.6))
     mats(P, (8, -6, 8, 6, "ochre", "madder", 90))
     for x, z in ((8, -5), (-7, -9), (-6, 10), (10, 9)):
-        lamp(P, x, 7.6, z, 11.4)
+        lamp(P, x, 7.6, z, 12.15)
     S.sign(P, "Store", 13.6, -18.6, 9)
 
 
@@ -399,8 +404,8 @@ def stable(P):
         P.put("안장", (1.2, 1.3, 2.2), (x + 1.4, 5.0, z), "woodD", "Fabric")
     jars(P, ("Z_Pack_Pile", 22, -7, 180, 1), ("Z_Jar_Big", -25.4, -8, 90, .9))
     S.furn(P, ("Oar_Rack", 28.4, 6, 90, .9), ("Sconce", 0, 14.9, 0, 1.0, 7))
-    lamp(P, -7, 8, -4, 13, 28)
-    lamp(P, 15, 8, -4, 13, 28)
+    lamp(P, -7, 8, -4, 14.4, 28)
+    lamp(P, 15, 8, -4, 14.4, 28)
 
 
 # ================================================================ 건물마다 멀리서도 무슨 집인지 보이는 표시 하나(2026-12-26 사용자 "어떤 역할을 하는지 잘 보이도록 특색을 하나씩")
@@ -421,6 +426,7 @@ def mark_inn(P):
     arc(P, "달", x, y, z, 5.4, 62, 298, 15, lambda t: 1.0 + 3.0 * math.sin(math.pi * t), 1.3, ("ochre", "gold"), "SmoothPlastic")
     for t in (0, 45):
         P.put("별", (2.7, 2.7, 1.2 + t * .002), (x + 1.5, y + .2, z), "linen", "SmoothPlastic", (0, 0, t), hit=False)
+    P.box("별 대", x + 1.3, x + 1.7, 29.4, y - .8, z - .2, z + .2, "gold", "SmoothPlastic", hit=False)
     for a, b in ((x - 4.6, 5), (x - 1.2, 3.4)):
         P.box("달 받침", a - .35, a + .35, 28.6, 28.6 + b, z - .35, z + .35, "wood", "Wood")
     P.box("달 받침", x - 5.6, x + 2, 28.7, 29.6, z - .9, z + .9, "woodD", "Wood")
@@ -435,7 +441,7 @@ def mark_inn(P):
 def mark_smithy(P):
     """대장간 = 지붕 위 큰 모루와 망치, 앞벽 방패, 옆마당 화덕"""
     x, y, z = -9, 16, -15
-    P.box("모루 나무", x - 4, x + 4, y - .2, y + 2.8, z - 2.6, z + 2.6, "trunkD", "Wood")
+    P.box("모루 나무", x - 4, x + 4, y - 1.3, y + 2.8, z - 2.6, z + 2.6, "trunkD", "Wood")
     for a in (y + .5, y + 1.8):
         P.box("모루 테", x - 4.15, x + 4.15, a, a + .5, z - 2.75, z + 2.75, "steelD", "Metal", hit=False)
     for w, a, b, d, c in ((3.6, 2.8, 3.8, 2.3, "steelD"), (2.7, 3.8, 4.8, 1.8, "steel"), (2.1, 4.8, 6.2, 1.4, "steel"), (3.2, 6.2, 7.2, 1.8, "steel"), (5.2, 7.2, 9.6, 2.1, "steelL")):
@@ -615,6 +621,7 @@ def lift(P, L, u=-148, v=-155, top=169.0):
                 P.put("도르래 받침", (.7, 6.4, 1.1), (x - s * 1.4 + t * 1.5, H + T + 4.2, z), "trunkD", "Wood", hit=False)
         # 지상 쪽 감는 통: 도르래에서 온 밧줄이 감긴다
         P.put("감는 통", (5, 4.4, 4.4), (s * (W + 9), H + 4.4, -D - 14), "wood", "Wood", shape="Cylinder")
+        P.put("감는 통 축", (9, .8, .8), (s * (W + 9), H + 4.4, -D - 14), "iron", "Metal", shape="Cylinder", hit=False)
         for i in range(4):
             P.put("감긴 밧줄", (.9, 4.9 + i % 2 * .1, 4.9 + i % 2 * .1), (s * (W + 9) - 1.5 + i, H + 4.4, -D - 14), "reedD", "Fabric", shape="Cylinder", hit=False)
         for t in (-1, 1):

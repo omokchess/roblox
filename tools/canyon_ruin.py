@@ -67,7 +67,7 @@ def sun(P, x, y, z, r, rays=(), c="brz", c2="pOch", lean=0.0):
     for a, l, w in rays:
         e = math.radians(a)
         m = r * 1.18 + l / 2
-        P.put("빛살", (l, w, .9), (x + math.cos(e) * m, y + math.sin(e) * m, z - .1 + math.sin(e) * m * math.tan(math.radians(lean))), c2 if l > r else c, SAND if l > r else "Metal", (lean, 0, a), hit=False)
+        P.put("빛살", (l, w, 1.7), (x + math.cos(e) * m, y + math.sin(e) * m, z + .3 + math.sin(e) * m * math.tan(math.radians(lean))), c2 if l > r else c, SAND if l > r else "Metal", (lean, 0, a), hit=False)
 
 
 def column(P, x, z, y, h, r, seed=0, broke=False, paint=("pTeal", "pOch")):
@@ -99,7 +99,7 @@ def column(P, x, z, y, h, r, seed=0, broke=False, paint=("pTeal", "pOch")):
 
 def tablets(P, x, z, y, *hs, yaw=0):
     """쌓인 돌판(민원) 더미: hs = 더미마다 몇 장. 장마다 조금씩 어긋난다"""
-    P.push(x, y, z, yaw)
+    P.push(x, y - .22, z, yaw)                                               # 바닥 돌이 고르지 않아도 뜨지 않게 살짝 묻는다
     for i, n in enumerate(hs):
         u = i * 3.9
         for k in range(n):
@@ -167,7 +167,7 @@ def pylon(P):
             cornice(P, x0 + 4.6, x1 - 4.6, 77, -125.6, -116.4, 1.7)
         else:
             cornice(P, 18.6, 34, 77, -125.6, -116.4, 1.7)
-            for x, y, w, h, t in ((41, 72.6, 6, 4.4, 9), (51, 66.4, 7, 4, -7), (62, 60.6, 6, 4.6, 12), (69, 54.6, 5, 3.6, -5)):
+            for x, y, w, h, t in ((40.9, 68.2, 6, 4.4, 9), (50, 62.6, 7, 4, -7), (61.5, 57.6, 6, 4.6, 12), (68.6, 51.6, 5, 3.6, -5)):
                 P.put("무너진 돌", (w, h, 9), (x, y, -121), "tM", SAND, (3, t, t * .4))
         for x, k in ((25, 0), (62, 1)):                                    # 깃대 홈과 깃대, 해진 깃발
             X = s * x

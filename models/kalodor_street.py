@@ -304,7 +304,7 @@ def chain(g, m, a, b, drop=.6, link=.34, t=.055):
     n = max(3, round((L0 + drop * 1.4) / (link * 1.25)))
     pts = W.sag(a, b, drop, n)
     for i, (p, q) in enumerate(zip(pts, pts[1:])):
-        M = dirm(p, q) @ RX(PI / 2 * (i % 2) + .3) @ SC((q - p).length * .66 / .5, 1, 1)
+        M = dirm(p, q) @ RX(PI / 2 * (i % 2) + .3) @ SC((q - p).length * .66 / (link * .5), 1, 1)
         W.torus(g, m, M, link * .5, t, 12, 5)
 
 

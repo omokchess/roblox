@@ -362,7 +362,7 @@ def walls(P, L):
                             P.box("재", g[0] + .5, g[1] - .5, y1, y1 + .5, g[2] + .5, g[3] - .5, "sandL", "Sand")
                     else:
                         cut = [((W - e[1], W - e[0]) if flip else e[:2]) + e[2:] for e in t["K"] if land and kind == "T" and r[0] + .5 < e[0] and e[1] < r[1] - .5 and d > 1.4]
-                        banded(P, "기둥", g[0], g[1], y0, y1, g[2], g[3], ax, out, .6 if kind == "M" else None, sorted((u + a * k, u + b * k, fl + (TOP - fl) * p, fl + (TOP - fl) * q) for a, b, p, q in cut), STRATA if land else COARSE)
+                        banded(P, "기둥", g[0], g[1], y0, y1, g[2], g[3], ax, out, None, sorted((u + a * k, u + b * k, fl + (TOP - fl) * p, fl + (TOP - fl) * q) for a, b, p, q in cut), STRATA if land else COARSE)
             u += W * k
     return boxes
 
@@ -426,7 +426,7 @@ def outcrops(P, ground):
             c = [ground(X + e + a * w / 2.2, Z + s + b * d / 2.2) for a in (-1, 0, 1) for b in (-1, 0, 1)]
             c = [v for v in c if v is not None]
             if c:
-                P.box("바위", X + e - w / 2, X + e + w / 2, min(c) - 6, min(c) + h + (n * .37 + i * .21) % 1, Z + s - d / 2, Z + s + d / 2, ("mesa", "cy3", "mesaL", "cy2")[(n + i) % 4], "Sandstone")
+                P.box("바위", X + e - w / 2, X + e + w / 2, min(c) - 16, min(c) + h + (n * .37 + i * .21) % 1, Z + s - d / 2, Z + s + d / 2, ("mesa", "cy3", "mesaL", "cy2")[(n + i) % 4], "Sandstone")
 
 
 SHOULDER = [[(0, .30, 2, 4, 15), (0, .15, 5, 2, 31), (.76, 1, 4, 2, 13), (.88, 1, 2, 6, 27)], [(0, .22, 4, 2, 18), (0, .10, 2, 6, 36), (.66, 1, 2, 5, 12), (.84, 1, 5, 3, 24)], [(0, .36, 3, 3, 11), (0, .18, 2, 5, 22), (.80, 1, 5, 2, 19), (.91, 1, 3, 4, 38)]]
@@ -476,7 +476,7 @@ def stones(P, L):
                 i += 1
 
 
-def hanging(rows):
+def hanging(rows, names=("모래 밑 바위", "층 돌")):
     """밑면이 드러나 공중에 뜬 모래 판·돌: {번호: 옆자리 바닥 높이}. 둘레 열두 점 바로 바깥의 바닥이 밑면보다 낮으면 뜬 것이다"""
     lo, hi, _ = B.world_boxes(rows)
     cell, out = {}, {}
@@ -487,7 +487,7 @@ def hanging(rows):
                 cell.setdefault((a, b), []).append(i)
     cell = {k: np.array(v) for k, v in cell.items()}
     for i, r in enumerate(rows):
-        if r[1] not in ("모래 밑 바위", "층 돌"):
+        if r[1] not in names:
             continue
         (x0, y, z0), (x1, _, z1) = lo[i], hi[i]
         c = [cell[k] for k in ((a, b) for a in range(int((x0 - .4) // 24), int((x1 + .4) // 24) + 1) for b in range(int((z0 - .4) // 24), int((z1 + .4) // 24) + 1)) if k in cell]
@@ -506,6 +506,8 @@ def hanging(rows):
 
 def settle(P, sand=None):
     """2026-12-26 사용자 "공중에 뜬 덩어리들 지워줘": 많이 뜬 돌은 그 위의 모래까지 지우고, 판과 조금 뜬 돌은 바닥까지 내린다"""
+    off = {i for i, y in hanging(P.rows, ("길돌",)).items() if P.rows[i][6][1] - P.rows[i][5][1] / 2 - y > .6}   # 턱 끝에 걸친 길돌
+    P.rows = [r for i, r in enumerate(P.rows) if i not in off]
     for again in range(8):
         h = hanging(P.rows)
         gone = {i for i, y in h.items() if P.rows[i][1] == "층 돌" and P.rows[i][6][1] - P.rows[i][5][1] / 2 - y > (1.6 if again < 4 else 0)}

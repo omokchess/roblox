@@ -36,15 +36,15 @@ FLOOR = [
     ("Z_Lantern_Post", 2206, -1204, "S", 1, 0), ("Z_Lantern_Post", 2388, -1204, "N", 1, 0), ("Z_Lantern_Post", 2478, -1206, "N", 1, 0), ("Z_Cairn", 2124, -1212, "N", 1.2, 0), ("Z_Cairn", 2522, -1238, "N", 1.1, 30), ("Z_Bush", 2042, -1167, "N", 1, 0), ("Z_Bush", 2232, -1168, "N", 1.2, 70), ("Z_Bush", 2436, -1200, "N", 1, 30), ("Z_Bush", 2392, -1244, "N", 1.1, 200),
     # 뒷길: 서쪽 끝은 막힌 문
     ("Z_Lantern_Floor", 1806, -921, "E", 1.2, 0), ("Z_Lantern_Post", 1866, -888, "N", 1, 0), ("Z_Lantern_Post", 2098, -917, "S", 1, 0), ("Z_Lantern_Post", 2210, -926, "S", 1, 0), ("Z_Lantern_Post", 2350, -895, "N", 1, 0), ("Z_Lantern_Post", 2476, -889, "N", 1, 0),
-    ("Z_Cairn", 2128, -918, "N", 1.1, 0), ("Z_Bush", 1908, -885, "N", 1, 20), ("Z_Bush", 2292, -926, "N", 1.1, 90), ("Z_Bush", 2496, -886, "N", 1, 160), ("Z_Jars_Row", 1922, -884, "N", 1, 0), ("Z_Waystone", 1977, -876, "N", 1, 0),
+    ("Z_Cairn", 2128, -918, "N", 1.1, 0), ("Z_Bush", 1908, -885, "N", 1, 20), ("Z_Bush", 2292, -926, "N", 1.1, 90), ("Z_Bush", 2496, -886, "N", 1, 160), ("Z_Jars_Row", 1922, -884, "N", 1, 0), ("Z_Waystone", 1959.5, -888.5, "N", 1, 0),
     # 해 샛길 · 샘 샛길 · 유적 남문
     ("Z_Lantern_Post", 3212, -932, "S", 1, 0), ("Z_Lantern_Post", 3186, -856, "W", 1, 0), ("Z_Lantern_Post", 3210, -816, "N", 1, 0), ("Z_Lantern_Post", 1810, -872, "E", 1, 0), ("Z_Lantern_Post", 1822, -766, "W", 1, 0), ("Z_Lantern_Post", 3134, -182, "S", 1, 0), ("Z_Lantern_Post", 3176, -182, "S", 1, 0),
     ("Z_Bush", 1838, -868, "N", 1.1, 30), ("Z_Bush", 1779, -760, "N", 1, 100), ("Z_Cairn", 3188, -930, "N", 1.1, 20),
     # 가운데 내림길
     ("Z_Lantern_Post", 2530, -1158, "E", 1, 0), ("Z_Lantern_Post", 2562, -990, "W", 1, 0), ("Z_Lantern_Post", 2560, -924, "W", 1, 0), ("Z_Lantern_Post", 2552, -826, "W", 1, 0), ("Z_Waystone", 2590, -1010, "N", 1.1, -8), ("Z_Cairn", 2532, -1098, "N", 1.1, 0), ("Z_Bush", 2521, -1090, "N", 1.2, 0), ("Z_Bush", 2562, -878, "N", 1.1, 50),
     # 네거리: 높은 탑돌 하나가 갈래 가운데, 이정표 벽, 쉬어 가는 그늘막
-    ("Z_Pylon_High", 2529, -737, "N", 1.15, 0), ("Z_Guide", 2556, -702, "N", 1, 0), ("Z_Canopy", 2468, -741, "S", 1, 0), ("Z_Mat_Set", 2468, -741, "S", 1, 0), ("Z_Lantern_Post", 2479, -712, "E", 1, 0), ("Z_Lantern_Post", 2546, -790, "S", 1, 0), ("Z_Lantern_Post", 2596, -751, "W", 1, 200), ("Z_Lantern_Floor", 2537, -714, "N", 1, 0),
-    ("Z_Jar_Big", 2449, -757, "E", 1, 0), ("Z_Pylon_Low", 2478, -795, "S", 1, 0), ("Z_Cairn", 2582, -790, "N", 1.1, 0), ("Z_Bush", 2443, -719, "N", 1.1, 0), ("Z_Bush", 2598, -790, "N", 1, 0),
+    ("Z_Pylon_High", 2529, -737, "N", 1.15, 0), ("Z_Canopy", 2468, -741, "S", 1, 0), ("Z_Mat_Set", 2468, -741, "S", 1, 0), ("Z_Lantern_Post", 2479, -712, "E", 1, 0), ("Z_Lantern_Post", 2546, -790, "S", 1, 0), ("Z_Lantern_Post", 2596, -751, "W", 1, 200), ("Z_Lantern_Floor", 2537, -714, "N", 1, 0),
+    ("Z_Jar_Big", 2449, -757, "E", 1, 0), ("Z_Cairn", 2582, -790, "N", 1.1, 0), ("Z_Bush", 2443, -719, "N", 1.1, 0), ("Z_Bush", 2598, -790, "N", 1, 0),
 ]
 # ================================================================ 벽에 붙는 것: (틀, 벽을 따라간 자리, 벽 자리, 앞, 바닥 위 높이, 크기, 덧세울 바위 폭). 앞이 N·S 면 (x, z), E·W 면 (z, x)
 WALL = [
@@ -75,9 +75,11 @@ def dress(P, L, banded, top):
         X, Z = G.real(x, z)
         r = 2.5 if name not in ("Z_Canopy", "Z_Tent_Low", "Z_Mat_Set") else 7
         ys = [L.at(X + a * r, Z + b * r) for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]
+        if sorted(ys)[2] < 1:                                                                # 2026-12-26: 벽 속이라 땅 밑에 묻힌 이정표가 있었다
+            bad.append("꾸밈 %s (%d, %d) 벽 속 — 바닥이 없다" % (name, x, z))
         if max(ys) - min(ys) > 2:
             bad.append("꾸밈 %s (%d, %d) 바닥이 %.1f 만큼 고르지 않다" % (name, x, z, max(ys) - min(ys)))
-        prop(name, X, max(ys) if name in ("Z_Mat_Set", "Z_Bedroll") else sorted(ys)[2] - .1, Z, YAW[f] + turn, s)
+        prop(name, X, max(ys) if name in ("Z_Mat_Set", "Z_Bedroll") else min(ys) - .1 if name == "Z_Bush" else sorted(ys)[2] - .1, Z, YAW[f] + turn, s)
     P.group = "벽 물건"
     rock = [r for r in P.rows if r[0].startswith("벽 ") and not r[0].startswith("벽 속")]
     for name, u, w, f, h, s, wide in WALL:
@@ -189,5 +191,5 @@ def surface(P, top, L, N, world_boxes, STONES, swells):
         if None in ys or max(ys) - min(ys) > 2.6:
             bad.append("지상 %s (%d, %d) 자리가 고르지 않다 %s" % (name, x, z, [v and round(v - s0, 1) for v in ys]))
             continue
-        prop(name, X, max(ys) if name in ("Z_Mat_Set", "Z_Bedroll") else sorted(ys)[1] - .1, Z, YAW[f] + turn, s)
+        prop(name, X, max(ys) if name in ("Z_Mat_Set", "Z_Bedroll") else min(ys) - .1 if name == "Z_Bush" else sorted(ys)[1] - .1, Z, YAW[f] + turn, s)
     return S, bad
