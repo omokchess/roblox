@@ -157,7 +157,7 @@ function BossBar._icon(self: BossBar, parent: Instance, word: Word, size: number
 		local room = size - 6
 		local lines = select(2, text:gsub("\n", "")) + 1
 		local high = if count ~= "" and not long then room - 10 else room
-		label(face, text, math.clamp(math.floor(math.min(room / longest, high / lines / 1.05)), 9, 17), if word.Hot then RED else BONE, { Size = UDim2.new(1, 0, 0, high + 2), TextXAlignment = Enum.TextXAlignment.Center, LineHeight = 0.95 })
+		label(face, text, math.clamp(math.floor(math.min(room / longest * 1.08, high / lines / 1.05)), 9, 17), if word.Hot then RED else BONE, { Size = UDim2.new(1, 0, 0, high + 2), TextXAlignment = Enum.TextXAlignment.Center, LineHeight = 0.95 })
 	end
 	if long then
 		label(item, count, 15, if word.Hot then RED else BONE, { Position = UDim2.fromOffset(size + 5, 0), Size = UDim2.fromOffset(0, size), AutomaticSize = Enum.AutomaticSize.X, Font = Enum.Font.GothamBlack })
@@ -235,9 +235,10 @@ function BossBar.Show(self: BossBar, view: View, scale: number)
 		return bar
 	end
 	local bar = gauge("HpBox", 1, W, 42, view.Health, view.MaxHealth, HP)
-	for _, at in view.Marks do
-		make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(at, 0), Size = UDim2.new(0, 6, 1, 0), BackgroundColor3 = BLACK, BorderSizePixel = 0, ZIndex = 2 }, bar)
-		make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(at, 0), Size = UDim2.new(0, 2, 1, 0), BackgroundColor3 = BONE, BorderSizePixel = 0, ZIndex = 3 }, bar)
+	for _, at in view.Marks do -- 눈금은 위아래 짧게(가운데 수치를 가르지 않게)
+		for y = 0, 1 do
+			make("Frame", { AnchorPoint = Vector2.new(0.5, y), Position = UDim2.fromScale(at, y), Size = UDim2.new(0, 4, 0.24, 0), BackgroundColor3 = BONE, BorderSizePixel = 0, ZIndex = 3 }, bar)
+		end
 	end
 	if (view.MaxShield or 0) > 0 then
 		gauge("ShieldBox", 2, W - INSET * 2, 28, view.Shield or 0, view.MaxShield :: number, SHIELD)
