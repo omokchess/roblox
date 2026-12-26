@@ -1689,8 +1689,13 @@ local upgradeSkills: { Skill } = {
 		Range = "Ranged",
 		Shape = {
 			Kind = "Cross",
-			-- 16분음표 3개당 한 단계(편집기에서 정한 범위)
-			Cells = { { X = 0, Y = -1 }, { X = 0, Y = 0 }, { X = 0, Y = 1 }, { X = 1, Y = 0 } } , Stages = { { { X = 2, Y = 0 } }, { { X = 6, Y = 0 }, { X = 3, Y = 0 } }, { { X = 7, Y = 0 }, { X = 4, Y = 0 } }, { { X = 8, Y = 0 }, { X = 5, Y = 0 } } } },
+			-- 16분음표 3개당 한 단계: 이미 덮은 칸마다 앞·위·아래로 한 칸씩(2026-12-26 사용자 "설명대로 위아래로 넓어지게")
+			Cells = { { X = 0, Y = -1 }, { X = 0, Y = 0 }, { X = 0, Y = 1 }, { X = 1, Y = 0 } } , Stages = {
+				{ { X = 2, Y = 0 }, { X = 1, Y = -1 }, { X = 1, Y = 1 }, { X = 0, Y = -2 }, { X = 0, Y = 2 } },
+				{ { X = 3, Y = 0 }, { X = 2, Y = -1 }, { X = 2, Y = 1 }, { X = 1, Y = -2 }, { X = 1, Y = 2 } },
+				{ { X = 4, Y = 0 }, { X = 3, Y = -1 }, { X = 3, Y = 1 }, { X = 2, Y = -2 }, { X = 2, Y = 2 } },
+				{ { X = 5, Y = 0 }, { X = 4, Y = -1 }, { X = 4, Y = 1 }, { X = 3, Y = -2 }, { X = 3, Y = 2 } },
+			} },
 		ClassId = "Musician",
 		GrowResource = ClassResources.SIXTEENTH,
 		GrowDivisor = 3,

@@ -61,7 +61,7 @@ local THEMES: { Theme } = {
 		Affinity = { Water = 0.33, Nature = 0.33, Fire = -0.33, Holy = -0.33 },
 		Battles = { { "SlimeHard", "SlimeHard" }, { "SlimeHard", "SlimeFire" }, { "SlimeAngry", "SlimeFire", "Slime" } },
 		Elites = { { "SlimeHard", "SlimeHard", "SlimeAngry" }, { "SlimeFire", "SlimeFire", "SlimeHard" } },
-		Boss = { Name = "샌드웜", Enemies = { "KingSand" } },
+		Boss = { Name = "샌드웜(유체)", Enemies = { "KingSand" } },
 	},
 	{
 		Id = "Swamp",
@@ -113,6 +113,8 @@ local THEMES: { Theme } = {
 	},
 }
 
+local EnemyDefinitions = require(script.Parent.EnemyDefinitions)
+
 local TowerDefinitions = {}
 
 TowerDefinitions.THEMES = THEMES
@@ -133,6 +135,8 @@ TowerDefinitions.ELITE_HEALTH = 1.35
 TowerDefinitions.ELITE_POWER = 1.15
 TowerDefinitions.BOSS_HEALTH = 1
 TowerDefinitions.BOSS_POWER = 0.55
+-- 샌드웜은 탑 밖 체력이 13000 이라 탑에서는 이 값으로 싸운다(여기에 층 배율이 붙는다). 2026-12-26 사용자 "탑에선 별도 수치를 가지게 하자"
+TowerDefinitions.SAND_HEALTH = 360
 -- 디버그는 부위 체력 합이 6만이라 층 배율을 쓰지 않고 따로 정한다
 TowerDefinitions.FINAL_HEALTH = 0.6
 TowerDefinitions.FINAL_POWER = 0.9
@@ -154,6 +158,9 @@ function TowerDefinitions.Encounter(floor: number, kind: string, roll: number): 
 	local power = D.POWER_BASE + D.POWER_PER_FLOOR * (floor - 1)
 	if kind == "Boss" then
 		local final = theme.Id == "Sanctuary"
+		if theme.Boss.Enemies[1] == "KingSand" then
+			health *= D.SAND_HEALTH / EnemyDefinitions.Get("KingSand").MaxHealth
+		end
 		return {
 			Name = string.format("%d층 %s", floor, theme.Boss.Name),
 			Enemies = table.clone(theme.Boss.Enemies),

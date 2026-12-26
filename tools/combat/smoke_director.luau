@@ -739,7 +739,7 @@ do
 	local before = #failures
 	local EnemyDefinitions = fakeRequire(game:GetService("ReplicatedStorage").Shared.EnemyDefinitions)
 	local BattleClient = fakeRequire(client.BattleClient)
-	for _, id in { "Freshroom", "Oldroom", "VineWolf", "FacelessFrog" } do
+	for _, id in { "Freshroom", "Oldroom", "VineWolf", "FacelessFrog", "KingSand" } do
 		try(id .. " 붙이기", function()
 			director:AddEnemy("mob", nil, folder, slimeHome, id)
 			assert(director.Actors.mob.ClassId == "Mob", "관절 몸이 아니다")

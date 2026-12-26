@@ -490,7 +490,14 @@ function CombatDirector:SetHome(id: string, home: CFrame, instant: boolean?)
 		local move = a.Motions and a.Motions.Move
 		a.Dash = { From = a.Pos, To = home, T = 0, D = if move then move.Duration else 0.35, Ease = "sineInOut", Arc = if move then move.Arc or 0 else 1.8 }
 		if not a.Animator:IsBusy() then
-			a.Animator:Play(move or SlimeMotions.Hit, { Speed = if move then 1 else 1.4 })
+			a.Animator:Play(move or SlimeMotions.Hit, {
+				Speed = if move then 1 else 1.4,
+				OnEvent = function(ev)
+					if move and ev.k == "Fx" then
+						self:_fx(a, ev.n, self:_ctx(a), ev, nil)
+					end
+				end,
+			})
 		end
 	end
 end
@@ -854,7 +861,28 @@ function CombatDirector:_dash(a: Actor, play: any, ev: any)
 		a.Away = { Cf = a.Dash.To, Play = play }
 		return
 	end
-	if ev.to == "Home" then
+	if ev.to == "Lane" or ev.to == "Face" then
+		-- 샌드웜: 예고 칸(ThreatTiles) 쪽으로. Lane = 그 줄로 옮겨 가까운 끝(at 0)~먼 끝(at 1)에서 dist 만큼, Face = 제자리에서 그 칸들을 바라봄
+		local forward = flat(a.Home.LookVector)
+		local near, far, sum, n = math.huge, -math.huge, Vector3.zero, 0
+		for _, tile in self.ThreatTiles or {} do
+			local d = (tile.Position - a.Home.Position):Dot(forward)
+			near, far = math.min(near, d - 3), math.max(far, d + 3)
+			sum += tile.Position
+			n += 1
+		end
+		local mid = if n > 0 then sum / n else a.Home.Position + forward * 24
+		if n == 0 then
+			near, far = 12, 40
+		end
+		if ev.to == "Face" then
+			to = CFrame.lookAt(a.Home.Position, Vector3.new(mid.X, a.Home.Y, mid.Z))
+		else
+			local side = mid - a.Home.Position
+			side -= forward * side:Dot(forward)
+			to = a.Home + Vector3.new(side.X, 0, side.Z) + forward * (near + (far - near) * (ev.at or 0) + (ev.dist or 0))
+		end
+	elseif ev.to == "Home" then
 		play.Home = true
 		to = a.Home
 	elseif ev.to == "Ahead" then
@@ -1310,13 +1338,14 @@ function CombatDirector:_die(a: Actor)
 		})
 	end
 	local fade = 0
+	local hold = if death and death.Fade then death.Fade else 0.7 -- 이만큼 뒤부터 사라진다(큰 몸은 쓰러질 틈이 더 있어야 한다)
 	local conn: RBXScriptConnection
 	conn = RunService.Heartbeat:Connect(function(dt)
 		fade += dt
-		if a.Kind ~= "Humanoid" and fade > 0.7 then
-			a.Rig.Fade = math.clamp((fade - 0.7) / 0.5, 0, 1)
+		if a.Kind ~= "Humanoid" and fade > hold then
+			a.Rig.Fade = math.clamp((fade - hold) / 0.5, 0, 1)
 		end
-		if fade > (if a.Foe then 2.4 else 1.3) then
+		if fade > (if a.Foe then 2.4 else hold + 0.6) then
 			conn:Disconnect()
 			if self.Actors[a.Id] == a then
 				self:Remove(a.Id)

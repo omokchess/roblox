@@ -103,5 +103,31 @@ check(GroggyGauge.IsStunned(worm.Groggy), "그로기")
 turn(state)
 check(#state.Bones == 1 and gorge(worm) == 0, "그로기 동안 그대로")
 
+-- 연출 사건: 맞으면 몇 번째·어느 칸인지, 아무도 안 맞아도 헛치는 연출(Cast) 하나
+state, worm = battle({ { 1, 1 }, { 1, 2 } })
+GridBattle.EnemyPlan(state, rng)
+local lane = worm.Plans[1].Cells[1][2]
+state.Events = {}
+GridBattle.ResolveEnemyPhase(state)
+check(lane == 3 or (state.Events[1].Kind == "EnemyAttack" and state.Events[1].Strike == 1 and #state.Events[1].Cells == 6), "맞은 사건에 칸")
+worm.Plans[1].Cells = { { 6, 3 } }
+state.Events = {}
+GridBattle.ResolveEnemyPhase(state)
+check(#state.Events == 1 and state.Events[1].Kind == "Cast" and #state.Events[1].Cells == 1, "헛친 연출")
+-- 음악가 Cresc. al forte: 단계마다 앞·위·아래로 넓어진다(판은 세 줄)
+local BattleSkills = loadShared("BattleSkills")
+local forte = BattleSkills.ById("CrescendoAlForte")
+local before = 0
+for grow = 0, 3 do
+	local cells = BattleSkills.Cells(state.Grid, "Ally", 1, forte.Shape, grow, 1)
+	local low = 0
+	for _, c in cells do
+		low = math.max(low, c.Y)
+	end
+	check(#cells > before and low == math.min(3, 2 + grow), "넓어짐 " .. grow .. " 칸 " .. #cells .. " 아래 " .. low)
+	before = #cells
+end
+
+state.Bones = { { Side = "Ally", X = 1, Y = 1 } }
 check(GridBattle.Snapshot(state).Bones, "스냅샷에 뼈")
 print("SANDWORM TEST PASSED")

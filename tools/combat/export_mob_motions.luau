@@ -52,6 +52,8 @@ local ORDER = {
 	"FrogPounce",
 	"MudSpit",
 	"MudPool",
+	"SandDevour",
+	"SandBarrage",
 	"Move",
 	"Hit",
 	"Grow",
@@ -238,7 +240,7 @@ local function export(id: string)
 	)
 end
 
-for _, id in { "Freshroom", "Oldroom", "VineWolf", "FacelessFrog" } do
+for _, id in { "Freshroom", "Oldroom", "VineWolf", "FacelessFrog", "SandWorm" } do
 	if (not args[1] or args[1] == "all" or args[1] == id) and Shared.Motions:FindFirstChild(id) then
 		export(id)
 	end

@@ -251,6 +251,7 @@ local MobRigs: { [string]: Rig } = {
 			{ Name = "FacelessFrog__BL3__SkinDark", Joint = "BL3", Color = { 84, 100, 56 }, Material = "SmoothPlastic", At = { -1.999, 0.302, 0.883 }, Size = { 0.988, 0.597, 2.026 } },
 		},
 	},
+	SandWorm = require(script.Parent.SandWormRig) :: any,
 }
 
 return MobRigs

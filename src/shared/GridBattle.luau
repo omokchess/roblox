@@ -5709,6 +5709,10 @@ function GridBattle.ResolveEnemyPhase(
 			end)
 			local evadedFor: { [string]: boolean } = {}
 			;(state :: any).Counters = {}
+			local plan: any = enemy.Plans and enemy.Plans[index]
+			local planSkill = plan and BattleSkills.ById(plan.SkillId)
+			local worm = planSkill ~= nil and planSkill.Worm ~= nil and not plan.Canceled and not GroggyGauge.IsStunned(enemy.Groggy)
+			local seq = state.EventSeq
 			for _, victimId in victims do
 				if state.Outcome ~= "Ongoing" or not enemy.Alive then
 					break
@@ -5727,6 +5731,18 @@ function GridBattle.ResolveEnemyPhase(
 				end
 				if ok then
 					table.insert(results, { Enemy = enemy, Index = index, Target = victimId, Taken = taken or 0, Grade = grade })
+				end
+			end
+			-- 샌드웜: 화면이 어느 칸을 몇 번째로 치는지 안다. 아무도 안 맞아도 헛치는 연출은 나온다
+			if worm then
+				local hit = false
+				for _, ev in state.Events do
+					if ev.Seq > seq and ev.Kind == "EnemyAttack" and ev.Actor == enemyId then
+						ev.Strike, ev.Cells, hit = index, plan.Cells, true
+					end
+				end
+				if not hit then
+					pushEvent(state, { Kind = "Cast", Actor = enemyId, SkillId = plan.SkillId, Strike = index, Cells = plan.Cells })
 				end
 			end
 			flushCounters(state)

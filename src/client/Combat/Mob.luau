@@ -86,11 +86,23 @@ function Mob.new(model: Model)
 		table.insert(self.Joints, { Name = j.Name, Parent = j.Parent, Offset = if j.Parent then at - rest[j.Parent] else at })
 	end
 	self.Parts = {}
+	self.Charges = {} -- 샌드웜 [포식]: On 이 적힌 부품은 그 마디(Seg2 = 1 … Seg7 = 6) 수만큼 먹었을 때 켜진다
 	for _, s in rig.Parts do
 		local p = model:FindFirstChild(s.Name) :: BasePart
 		table.insert(self.Parts, { Part = p, Joint = s.Joint, Offset = vec(s.At) - rest[s.Joint], Size = p.Size, Alpha = p.Transparency })
+		if s.On then
+			table.insert(self.Charges, { Part = p, Need = tonumber(string.match(s.Joint, "%d+")) :: number - 1, Spec = s })
+		end
 	end
 	return self
+end
+
+function Mob:SetCharge(count: number)
+	for _, c in self.Charges do
+		local look = if count >= c.Need then c.Spec.On else c.Spec
+		c.Part.Color = Color3.fromRGB(look.Color[1], look.Color[2], look.Color[3])
+		c.Part.Material = (Enum.Material :: any)[look.Material]
+	end
 end
 
 -- CombatRig 과 같은 이름(연출이 가리지 않고 부른다)

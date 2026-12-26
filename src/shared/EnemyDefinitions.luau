@@ -277,11 +277,11 @@ local definitions: { [string]: EnemyDefinition } = {
 	},
 	KingSand = {
 		Id = "KingSand",
-		Name = "샌드웜",
-		MaxHealth = 20000, -- 2026-12-26 사용자: "체력 300이면 엄청 빨리 죽을거야. 기본값 20000으로"
+		Name = "샌드웜(유체)",
+		MaxHealth = 13000, -- 2026-12-26 사용자 20000 → 13000. 탑에서는 TowerDefinitions.SAND_HEALTH 로 따로
 		Power = 11,
 		Color = Color3.fromRGB(222, 182, 118),
-		MotionId = "Slime", -- 몸(models/mobs/sandworm.py)을 올리기 전까지 임시
+		MotionId = "SandWorm",
 		Behavior = "Guard",
 		Scale = 3,
 		Block = { 4, 3 }, -- 2026-12-26 사용자: "3*4 크기" = 세 줄 × 앞뒤 네 칸(판이 세 줄뿐이라 이 방향으로만 들어간다)

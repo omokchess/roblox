@@ -9,7 +9,7 @@ sandworm.py — 사막 보스 샌드웜(3×4 칸) · 굴을 채우는 몸통 한
 - Hump = 모래 위로 드러난 등 고리. 고리 축이 관절 자리라 rz 로 돌리면 몸이 모래를 드나들며 흘러가는 것처럼 보인다(ry = 놓인 방향).
 - Charge 묶음(Seg2~Seg7) = 껍질 틈의 띠. 평소 어두운 돌 틈(Color), 스택이 차면 JSON 의 On 색 + Neon.
 
-돌리기: blender -b -P models/mobs/sandworm.py -- [sil] [view] [mouth] [poses] [room] [ring] [bones] [export] [quick]
+돌리기: blender -b -P models/mobs/sandworm.py -- [sil] [view] [mouth] [poses] [room] [ring] [bones] [review] [export] [quick]
 """
 import json
 import math
@@ -883,10 +883,26 @@ def write_json(rigs, height):
         json.dump(data, f, ensure_ascii=False, indent=1)
     print("JSON:", path)
 
+    def lua(v):                                          # 표를 그대로 Luau 로(부품·관절·자세). 뼈 더미는 빼고 — 뼈는 올리지 않는다
+        if isinstance(v, dict):
+            return "{ " + ", ".join("%s = %s" % (k, lua(x)) for k, x in v.items() if x is not None) + " }"
+        if isinstance(v, (list, tuple)):
+            return "{ " + ", ".join(map(lua, v)) + " }"
+        return json.dumps(v, ensure_ascii=False)
+
+    def rows(name, items, pre="	"):
+        return ["%s%s = {" % (pre, name)] + ["%s	%s," % (pre, lua(x)) for x in items] + [pre + "},"]
+    L = ["--!strict", "-- 자동 생성: models/mobs/sandworm.py(export) — 손으로 고치지 않는다. 형식 = MobRigs. On = [포식]이 찼을 때의 빛깔, Ring = 굴을 채우는 몸통 한 마디", "return {", "	Height = %s," % height]
+    L += rows("Joints", data["Joints"]) + rows("Parts", data["Parts"])
+    L += ["	Poses = {"] + ["		%s = %s," % (k, lua(p)) for k, p in data["Poses"].items()] + ["	},"]
+    L += ["	Ring = {", "		Height = %s," % data["Ring"]["Height"], "		Pitch = %s," % LINK] + rows("Joints", data["Ring"]["Joints"], "		") + rows("Parts", data["Ring"]["Parts"], "		") + ["	},", "}", ""]
+    with open(os.path.join(HERE, "..", "..", "src", "shared", "Combat", "SandWormRig.luau"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(L))
+
 
 def main():
     args = set(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["view"])
-    bad = args - set("sil view mouth poses room ring bones export quick".split())
+    bad = args - set("sil view mouth poses room ring bones review export quick".split())
     assert not bad, "모르는 인수 %s" % bad
     quick = "quick" in args
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -908,7 +924,7 @@ def main():
         M.shoot(cam, "SandWorm_silhouettes", (64, 40, -76), (3, 8.4, 0), (1500, 520) if quick else (2700, 940), 56)
         return
 
-    worm = build("SandWorm", sandworm, JOINT_NAMES) if args & {"view", "mouth", "poses", "room", "export"} else None
+    worm = build("SandWorm", sandworm, JOINT_NAMES) if args & {"view", "mouth", "poses", "room", "review", "export"} else None
     if worm:
         report(worm)
     if "export" in args:
@@ -917,10 +933,10 @@ def main():
         write_json(rigs, height)
         org, front = O.marker("MobsOrigin_Marker"), O.marker("MobsFront_Marker")
         front.data.transform(Matrix.Translation((0, -3, 0)))
-        O.export_glb([p[2] for m in rigs for p in m["parts"]] + [org, front], os.path.join(HERE, "SandWorm.glb"))
+        O.export_glb([p[2] for m in rigs[:2] for p in m["parts"]] + [org, front], os.path.join(HERE, "SandWorm.glb"))
         return
 
-    if not args & {"view", "mouth", "poses", "room", "ring", "bones"}:
+    if not args & {"view", "mouth", "poses", "room", "ring", "bones", "review"}:
         return
     cam = M.stage(quick)
     res = (620, 560) if quick else (1300, 1180)
@@ -971,6 +987,22 @@ def main():
         sheet(fs, 4, "SandWorm_poses")
         for ob in g:
             bpy.data.objects.remove(ob, do_unlink=True)
+    if "review" in args:                                # 올리기 전 눈검사: 한 바퀴 여덟 방향 · 입 안 · 등 고리 · 꼬리
+        M.pose(worm, POSES["Idle"])
+        for i in range(8):
+            t = math.radians(i * 45)
+            M.shoot(cam, "SandWorm_r%d" % i, (math.sin(t) * 58, 17, -math.cos(t) * 58), (0, 9.5, -1), res, 29)
+        M.shoot(cam, "SandWorm_r_top", (3, 62, -30), (0, 7, 0), res, 30)
+        for tag, j, off in (("hump", "Hump", (13, 9, -13)), ("tail", "Tail2", (11, 7, 12))):
+            c, _ = spot(worm, j)
+            M.shoot(cam, "SandWorm_r_" + tag, c + V(off), c, res, 38)
+        for pose, on in (("Idle", False), ("Eat", True)):
+            M.pose(worm, POSES[pose])
+            lit(on)
+            c, r = spot(worm, "Face", (0, 3, 0))
+            d = r @ V((0, 1, 0))
+            M.shoot(cam, "SandWorm_r_mouth_" + pose, c + (d + V((.22, .12, 0))).normalized() * 22, c, res, 36)
+        lit(False)
     if "room" in args:
         lit(True)
         room(worm, cam, quick)

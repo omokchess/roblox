@@ -1026,7 +1026,7 @@ def write_rigs(mobs, path):
             L.append('\t\t\t{ Name = "%s", Joint = "%s", Color = { %d, %d, %d }, Material = "%s", At = %s, Size = %s },' % (
                 (ob.name, n) + rgb + (rbx, vec((lo + hi) / 2), vec(hi - lo))))
         L += ["\t\t},", "\t},"]
-    L += ["}", "", "return MobRigs", ""]
+    L += ["\tSandWorm = require(script.Parent.SandWormRig) :: any,", "}", "", "return MobRigs", ""]       # 샌드웜은 sandworm.py 가 따로 뽑는다
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(L))
     print("RIG:", path)

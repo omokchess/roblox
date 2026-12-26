@@ -884,7 +884,6 @@ function BattleClient:_onGridState(snapshot: any)
 	self:_bossAlerts(snapshot)
 	self:_callistoAlerts(snapshot)
 	self:_callistoField(snapshot)
-	self:_boneField(snapshot)
 	self:_callistoGimmickUi(snapshot)
 	if self.partyMode then
 		-- 파티 전투: 사건을 먼저 대기열에 넣어야 아래 '연출 중' 판정이 맞다(아직 안 튼 행동의 결과를 미리 그리지 않게)
@@ -901,6 +900,7 @@ function BattleClient:_onGridState(snapshot: any)
 	else
 		self.pendingRender = false
 		self:_renderUnits()
+		self:_boneField(snapshot)
 		self:_paintTiles()
 	end
 	self:_consumeEvents(snapshot)
@@ -1239,6 +1239,13 @@ function BattleClient:_boneField(snapshot: any)
 		end
 		model.Parent = self.folder
 		shown[key] = model
+	end
+	-- 먹은 만큼 샌드웜의 목 마디가 켜진다
+	for id, actor in if self.director then self.director.Actors else {} do
+		if actor.Rig.SetCharge then
+			local unit = snapshot.Units[id]
+			actor.Rig:SetCharge(unit and unit.Stacks and unit.Stacks.Gorge or 0)
+		end
 	end
 end
 
@@ -3901,7 +3908,7 @@ function BattleClient:_consumePartyEvents(snapshot: any)
 			table.insert(queue, { Kind = "Skill", Event = ev })
 		elseif ev.Kind == "EnemyAttack" then
 			local last = queue[#queue]
-			if last and last.Kind == "Volley" and last.Actor == ev.Actor and last.SkillId == ev.SkillId then
+			if last and last.Kind == "Volley" and last.Actor == ev.Actor and last.SkillId == ev.SkillId and last.Events[1].Strike == ev.Strike then
 				table.insert(last.Events, ev)
 			else
 				table.insert(queue, { Kind = "Volley", Actor = ev.Actor, SkillId = ev.SkillId, Events = { ev } })
@@ -3980,7 +3987,7 @@ function BattleClient:_playPartyItem(item: any)
 			reflect += ev.Reflect or 0
 			reflectKilled = reflectKilled or ev.ReflectKilled == true
 		end
-		self:_fxTiles(nil)
+		self:_fxTiles(item.Events[1].Cells and { Cells = item.Events[1].Cells })
 		director:Windup(item.Actor, false)
 		local play = director:PlayEnemyVolley(item.Actor, item.SkillId or "SlimeTackle", victims)
 		if play then
@@ -3990,7 +3997,7 @@ function BattleClient:_playPartyItem(item: any)
 	elseif item.Kind == "Cast" then
 		local ev = item.Event
 		if director:Has(ev.Actor) then
-			self:_fxTiles({ Safe = ev.Safe, Rope = ev.Rope, Strong = ev.Strong })
+			self:_fxTiles({ Safe = ev.Safe, Rope = ev.Rope, Strong = ev.Strong, Cells = ev.Cells })
 			director:PlaySkill(ev.Actor, ev.SkillId, { {} })
 			self.partyActing = "Enemy"
 		end
@@ -4041,6 +4048,9 @@ function BattleClient:_pumpParty()
 	-- 대기열이 비고 마지막 연출까지 끝났다 → 턴 재생 끝
 	if self.partyPlaying and #queue == 0 and not director:IsBusy() and os.clock() >= (self.partyGapUntil or 0) then
 		self.partyPlaying = false
+		if self.snapshot then
+			self:_boneField(self.snapshot)
+		end
 	end
 	local busy = self:_busy()
 	if busy ~= self.partyBusyShown then

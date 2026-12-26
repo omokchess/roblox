@@ -11,6 +11,8 @@ local c = Common.c
 local SPORE = { c(222, 204, 128), c(240, 228, 200) }
 local VINE = { c(72, 104, 52), c(124, 158, 72) }
 local MUD = { c(70, 70, 53), c(104, 100, 74) }
+local SAND = { c(222, 194, 140), c(190, 160, 110) }
+local STONE = { c(164, 138, 104), c(132, 108, 82) }
 local TOOTH = c(244, 240, 226)
 local MATTE = Enum.Material.SmoothPlastic
 local UP = Vector3.yAxis
@@ -387,6 +389,102 @@ function Fx.MudFall(ctx: any)
 	local p = from(ctx, 0, 0.4, 0.6)
 	chips(ctx, p, UP, MUD, 16, 14, 0.5)
 	groundRing(ctx, p, 1.6, 4.4, MUD[1], 0.6, 0.7)
+end
+
+--=== 모래·바위(샌드웜) ===--
+
+-- 예고 칸(없으면 대상 자리)
+local function threatSpots(ctx: any): { Vector3 }
+	local out = {}
+	for _, tile in ctx.ThreatTiles or {} do
+		table.insert(out, Vector3.new(tile.Position.X, ctx.Ground, tile.Position.Z))
+	end
+	if #out == 0 then
+		out[1] = Vector3.new(ctx.Target.X, ctx.Ground, ctx.Target.Z)
+	end
+	-- 샌드웜에게서 가까운 칸부터
+	table.sort(out, function(a, b)
+		return (a - ctx.Root.Position):Dot(ctx.Forward) < (b - ctx.Root.Position):Dot(ctx.Forward)
+	end)
+	return out
+end
+
+-- 땅에서 솟았다 가라앉는 모난 바위 하나(lean = 바깥으로 기운 각)
+local function rock(ctx: any, at: Vector3, size: Vector3, turn: number, lean: number, hold: number, color: Color3)
+	ctx.Vfx.Block(
+		CFrame.new(at + UP * size.Y * 0.4) * CFrame.Angles(0, math.rad(turn), 0) * CFrame.Angles(math.rad(lean), 0, 0),
+		size,
+		{ Color = color, Material = MATTE, Rise = 0.12, Hold = hold }
+	)
+end
+
+-- 목 뿌리에서 모래가 치솟음(파고들 때 · 솟을 때)
+function Fx.SandDive(ctx: any)
+	local p = from(ctx, 0.6, 0.6, 5)
+	chips(ctx, p, UP, SAND, 26, 34, 1.3)
+	chips(ctx, p, UP + ctx.Forward * 0.8, STONE, 10, 26, 1.1)
+	groundRing(ctx, p, 4, 13, SAND[1], 0.5, 1.6)
+end
+
+-- 땅속으로 지나감: 줄의 칸이 앞에서부터 하나씩 들썩인다
+function Fx.SandRumble(ctx: any)
+	for i, spot in threatSpots(ctx) do
+		task.delay((i - 1) * 0.04, function()
+			chips(ctx, spot + UP * 0.3, UP, SAND, 5, 12, 0.5)
+		end)
+	end
+end
+
+-- 줄을 훑고 지나감: 입이 지나는 칸마다 양옆으로 바위가 일어서고 모래가 튄다
+function Fx.SandWake(ctx: any)
+	local right = ctx.Forward:Cross(UP)
+	for i, spot in threatSpots(ctx) do
+		task.delay(0.08 + (i - 1) * 0.11, function()
+			for _, side in { 1, -1 } do
+				local at = spot + right * side * 3.1
+				rock(ctx, at, Vector3.new(1.5, 2.6 + (i % 2) * 0.9, 2.2), (i * 37 + side * 20) % 90, side * 12, 0.35, STONE[1 + i % 2])
+				chips(ctx, at + UP, UP + right * side * 0.7, SAND, 6, 22, 0.8)
+			end
+		end)
+	end
+end
+
+-- 머리가 땅을 찍음
+function Fx.SandSlam(ctx: any)
+	local p = from(ctx, 0.6, 0.3, 15)
+	chips(ctx, p, UP, SAND, 14, 24, 0.9)
+	groundRing(ctx, p, 2, 9, SAND[1], 0.35, 1.2)
+end
+
+-- 예고 칸에서 바위가 솟음: 칸마다 큰 것 하나 · 곁가지 둘
+function Fx.RockErupt(ctx: any)
+	local spots = threatSpots(ctx)
+	local mid = Vector3.zero
+	for _, s in spots do
+		mid += s / #spots
+	end
+	for i, spot in spots do
+		local out = math.deg(math.atan2(spot.X - mid.X, spot.Z - mid.Z))
+		rock(ctx, spot, Vector3.new(2.3, 5.2, 2), out, 16, 0.32, STONE[1])
+		rock(ctx, spot + Vector3.new(1.5, 0, 0.7), Vector3.new(1.4, 3, 1.3), out + 40, 24, 0.26, STONE[2])
+		rock(ctx, spot + Vector3.new(-1.1, 0, -1.3), Vector3.new(1.2, 2.3, 1.5), out - 35, 26, 0.26, SAND[2])
+		chips(ctx, spot + UP, UP, if i % 2 == 0 then SAND else STONE, 7, 24, 0.7)
+	end
+	groundRing(ctx, mid, 2, 9, SAND[1], 0.35, 1)
+end
+
+-- 옮겨 감: 옆구리로 모래가 밀린다
+function Fx.SandCrawl(ctx: any)
+	for _, x in { -7, 7 } do
+		chips(ctx, from(ctx, x, 0.4, 0), UP, SAND, 8, 14, 0.7)
+	end
+end
+
+-- 무너져 내림
+function Fx.SandFall(ctx: any)
+	local p = from(ctx, 7, 0.4, 9)
+	chips(ctx, p, UP, SAND, 28, 26, 1.2)
+	groundRing(ctx, p, 3, 15, SAND[1], 0.6, 1.8)
 end
 
 return Fx
