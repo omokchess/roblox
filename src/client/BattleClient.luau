@@ -692,7 +692,7 @@ function BattleClient:_setEnemyInfo(id: string, unit: any)
 	if info and info:IsA("TextLabel") then
 		local hp = (self.hpShown and self.hpShown[id]) or unit.Health
 		local guard = (self.shieldShown and self.shieldShown[id]) or unit.Shield or 0
-		info.Text = string.format("%s  %d/%d%s%s%s", unit.Name, hp, unit.MaxHealth, if guard > 0 then string.format("  보호막 %d", guard) else "", if unit.GrowLeft then string.format("  [성장 %d]", unit.GrowLeft) else "", if unit.Stunned then "  ★그로기" else "")
+		info.Text = string.format("%s  %d/%d%s%s%s", unit.Name, hp, unit.MaxHealth, if guard > 0 then string.format("\n보호막 %d", guard) else "", if unit.GrowLeft then string.format("  [성장 %d]", unit.GrowLeft) else "", if unit.Stunned then "  ★그로기" else "")
 	end
 	local row = label and label:FindFirstChild("Marks")
 	if not row or not model then
