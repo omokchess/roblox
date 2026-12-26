@@ -8325,7 +8325,6 @@ function GridBattle.Snapshot(state: State): any
 			Stunned = GroggyGauge.IsStunned(unit.Groggy),
 			Taunt = unit.Taunt,
 			SkillIndex = unit.SkillIndex,
-			Power = if unit.Side == "Enemy" then unit.Power else nil, -- 보스 정보 창의 실제 피해
 			-- 적에게 걸린 것도 보여야 한다(광신·감극·화상 등).
 			Shield = unit.Status.Shield,
 			Bleed = unit.Status.Bleed,
