@@ -15,6 +15,8 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "arena"), os.path.join(HERE, "..", "models")]
 import build_kalodor as K  # noqa: E402
+import canyon_build  # noqa: E402,F401  사막 색을 먼저 올린다
+import canyon_town as D  # noqa: E402
 import geo_build as GB  # noqa: E402
 import geo_props as O  # noqa: E402
 import geo_shops as S  # noqa: E402
@@ -36,6 +38,11 @@ CAMS = {   # 방: (짓는 함수, 바닥, [((x, z), (x, z, 높이)) …])
     "하숙집": (K.insula_b, .4, [((5, -18.5), (-7, -2, 3)), ((0, 3), (0, 20, 2.6))]),
     "그릇": (K.taberna_row, .4, [((17.2, .8), (13, 13, 3.6))]), "옷감": (K.taberna_row, .4, [((2.9, .8), (7, 13, 3.6))]),
     "무구": (K.taberna_row, .4, [((-2.8, .8), (-7, 13, 3.6))]), "먹거리": (K.taberna_row, .4, [((-17.2, .8), (-13, 13, 3.6))]),
+    "사막 여관": (D.inn, 1.1, [((0, -16), (2, 14, 4)), ((18, 4), (-14, -12, 2)), ((-4, 12), (14, -10, 2.4))]),
+    "사막 대장간": (D.smithy, 1.1, [((12, -15), (-8, 12, 4)), ((-4, 12), (10, -14, 3)), ((4, -4), (20, 8, 3))]),
+    "사막 약방": (D.herb, 1.1, [((-5, -13), (4, 13, 4)), ((12, -2), (-14, -12, 2.4)), ((-12, 10), (12, -8, 3))]),
+    "사막 잡화점": (D.store, 1.1, [((8, -13), (-8, 12, 4)), ((-3, 11), (12, -10, 2.4)), ((0, -4), (-15, -4, 3))]),
+    "사막 금고": (D.bank, 1.1, [((0, -15), (0, 12, 5)), ((12, -3), (-14, -12, 3)), ((14, 6), (-12, 12, 4))]),
 }
 SRC = open(os.path.join(HERE, "Roman_Kit.luau"), encoding="utf-8").read()
 SKIN = {m[0]: ([int(v) for v in m[1].split(",")], m[2]) for m in re.findall(r"(\w+) = \{ RGB\(([\d, ]+)\), M\.(\w+) \}", SRC)}

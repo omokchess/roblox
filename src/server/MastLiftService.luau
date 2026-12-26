@@ -5,6 +5,7 @@
 	  Sn3_MastLift   승강기 칸(1층 자리에 놓여 있음)
 	  Call_Bottom / Call_Top   1층·승강장 문 옆 ProximityPrompt 자리(고정, 보이지 않는 파트)
 	  속성 Rise = 올라가는 높이(스터드, 48)
+	  속성 Speed = 빠르기(없으면 9). 높은 벽을 오르는 사막 승강기는 14
 	  속성 StartTop = 칸이 위에 놓여 있음. 아래에서 처음 부를 때까지 위에서는 못 탄다(지름길은 안쪽에서 연다)
 	탄 사람은 칸 안 서 있기 → 칸을 비고정 한 몸으로 풀어 서버가 끄므로 같이 실려 간다(RigidMover).
 ]]
@@ -36,6 +37,7 @@ local function setup(holder: Model)
 		return
 	end
 	local rise = (holder:GetAttribute("Rise") :: number?) or 48
+	local speed = (holder:GetAttribute("Speed") :: number?) or SPEED
 
 	local root = Instance.new("Part")
 	root.Name = "LiftRoot"
@@ -101,7 +103,7 @@ local function setup(holder: Model)
 		sealed = false
 		refresh()
 		local from, to = if target == "top" then bottomCF else topCF, if target == "top" then topCF else bottomCF
-		local duration = rise / SPEED
+		local duration = rise / speed
 		mover:Begin()
 		local started = os.clock()
 		while true do
