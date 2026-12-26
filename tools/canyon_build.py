@@ -466,6 +466,46 @@ def stones(P, L):
                 i += 1
 
 
+def hanging(rows):
+    """밑면이 드러나 공중에 뜬 모래 판·돌: {번호: 옆자리 바닥 높이}. 둘레 열두 점 바로 바깥의 바닥이 밑면보다 낮으면 뜬 것이다"""
+    lo, hi, _ = B.world_boxes(rows)
+    cell, out = {}, {}
+    for i in np.flatnonzero([r[8] for r in rows]):
+        for a in range(int(lo[i, 0] // 24), int(hi[i, 0] // 24) + 1):
+            for b in range(int(lo[i, 2] // 24), int(hi[i, 2] // 24) + 1):
+                cell.setdefault((a, b), []).append(i)
+    cell = {k: np.array(v) for k, v in cell.items()}
+    for i, r in enumerate(rows):
+        if r[1] not in ("모래 밑 바위", "층 돌"):
+            continue
+        (x0, y, z0), (x1, _, z1) = lo[i], hi[i]
+        for f in (.06, .35, .65, .94):
+            for x, z in ((x0 - .4, z0 + (z1 - z0) * f), (x1 + .4, z0 + (z1 - z0) * f), (x0 + (x1 - x0) * f, z0 - .4), (x0 + (x1 - x0) * f, z1 + .4)):
+                c = cell.get((int(x // 24), int(z // 24)))
+                c = c[(lo[c, 0] <= x) & (hi[c, 0] >= x) & (lo[c, 2] <= z) & (hi[c, 2] >= z) & (lo[c, 1] < y)] if c is not None else ()
+                if len(c) and hi[c, 1].max() < y - .1:
+                    out[i] = min(out.get(i, 1e9), hi[c, 1].max())
+    return out
+
+
+def settle(P):
+    """2026-12-26 사용자 "공중에 뜬 덩어리들 지워줘": 많이 뜬 돌은 그 위의 모래까지 지우고, 판과 조금 뜬 돌은 바닥까지 내린다"""
+    for again in range(8):
+        h = hanging(P.rows)
+        gone = {i for i, y in h.items() if P.rows[i][1] == "층 돌" and P.rows[i][6][1] - P.rows[i][5][1] / 2 - y > (1.6 if again < 4 else 0)}
+        for i, y in h.items():
+            if i not in gone and again < 4:
+                r = P.rows[i]
+                top, low = r[6][1] + r[5][1] / 2, y - .8
+                r[5][1], r[6][1] = round(top - low, 3), round((top + low) / 2, 3)
+        cap = {i - 1 for i in gone if P.rows[i - 1][1] == "모래" and P.rows[i - 1][5][1] < .6 and abs(P.rows[i - 1][6][0] - P.rows[i][6][0]) < .3 and abs(P.rows[i - 1][6][2] - P.rows[i][6][2]) < .3}
+        P.rows = [r for i, r in enumerate(P.rows) if i not in gone | cap]
+        print("  뜬 자리 %d 곳: 지움 %d, 내림 %d" % (len(h), len(gone), len(h) - len(gone)))
+        if not h:
+            break
+    return ["공중에 뜬 %s %s" % (P.rows[i][1], P.rows[i][6][:3]) for i in hanging(P.rows)] if h else []
+
+
 def main():
     P, L = B.Parts(), Floor()
     walls(P, L)
@@ -487,6 +527,7 @@ def main():
     rough += bad
     outcrops(P, lambda X, Z: max((v for v in (L.sand.at(X, Z), top.at(X, Z)) if v is not None), default=None))
     ceiling(P)
+    rough += settle(P)
     more, town = TOWN.build(P, L, STONES)
     rough += more
     VIEWS[:] = [v for v in VIEWS if not v[0].startswith("마을1")] + [(n, *((a - 1700) / K + 1700 for a in (TOWN.CX + u,)), (TOWN.CZ + v + 1560) / K - 1400, (TOWN.CX + tu - 1700) / K + 1700, (TOWN.CZ + tv + 1560) / K - 1400, y, w) for n, u, v, tu, tv, y, w in TOWN.VIEWS]
