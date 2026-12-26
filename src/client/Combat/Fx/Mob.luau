@@ -423,7 +423,6 @@ function Fx.SandDive(ctx: any)
 	local p = from(ctx, 0.6, 0.6, 5)
 	chips(ctx, p, UP, SAND, 26, 34, 1.3)
 	chips(ctx, p, UP + ctx.Forward * 0.8, STONE, 10, 26, 1.1)
-	groundRing(ctx, p, 4, 13, SAND[1], 0.5, 1.6)
 end
 
 -- 땅속으로 지나감: 줄의 칸이 앞에서부터 하나씩 들썩인다
@@ -453,7 +452,6 @@ end
 function Fx.SandSlam(ctx: any)
 	local p = from(ctx, 0.6, 0.3, 15)
 	chips(ctx, p, UP, SAND, 14, 24, 0.9)
-	groundRing(ctx, p, 2, 9, SAND[1], 0.35, 1.2)
 end
 
 -- 예고 칸에서 바위가 솟음: 칸마다 큰 것 하나 · 곁가지 둘
@@ -470,7 +468,6 @@ function Fx.RockErupt(ctx: any)
 		rock(ctx, spot + Vector3.new(-1.1, 0, -1.3), Vector3.new(1.2, 2.3, 1.5), out - 35, 26, 0.26, SAND[2])
 		chips(ctx, spot + UP, UP, if i % 2 == 0 then SAND else STONE, 7, 24, 0.7)
 	end
-	groundRing(ctx, mid, 2, 9, SAND[1], 0.35, 1)
 end
 
 -- 옮겨 감: 옆구리로 모래가 밀린다
@@ -484,7 +481,6 @@ end
 function Fx.SandFall(ctx: any)
 	local p = from(ctx, 7, 0.4, 9)
 	chips(ctx, p, UP, SAND, 28, 26, 1.2)
-	groundRing(ctx, p, 3, 15, SAND[1], 0.6, 1.8)
 end
 
 return Fx
