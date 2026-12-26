@@ -8,8 +8,8 @@
 	            속성 하나가 약점인 테마가 하나나 둘, 내성인 테마도 하나나 둘이 되게 나눴다. 성역은 상성이 없다
 	테마마다 전투·정예 편성 목록이 있고 그중 하나가 나온다. 보스는 테마마다 정해져 있다.
 
-	배율은 tools/tower_sim.luau 로 잰 값이다(들판은 boss_party_sim 에 적 이름을 쉼표로) — 고치면 다시 잴 것. 2026-12-22: 봇(리롤·킵·시련 안 씀) 완주율 4%(못 피함) ~ 16%(잘 피함),
-	잡몹전 5턴·한 판에 파티 체력 10~13%를 잃음, 보스 6~10턴.
+	배율은 tools/tower_sim.luau 로 잰 값이다(들판은 boss_party_sim 에 적 이름을 쉼표로) — 고치면 다시 잴 것. 2026-12-22: 봇(리롤·킵·시련 안 씀) 완주율 4%(못 피함) ~ 16%(잘 피함). 2026-12-26 보스 체력 올린 뒤 65% 피함에서 약 18%,
+	잡몹전 5턴·한 판에 파티 체력 10~13%를 잃음, 보스 6~11턴.
 	스킬 자체의 피해(박치기 12·침 9)는 배율을 안 탄다. PowerScale 은 적 공격력(슬라임 6)에만 곱한다.
 ]]
 
@@ -133,12 +133,22 @@ TowerDefinitions.FIELD_HEALTH = 9
 TowerDefinitions.FIELD_POWER = 4
 TowerDefinitions.ELITE_HEALTH = 1.35
 TowerDefinitions.ELITE_POWER = 1.15
-TowerDefinitions.BOSS_HEALTH = 1
 TowerDefinitions.BOSS_POWER = 0.55
--- 샌드웜은 탑 밖 체력이 13000 이라 탑에서는 이 값으로 싸운다(여기에 층 배율이 붙는다). 2026-12-26 사용자 "탑에선 별도 수치를 가지게 하자"
-TowerDefinitions.SAND_HEALTH = 360
+-- 테마 보스가 제 층에서 갖는 체력(탑 밖 체력은 EnemyDefinitions). 2026-12-26 사용자 "탑에선 별도 수치를 가지게 하자" ·
+-- "샌드웜을 기준으로 다른 보스들 체력도 늘려줘 — 탑 순서가 난이도 순"
+TowerDefinitions.BOSS_HEALTH = {
+	SlimeKing = 900,
+	KingMoss = 1200,
+	KingSand = 2200, -- + 보호막 50%
+	KingBog = 3000,
+	KingOre = 3400, -- + 보호막 70%
+	KingFrost = 5600,
+	KingLava = 7200,
+} :: { [string]: number }
+-- 들판 몹 자리에 서는 보스의 체력(FIELD_HEALTH 를 곱하기 전). 지열지대 '맹수 우리' 하나뿐
+TowerDefinitions.FIELD_BOSS = { KingLava = 180 } :: { [string]: number }
 -- 디버그는 부위 체력 합이 6만이라 층 배율을 쓰지 않고 따로 정한다
-TowerDefinitions.FINAL_HEALTH = 0.6
+TowerDefinitions.FINAL_HEALTH = 1
 TowerDefinitions.FINAL_POWER = 0.9
 
 -- 몇 번째 테마인가(1~8)
@@ -158,13 +168,11 @@ function TowerDefinitions.Encounter(floor: number, kind: string, roll: number): 
 	local power = D.POWER_BASE + D.POWER_PER_FLOOR * (floor - 1)
 	if kind == "Boss" then
 		local final = theme.Id == "Sanctuary"
-		if theme.Boss.Enemies[1] == "KingSand" then
-			health *= D.SAND_HEALTH / EnemyDefinitions.Get("KingSand").MaxHealth
-		end
+		local boss = theme.Boss.Enemies[1]
 		return {
 			Name = string.format("%d층 %s", floor, theme.Boss.Name),
 			Enemies = table.clone(theme.Boss.Enemies),
-			HealthScale = if final then D.FINAL_HEALTH else health * D.BOSS_HEALTH,
+			HealthScale = if final then D.FINAL_HEALTH else D.BOSS_HEALTH[boss] / EnemyDefinitions.Get(boss).MaxHealth,
 			PowerScale = if final then D.FINAL_POWER else power * D.BOSS_POWER,
 			Affinity = theme.Affinity,
 		}

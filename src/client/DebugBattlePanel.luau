@@ -1615,10 +1615,10 @@ function DebugBattlePanel:_foePlace(id: string, x: number?, y: number?): boolean
 	if x and y then
 		spots = { { math.min(x, WIDTH - w + 1), math.min(y, HEIGHT - h + 1) } }
 	else
-		for column = 1, WIDTH - w + 1 do
+		for front = 1, WIDTH - w + 1 do
 			for _, lane in { 2, 1, 3 } do
 				if lane + h - 1 <= HEIGHT then
-					table.insert(spots, { column, lane })
+					table.insert(spots, { front, lane })
 				end
 			end
 		end
@@ -1746,7 +1746,8 @@ function DebugBattlePanel:_foesPage()
 			function()
 				local id = self.foeBrush or (picked and picked.Id) or (foes[1] and foes[1].Id)
 				if id and not isBoss(id) then
-					while self:_foePlace(id) do
+					for _ = 1, WIDTH * HEIGHT do
+						self:_foePlace(id)
 					end
 					self:_foesChanged()
 				end
@@ -1921,7 +1922,7 @@ function DebugBattlePanel:_battlePage()
 		rank[id] = index
 	end
 	local sides: { [string]: { any } } = { Enemy = {}, Ally = {} }
-	for id, unit in snapshot.Units or {} do
+	for _, unit in snapshot.Units or {} do
 		if sides[unit.Side] then
 			table.insert(sides[unit.Side], unit)
 		end

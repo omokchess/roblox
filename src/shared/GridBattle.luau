@@ -2012,9 +2012,9 @@ function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter:
 	for index, enemyId in (if bossDef then {} else enemyIds) do
 		local enemy = EnemyDefinitions.Get(enemyId)
 		local id = string.format("enemy%d", index)
-		local healthScale = scaled(encounter and encounter.Healths, index, enemy.MaxHealth, healthScale)
-		local powerScale = scaled(encounter and encounter.Powers, index, enemy.Power, powerScale)
-		local health = math.max(1, math.floor(enemy.MaxHealth * healthScale + 1e-6))
+		local ownHealth = scaled(encounter and encounter.Healths, index, enemy.MaxHealth, healthScale)
+		local ownPower = scaled(encounter and encounter.Powers, index, enemy.Power, powerScale)
+		local health = math.max(1, math.floor(enemy.MaxHealth * ownHealth + 1e-6))
 		local callistoDef = enemy.Id == "Callisto" and enemy.Pages ~= nil
 		if callistoDef then
 			state.Callisto = {
@@ -2025,8 +2025,8 @@ function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter:
 				Field = 0,
 				Opened = false,
 				Cooldowns = {},
-				PowerScale = powerScale * CALLISTO_DAMAGE_MULT,
-				HealthScale = healthScale,
+				PowerScale = ownPower * CALLISTO_DAMAGE_MULT,
+				HealthScale = ownHealth,
 				StarFrom = {},
 				Dipper = false,
 				Aliot = 0,
@@ -2034,7 +2034,7 @@ function GridBattle.NewParty(floor: number, members: { PartyMember }, encounter:
 			}
 		end
 		-- 칼리스토는 공격력 0(스킬 피해 = 사양 숫자 × 배율 — callistoBase)
-		local unit = newEnemyUnit(id, enemy, health, if callistoDef then 0 else math.max(1, math.floor(enemy.Power * powerScale + 1e-6)))
+		local unit = newEnemyUnit(id, enemy, health, if callistoDef then 0 else math.max(1, math.floor(enemy.Power * ownPower + 1e-6)))
 		state.Units[id] = unit
 		local shield = (enemy.Traits and enemy.Traits.Shield or 0) + (encounter and encounter.Shield or 0)
 		if shield > 0 then
@@ -2563,6 +2563,8 @@ local function traitsOf(unit: Unit): any
 	return unit.DefId and EnemyDefinitions.Get(unit.DefId).Traits
 end
 
+-- 나뉜 적 하나의 체력(쓰러진 적의 최대 체력 비율)
+local SPLIT_HEALTH = 0.23
 -- 쓰러진 적이 둘로 나뉜다(왕 슬라임). 쓰러진 칸부터 가까운 빈 칸에 선다. 새 적은 다음 예고부터 움직인다
 local function splitEnemy(state: State, unit: Unit, at: { X: number, Y: number }?)
 	local traits = traitsOf(unit)
@@ -2591,7 +2593,7 @@ local function splitEnemy(state: State, unit: Unit, at: { X: number, Y: number }
 	end
 	for index = 1, 2 do
 		local id = unit.Id .. (if index == 1 then "a" else "b")
-		local health = math.max(1, math.floor(unit.MaxHealth * small.MaxHealth / from.MaxHealth))
+		local health = math.max(1, math.floor(unit.MaxHealth * SPLIT_HEALTH))
 		for _, cell in cells do
 			if BattleGrid.Place(state.Grid, id, "Enemy", cell.X, cell.Y) then
 				state.Units[id] = newEnemyUnit(id, small, health, math.max(1, math.floor(unit.Power * small.Power / from.Power)))
@@ -8042,7 +8044,7 @@ function GridBattle.EndTurn(state: State)
 		if traits and traits.Mend then
 			local healed = 0
 			for _, foe in GridBattle.AliveEnemies(state) do
-				healed += healUnit(foe, foe.MaxHealth * traits.Mend)
+				healed += healUnit(foe, math.min(foe.MaxHealth * traits.Mend, traits.MendCap or math.huge))
 			end
 			if healed > 0 then
 				pushLog(state, string.format("%s — 적 모두 회복 (%d)", unit.Name, healed))

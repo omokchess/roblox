@@ -54,10 +54,10 @@ export type EnemyDefinition = {
 	--[[
 		잡몹의 버릇(탑 슬라임 변종, 2026-12-18). 규칙은 GridBattle 이 읽는다.
 		  Shield 시작 보호막(최대 체력 비율) · Anger 턴이 끝날 때마다 가하는 피해량 + · Poison / Burn 맞힐 때 거는 수치 · Frost 맞힌 아군의 가하는 피해량 -(2턴) ·
-		  Mend 턴이 끝날 때 적 모두 회복(각자 최대 체력 비율) · Split 쓰러지면 나뉘는 적 Id(둘) ·
+		  Mend 턴이 끝날 때 적 모두 회복(각자 최대 체력 비율, MendCap = 하나당 상한) · Split 쓰러지면 나뉘는 적 Id(둘) ·
 		  Residue 쓰러지면 살아 있는 다른 적 하나(체력 비율 가장 높은 적, 같으면 앞 칸)에 [가하는 피해량] + 를 겹쳐 검
 	]]
-	Traits: { Shield: number?, Anger: number?, Poison: number?, Burn: number?, Frost: number?, Mend: number?, Split: string?, Residue: number?, Grow: { Into: string, Turns: number }?, Bones: number? }?,
+	Traits: { Shield: number?, Anger: number?, Poison: number?, Burn: number?, Frost: number?, Mend: number?, MendCap: number?, Split: string?, Residue: number?, Grow: { Into: string, Turns: number }?, Bones: number? }?,
 	-- Traits.Bones = 샌드웜: 공격할 때마다 뼈를 이만큼 두 진영에 나눠 소환하고, 먹은 뼈로 [포식]을 쌓는다(GridBattle wormPlan·wormEndTurn)
 	-- 심연에 잠식된 몸(2026-12-19): 슬라임 젤리가 덜 비치고 보라 네온 알맹이·금이 붙는다(Slime.Build)
 	Eroded: boolean?,
@@ -194,7 +194,7 @@ local definitions: { [string]: EnemyDefinition } = {
 	SlimeKing = {
 		Id = "SlimeKing",
 		Name = "킹 슬라임",
-		MaxHealth = 170,
+		MaxHealth = 9000,
 		Power = 10,
 		Color = Color3.fromRGB(228, 190, 70),
 		MotionId = "Slime",
@@ -262,10 +262,12 @@ local definitions: { [string]: EnemyDefinition } = {
 		},
 	},
 	-- 테마 보스(탑 7·14·…·49층). 진짜 보스가 정해질 때까지 쓰는 왕 슬라임 변종
+	-- 체력(탑 밖): 2026-12-26 사용자 "샌드웜을 기준으로 다른 보스들 체력도 늘려줘 — 탑 순서가 난이도 순". 보호막까지 더한 몫이
+	-- 9000 < 11000 < 샌드웜 19500 < 거스트(회복) < 그리디 32300 < 그로세(아군 피해 −20%) < 히드라. 디버그 6만이 맨 끝
 	KingMoss = {
 		Id = "KingMoss",
 		Name = "엘더우드",
-		MaxHealth = 170,
+		MaxHealth = 11000,
 		Power = 9,
 		Color = Color3.fromRGB(92, 138, 70),
 		MotionId = "Slime",
@@ -278,7 +280,7 @@ local definitions: { [string]: EnemyDefinition } = {
 	KingSand = {
 		Id = "KingSand",
 		Name = "샌드웜(유체)",
-		MaxHealth = 13000, -- 2026-12-26 사용자 20000 → 13000. 탑에서는 TowerDefinitions.SAND_HEALTH 로 따로
+		MaxHealth = 13000, -- 2026-12-26 사용자 20000 → 13000. 탑에서는 TowerDefinitions.BOSS_HEALTH 로 따로
 		Power = 11,
 		Color = Color3.fromRGB(222, 182, 118),
 		MotionId = "SandWorm",
@@ -300,20 +302,20 @@ local definitions: { [string]: EnemyDefinition } = {
 	KingBog = {
 		Id = "KingBog",
 		Name = "거스트 더 몬순",
-		MaxHealth = 170,
+		MaxHealth = 16000,
 		Power = 10,
 		Color = Color3.fromRGB(104, 96, 62),
 		MotionId = "Slime",
 		Behavior = "Focus",
 		Scale = 3,
 		Block = { 2, 2 },
-		Traits = { Mend = 0.04, Poison = 3, Split = "SlimeHealer" },
-		Passives = { { Name = "썩은 물", Description = "턴이 끝날 때 적 모두 최대 체력의 4%를 회복함." }, { Name = "독 묻은 몸", Description = "공격이 닿으면 [독] 3을 검." }, { Name = "갈라짐", Description = "쓰러지면 치유 슬라임 둘로 나뉨." } },
+		Traits = { Mend = 0.04, MendCap = 60, Poison = 3, Split = "SlimeHealer" },
+		Passives = { { Name = "썩은 물", Description = "턴이 끝날 때 적 모두 최대 체력의 4%를 회복함. 하나당 최대 60." }, { Name = "독 묻은 몸", Description = "공격이 닿으면 [독] 3을 검." }, { Name = "갈라짐", Description = "쓰러지면 치유 슬라임 둘로 나뉨." } },
 	},
 	KingOre = {
 		Id = "KingOre",
 		Name = "그리디",
-		MaxHealth = 170,
+		MaxHealth = 19000,
 		Power = 11,
 		Color = Color3.fromRGB(120, 128, 150),
 		MotionId = "Slime",
@@ -326,7 +328,7 @@ local definitions: { [string]: EnemyDefinition } = {
 	KingFrost = {
 		Id = "KingFrost",
 		Name = "그로세 게비터",
-		MaxHealth = 180,
+		MaxHealth = 28000,
 		Power = 11,
 		Color = Color3.fromRGB(186, 226, 246),
 		MotionId = "Slime",
@@ -339,7 +341,7 @@ local definitions: { [string]: EnemyDefinition } = {
 	KingLava = {
 		Id = "KingLava",
 		Name = "히드라",
-		MaxHealth = 180,
+		MaxHealth = 33000,
 		Power = 12,
 		Color = Color3.fromRGB(232, 84, 36),
 		MotionId = "Slime",

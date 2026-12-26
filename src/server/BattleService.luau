@@ -642,6 +642,11 @@ function BattleService:StartBattle(player: Player, members: { GridBattle.PartyMe
 	end
 	self:_levelArena(session.Arena)
 
+	-- 들판 몹 자리의 보스는 제 체력(FIELD_BOSS)으로 싸운다(탑 밖 보스 체력에 들판 배율까지 곱하면 못 이긴다)
+	local fieldHealths: { number } = {}
+	for index, id in if spec.Mob then spec.Enemies or {} else {} do
+		fieldHealths[index] = TowerDefinitions.FIELD_BOSS[id] or 0
+	end
 	local encounter: any = spec.Encounter
 		or {
 			Name = if spec.Enemies then (if spec.Mob then "들판 몹" else "들판 보스") elseif fieldAt then "필드 만남" else "시험 전투",
@@ -650,7 +655,7 @@ function BattleService:StartBattle(player: Player, members: { GridBattle.PartyMe
 			PowerScale = if spec.Mob then TowerDefinitions.FIELD_POWER else config.PowerScale,
 			Cells = table.clone(config.Cells),
 			-- 따로 정한 값은 패널이 짠 편성에만 붙는다(들판 몹·보스는 제 적 목록을 준다)
-			Healths = if spec.Enemies then nil else table.clone(config.Healths),
+			Healths = if spec.Mob then fieldHealths elseif spec.Enemies then nil else table.clone(config.Healths),
 			Powers = if spec.Enemies then nil else table.clone(config.Powers),
 		}
 	local built, result = pcall(GridBattle.NewParty, spec.Floor or 1, members, encounter, { Draw = true })

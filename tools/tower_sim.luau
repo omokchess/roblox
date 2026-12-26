@@ -29,6 +29,10 @@ for index = 5, #process.args do
 		trials = value ~= "0"
 		continue
 	end
+	if key and TowerDefinitions.BOSS_HEALTH[key] then
+		TowerDefinitions.BOSS_HEALTH[key] = tonumber(value) -- 보스 하나의 체력(예: KingLava=6300)
+		continue
+	end
 	assert(key and TowerDefinitions[key], "없는 상수: " .. process.args[index])
 	TowerDefinitions[key] = tonumber(value)
 end
