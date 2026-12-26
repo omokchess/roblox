@@ -206,6 +206,15 @@ local LIST: { Keyword } = {
 		Color = "#ff7a2f",
 	},
 	{
+		Id = "Gorge",
+		Name = "포식",
+		Kind = "Buff",
+		Description = "샌드웜이 먹은 뼈의 수. 최대 6.\n[몰아치기]가 이 수만큼 공격하고 모두 소모함.",
+		Scalable = false,
+		Unit = "",
+		Color = "#e0b46a",
+	},
+	{
 		Id = "Spore",
 		Name = "포자",
 		Kind = "Debuff",

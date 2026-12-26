@@ -181,6 +181,8 @@ export type Skill = {
 	OnHit: { Spore: number?, Bleed: number?, Mud: boolean?, CritCut: number? }?,
 	Evade: number?,
 	Pool: { Cells: number, Turns: number }?,
+	-- 샌드웜(2026-12-26): "Devour" 뼈가 가장 많은 아군 줄 하나를 훑어 뼈를 먹음 · "Barrage" [포식] 수만큼 때림(GridBattle wormPlan 이 칸을 정한다)
+	Worm: ("Devour" | "Barrage")?,
 }
 
 -- 기준점 어디서든 판 전체를 덮는 상대 좌표(퀘이사 특이점 3단계 "적 진영 전체" — 격자 밖 칸은 CellsInShape 가 걸러 낸다)
@@ -281,6 +283,25 @@ local mobSkills: { Skill } = {
 		Shape = { Kind = "Single" },
 		Cooldown = 3,
 		Pool = { Cells = 2, Turns = 2 },
+	},
+	-- 샌드웜(2026-12-26 사용자: "뼈를 섭취함으로써 공격 스택을 쌓고, 그렇게 쌓은 스택만큼 공격하는 3*4 크기의 몹")
+	{
+		Id = "SandDevour",
+		Name = "뼈 삼키기",
+		Description = "- 뼈가 가장 많은 아군 줄 하나를 통째로 공격함.\n- 턴이 끝날 때 그 줄에 남은 뼈를 먹고 하나당 [포식] 1을 얻음.",
+		Damage = 12,
+		Range = "Ranged",
+		Shape = { Kind = "Row" },
+		Worm = "Devour",
+	},
+	{
+		Id = "SandBarrage",
+		Name = "몰아치기",
+		Description = "- [포식] 수만큼 공격함. 한 번에 2×2칸.\n- 공격마다 아군을 돌아가며 노림.\n- 턴이 끝날 때 [포식]을 모두 소모함.",
+		Damage = 1,
+		Range = "Melee",
+		Shape = { Kind = "Square" },
+		Worm = "Barrage",
 	},
 	-- 올드룸(자란 프레쉬룸, 몹_사양.md 2-1절)
 	{
@@ -1926,6 +1947,7 @@ local ATTR_BY_ID: { [string]: string } = {
 	-- 적: 숲·늪 몹
 	HitAndRun = "Nature", VineWhip = "Nature", VineBite = "Physical", VineHowl = "Curse",
 	FrogPounce = "Physical", MudSpit = "Water", MudPool = "Water",
+	SandDevour = "Physical", SandBarrage = "Physical",
 	SporeSlam = "Nature", SporeSweep = "Nature", SporeCloud = "Nature",
 	-- 적: 디버그
 	BreakpointBeam = "Arcane", CoreDump = "Arcane", StackTrace = "Arcane", Watchpoint = "Arcane", BreakStorm = "Arcane",

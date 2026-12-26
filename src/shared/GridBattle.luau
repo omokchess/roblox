@@ -391,6 +391,8 @@ export type State = {
 	Zones: { Zone },
 	-- 진흙 웅덩이(몹 스킬): 막혀 있는 아군 칸과 남은 턴. 턴이 끝날 때 줄고 0 이 되면 칸이 열린다
 	MudPools: { { X: number, Y: number, Turns: number } }?,
+	-- 샌드웜의 뼈(놓인 진영·칸)
+	Bones: { { Side: BattleGrid.Side, X: number, Y: number } }?,
 	SummonSeq: number?,
 	-- 퍼펫티어: 마리오네트 되돌아오기를 쓴 수(전투당 3회) · 가장 최근 피격 판정 등급(간극)
 	PuppetReturns: number?,
@@ -2585,6 +2587,56 @@ local function splitEnemy(state: State, unit: Unit, at: { X: number, Y: number }
 	pushLog(state, string.format("%s — %s 둘로 나뉨", unit.Name, small.Name))
 end
 
+-- 조건에 맞는 뼈를 치우고 그 수를 돌려준다. note = 기록에 남길 글(%d = 수)
+local function takeBones(state: State, match: (any) -> boolean, note: string?): number
+	local kept, taken = {}, 0
+	for _, bone in state.Bones or {} do
+		if match(bone) then
+			taken += 1
+		else
+			table.insert(kept, bone)
+		end
+	end
+	if taken > 0 then
+		state.Bones = kept
+		if note then
+			pushLog(state, string.format(note, taken))
+		end
+	end
+	return taken
+end
+
+-- 뼈 count 개를 하나씩 무작위 진영의 빈칸에 놓는다(그 진영에 빈칸이 없으면 반대쪽)
+local function spawnBones(state: State, count: number)
+	local grid = state.Grid
+	local bones = state.Bones or {}
+	state.Bones = bones
+	local made = 0
+	for _ = 1, count do
+		local first: BattleGrid.Side = if nextRandom(state) < 0.5 then "Ally" else "Enemy"
+		for _, side in { first, BattleGrid.Opposing(first) } do
+			local empty = {}
+			for x = 1, grid.Width do
+				for y = 1, grid.Height do
+					local used = BattleGrid.Occupant(grid, side, x, y) ~= nil or not BattleGrid.IsEnabled(grid, side, x, y)
+					for _, bone in bones do
+						used = used or (bone.Side == side and bone.X == x and bone.Y == y)
+					end
+					if not used then
+						table.insert(empty, { Side = side, X = x, Y = y })
+					end
+				end
+			end
+			if #empty > 0 then
+				table.insert(bones, empty[math.floor(nextRandom(state) * #empty) + 1])
+				made += 1
+				break
+			end
+		end
+	end
+	pushLog(state, string.format("묻힌 뼈 — 뼈 %d개가 솟음", made))
+end
+
 -- 쓰러진 잠식 슬라임의 찌꺼기가 살아 있는 다른 적 하나(체력 비율이 가장 높은 적, 같으면 앞 칸)에게 옮겨붙는다
 local function residueEnemy(state: State, unit: Unit)
 	local traits = traitsOf(unit)
@@ -3303,6 +3355,16 @@ function GridBattle.ResolveSkill(
 		local targets = if counter
 			then { counter }
 			else BattleSkills.Targets(state.Grid, "Ally", aimLane(state, cell.Y, shape, homing, ally.HomingTarget), shape, growCount, cell.X)
+		-- 샌드웜 진영의 뼈: 공격이 지나간 자리(맞는 칸과 그 줄의 앞쪽)에 있으면 부서진다
+		if state.Bones and not counter and skill.Damage > 0 then
+			for _, c in BattleSkills.Cells(state.Grid, "Ally", aimLane(state, cell.Y, shape, homing, ally.HomingTarget), shape, growCount, cell.X) do
+				if c.Side == "Enemy" then
+					takeBones(state, function(bone)
+						return bone.Side == "Enemy" and bone.Y == c.Y and bone.X <= c.X
+					end, "공격에 뼈 %d개가 부서짐")
+				end
+			end
+		end
 		local aliveHits: { Unit } = {}
 		for _, targetId in targets do
 			local target = state.Units[targetId]
@@ -6813,6 +6875,121 @@ local function mudPools(state: State, rng: () -> number, enemy: Unit, pool: { Ce
 end
 
 --[[
+	샌드웜 예고(2026-12-26): [뼈 삼키기](줄 하나) ↔ [몰아치기](먹은 뼈 수만큼 2×2)를 번갈아. 먹은 게 없으면 삼키기만.
+	칸을 옮기는 건 턴 끝(wormEndTurn)이다 — 예고 때 옮기면 방금 솟은 자기 진영 뼈를 부술 틈이 없다.
+]]
+local function wormPlan(state: State, rng: () -> number, enemy: Unit, planned: { Unit })
+	local grid = state.Grid
+	local gorge = BattleStatus.Stack(enemy.Status, ClassResources.GORGE)
+	local last = if enemy.Plans then (enemy.Plans[1] :: any).SkillId else nil
+	local barrage = gorge > 0 and last == "SandDevour"
+	local allies = {}
+	for _, ally in allyUnits(state) do
+		if ally.Alive and BattleGrid.CellOf(grid, ally.Id) then
+			table.insert(allies, ally)
+		end
+	end
+	enemy.Plans, enemy.Plan = nil, nil
+	if #allies == 0 then
+		return
+	end
+	table.insert(planned, enemy)
+	local plans: { any } = {}
+	enemy.SkillIndex = if barrage then 2 else 1
+	enemy.Plans = plans
+	if barrage then
+		-- 아군을 돌아가며 노린다. 안전 칸이 (산 아군 + 1)보다 적어지면 앞서 때린 자리를 또 때린다
+		local start = math.floor(rng() * #allies)
+		for k = 1, gorge do
+			local at = BattleGrid.CellOf(grid, allies[(start + k - 1) % #allies + 1].Id) :: BattleGrid.Cell
+			local x0 = math.clamp(at.X - math.floor(rng() * 2), 1, grid.Width - 1)
+			local y0 = math.clamp(at.Y - math.floor(rng() * 2), 1, grid.Height - 1)
+			local plan = { SkillId = "SandBarrage", Strike = k, Cells = { { x0, y0 }, { x0 + 1, y0 }, { x0, y0 + 1 }, { x0 + 1, y0 + 1 } } }
+			table.insert(plans, plan)
+			table.insert(state.Planned, enemy.Id)
+			if k > 1 and not GridBattle.SafeCellsEnough(state) then
+				plan.Cells = plans[k - 1].Cells
+			end
+		end
+	else
+		local score: { number } = {}
+		for y = 1, grid.Height do
+			score[y] = rng() * 0.5
+		end
+		for _, bone in state.Bones or {} do
+			score[bone.Y] += if bone.Side == "Ally" then 1 else 0
+		end
+		for _, ally in allies do
+			score[(BattleGrid.CellOf(grid, ally.Id) :: BattleGrid.Cell).Y] += 0.1 -- 뼈가 같으면 사람이 많은 줄
+		end
+		local lane = 1
+		for y = 2, grid.Height do
+			lane = if score[y] > score[lane] then y else lane
+		end
+		local cells = {}
+		for x = 1, grid.Width do
+			table.insert(cells, { x, lane })
+		end
+		table.insert(plans, { SkillId = "SandDevour", Strike = 1, Cells = cells })
+		table.insert(state.Planned, enemy.Id)
+	end
+	enemy.Plan = plans[1]
+end
+
+--[[
+	샌드웜 턴 끝(적 공격이 다 끝난 뒤): 아군이 밟고 선 뼈 부서짐 → 공격 몫(삼킨 줄의 뼈를 먹음 / [포식] 소모) → 자기 진영에서 뼈를 가장 많이
+	덮는 자리로 움직여 먹음 → 공격했으면 뼈를 새로 소환. 새 뼈는 다음 턴 끝에야 먹으므로 그동안 부술 수 있다.
+]]
+local function wormEndTurn(state: State)
+	for _, enemy in GridBattle.AliveEnemies(state) do
+		local traits = traitsOf(enemy)
+		if not (traits and traits.Bones) then
+			continue
+		end
+		local grid = state.Grid
+		takeBones(state, function(bone)
+			return bone.Side == "Ally" and BattleGrid.Occupant(grid, "Ally", bone.X, bone.Y) ~= nil
+		end, "발밑의 뼈 %d개를 부숨")
+		local stunned = GroggyGauge.IsStunned(enemy.Groggy)
+		local plan: any = enemy.Plans and enemy.Plans[1]
+		local attacked = plan ~= nil and not stunned and table.find(state.Planned, enemy.Id) ~= nil
+		local eaten = 0
+		if attacked and plan.SkillId == "SandDevour" then
+			eaten += takeBones(state, function(bone)
+				return bone.Side == "Ally" and hasCell(plan.Cells, bone.X, bone.Y)
+			end)
+		elseif attacked then
+			BattleStatus.SpendStack(enemy.Status, ClassResources.GORGE, #(enemy.Plans :: { any }))
+		end
+		local size = EnemyDefinitions.Get(enemy.DefId :: string).Block
+		if size and not stunned and BattleStatus.Stack(enemy.Status, ClassResources.BIND) <= 0 then
+			local best, bestCount = nil, 0
+			for x = 1, grid.Width - size[1] + 1 do
+				local count = 0
+				for _, bone in state.Bones or {} do
+					count += if bone.Side == "Enemy" and bone.X >= x and bone.X < x + size[1] then 1 else 0
+				end
+				if count > bestCount then
+					best, bestCount = x, count
+				end
+			end
+			if best and placeBlockAt(state, enemy, size[1], size[2], best, 1) then
+				eaten += takeBones(state, function(bone)
+					return bone.Side == "Enemy" and BattleGrid.Occupant(grid, "Enemy", bone.X, bone.Y) == enemy.Id
+				end)
+			end
+		end
+		if eaten > 0 then
+			local now = BattleStatus.AddStack(enemy.Status, ClassResources.GORGE, eaten, ClassResources.Cap(ClassResources.GORGE))
+			pushLog(state, string.format("%s — 뼈 %d개를 먹음 · [포식] %d", enemy.Name, eaten, now))
+		end
+		if attacked then
+			spawnBones(state, traits.Bones)
+		end
+	end
+end
+
+--[[
 	적이 움직이고 **다음에 쓸 스킬을 예고한다.** 아직 때리지는 않는다.
 
 	사양: "매 턴마다 해당 격자 내에서 움직이며". 매 턴 자리와 스킬이 바뀌어야
@@ -6843,6 +7020,8 @@ function GridBattle.EnemyPlan(state: State, rng: () -> number): { Unit }
 			pushLog(state, string.format("%s 그로기 — 행동 불가", enemy.Name))
 		elseif callistoOf(state, enemy) then
 			callistoPlan(state, rng, enemy, state.Callisto :: CallistoState, planned)
+		elseif enemy.DefId and (traitsOf(enemy) or {}).Bones then
+			wormPlan(state, rng, enemy, planned)
 		else
 			-- 빈 칸을 찾을 때까지 몇 번만 시도한다. 격자가 꽉 찰 일이 없어 금방 끝난다.
 			-- [도발]은 여기에 개입하지 않는다. 라인 선택은 순수하게 유지한다.
@@ -7657,6 +7836,7 @@ function GridBattle.EndTurn(state: State)
 			fire(state, "TurnEnd", { Acted = state.Acted, Moved = state.Moved, Attacked = state.Attacked })
 		end)
 	end
+	wormEndTurn(state)
 	local dotSpent: { [string]: number } = {}
 	local dotCleared: { Unit } = {}
 	for _, unit in state.Units do
@@ -8249,6 +8429,8 @@ function GridBattle.Snapshot(state: State): any
 			end
 			return list
 		end)(),
+		-- 샌드웜의 뼈 {Side, X, Y}
+		Bones = if state.Bones then table.clone(state.Bones) else nil,
 		-- 판 위 장판(2×2): 화면이 칸을 칠한다
 		Zones = (function()
 			local list = {}

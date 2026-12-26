@@ -95,7 +95,7 @@ do
 	check(freshroom.MaxHealth == 34 and freshroom.Power == 6, "프레쉬룸 34/6")
 	check(wolf.MaxHealth == 58 and wolf.Power == 7, "덩굴늑대 58/7")
 	check(frog.MaxHealth == 64 and frog.Power == 7, "개구리 64/7")
-	check(#BattleSkills.Mobs() == 10, "몹 스킬 열(새 몹 일곱 + 올드룸 셋)")
+	check(#BattleSkills.Mobs() == 12, "몹 스킬 열둘(새 몹 일곱 + 올드룸 셋 + 샌드웜 둘)")
 	check(#BattleSkills.EnemyList("Slime") == 2 and BattleSkills.EnemyList("Slime") == BattleSkills.Enemy(), "슬라임은 옛 스킬 둘")
 	check(#BattleSkills.EnemyList("모르는적") == 2, "모르는 적은 슬라임 공격 둘")
 	check(BattleSkills.OfEnemy("VineWolf", 99).Id == "VineHowl" and BattleSkills.OfEnemy("VineWolf", "x").Id == "VineWhip", "번호는 목록 안으로 접힌다")

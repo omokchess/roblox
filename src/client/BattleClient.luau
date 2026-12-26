@@ -19,6 +19,7 @@ local Players = game:GetService("Players")
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local BattleArena = require(ReplicatedStorage.Shared.BattleArena)
@@ -883,6 +884,7 @@ function BattleClient:_onGridState(snapshot: any)
 	self:_bossAlerts(snapshot)
 	self:_callistoAlerts(snapshot)
 	self:_callistoField(snapshot)
+	self:_boneField(snapshot)
 	self:_callistoGimmickUi(snapshot)
 	if self.partyMode then
 		-- 파티 전투: 사건을 먼저 대기열에 넣어야 아래 '연출 중' 판정이 맞다(아직 안 튼 행동의 결과를 미리 그리지 않게)
@@ -1183,6 +1185,61 @@ function BattleClient:_fxTiles(info: any?)
 	director.SafeTiles = tilesOf(info and info.Safe)
 	director.RopeTiles = tilesOf(info and info.Rope)
 	director.Strong = info ~= nil and info.Strong == true
+end
+
+--[[
+	샌드웜의 뼈(snapshot.Bones): 칸마다 반쯤 묻힌 뼈 더미. 새로 솟는 뼈는 땅에서 올라오고, 먹히거나 부서진 뼈는 가라앉는다.
+	조각 표 = { 크기, 자리, 각도 } — 칸 가운데 기준, 손으로 놓음.
+]]
+local BONE_PIECES = {
+	{ Vector3.new(0.34, 2.2, 0.4), Vector3.new(-1.0, 0.7, -0.5), Vector3.new(8, 0, -24) }, -- 갈비 셋
+	{ Vector3.new(0.34, 2.6, 0.4), Vector3.new(-0.2, 0.85, -0.6), Vector3.new(6, 0, -18) },
+	{ Vector3.new(0.34, 2.0, 0.4), Vector3.new(0.6, 0.6, -0.5), Vector3.new(10, 0, -28) },
+	{ Vector3.new(2.6, 0.36, 0.36), Vector3.new(0.1, 0.2, 0.7), Vector3.new(0, 24, 6) }, -- 긴뼈와 두 끝마디
+	{ Vector3.new(0.55, 0.6, 0.7), Vector3.new(-1.1, 0.1, 1.2), Vector3.new(0, 24, 6) },
+	{ Vector3.new(0.55, 0.6, 0.7), Vector3.new(1.3, 0.35, 0.2), Vector3.new(0, 24, 6) },
+}
+function BattleClient:_boneField(snapshot: any)
+	local shown: { [string]: Model } = (self :: any).boneModels or {}
+	;(self :: any).boneModels = shown
+	local want: { [string]: BasePart } = {}
+	for _, bone in snapshot.Bones or {} do
+		local tile = self.tiles and self.tiles[bone.Side][bone.Y][bone.X]
+		if tile then
+			want[bone.Side .. bone.X .. "," .. bone.Y] = tile
+		end
+	end
+	local info = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	for key, model in shown do
+		if not want[key] or not model.Parent then
+			shown[key] = nil
+			for _, part in model:GetChildren() do
+				TweenService:Create(part :: BasePart, TweenInfo.new(0.3), { CFrame = (part :: BasePart).CFrame - Vector3.new(0, 3, 0), Transparency = 1 }):Play()
+			end
+			task.delay(0.35, model.Destroy, model)
+		end
+	end
+	for key, tile in want do
+		if shown[key] then
+			continue
+		end
+		local model = Instance.new("Model")
+		model.Name = "Bone"
+		local base = CFrame.new(tile.Position + Vector3.new(0, tile.Size.Y / 2, 0))
+		for _, piece in BONE_PIECES do
+			local part = Instance.new("Part")
+			part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+			part.Material = Enum.Material.SmoothPlastic
+			part.Color = Color3.fromRGB(226, 214, 184)
+			part.Size = piece[1]
+			local at = base * CFrame.new(piece[2]) * CFrame.Angles(math.rad(piece[3].X), math.rad(piece[3].Y), math.rad(piece[3].Z))
+			part.CFrame = at - Vector3.new(0, 3, 0)
+			part.Parent = model
+			TweenService:Create(part, info, { CFrame = at }):Play()
+		end
+		model.Parent = self.folder
+		shown[key] = model
+	end
 end
 
 function BattleClient:_callistoField(snapshot: any)
@@ -3635,7 +3692,10 @@ function BattleClient:_partyThreatKeys(snapshot: any, grid: BattleGrid.Grid): { 
 			end
 		end
 		for _, c in cells do
-			keys[c[1] .. "," .. c[2]] = { { Group = "Threat", Color = PARTY_ORANGE, Label = "공격 범위" } }
+			local key = c[1] .. "," .. c[2]
+			-- 샌드웜 몰아치기: 겹쳐 맞는 칸은 몇 번 맞는지 적는다
+			local times = if keys[key] and plan and plan.SkillId == "SandBarrage" then (keys[key][1].Times or 1) + 1 else 1
+			keys[key] = { { Group = if times > 1 then "Threat" .. times else "Threat", Color = PARTY_ORANGE, Label = if times > 1 then "공격 범위 ×" .. times else "공격 범위", Times = times } }
 		end
 	end
 	return keys

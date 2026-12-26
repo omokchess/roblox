@@ -1,0 +1,107 @@
+--[[
+	sandworm_test.luau — 샌드웜(KingSand) 규칙 시험(2026-12-26).  lune run tools/sandworm_test.luau
+	3×4 칸 · 공격마다 뼈 셋 · 밟아 부수기 · 공격으로 부수기 · 삼키기/자기 진영 먹기 → [포식] · [포식] 수만큼 몰아치기 후 소모 · 안전 칸 · 그로기.
+]]
+local loadShared = require("./lune_env")
+local BattleGrid, BattleStatus, GridBattle = loadShared("BattleGrid"), loadShared("BattleStatus"), loadShared("GridBattle")
+local GroggyGauge = loadShared("GroggyGauge")
+loadShared("AbilityCards/init").Register()
+
+local function check(ok: any, msg: string)
+	if not ok then
+		error("실패: " .. msg, 2)
+	end
+end
+local seed = 5
+local function rng(): number
+	seed = (seed * 48271) % 2147483647
+	return seed / 2147483647
+end
+local function battle(cells: { { number } }): (any, any)
+	local list = {}
+	for _, at in cells do
+		table.insert(list, { ClassId = "WallMason", X = at[1], Y = at[2], Cards = {}, Name = "시험", Health = 50000, Power = 10, Stamina = 999 })
+	end
+	local state = GridBattle.NewParty(1, list, { Name = "시험", Enemies = { "KingSand" }, HealthScale = 1000, PowerScale = 1 }, { SkipValidate = true })
+	return state, state.Units.enemy1
+end
+local function gorge(worm: any): number
+	return BattleStatus.Stack(worm.Status, "Gorge")
+end
+local function turn(state: any)
+	GridBattle.ResolveEnemyPhase(state)
+	GridBattle.EndTurn(state)
+end
+
+-- 크기: 세 줄 × 네 칸
+local state, worm = battle({ { 1, 1 }, { 3, 2 }, { 5, 3 } })
+check(#worm.Block == 12, "열두 칸")
+for y = 1, 3 do
+	check(BattleGrid.UnitInLane(state.Grid, "Enemy", "enemy1", y), "세 줄 모두")
+end
+-- 첫 턴: 뼈가 없으니 삼키기 한 번, 끝나면 뼈 셋
+GridBattle.EnemyPlan(state, rng)
+check(#worm.Plans == 1 and worm.Plans[1].SkillId == "SandDevour" and #worm.Plans[1].Cells == 6, "첫 턴은 삼키기(줄 하나)")
+turn(state)
+check(#state.Bones == 3 and gorge(worm) == 0, "공격 뒤 뼈 셋")
+
+-- 뼈를 손으로 놓고 센다: 아군 줄 2에 셋(하나는 밟음), 자기 진영 5·6열에 둘
+state, worm = battle({ { 1, 2 }, { 6, 1 }, { 6, 3 } })
+check(BattleGrid.CellOf(state.Grid, "enemy1").X == 1, "앞에서부터 선다")
+state.Bones = { { Side = "Ally", X = 1, Y = 2 }, { Side = "Ally", X = 3, Y = 2 }, { Side = "Ally", X = 4, Y = 2 }, { Side = "Ally", X = 2, Y = 1 }, { Side = "Enemy", X = 5, Y = 1 }, { Side = "Enemy", X = 6, Y = 3 } }
+GridBattle.EnemyPlan(state, rng)
+check(worm.Plans[1].Cells[1][2] == 2, "뼈가 가장 많은 줄을 고름")
+turn(state)
+check(gorge(worm) == 4, "삼킨 둘(밟은 것 빼고) + 자기 진영 둘 = 4, 실제 " .. gorge(worm))
+check(BattleGrid.CellOf(state.Grid, "enemy1").X == 3, "뼈 있는 뒤쪽으로 옮김")
+check(#state.Bones == 1 + 3, "남은 하나 + 새 셋")
+
+-- 몰아치기: [포식] 수만큼, 안전 칸은 남기고, 쓰고 나면 소모
+state.Bones = {}
+GridBattle.EnemyPlan(state, rng)
+check(#worm.Plans == 4 and #state.Planned == 4, "포식 4 = 네 번")
+for _, plan in worm.Plans do
+	check(plan.SkillId == "SandBarrage" and #plan.Cells == 4, "2×2")
+end
+check(GridBattle.SafeCellsEnough(state), "안전 칸")
+local hits = #GridBattle.ResolveEnemyPhase(state)
+check(hits >= 4, "안 비키면 번마다 맞음 " .. hits)
+GridBattle.EndTurn(state)
+check(gorge(worm) == 0 and #state.Bones == 3, "모두 소모, 뼈는 공격 한 번에 셋(번마다 셋이 아님)")
+GridBattle.EnemyPlan(state, rng)
+check(worm.Plans[1].SkillId == "SandDevour", "다음은 삼키기")
+
+-- 상한 6 · 여섯 번이어도 안전 칸 (씨앗 여럿)
+for _ = 1, 200 do
+	state, worm = battle({ { math.floor(rng() * 6) + 1, 1 }, { math.floor(rng() * 6) + 1, 2 }, { math.floor(rng() * 6) + 1, 3 } })
+	worm.Plans = { { SkillId = "SandDevour", Cells = {} } }
+	BattleStatus.AddStack(worm.Status, "Gorge", 9, 6)
+	GridBattle.EnemyPlan(state, rng)
+	check(#worm.Plans == 6 and GridBattle.SafeCellsEnough(state), "여섯 번 · 안전 칸")
+end
+
+-- 아군 공격이 지나간 줄의 앞쪽 뼈가 부서진다
+state, worm = battle({ { 1, 1 } })
+GridBattle.EnemyPlan(state, rng)
+local size = worm.Block
+BattleGrid.Remove(state.Grid, "enemy1")
+for _, c in size do
+	c[1] += 2
+end
+BattleGrid.PlaceBlock(state.Grid, "enemy1", "Enemy", size)
+state.Bones = { { Side = "Enemy", X = 1, Y = 1 }, { Side = "Enemy", X = 1, Y = 3 } }
+local ok, why = GridBattle.ResolveSkill(state, 1, "Success", rng)
+check(ok, why or "")
+check(#state.Bones == 1 and state.Bones[1].Y == 3, "맞은 줄 앞의 뼈만 부서짐 " .. #state.Bones)
+
+-- 그로기면 먹지도 뿌리지도 않는다
+state, worm = battle({ { 1, 1 } })
+GridBattle.EnemyPlan(state, rng)
+state.Bones = { { Side = "Enemy", X = 5, Y = 1 } }
+GroggyGauge.Add(worm.Groggy, 9999)
+check(GroggyGauge.IsStunned(worm.Groggy), "그로기")
+turn(state)
+check(#state.Bones == 1 and gorge(worm) == 0, "그로기 동안 그대로")
+
+check(GridBattle.Snapshot(state).Bones, "스냅샷에 뼈")
+print("SANDWORM TEST PASSED")

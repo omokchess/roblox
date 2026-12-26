@@ -57,7 +57,8 @@ export type EnemyDefinition = {
 		  Mend 턴이 끝날 때 적 모두 회복(각자 최대 체력 비율) · Split 쓰러지면 나뉘는 적 Id(둘) ·
 		  Residue 쓰러지면 살아 있는 다른 적 하나(체력 비율 가장 높은 적, 같으면 앞 칸)에 [가하는 피해량] + 를 겹쳐 검
 	]]
-	Traits: { Shield: number?, Anger: number?, Poison: number?, Burn: number?, Frost: number?, Mend: number?, Split: string?, Residue: number?, Grow: { Into: string, Turns: number }? }?,
+	Traits: { Shield: number?, Anger: number?, Poison: number?, Burn: number?, Frost: number?, Mend: number?, Split: string?, Residue: number?, Grow: { Into: string, Turns: number }?, Bones: number? }?,
+	-- Traits.Bones = 샌드웜: 공격할 때마다 뼈를 이만큼 두 진영에 나눠 소환하고, 먹은 뼈로 [포식]을 쌓는다(GridBattle wormPlan·wormEndTurn)
 	-- 심연에 잠식된 몸(2026-12-19): 슬라임 젤리가 덜 비치고 보라 네온 알맹이·금이 붙는다(Slime.Build)
 	Eroded: boolean?,
 	-- 차지하는 칸 { 가로, 세로 }(왕 슬라임 2×2). 없으면 한 칸. BattleGrid.PlaceBlock 으로 세우고 제 차례엔 들어가는 다른 자리로 옮긴다
@@ -277,15 +278,24 @@ local definitions: { [string]: EnemyDefinition } = {
 	KingSand = {
 		Id = "KingSand",
 		Name = "샌드웜",
-		MaxHealth = 160,
+		MaxHealth = 300, -- 옛 160 이면 3턴에 끝남(몸이 세 줄을 막아 다 맞는다). 300 = 봇 등반 400번 기준 5.4턴 · 보스전 패배가 옛 규칙과 비슷
 		Power = 11,
 		Color = Color3.fromRGB(222, 182, 118),
-		MotionId = "Slime",
+		MotionId = "Slime", -- 몸(models/mobs/sandworm.py)을 올리기 전까지 임시
 		Behavior = "Guard",
 		Scale = 3,
-		Block = { 2, 2 },
-		Traits = { Shield = 0.5, Split = "SlimeHard" },
-		Passives = { { Name = "굳은 껍질", Description = "최대 체력 50%의 보호막을 두르고 나타남." }, { Name = "갈라짐", Description = "쓰러지면 단단한 슬라임 둘로 나뉨." } },
+		Block = { 4, 3 }, -- 2026-12-26 사용자: "3*4 크기" = 세 줄 × 앞뒤 네 칸(판이 세 줄뿐이라 이 방향으로만 들어간다)
+		Skills = { "SandDevour", "SandBarrage" },
+		Traits = { Shield = 0.5, Bones = 3 },
+		Passives = {
+			{ Name = "굳은 껍질", Description = "최대 체력 50%의 보호막을 두르고 나타남." },
+			{ Name = "묻힌 뼈", Description = "공격할 때마다 뼈 3개를 양 진영의 무작위 빈칸에 나누어 소환함." },
+			{
+				Name = "포식",
+				Description = "- 턴이 끝날 때 자기 진영에서 뼈가 있는 쪽으로 움직여 뼈를 먹음. 하나당 [포식] 1을 얻음. 최대 6.\n- [뼈 삼키기]와 [몰아치기]를 번갈아 씀. [포식]이 없으면 [뼈 삼키기]만 씀.",
+			},
+			{ Name = "뼈 부수기", Description = "- 아군 진영의 뼈는 그 칸에 서서 턴을 마치면 부서짐.\n- 샌드웜 진영의 뼈는 아군의 공격이 지나가면 부서짐." },
+		},
 	},
 	KingBog = {
 		Id = "KingBog",
