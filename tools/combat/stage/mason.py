@@ -108,7 +108,8 @@ KTAP = stake(nudge(q, lean=3), up=0)
 KTAP2 = stake(nudge(q, lean=4), sink=.12, up=0)
 kr = stake(body(q, .05, -.95, .15, lean=-6, yaw=-44, look=(-16, 0)), sink=.12, up=None)
 KRAISE = hold(arm(kr, "R", (1.6, 2.6, .3), elbow=(.3, 0, -.3)), (0, .45, 1), (0, 1, -.4))
-KBANG = stake(body(q, 0, -1.5, -.35, lean=38, yaw=6, look=(-18, 0)), sink=.55, up=0)
+KFALL = hold(arm(stake(body(q, .02, -1.0, .3, lean=24, yaw=-14, look=(-18, 0)), sink=.3, up=None), "R", (1.35, 1.15, -1.7), (.2, 0, -.2), space="char"), (-.1, 1, .45), (0, .45, -1))   # 팔이 먼저 떨어지고 망치는 끌려온다
+KBANG = stake(body(q, 0, -1.15, .5, lean=46, yaw=6, look=(-18, 0)), sink=.55, up=0, elbow=(.6, 3.2, .6))
 KREST = stake(body(q, 0, -1.35, -.2, lean=22, yaw=-6, look=(4, 0)), sink=.55, up=.02)
 
 # ------------------------------------------------ 가드 · 호흡
@@ -141,7 +142,7 @@ M = [
                                     (1.22, SLAM, "[강] 내려침", "snap"), (1.36, SLAM2, "[약] 울림"), (1.85, SLAM3, "[약] 버팀"), (2.05, SLAM3, "")],
            [(1.13, "Trail", dict(on=True)), (1.22, "Fx", dict(n="WallBreakWave")), (1.23, "Stop", dict(d=.1)), (1.23, "Shake", dict(a=.5, d=.35)), (1.36, "Trail", dict(on=False)), (1.46, "Hit", dict(i=1, fx="Rubble")), (1.8, "Free", {})],
            note="뒷벽 허물기: 망치를 아래로 흘렸다가 어깨 너머로 크게 돌려 땅을 내려친다. 금이 대상과 그 뒤까지 달려간다", extra="BlendOut = 0.35"),
-    Motion("Skills.Consecrate", [(0, B, ""), (.42, KNEEL, "[중] 무릎 꿇고 정을 세움"), (.56, KNEEL, ""), (.64, KTAP, "[약] 톡", "snap"), (.84, KNEEL, "[약]"), (.92, KTAP2, "[약] 톡", "snap"), (1.26, KRAISE, "[중] 높이 듦"), (1.42, nudge(KRAISE, lean=-3), "[약]"),
+    Motion("Skills.Consecrate", [(0, B, ""), (.42, KNEEL, "[중] 무릎 꿇고 정을 세움"), (.56, KNEEL, ""), (.64, KTAP, "[약] 톡", "snap"), (.84, KNEEL, "[약]"), (.92, KTAP2, "[약] 톡", "snap"), (1.26, KRAISE, "[중] 높이 듦"), (1.4, nudge(KRAISE, lean=-3), "[약]"), (1.45, KFALL, "[강] 팔이 먼저 떨어짐", "thru"),
                                  (1.5, KBANG, "[강] 쾅", "snap"), (1.62, nudge(KBANG, y=-.05, lean=3), "[약]"), (2.0, KREST, "[약] 솟는 기둥을 올려다봄"), (2.4, KREST, "")],
            [(.64, "Fx", dict(n="GoldTap")), (.92, "Fx", dict(n="GoldTap")), (1.5, "Fx", dict(n="Consecrate")), (1.51, "Stop", dict(d=.07)), (1.51, "Shake", dict(a=.35, d=.3)), (2.1, "Free", {})],
            note="축성: 무릎 꿇어 정을 땅에 세우고 톡, 톡, 쾅 — 금빛 돌기둥이 솟는다", extra="BlendOut = 0.4"),

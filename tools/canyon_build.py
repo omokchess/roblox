@@ -26,6 +26,7 @@ import canyon_plan_draw as G  # noqa: E402
 import canyon_sand as N  # noqa: E402
 import canyon_town as TOWN  # noqa: E402
 import canyon_ruin as RUIN  # noqa: E402
+import canyon_dungeon as DUN  # noqa: E402
 import geo_build as B  # noqa: E402
 import geo_traps as T  # noqa: E402
 
@@ -476,6 +477,7 @@ def hanging(rows):
     """밑면이 드러나 공중에 뜬 모래 판·돌: {번호: 옆자리 바닥 높이}. 둘레 열두 점 바로 바깥의 바닥이 밑면보다 낮으면 뜬 것이다"""
     lo, hi, _ = B.world_boxes(rows)
     cell, out = {}, {}
+    F = np.array((.06, .35, .65, .94))
     for i in np.flatnonzero([r[8] for r in rows]):
         for a in range(int(lo[i, 0] // 24), int(hi[i, 0] // 24) + 1):
             for b in range(int(lo[i, 2] // 24), int(hi[i, 2] // 24) + 1):
@@ -485,12 +487,17 @@ def hanging(rows):
         if r[1] not in ("모래 밑 바위", "층 돌"):
             continue
         (x0, y, z0), (x1, _, z1) = lo[i], hi[i]
-        for f in (.06, .35, .65, .94):
-            for x, z in ((x0 - .4, z0 + (z1 - z0) * f), (x1 + .4, z0 + (z1 - z0) * f), (x0 + (x1 - x0) * f, z0 - .4), (x0 + (x1 - x0) * f, z1 + .4)):
-                c = cell.get((int(x // 24), int(z // 24)))
-                c = c[(lo[c, 0] <= x) & (hi[c, 0] >= x) & (lo[c, 2] <= z) & (hi[c, 2] >= z) & (lo[c, 1] < y)] if c is not None else ()
-                if len(c) and hi[c, 1].max() < y - .1:
-                    out[i] = min(out.get(i, 1e9), hi[c, 1].max())
+        c = [cell[k] for k in ((a, b) for a in range(int((x0 - .4) // 24), int((x1 + .4) // 24) + 1) for b in range(int((z0 - .4) // 24), int((z1 + .4) // 24) + 1)) if k in cell]
+        if not c:
+            continue
+        c = np.concatenate(c)
+        c = c[(lo[c, 0] <= x1 + .4) & (hi[c, 0] >= x0 - .4) & (lo[c, 2] <= z1 + .4) & (hi[c, 2] >= z0 - .4) & (lo[c, 1] < y)]
+        fx, fz = x0 + (x1 - x0) * F, z0 + (z1 - z0) * F
+        x, z = np.concatenate((F * 0 + x0 - .4, F * 0 + x1 + .4, fx, fx))[:, None], np.concatenate((fz, fz, F * 0 + z0 - .4, F * 0 + z1 + .4))[:, None]
+        top = np.where((lo[c, 0] <= x) & (hi[c, 0] >= x) & (lo[c, 2] <= z) & (hi[c, 2] >= z), hi[c, 1], -1e9).max(1, initial=-1e9)
+        top = top[(top > -1e8) & (top < y - .1)]
+        if len(top):
+            out[i] = top.min()
     return out
 
 
@@ -516,7 +523,19 @@ def settle(P, sand=None):
 
 def buildings(P, L):
     RUIN.build(P, L)
+    DUN.build(P, L)
     return TOWN.build(P, L, STONES)
+
+
+def under(P, views, spots):
+    """던전의 사진 자리 · 순간이동 자리 · 걷기 검사(내린 뒤 좌표)"""
+    s = G.SINK
+    views[:] = [v for v in views if v[0][:3] != "던전1"] + [[n, x, z, y - s, tx, tz, ty - s, w] for n, x, z, tx, tz, ty, w, y in DUN.VIEWS]
+    spots[:] = [q for q in spots if q["zone"] != "던전"] + [dict(zone="던전", tag="TeleportSpot", name=n, at=[x, y + 3 - s, z], yaw=0, attributes=dict(Region="사막", SpotName=n, Order=10 + i)) for i, (n, x, y, z) in enumerate(DUN.SPOTS)]
+    gates = {"%s/%s" % (m[0], m[1]) for m in P.models if "OwnDoor" in m[2]}
+    lo, hi, _ = B.world_boxes([r for r in P.rows if r[0].startswith(("던전", "유적")) and r[8] and r[0] not in gates])
+    lo[:, 1], hi[:, 1] = lo[:, 1] + s, hi[:, 1] + s
+    return ["던전 길 %d %s" % (i, v) for i, w in enumerate(DUN.WALK) for v in walk_check(lo, hi, w, lambda x, z: -999, 2.6) if "단차" not in v or abs(float(v.split()[-1])) > 2.1]   # 재는 폭이 2라 한 번에 두 단까지는 계단
 
 
 def part():
@@ -532,10 +551,14 @@ def part():
     for q in doors:
         q[2], q[8][1] = round(q[2] - G.SINK, 3), round(q[8][1] - G.SINK, 3)
     for name, v in (("parts", P.rows), ("kits", P.kits), ("models", P.models)):
-        v = [r for r in load(name) if r[0].split("/")[0] not in ("마을", "유적")] + v
+        v = [r for r in load(name) if r[0].split("/")[0] not in ("마을", "유적", "던전")] + v
         json.dump(v, open(os.path.join(OUT, name + ".json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     json.dump(doors, open(os.path.join(OUT, "doors.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-    bad = ["반짝임 %s축 %s ↔ %s %s %s" % ("xyz"[x], P.rows[a][1], P.rows[b][1], P.rows[a][6][:3], P.rows[a][5]) for a, b, x, _ in B.flicker(P.rows)]
+    views, spots = load("views"), load("spots")
+    bad = under(P, views, spots)
+    for name, v in (("views", views), ("spots", spots)):
+        json.dump(v, open(os.path.join(OUT, name + ".json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    bad += ["반짝임 %s축 %s ↔ %s %s %s" % ("xyz"[x], P.rows[a][1], P.rows[b][1], P.rows[a][6][:3], P.rows[a][5]) for a, b, x, _ in B.flicker(P.rows)]
     print("건물 부품 %d" % len(P.rows), "문제 %d" % len(bad), *bad[:30], sep="\n  ")
 
 
@@ -586,6 +609,7 @@ def main():
         q[2], q[8][1] = round(q[2] - G.SINK, 3), round(q[8][1] - G.SINK, 3)
     for v in views:
         v[3], v[6] = v[3] - G.SINK, v[6] - G.SINK
+    rough += under(P, views, spots)
     os.makedirs(OUT, exist_ok=True)
     e = L.land.copy()                                                                        # 섬 안쪽 바닷물을 파낼 자리(가장자리 한 칸은 남긴다 — 벽 몸이 막고 있다)
     for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):

@@ -35,6 +35,18 @@ def speed(Ps):
     return np.linalg.norm(np.diff(T, axis=0), axis=2).mean(1) * 30
 
 
+def wrist(Ps, n=4):
+    """무기가 가장 빨리 도는 0.13초 동안 무기 · 팔뚝(덜 도는 팔 말고 오른팔)이 돈 각"""
+    turn = lambda V_: np.degrees(np.arccos(np.clip((V_[1:] * V_[:-1]).sum(1), -1, 1)))  # noqa: E731
+    w = turn(np.array([P["Root"][1] @ P["W"][1][:, 1] for P in Ps]))
+    f = turn(np.array([P["Root"][1] @ P["RArm"][1][:, 1] for P in Ps]))
+    i = max(range(len(w) - n + 1), key=lambda i: w[i:i + n].sum())
+    return w[i:i + n].sum(), f[i:i + n].sum()
+
+
+SPIN = ("Throw", "Daphne", "ProtagonistStrike", "TearDown")   # 그림으로 확인한 예외: 병이 손을 떠남 · 꽃을 흔듦 · 몸이 통째로 도는 낫 · 한 손 풍차
+
+
 def ground(P):
     return min(v for _, v in soles(P)) < -2.6
 
@@ -68,13 +80,17 @@ def whole(name, Ps, dash):
             w -= 1
         r = w / min(len(Ps), k + 8)                                                            # 친 뒤 0.25초까지만 센다: 그 뒤 버팀은 사용자 모션엔 재생기(RECOVER)가 붙인다
         out.append(("T1", r < .5, "모음 %d%%" % (100 * r)))
+        if all("W" in P for P in Ps) and len(Ps) > 5:
+            w, f = wrist(Ps)
+            if w > 120 and name[7:] not in SPIN:
+                out.append(("W1", f / w < .25, "무기 %.0f도에 팔뚝 %.0f도" % (w, f)))
     if name == "Idle":
         n = np.array([S.euler(P["Root"][1] @ P["Head"][1]) for P in Ps])
         out.append(("T2", not 3.9 <= len(Ps) / 30 <= 4.7 or np.ptp(n[:, 0]) > 9, "%.2f초 고개 %.0f도" % (len(Ps) / 30, np.ptp(n[:, 0]))))
     return out
 
 
-NAME = dict([(a, b) for a, b, _, _ in FRAME], L2="축 발은 안 미끄러진다(몸째 뛰어드는 것은 뺌)", T1="스킬은 절반 넘게 모으는 데 쓴다", T2="대기는 숨 하나(4~4.5초), 고개는 가만히")
+NAME = dict([(a, b) for a, b, _, _ in FRAME], L2="축 발은 안 미끄러진다(몸째 뛰어드는 것은 뺌)", T1="스킬은 절반 넘게 모으는 데 쓴다", W1="크게 휘두를 때 팔뚝도 무기 회전의 1/4 넘게 돈다(무기만 손목에서 꺾지 않는다)", T2="대기는 숨 하나(4~4.5초), 고개는 가만히")
 
 
 def check(name, Ps, dash=False):

@@ -30,7 +30,7 @@ if __name__ == "__main__":
             rows = []
             for x in sel:
                 ks = [k for i, k in enumerate(x.keys) if i == 0 or k[1] is not x.keys[i - 1][1]]
-                rows.append([(x.at(min(k[0] + .03, x.dur)), "%s %.2f %s" % (x.name.split(".")[-1], k[0], k[2].split("]")[-1].strip()), 90, dict(hide=hidden(x, k[0] + .03), **getattr(m, "OPT", {}).get(x.name, {}))) for k in ks][:12])
+                rows.append([(x.at(min(k[0] + .03, x.dur)), "%s %.2f %s" % (x.name.split(".")[-1], k[0], k[2].split("]")[-1].strip()), 90, dict(hide=hidden(x, k[0] + .03), **getattr(m, "OPT", {}).get(x.name, {}))) for k in ks][-12:])
                 if names:
                     rows.append([(a, "", 25, o) for a, _, _, o in rows[-1]])
             if rows:

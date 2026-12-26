@@ -161,6 +161,15 @@ local MOOD: { [string]: Mood } = {
 			{ Where = "Ground", Texture = SPARK, Color = RGB(255, 132, 40), Size = { 0.25, 0.08 }, Alpha = { 0.1, 1 }, Life = { 3, 6 }, Rate = 8, Speed = { 1, 3 }, Accel = Vector3.new(0, 0.8, 0), Spread = 40, Dir = Enum.NormalId.Top, Light = 1 },
 		},
 	},
+	-- 제니스 지하 던전(2026-12-26): 바깥 햇빛·모래바람 없이 서늘하고 어둑한 공기, 떠다니는 먼지
+	["사막지하"] = {
+		Brightness = 1, Ambient = RGB(104, 94, 84), Outdoor = RGB(104, 94, 84), Diffuse = 0,
+		Density = 0.12, Offset = 0, Fog = RGB(60, 50, 40), Decay = RGB(40, 32, 26), Haze = 0, Glare = 0,
+		Tint = RGB(255, 244, 226), Saturation = 0.02, Contrast = 0.12, Bloom = 0.6, Rays = 0, RaySpread = 0.5,
+		Particles = {
+			{ Where = "Air", Texture = SPARK, Color = RGB(236, 212, 166), Size = { 0.12, 0.08 }, Alpha = { 0.4, 0.8 }, Life = { 6, 10 }, Rate = 10, Speed = { 0.2, 0.8 }, Accel = Vector3.new(0, -0.06, 0), Spread = 180 },
+		},
+	},
 	-- 광산: 먼지 낀 누런 공기, 피어오르는 김
 	["광산"] = {
 		Brightness = 2.4, Ambient = RGB(84, 78, 70), Outdoor = RGB(128, 120, 106),
@@ -259,6 +268,11 @@ local GEO_UNDER = {
 	{ -932, -868, -3090, -3024, 54 }, -- 사슬 수직굴
 }
 
+-- 제니스 신전 밑 던전(tools/canyon_dungeon.py): 유적 바닥(−150)보다 아래
+local function inZenithUnder(x: number, y: number, z: number): boolean
+	return y < -160 and x > 3100 and x < 3580 and z > -560 and z < -140
+end
+
 local function inGeoUnder(x: number, y: number, z: number): boolean
 	if x < -2100 or x > -400 or z < -3740 or z > -2000 then
 		return false
@@ -278,6 +292,9 @@ end
 function RegionAtmosphere.RegionAt(x: number, z: number, y: number?): string
 	if y and inGeoUnder(x, y, z) then
 		return "지열지하"
+	end
+	if y and inZenithUnder(x, y, z) then
+		return "사막지하"
 	end
 	if inSnow(x, z) then
 		return "설원"
