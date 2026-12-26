@@ -214,8 +214,8 @@ function BossBar.Show(self: BossBar, view: View, scale: number)
 	local x = title.Size.X.Offset + 18
 	if not UiSkin.Set(title, "BossTitle_" .. view.Art) then
 		title:Destroy()
-		label(top, view.Name, 26, BONE, { Size = UDim2.fromOffset(140, 34) })
-		x = 150
+		label(top, view.Name, 26, BONE, { Size = UDim2.fromOffset(190, 34) })
+		x = 200
 	end
 	label(top, view.Phase, 18, RED, { Position = UDim2.fromOffset(x, 4), Size = UDim2.fromOffset(80, 28) })
 	label(top, view.Note, 16, BONE, { Position = UDim2.fromOffset(x + 78, 4), Size = UDim2.new(1, -x - 330, 0, 28), TextTransparency = 0.45, TextTruncate = Enum.TextTruncate.AtEnd })

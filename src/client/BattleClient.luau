@@ -847,7 +847,7 @@ function BattleClient:_onGridState(snapshot: any)
 		elseif snapshot and snapshot.Callisto then
 			self.hud:ShowCallistoInfo(snapshot)
 		else
-			self.hud:HideBossInfo()
+			self.hud:ShowSoloInfo(snapshot) -- 샌드웜(없으면 닫는다)
 		end
 	end
 

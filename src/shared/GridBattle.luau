@@ -6941,13 +6941,16 @@ end
 
 --[[
 	샌드웜 예고(2026-12-26): [뼈 삼키기](줄 하나) ↔ [몰아치기](먹은 뼈 수만큼 2×2)를 번갈아. 먹은 게 없으면 삼키기만.
+	2페이즈(체력 절반 이하)는 둘을 한 턴에 같이 쓴다.
 	칸을 옮기는 건 턴 끝(wormEndTurn)이다 — 예고 때 옮기면 방금 솟은 자기 진영 뼈를 부술 틈이 없다.
 ]]
+GridBattle.WORM_HUNGER = 0.5 -- 샌드웜 2페이즈: 체력이 이 비율 이하
 local function wormPlan(state: State, rng: () -> number, enemy: Unit, planned: { Unit })
 	local grid = state.Grid
 	local gorge = BattleStatus.Stack(enemy.Status, ClassResources.GORGE)
 	local last = if enemy.Plans then (enemy.Plans[1] :: any).SkillId else nil
-	local barrage = gorge > 0 and last == "SandDevour"
+	local hungry = enemy.Health <= enemy.MaxHealth * GridBattle.WORM_HUNGER
+	local barrage = gorge > 0 and (hungry or last == "SandDevour")
 	local allies = {}
 	for _, ally in allyUnits(state) do
 		if ally.Alive and BattleGrid.CellOf(grid, ally.Id) then
@@ -6960,23 +6963,9 @@ local function wormPlan(state: State, rng: () -> number, enemy: Unit, planned: {
 	end
 	table.insert(planned, enemy)
 	local plans: { any } = {}
-	enemy.SkillIndex = if barrage then 2 else 1
+	enemy.SkillIndex = if barrage and not hungry then 2 else 1
 	enemy.Plans = plans
-	if barrage then
-		-- 아군을 돌아가며 노린다. 안전 칸이 (산 아군 + 1)보다 적어지면 앞서 때린 자리를 또 때린다
-		local start = math.floor(rng() * #allies)
-		for k = 1, gorge do
-			local at = BattleGrid.CellOf(grid, allies[(start + k - 1) % #allies + 1].Id) :: BattleGrid.Cell
-			local x0 = math.clamp(at.X - math.floor(rng() * 2), 1, grid.Width - 1)
-			local y0 = math.clamp(at.Y - math.floor(rng() * 2), 1, grid.Height - 1)
-			local plan = { SkillId = "SandBarrage", Strike = k, Cells = { { x0, y0 }, { x0 + 1, y0 }, { x0, y0 + 1 }, { x0 + 1, y0 + 1 } } }
-			table.insert(plans, plan)
-			table.insert(state.Planned, enemy.Id)
-			if k > 1 and not GridBattle.SafeCellsEnough(state) then
-				plan.Cells = plans[k - 1].Cells
-			end
-		end
-	else
+	if hungry or not barrage then
 		local score: { number } = {}
 		for y = 1, grid.Height do
 			score[y] = rng() * 0.5
@@ -6998,6 +6987,21 @@ local function wormPlan(state: State, rng: () -> number, enemy: Unit, planned: {
 		table.insert(plans, { SkillId = "SandDevour", Strike = 1, Cells = cells })
 		table.insert(state.Planned, enemy.Id)
 	end
+	if barrage then
+		-- 아군을 돌아가며 노린다. 안전 칸이 (산 아군 + 1)보다 적어지면 앞서 때린 자리를 또 때린다
+		local start = math.floor(rng() * #allies)
+		for k = 1, gorge do
+			local at = BattleGrid.CellOf(grid, allies[(start + k - 1) % #allies + 1].Id) :: BattleGrid.Cell
+			local x0 = math.clamp(at.X - math.floor(rng() * 2), 1, grid.Width - 1)
+			local y0 = math.clamp(at.Y - math.floor(rng() * 2), 1, grid.Height - 1)
+			local plan = { SkillId = "SandBarrage", Strike = #plans + 1, Cells = { { x0, y0 }, { x0 + 1, y0 }, { x0, y0 + 1 }, { x0 + 1, y0 + 1 } } }
+			table.insert(plans, plan)
+			table.insert(state.Planned, enemy.Id)
+			if #plans > 1 and not GridBattle.SafeCellsEnough(state) then
+				plan.Cells = plans[#plans - 1].Cells
+			end
+		end
+	end
 	enemy.Plan = plans[1]
 end
 
@@ -7016,15 +7020,21 @@ local function wormEndTurn(state: State)
 			return bone.Side == "Ally" and BattleGrid.Occupant(grid, "Ally", bone.X, bone.Y) ~= nil
 		end, "발밑의 뼈 %d개를 부숨")
 		local stunned = GroggyGauge.IsStunned(enemy.Groggy)
-		local plan: any = enemy.Plans and enemy.Plans[1]
-		local attacked = plan ~= nil and not stunned and table.find(state.Planned, enemy.Id) ~= nil
-		local eaten = 0
-		if attacked and plan.SkillId == "SandDevour" then
-			eaten += takeBones(state, function(bone)
-				return bone.Side == "Ally" and hasCell(plan.Cells, bone.X, bone.Y)
-			end)
-		elseif attacked then
-			BattleStatus.SpendStack(enemy.Status, ClassResources.GORGE, #(enemy.Plans :: { any }))
+		local attacked = not stunned and table.find(state.Planned, enemy.Id) ~= nil
+		local eaten, struck = 0, 0
+		local attacks: { [string]: boolean } = {} -- 이번 턴에 쓴 공격(2페이즈는 둘)
+		for _, plan in if attacked then enemy.Plans or {} else {} :: { any } do
+			attacks[plan.SkillId] = true
+			if plan.SkillId == "SandDevour" then
+				eaten += takeBones(state, function(bone)
+					return bone.Side == "Ally" and hasCell(plan.Cells, bone.X, bone.Y)
+				end)
+			else
+				struck += 1
+			end
+		end
+		if struck > 0 then
+			BattleStatus.SpendStack(enemy.Status, ClassResources.GORGE, struck)
 		end
 		local size = EnemyDefinitions.Get(enemy.DefId :: string).Block
 		if size and not stunned and BattleStatus.Stack(enemy.Status, ClassResources.BIND) <= 0 then
@@ -7048,7 +7058,23 @@ local function wormEndTurn(state: State)
 			local now = BattleStatus.AddStack(enemy.Status, ClassResources.GORGE, eaten, ClassResources.Cap(ClassResources.GORGE))
 			pushLog(state, string.format("%s — 뼈 %d개를 먹음 · [포식] %d", enemy.Name, eaten, now))
 		end
-		if attacked then
+		-- 땅울림: 뱃속에 든 뼈([포식])만큼 아군 모두가 피할 수 없이 아프다 — 뼈를 먹게 두면 안 되는 까닭
+		local rumble = if stunned then 0 else math.floor(enemy.Power * (traits.Rumble or 0) * BattleStatus.Stack(enemy.Status, ClassResources.GORGE) + 0.5)
+		if rumble > 0 then
+			pushLog(state, string.format("땅울림 — 아군 모두 %d 피해", rumble))
+			local hits = {}
+			for _, ally in allyUnits(state) do
+				if ally.Alive then
+					local taken = damageUnit(state, ally, rumble, "Physical", true)
+					table.insert(hits, { Id = ally.Id, Damage = taken, Killed = not ally.Alive })
+				end
+			end
+			pushEvent(state, { Kind = "Skill", Actor = enemy.Id, SkillId = "SandQuake", Hits = { hits } }) -- 화면은 스킬처럼 튼다(모션·숫자)
+			if state.Outcome ~= "Ongoing" then
+				return
+			end
+		end
+		for _ in attacks do
 			spawnBones(state, traits.Bones)
 		end
 	end

@@ -114,6 +114,35 @@ worm.Plans[1].Cells = { { 6, 3 } }
 state.Events = {}
 GridBattle.ResolveEnemyPhase(state)
 check(#state.Events == 1 and state.Events[1].Kind == "Cast" and #state.Events[1].Cells == 1, "헛친 연출")
+-- 땅울림: 남은 [포식] × 공격력 20% 를 아군 모두가 받는다(비켜서도). 2페이즈: 삼키기 + 몰아치기를 한 턴에, 뼈 여섯, 안전 칸은 남는다
+state, worm = battle({ { 1, 1 }, { 3, 2 } })
+GridBattle.EnemyPlan(state, rng)
+state.Bones = {}
+worm.Plans[1].Cells = { { 6, 3 } }
+BattleStatus.AddStack(worm.Status, "Gorge", 5, 6)
+local before2 = {}
+for id, u in state.Units do
+	before2[id] = u.Health
+end
+turn(state)
+local hurt = 0
+for id, u in state.Units do
+	if u.Side == "Ally" then
+		check(before2[id] - u.Health == 11, "땅울림 11(공격력 11 × 0.2 × 5), 실제 " .. before2[id] - u.Health)
+		hurt += 1
+	end
+end
+check(hurt == 2, "아군 모두")
+worm.Health = math.floor(worm.MaxHealth * 0.5)
+for _ = 1, 100 do
+	BattleStatus.AddStack(worm.Status, "Gorge", 6, 6)
+	GridBattle.EnemyPlan(state, rng)
+	check(#worm.Plans == 7 and worm.Plans[1].SkillId == "SandDevour" and worm.Plans[7].SkillId == "SandBarrage", "한 턴에 둘 다")
+	check(GridBattle.SafeCellsEnough(state), "2페이즈 안전 칸")
+end
+state.Bones = {}
+turn(state)
+check(#state.Bones == 6 and gorge(worm) == 0, "공격 둘 = 뼈 여섯, 포식 소모 " .. #state.Bones)
 -- 음악가 Cresc. al forte: 단계마다 앞·위·아래로 넓어진다(판은 세 줄)
 local BattleSkills = loadShared("BattleSkills")
 local forte = BattleSkills.ById("CrescendoAlForte")

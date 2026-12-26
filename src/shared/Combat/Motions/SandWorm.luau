@@ -183,6 +183,26 @@ return {
 				{ t = 0.95, k = "Dash", to = "Home", d = 0.35, e = "sineInOut" },
 			},
 		},
+
+		-- 땅울림(턴 끝): 삼킨 뼈가 뱃속에서 구른다 — 목을 눌러 담았다가 몸통으로 땅을 친다
+		SandQuake = {
+			Duration = 1.5,
+			BlendIn = 0.15,
+			BlendOut = 0.3,
+			Keys = {
+				K(0, nil, REST),
+				K(0.35, "sineInOut", gulp(P.Combo, 3.2, jaw(6, { Seg1 = { 0, LOW + 0.9, 0.4, 18 }, Hump = { 0, 1.4, 0 } }))), -- [약] 등이 부풀며 들림
+				K(0.55, "sineInOut", gulp(P.Combo, 1.8, jaw(3, { Seg1 = { 0, LOW + 1.2, 0.5, 20 }, Hump = { 0, 1.9, 0 } }))), -- 버팀
+				K(0.66, "quadIn", pose(P.Coil, jaw(20, { Seg1 = { 0, LOW - 1.2, 0, 30 }, Hump = { 0, -1.6, 0 } }))), -- [강] 배로 땅을 침
+				K(0.84, "quadOut", pose(P.Coil, jaw(28, { Seg1 = { 0, LOW - 0.6, 0, 28 }, Hump = { 0, 0.4, 0 } }))),
+				K(1.5, "sineInOut", REST),
+			},
+			Events = {
+				{ t = 0.64, k = "Fx", n = "SandDive" },
+				{ t = 0.66, k = "Shake", a = 0.45, d = 0.45 },
+				{ t = 0.7, k = "Hit", i = 1 },
+			},
+		},
 	},
 
 	-- 칸 옮기기: 반쯤 잠겨 모래를 밀고 간다

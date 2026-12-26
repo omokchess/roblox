@@ -759,6 +759,16 @@ local function plannedWords(unit: any?, out: { any })
 	end
 end
 
+-- 부위·페이지가 없는 보스(EnemyDefinitions Boss = true — 샌드웜): 그 유닛. 체력바·정보 창은 칼리스토 것을 같이 쓴다
+local function soloBoss(snapshot: any?): any?
+	for _, unit in snapshot and snapshot.Units or {} do
+		if unit.Side == "Enemy" and unit.DefId and (EnemyDefinitions.Get(unit.DefId) :: any).Boss then
+			return unit
+		end
+	end
+	return nil
+end
+
 -- 보스 체력바를 누르면 설명 창이 열린다(다시 누르면 닫힘)
 function BattleHud:_toggleBossInfo()
 	local snapshot = self.barSnapshot
@@ -768,6 +778,8 @@ function BattleHud:_toggleBossInfo()
 		self:ShowBossInfo(snapshot)
 	elseif snapshot and snapshot.Callisto then
 		self:ShowCallistoInfo(snapshot)
+	elseif soloBoss(snapshot) then
+		self:ShowSoloInfo(snapshot)
 	end
 end
 
@@ -1594,7 +1606,7 @@ function BattleHud:_word(name: string): any?
 		return { Color = keyword.Color or hex(GOLD), Text = keyword.Description }
 	end
 	local snapshot = self.barSnapshot
-	local id = if snapshot and snapshot.Boss then snapshot.Boss.Id elseif snapshot and snapshot.Callisto then "Callisto" else nil
+	local id = if snapshot and snapshot.Boss then snapshot.Boss.Id elseif snapshot and snapshot.Callisto then "Callisto" else (soloBoss(snapshot) or {}).DefId
 	if not id or not EnemyDefinitions.IsValid(id) then
 		return nil
 	end
@@ -1716,6 +1728,30 @@ end
 function BattleHud:SetCallisto(snapshot: any?)
 	self.barSnapshot = snapshot or self.barSnapshot
 	local view = snapshot and snapshot.Callisto
+	local solo = if self.active and not view then soloBoss(snapshot) else nil
+	if solo then
+		local words: { any } = {}
+		plannedWords(solo, words)
+		if solo.Stunned then
+			table.insert(words, { Name = "그로기" })
+		end
+		for _, word in statusWords(solo) do
+			table.insert(words, word)
+		end
+		local def = EnemyDefinitions.Get(solo.DefId)
+		self.callistoBar:Show({
+			Art = def.Id,
+			Name = def.Name,
+			Phase = if solo.Health <= solo.MaxHealth * GridBattle.WORM_HUNGER then "2페이즈" else "1페이즈",
+			Note = "",
+			Health = math.max(0, solo.Health or 0),
+			MaxHealth = math.max(1, solo.MaxHealth or 1),
+			Marks = { GridBattle.WORM_HUNGER },
+			Parts = {},
+			Words = words,
+		}, self.scale)
+		return
+	end
 	local unit = view and snapshot.Units and snapshot.Units[view.UnitId]
 	if not self.active or not unit then
 		self.callistoBar:Hide()
@@ -1767,6 +1803,30 @@ function BattleHud:SetCallisto(snapshot: any?)
 		Parts = {},
 		Words = words,
 	}, self.scale)
+end
+
+function BattleHud:ShowSoloInfo(snapshot: any)
+	self.barSnapshot = snapshot or self.barSnapshot
+	local unit = soloBoss(snapshot)
+	if not unit then
+		self:HideBossInfo()
+		return
+	end
+	local def = EnemyDefinitions.Get(unit.DefId) :: any
+	local planned: { [string]: boolean } = {}
+	markPlanned(unit, planned)
+	local tabs = { { Name = "기술", Items = {} }, { Name = "패시브", Items = {} }, { Name = "기믹", Items = {} } }
+	for _, id in def.Skills or {} do
+		local item = moveItem({ Id = id }, planned)
+		item.Area = nil -- 칸은 뼈·아군 자리를 따라가 정해진 그림이 없다(판 위 주황 칸이 보여 준다)
+		table.insert(tabs[1].Items, item)
+	end
+	for i, list in { def.Passives or {}, def.Gimmicks or {} } do
+		for _, entry in list do
+			table.insert(tabs[i + 1].Items, traitItem(entry))
+		end
+	end
+	self.bossPage:Show({ Art = def.Id, Name = def.Name, Phases = {}, Phase = 1, Current = 1, PickPhase = function() end, Tabs = tabs })
 end
 
 function BattleHud:ShowCallistoInfo(snapshot: any, pick: number?)

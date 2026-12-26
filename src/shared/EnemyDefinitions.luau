@@ -42,6 +42,7 @@ export type EnemyDefinition = {
 	]]
 	Humanoid: boolean?,
 	Solo: boolean?,
+	Boss: boolean?, -- 위 가운데 보스 체력바와 정보 창을 쓴다(부위·페이지 없는 보스 — 샌드웜). 체력 50% 에 2페이즈
 	-- 2026-11-06 칼리스토 개선안 6절: 이 적에게만 [출혈] 비율(기본 BattleStatus 5%)·턴당 도트 총합 상한(최대 체력 비율, 출혈·화상·독 합산)
 	BleedRatio: number?,
 	DotCap: number?,
@@ -57,7 +58,7 @@ export type EnemyDefinition = {
 		  Mend 턴이 끝날 때 적 모두 회복(각자 최대 체력 비율, MendCap = 하나당 상한) · Split 쓰러지면 나뉘는 적 Id(둘) ·
 		  Residue 쓰러지면 살아 있는 다른 적 하나(체력 비율 가장 높은 적, 같으면 앞 칸)에 [가하는 피해량] + 를 겹쳐 검
 	]]
-	Traits: { Shield: number?, Anger: number?, Poison: number?, Burn: number?, Frost: number?, Mend: number?, MendCap: number?, Split: string?, Residue: number?, Grow: { Into: string, Turns: number }?, Bones: number? }?,
+	Traits: { Shield: number?, Anger: number?, Poison: number?, Burn: number?, Frost: number?, Mend: number?, MendCap: number?, Split: string?, Residue: number?, Grow: { Into: string, Turns: number }?, Bones: number?, Rumble: number? }?,
 	-- Traits.Bones = 샌드웜: 공격할 때마다 뼈를 이만큼 두 진영에 나눠 소환하고, 먹은 뼈로 [포식]을 쌓는다(GridBattle wormPlan·wormEndTurn)
 	-- 심연에 잠식된 몸(2026-12-19): 슬라임 젤리가 덜 비치고 보라 네온 알맹이·금이 붙는다(Slime.Build)
 	Eroded: boolean?,
@@ -288,14 +289,19 @@ local definitions: { [string]: EnemyDefinition } = {
 		Scale = 3,
 		Block = { 4, 3 }, -- 2026-12-26 사용자: "3*4 크기" = 세 줄 × 앞뒤 네 칸(판이 세 줄뿐이라 이 방향으로만 들어간다)
 		Skills = { "SandDevour", "SandBarrage" },
-		Traits = { Shield = 0.5, Bones = 3 },
+		Boss = true,
+		Traits = { Shield = 0.5, Bones = 3, Rumble = 0.2 },
 		Passives = {
 			{ Name = "굳은 껍질", Description = "최대 체력 50%의 보호막을 두르고 나타남." },
 			{ Name = "묻힌 뼈", Description = "공격할 때마다 뼈 3개를 양 진영의 무작위 빈칸에 나누어 소환함." },
 			{
 				Name = "포식",
-				Description = "- 턴이 끝날 때 자기 진영에서 뼈가 있는 쪽으로 움직여 뼈를 먹음. 하나당 [포식] 1을 얻음. 최대 6.\n- [뼈 삼키기]와 [몰아치기]를 번갈아 씀. [포식]이 없으면 [뼈 삼키기]만 씀.",
+				Description = "- 턴이 끝날 때 자기 진영에서 뼈가 있는 쪽으로 움직여 뼈를 먹음. 하나당 [포식] 1을 얻음. 최대 6.",
 			},
+			{ Name = "땅울림", Description = "- 턴이 끝날 때 [포식] 1마다 아군 모두에게 공격력 20%의 피해를 줌.\n- 피하거나 막을 수 없음. 그로기면 일어나지 않음." },
+			{ Name = "굶주림", Description = "- 체력이 절반 이하면 [뼈 삼키기]와 [몰아치기]를 한 턴에 같이 씀.\n- 그 전에는 번갈아 씀. [포식]이 없으면 [뼈 삼키기]만 씀." },
+		},
+		Gimmicks = {
 			{ Name = "뼈 부수기", Description = "- 아군 진영의 뼈는 그 칸에 서서 턴을 마치면 부서짐.\n- 샌드웜 진영의 뼈는 아군의 공격이 지나가면 부서짐." },
 		},
 	},

@@ -1512,8 +1512,8 @@ end
 
 -- 몹 목록의 묶음. 여기 없는 새 몹은 [그 밖]으로 저절로 들어간다
 local FOE_GROUPS = {
-	{ "보스", { "Debug", "Callisto" } },
-	{ "큰 몹", { "KingSand", "SlimeKing", "KingMoss", "KingBog", "KingOre", "KingFrost", "KingLava" } },
+	{ "보스", { "Debug", "Callisto", "KingSand" } },
+	{ "큰 몹", { "SlimeKing", "KingMoss", "KingBog", "KingOre", "KingFrost", "KingLava" } },
 	{ "숲", { "Freshroom", "Oldroom", "VineWolf", "FacelessFrog" } },
 	{ "슬라임", { "Slime", "SlimeHard", "SlimeAngry", "SlimePoison", "SlimeFire", "SlimeHealer", "SlimeFrost", "SlimeSmall" } },
 	{ "잠식된 슬라임", { "SlimeAshen", "SlimeClinker", "SlimeMourner" } },
