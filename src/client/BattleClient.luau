@@ -853,7 +853,7 @@ function BattleClient:_onGridState(snapshot: any)
 		task.spawn(function()
 			local waited = 0
 			-- 파티 전투는 마지막 행동들이 대기열에 남아 있을 수 있고, 난무 컷신(5.7초)으로 끝낼 수도 있어 넉넉히 기다린다
-			while self.director and self:_busy() and waited < 9 do
+			while self.director and (self:_busy() or self.director:IsBusy()) and waited < 9 do
 				waited += task.wait(0.1)
 			end
 			if self.snapshot == nil then
