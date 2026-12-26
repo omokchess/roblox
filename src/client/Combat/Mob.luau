@@ -32,7 +32,8 @@ function Mob.Body(name: string, def: any?): (Model, any, any)
 	local motions = id and MobRigs[id] and Shared.Motions:FindFirstChild(id)
 	if motions then
 		local model = Mob.Build(name, id)
-		model:SetAttribute("LabelY", MobRigs[id].Height + 1)
+		model:SetAttribute("LabelY", MobRigs[id].Label or MobRigs[id].Height + 1)
+		model:SetAttribute("Buried", MobRigs[id].Buried)
 		return model, Mob.new(model), require(motions) :: any
 	end
 	local scale = def and def.Scale or 1

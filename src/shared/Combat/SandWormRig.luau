@@ -2,6 +2,8 @@
 -- 자동 생성: models/mobs/sandworm.py(export) — 손으로 고치지 않는다. 형식 = MobRigs. On = [포식]이 찼을 때의 빛깔, Ring = 굴을 채우는 몸통 한 마디
 return {
 	Height = 19.6,
+	Label = 13, -- 이름표 높이(머리 위는 화면 밖)
+	Buried = true, -- 땅속에 잠긴 몸이 있다: 윤곽선을 땅 위로 비치게 하지 않는다
 	Joints = {
 		{ Name = "Mound", Pivot = { 0.6, 0, -3.4 } },
 		{ Name = "Seg1", Pivot = { 0.6, -0.8, -3.4 } },

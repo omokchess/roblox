@@ -9,7 +9,14 @@
 	Dash to = "Lane" · "Face" 는 예고 칸(ThreatTiles)을 따라간다(CombatDirector._dash).
 ]]
 local Rig = require(script.Parent.Parent.SandWormRig) :: any
-local P = Rig.Poses
+-- 전투 화면은 고정이라 곧게 서면 머리가 화면 위로 잘린다 → 서 있는 자세 셋은 목 뿌리를 LOW 만큼 더 묻는다
+local LOW = -3.4
+local P = table.clone(Rig.Poses)
+for _, name in { "Idle", "Threat", "Combo" } do
+	P[name] = table.clone(P[name])
+	P[name].Seg1 = table.clone(P[name].Seg1)
+	P[name].Seg1[2] = LOW
+end
 
 type V = { number }
 type Pose = { [string]: V }
@@ -85,7 +92,7 @@ local function idle(i: number, open: number): any
 	for n, name in SEGS do
 		local v = P.Idle[name]
 		local w = a - n * 0.55
-		c[name] = { 0, if n == 1 then 0.25 * math.sin(a) else 0, 0, v[4] + (0.8 + n * 0.25) * math.sin(w), v[5] + 1.2 * math.sin(w * 1), v[6] + (0.6 + n * 0.3) * math.cos(w) }
+		c[name] = { 0, if n == 1 then LOW + 0.25 * math.sin(a) else 0, 0, v[4] + (0.8 + n * 0.25) * math.sin(w), v[5] + 1.2 * math.sin(w), v[6] + (0.6 + n * 0.3) * math.cos(w) }
 	end
 	c.Face = { 0, 0, 0, P.Idle.Face[4] + 3 * math.sin(a - 4.6), 3 * math.sin(a - 4), 0 }
 	c.Hump = { 0, 0.35 * math.sin(a * 2 - 1), 0, 0, P.Idle.Hump[5], 3 * math.sin(a - 1) }
@@ -123,7 +130,7 @@ return {
 			Keys = {
 				K(0, nil, REST),
 				K(0.42, "sineInOut", THREAT), -- [약] 치켜들며 턱을 벌림
-				K(0.6, "sineInOut", pose(P.Threat, jaw(66, { Seg1 = { 0, 0.6, 0.6, 24 }, Face = { 0, 0, 0, -6 } }))), -- 버팀
+				K(0.6, "sineInOut", pose(P.Threat, jaw(66, { Seg1 = { 0, LOW + 0.6, 0.6, 24 }, Face = { 0, 0, 0, -6 } }))), -- 버팀
 				K(0.86, "quadIn", pose(P.Slam, jaw(8, { Seg1 = { 0, -3, -1, -8 }, Hump = { 0, -3, 0 } }))), -- 머리부터 모래로
 				K(1.12, "quadIn", UNDER),
 				K(1.34, "linear", plow(-17, -4, 30, 0)), -- 줄 앞 땅속에서 자세를 바꿔 둔다(안 보임)
@@ -158,9 +165,9 @@ return {
 			BlendIn = 0.22,
 			BlendOut = 0.3,
 			Keys = {
-				K(0, nil, pose(P.Combo, jaw(6, { Seg1 = { 0, 0, 0, 16 } }))),
+				K(0, nil, pose(P.Combo, jaw(6, { Seg1 = { 0, LOW, 0, 16 } }))),
 				K(0.3, "sineInOut", pose(P.Combo)), -- 끝까지 젖힘
-				K(0.44, "sineInOut", pose(P.Combo, jaw(26, { Seg1 = { 0, -0.6, 0.8, 27 }, Hump = { 0, -0.6, 0 } }))), -- 눌러 담음
+				K(0.44, "sineInOut", pose(P.Combo, jaw(26, { Seg1 = { 0, LOW - 0.6, 0.8, 27 }, Hump = { 0, -0.6, 0 } }))), -- 눌러 담음
 				K(0.58, "quadIn", pose(P.Slam, jaw(4, { Seg1 = { 0, 2.6, -1, -4 } }))), -- 내리찍음
 				K(0.66, "quadOut", pose(P.Slam, jaw(14, { Seg1 = { 0, 2.2, -1, -8 }, Seg4 = { 0, 0, 0, -38 }, Hump = { 0, 1, 0 } }))), -- 눌림
 				K(0.86, "sineInOut", pose(P.Slam, jaw(8))),
@@ -199,8 +206,8 @@ return {
 		BlendOut = 0.2,
 		Keys = {
 			K(0, nil, REST),
-			K(0.07, "quadOut", pose(P.Idle, jaw(18, { Seg1 = { 0, 0, 0.5, 24 }, Seg3 = { 0, 0, 0, 5 }, Seg4 = { 0, 0, 0, -10 } }))),
-			K(0.2, "quadOut", pose(P.Idle, jaw(34, { Seg1 = { 0, 0, 0.4, 23 }, Seg5 = { 0, 0, 0, -18, 6 }, Seg6 = { 0, 0, 0, -18 }, Seg7 = { 0, 0, 0, -14 }, Face = { 0, 0, 0, -4, 6, 0 } }))),
+			K(0.07, "quadOut", pose(P.Idle, jaw(18, { Seg1 = { 0, LOW, 0.5, 24 }, Seg3 = { 0, 0, 0, 5 }, Seg4 = { 0, 0, 0, -10 } }))),
+			K(0.2, "quadOut", pose(P.Idle, jaw(34, { Seg1 = { 0, LOW, 0.4, 23 }, Seg5 = { 0, 0, 0, -18, 6 }, Seg6 = { 0, 0, 0, -18 }, Seg7 = { 0, 0, 0, -14 }, Face = { 0, 0, 0, -4, 6, 0 } }))),
 			K(0.42, "sineInOut", pose(P.Idle, jaw(8, { Seg6 = { 0, 0, 0, -31 }, Face = { 0, 0, 0, -24 } }))),
 			K(0.7, "sineInOut", REST),
 		},
@@ -214,9 +221,9 @@ return {
 		Fade = 2.3,
 		Keys = {
 			K(0, nil, REST),
-			K(0.3, "quadOut", pose(P.Threat, jaw(70, { Seg1 = { 0, 1.5, 0, 14 }, Face = { 0, 0, 0, 2 } }))),
-			K(0.5, "sineInOut", pose(P.Threat, jaw(60, { Seg1 = { 0, 1.6, 0, 12, 0, 4 }, Face = { 0, 0, 0, -4, 8, 0 } }))),
-			K(0.72, "sineInOut", pose(P.Threat, jaw(68, { Seg1 = { 0, 1.4, 0, 10, 0, -2 }, Face = { 0, 0, 0, 0, -6, 0 } }))),
+			K(0.3, "quadOut", pose(P.Threat, jaw(70, { Seg1 = { 0, LOW + 1.5, 0, 14 }, Face = { 0, 0, 0, 2 } }))),
+			K(0.5, "sineInOut", pose(P.Threat, jaw(60, { Seg1 = { 0, LOW + 1.6, 0, 12, 0, 4 }, Face = { 0, 0, 0, -4, 8, 0 } }))),
+			K(0.72, "sineInOut", pose(P.Threat, jaw(68, { Seg1 = { 0, LOW + 1.4, 0, 10, 0, -2 }, Face = { 0, 0, 0, 0, -6, 0 } }))),
 			K(1.35, "quadIn", pose(P.Fallen)),
 			K(1.5, "quadOut", pose(P.Fallen, { Seg1 = { 0, 2.9, 0, -48 }, Seg4 = { 0, 0, 0, 5 } })),
 			K(1.7, "sineInOut", pose(P.Fallen, jaw(22))),

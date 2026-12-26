@@ -3809,7 +3809,7 @@ function BattleClient:_paintPartyTiles()
 				r.OutlineColor = if unit.Summon then Color3.fromRGB(205, 175, 245) elseif ally then Color3.fromRGB(235, 245, 255) else Color3.fromRGB(255, 90, 80)
 				r.FillTransparency = 1
 				r.OutlineTransparency = 0.1
-				r.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+				r.DepthMode = if model:GetAttribute("Buried") then Enum.HighlightDepthMode.Occluded else Enum.HighlightDepthMode.AlwaysOnTop
 				r.Parent = model
 				ring = r
 			end
