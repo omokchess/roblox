@@ -1739,6 +1739,7 @@ function BattleHud:SetCallisto(snapshot: any?)
 			table.insert(words, word)
 		end
 		local def = EnemyDefinitions.Get(solo.DefId)
+		self.callistoBar.Root.Position = UDim2.new(0.31, 0, 0, 104) -- 키가 커서 가운데 두면 머리가 가린다 → 아군 쪽으로
 		self.callistoBar:Show({
 			Art = def.Id,
 			Name = def.Name,
@@ -1791,6 +1792,7 @@ function BattleHud:SetCallisto(snapshot: any?)
 		table.insert(words, word)
 	end
 	local def = EnemyDefinitions.Get("Callisto")
+	self.callistoBar.Root.Position = UDim2.new(0.5, 0, 0, 104)
 	self.callistoBar:Show({
 		Art = def.Id,
 		Name = def.Name,
