@@ -29,7 +29,7 @@ class Studio:
         self.ask("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "studio_run", "version": "1"}})
         self.send({"method": "notifications/initialized"})
         self.id, seen = None, []
-        for _ in range(25):  # 스튜디오가 붙는 데 3~5초
+        for _ in range(75):  # 붙는 데 보통 3~5초, 앞 연결이 막 끊긴 뒤엔 30초 넘게 걸리기도 한다
             if self.ask("tools/list", {})["tools"]:
                 seen = json.loads(self.tool("list_roblox_studios")[0]["text"])["studios"]
                 here = [s for s in seen if s.get("placeId") == PLACE]

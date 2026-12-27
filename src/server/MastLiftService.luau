@@ -71,6 +71,7 @@ local function setup(holder: Model)
 		end
 	end
 	local mover = RigidMover.new(root, parts)
+	mover:Guard(cab)
 	local sealed = holder:GetAttribute("StartTop") == true
 	local bottomCF = if sealed then root.CFrame - travel else root.CFrame
 	local topCF = bottomCF + travel

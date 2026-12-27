@@ -6,6 +6,7 @@
 	서 있을 땐 전부 고정. 파트는 root 에 WeldConstraint 로 붙인다(root 도 parts 에 넣어도 된다).
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 
 local RigidMover = {}
@@ -77,6 +78,14 @@ function RigidMover.new(root: BasePart, parts: { BasePart }, extras: { BasePart 
 	)
 	self:SetAnchored(true)
 	return self
+end
+
+-- 승강기 칸이라고 알린다: 화면(LiftGuard)이 바닥을 뚫고 빠진 사람을 도로 세운다
+function RigidMover.Guard(self: Mover, cab: Model)
+	local box, size = cab:GetBoundingBox()
+	self.root:SetAttribute("CabCenter", self.root.CFrame:PointToObjectSpace(box.Position))
+	self.root:SetAttribute("CabSize", size)
+	CollectionService:AddTag(self.root, "LiftRoot")
 end
 
 function RigidMover.SetAnchored(self: Mover, anchored: boolean)

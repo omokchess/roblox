@@ -65,6 +65,7 @@ local function setup(holder: Model)
 		end
 	end
 	local mover = RigidMover.new(root, parts)
+	mover:Guard(cab)
 
 	local at, queue, moving = home, {} :: { string }, false
 	local prompts: { [string]: ProximityPrompt } = {}

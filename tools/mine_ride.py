@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """mine_ride.py — 광산 큰 승강기를 플레이로 타 본다: 층 단추를 진짜로 눌러 1F → 층마다 → 1F. 칸·사람 높이, 문이 열렸나, 못 가는 B6, 안 이어진 층 잇기를 잰다.
-  python tools/mine_ride.py <사진 폴더> [층,…]   ·  지하 = 지하 승강기를 B6 → B5 → B3 → 1F 로 잇고 타기   (한 번에 1분쯤: 2F,8F / 1F,B6 처럼 나눠 돌린다. B6 = 안 이어진 층을 잇는 시험)"""
+  python tools/mine_ride.py <사진 폴더> [층,…] [버벅]   ·  지하 = 지하 승강기를 B6 → B5 → B3 → 1F 로 잇고 타기   (한 번에 1분쯤: 2F,8F / 1F,B6 처럼 나눠 돌린다. B6 = 안 이어진 층을 잇는 시험)"""
 import base64
 import os
 import sys
@@ -71,6 +71,8 @@ def main():
         for f in [f for f in want if f != "B6"]:
             press(f)
             t = abs(B.FL[f] - y) / 50 + 1.6
+            if "버벅" in sys.argv:                                                          # 달리는 동안 화면을 0.7초씩 네 번 멎게 한다: 바닥을 뚫고 떨어지지 않아야 한다
+                st.run("for _=1,4 do local t=os.clock() while os.clock()-t<.7 do end task.wait(.25) end", "Client")
             time.sleep(t / 2)
             print("  가는 길", state(), flush=True)
             time.sleep(t / 2 + .6)
