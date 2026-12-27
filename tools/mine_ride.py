@@ -51,6 +51,9 @@ def main():
             y = B.FL[f]
             print(f, state(), flush=True)
             shot("ride_" + f, [cu + 9, y + 9, cv + 9], [cu - 40, y + 2, cv - 14])
+            shot("out_" + f, [cu - 34, y + 13, cv + 44], [cu - 4, y + 12, cv])                       # 밖에서 본 칸과 탑
+        print("바퀴", st.run(L + "return tostring(L.Wheels:FindFirstChildWhichIsA('Model'):GetPivot().Rotation)..' 줄 '..tostring(L.Cable.Size)", "Client"))
+        shot("top", [cu - 62, 580, cv + 62], [cu - 14, 552, cv])
         if "B6" not in want:
             return
         press("B6")

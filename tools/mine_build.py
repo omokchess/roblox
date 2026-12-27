@@ -19,6 +19,7 @@ sys.path.insert(0, HERE)
 import canyon_build as CB  # noqa: E402
 import geo_build as B  # noqa: E402
 import mine_plan_draw as M  # noqa: E402
+import mine_skin as SKIN  # noqa: E402
 import mire_build as MB  # noqa: E402
 
 OUT = os.environ["GEO_DATA"] = os.path.join(HERE, "mine_out")
@@ -128,7 +129,7 @@ def voids():
     out.append((s[0] - 1, s[1] + 1, s[2] - 1, s[3] + 1, -446, 34))
     for f, n, (u, v) in M.STOPS2:
         out.append((u - 11, u + 8, ROOM[(f, n)][1][3] - .5, s[2], FL[f], FL[f] + 14))
-    return out
+    return out + SKIN.holes()
 
 
 def carve(P, masses, holes):
@@ -215,11 +216,6 @@ def ledges(P):
                 put(P, "승강장 보", wall - 6 if f != "2F" else u0, u1, y - 3, y - .6, v1 - 3.4, v1 - 1, "ir", "Metal")
                 for i in range(n):
                     put(P, "승강장 널", u0 + (0 if f == "2F" else -.2), u1, y - .62, y, v0 + (v1 - v0) * i / n + .06, v0 + (v1 - v0) * (i + 1) / n - .06, ("wd", "wdL", "wdD", "wd")[i * 3 % 4], "WoodPlanks")
-                for v in (v0 + 4, v1 - 4):                                                  # 구상도의 받침대: 산에서 비스듬히 받친다
-                    a, b = np.array([wall, y - 30.0]), np.array([u1 - 4, y - 3.2])
-                    if solid(wall - 2, v, y - 30) and u1 - wall > 12:
-                        c, L = (a + b) / 2, float(np.linalg.norm(b - a))
-                        P.put("받침대", (L, 2.4, 2.4), (W(c[0]), c[1], Z(v)), "ir", "Metal", (0, 0, math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))))
                 P.group = "선반"
             else:
                 put(P, "선반 돌", u0, u1, y - .5, y + .02, v0, v1, "kaoD" if f == "3F" else "mr2" if FL[f] < 300 else "mr3")
@@ -253,7 +249,7 @@ def lift(P, name, title, box, door, stops, speed, sealed, H):
     u0, u1, v0, v1 = box
     cu, cv, w = (u0 + u1) / 2, (v0 + v1) / 2, (u1 - u0) / 2 - .6
     y = FL["1F"]
-    P.model(name, ["StopLift"], Stops=json.dumps([[n, h] for n, h in stops], ensure_ascii=False), Sealed=",".join(sealed), Home="1F", Speed=speed, Title=title, Face="Right" if door == "u-" else "Back", Persistent=True)
+    P.model(name, ["StopLift"], Stops=json.dumps([[n, h] for n, h in stops], ensure_ascii=False), Sealed=",".join(sealed), Home="1F", Speed=speed, Title=title, Face="Right" if door == "u-" else "Back", Persistent=True, CableTop=562 if door == "u-" else 34)
     side = {"u-": (-1, 0), "v-": (0, -1)}[door]
     for n, h in stops:                                                                      # 부르는 단추와 층마다 막는 쇠살문
         P.group = name
@@ -273,8 +269,11 @@ def lift(P, name, title, box, door, stops, speed, sealed, H):
     n = int((u1 - u0) / 4)
     for i in range(n if stops[0][1] < stops[1][1] else 0):                                  # 1F 가 맨 위인 승강기는 덮개가 없다
         put(P, "덮개", u0 + (u1 - u0) * i / n + .04, u0 + (u1 - u0) * (i + 1) / n - .04, y - 1, y - .02, v0, v1, ("wdD", "wd")[i % 2], "WoodPlanks")
-    cab = name + "/Cab"
+    cab = name + "/Cab"                                                                      # 보이는 칸은 틀(V_Cage), 상자들은 안 보이는 부딪힘
     P.model(cab)
+    P.kit("V_Cage", W(cu), y, Z(cv), 0 if door == "u-" else -90, 1 if w > 12 else round(24 / 28, 3))
+    P.kits[-1] += [False, cab]
+    P.veil = True
     put(P, "칸 바닥", cu - w, cu + w, y - .9, y + .05, cv - w, cv + w, "wd", "WoodPlanks")
     for s in (-1, 1):
         for q in ((cu + s * w - .5, cu + s * w + .5, cv - w, cv + w), (cu - w, cu + w, cv + s * w - .5, cv + s * w + .5)):
@@ -303,7 +302,8 @@ def lift(P, name, title, box, door, stops, speed, sealed, H):
         put(P, "지붕 보", cu - w, cu + w, y + H - .9, y + H - .2, cv + t - .4, cv + t + .4, "ir", "Metal")
         put(P, "지붕 보", cu + t - .4, cu + t + .4, y + H - .9, y + H - .2, cv - w, cv + w, "ir", "Metal")
     put(P, "칸 고리", cu - 1.6, cu + 1.6, y + H, y + H + 2.4, cv - 1.6, cv + 1.6, "irR", "CorrodedMetal")
-    P.put("칸등", (1.4, 1.4, 1.4), (W(cu), y + H - 2.2, Z(cv)), "amber", "Neon", hit=False, light=[255, 196, 120, 34, 1.2])
+    P.veil = False
+    P.put("칸등", (.4, .4, .4), (W(cu), y + H - 2.2, Z(cv)), "amber", "SmoothPlastic", t=1.0, hit=False, light=[255, 196, 120, 34, 1.2])
     P.group = cab + "/Door"
     for i in range(int(g * 2 / 2) + 1):
         t = -g + i * 2
@@ -327,18 +327,17 @@ def lifts(P):
     stops = [(f, FL[f]) for f, _ in M.STOPS]
     lift(P, "큰 승강기", "큰 승강기", M.CAGE, "u-", stops + [("B6", FL["B6"])], 50, ["B6"], 19)
     lift(P, "지하 승강기", "지하 승강기", M.SHAFT2, "v-", [(f, FL[f]) for f, *_ in M.STOPS2], 45, ["B3", "B5", "B6"], 13)
-    # 도르래 받침: 꼭대기 오른쪽으로 비스듬히
-    P.group = "도르래"
+    # 칸을 이끄는 탑과 꼭대기 바퀴 둘. 줄과 바퀴는 화면(StopLiftView)이 칸에 맞춰 움직인다
     u0, u1, v0, v1 = M.CAGE
     cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
-    for dv in (-8, 8):
-        for a, b, t in (((464, 516), (cu + 2, 552), 4), ((464, 486), (cu, 549), 3.4), ((464, 552), (cu + 2, 553), 3)):
-            a, b = np.array(a, float), np.array(b, float)
-            c, L = (a + b) / 2, float(np.linalg.norm(b - a))
-            v = min(cv + dv, 250) if False else cv + dv
-            P.put("도르래 받침", (L, t, t), (W(c[0]), c[1], Z(v)), "ir", "Metal", (0, 0, math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))))
-    for u in (cu, cu - 22):
-        P.put("도르래", (3, 16, 16), (W(u), 552, Z(cv)), "irR", "CorrodedMetal", (0, 90, 0), shape="Cylinder")
+    for i in range(16):
+        P.kit("V_Rail", W(cu), 8 + 34 * i, Z(cv))
+        P.kits[-1] += [False, "승강기 탑"]
+    P.kit("V_Head", W(cu), 552, Z(cv))
+    P.kits[-1] += [False, "승강기 탑"]
+    for du in (-8, -32):
+        P.kit("V_Wheel", W(cu + du), 562, Z(cv))
+        P.kits[-1] += [False, "큰 승강기/Wheels"]
     P.group = "마당 울타리"
     y = FL["1F"]
     for q in ((u0 - 1.4, u1 + 1.4, v0 - 1.8, v0 - 1), (u0 - 1.4, u1 + 1.4, v1 + 1, v1 + 1.8), (u1 + 1, u1 + 1.8, v0 - 1.8, v1 + 1.8), (u0 - 1.4, u0 - .8, v0 - 1.8, 312), (u0 - 1.4, u0 - .8, 328, v1 + 1.8)):
@@ -445,6 +444,7 @@ def main():
     ramps(P)
     ledges(P)
     lifts(P)
+    SKIN.build(P, sys.modules[__name__])
     rooms(P)
     S = ground(P)
     B.unflicker(P.rows)
@@ -471,7 +471,7 @@ def main():
         k[r[0].split("/")[0]] = k.get(r[0].split("/")[0], 0) + 1
     print("부품 %d" % len(P.rows), k)
     bad = ["반짝임 %s ↔ %s %s" % (P.rows[a][1], P.rows[b][1], P.rows[a][6][:3]) for a, b, *_ in B.flicker(P.rows)]
-    bad += walk(P)
+    bad += walk(P) + SKIN.check()
     lo, hi, _ = B.world_boxes(P.rows)
     rock = np.array([r[1] == "산" for r in P.rows])
     for i, r in enumerate(P.rows):                                                          # 부르는 단추가 바위에 묻히면 못 부른다
@@ -495,7 +495,7 @@ def way(f, r, a, b):
     import heapq
     block = [(u0 - 4, u1 + 4, v0 - 4, v1 + 4) for _, (u0, u1, v0, v1) in M.FIX[f]] + ([(u - w / 2 - 4, u + w / 2 + 4, v - d / 2 - 4, v + d / 2 + 4) for _, u, v, w, d, _ in M.BUILD] if r[0] == "주거 동굴" else [])
     q = r[1]
-    inn = lambda p: tuple(min(max(t, lo + 4.2), hi - 4.2) for t, lo, hi in ((p[0], q[0], q[1]), (p[1], q[2], q[3])))  # noqa: E731
+    inn = lambda p: tuple(min(max(t, lo + k), hi - 4.2) for t, lo, hi, k in ((p[0], q[0], q[1], 4.2), (p[1], q[2], q[3], 9 if r[0] == "앞 선반" else 4.2)))  # noqa: E731
     door, (a, b) = (a, b), (inn(a), inn(b))
     ps = [a, b] + [(x, y) for c in block for x in (c[0] - .5, c[1] + .5) for y in (c[2] - .5, c[3] + .5) if q[0] + 4 < x < q[1] - 4 and q[2] + 4 < y < q[3] - 4]
     see = lambda s, t: not any(c[0] < s[0] + (t[0] - s[0]) * k / 40 < c[1] and c[2] < s[1] + (t[1] - s[1]) * k / 40 < c[3] for c in block for k in range(1, 40))  # noqa: E731
