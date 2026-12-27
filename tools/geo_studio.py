@@ -80,7 +80,7 @@ return #data"""
 
 KITS = HEAD + """local n = 0
 for _, k in HS:JSONDecode(%s) do
-	local m = SS.RomanKit[k[2]]:Clone()
+	local m = (SS.RomanKit:FindFirstChild(k[2]) or SS.ForestKit[k[2]]):Clone()        -- 나무는 온 섬이 ForestKit 하나로
 	if k[7] ~= 1 then m:ScaleTo(k[7]) end
 	if DIM < 1 then
 		for _, d in m:GetDescendants() do
@@ -89,6 +89,8 @@ for _, k in HS:JSONDecode(%s) do
 		end
 	end
 	m:PivotTo(if k[8] then CFrame.new(table.unpack(k[8])) else CFrame.new(k[3], k[4], k[5]) * CFrame.Angles(0, math.rad(k[6]), 0))        -- k[8] = 기울여 놓는 틀의 자리 열둘, k[9] = 넣을 무리(mire_deep.mesh)
+	local o = m:FindFirstChild("Origin")
+	if o then o:Destroy() end
 	m.Parent = group(k[1], k[9] or ({ U_Lift_Cab = "사슬 승강기/Sn3_MastLift" })[k[2]] or "건물")          -- 승강기 칸은 바닥과 함께 움직인다
 	n += 1
 end

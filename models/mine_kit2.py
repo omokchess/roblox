@@ -409,8 +409,17 @@ def lever(g):
     lathe_at(g, "MRust", M @ AT(0, 0, 4.6), [(.3, 0), (.6, .2), (.6, 1.6), (.3, 1.8)], 12)
 
 
+def stump(g):
+    """그루터기(폭 5, 높이 3.4): 뿌리가 벌어진 밑동, 도끼가 두 번 들어간 비스듬한 단면. 줄기 두께·빛깔은 ForestKit 솔과 맞춘다"""
+    ring = lambda r, z, tilt=0.0, flare=0.0: [V((math.cos(a) * (r + flare * (i % 3 == 0)), math.sin(a) * (r + flare * (i % 3 == 0)), z + tilt * math.cos(a))) for i, a in ((i, i * PI / 4.5 + .2) for i in range(9))]  # noqa: E731
+    C.loft(g, "MWoodD", AT(0, 0, 0), [ring(2.3, -1.2, 0, 1.3), ring(1.9, .5, 0, .7), ring(1.6, 1.6, 0, .15), ring(1.55, 3.0, .45)])
+    C.loft(g, "MWoodL", AT(0, 0, .02), [ring(1.32, 2.9, .45), ring(1.3, 3.04, .45)])
+    C.loft(g, "MWoodD", AT(0, 0, .05), [ring(.62, 2.9, .45), ring(.6, 3.05, .45)])
+    slab(g, "MWoodL", AT(.9, .2, 2.7) @ RY(.5), .5, 2.0, 1.1, .1)
+
+
 KIT = dict(Winder=winder, Winder_Fire=brazier, Gate_Leaf=leaf, Gate_Jamb=jamb, Hearth_Sq=hearth, Cot=cot, Chair=chair, Judge=judge, Judge_Seat=seat, Evidence=evidence, Court_Rail=rail, Long_Table=table, Bell=bell, Desk_Big=desk,
-           Track=track, Buffer=buffer, Cart=cart, Cart_Load=load, Pump=pump, Gauge=gauge, Sluice=sluice, Vein_Cu=vein(0), Vein_Au=vein(1), Lode_Cu=lode(0), Lode_Au=lode(1), Timber_S=timber(14, 15), Timber_M=timber(18, 20), Timber_L=timber(26, 24), Prop=prop, Ingots=ingots, Bins=bins, Switch=lever)
+           Track=track, Buffer=buffer, Cart=cart, Cart_Load=load, Pump=pump, Gauge=gauge, Sluice=sluice, Vein_Cu=vein(0), Vein_Au=vein(1), Lode_Cu=lode(0), Lode_Au=lode(1), Timber_S=timber(14, 15), Timber_M=timber(18, 20), Timber_L=timber(26, 24), Prop=prop, Ingots=ingots, Bins=bins, Switch=lever, Stump=stump)
 PREFIX = {"V%02d" % (i + 1): "V_" + n for i, n in enumerate(KIT)}
 A.SKIN.update({"MCoal": ((44, 40, 38), "Slate"), "MHot": ((226, 104, 40), "Neon"), "MLinen": ((196, 184, 156), "Fabric")})
 A.R.PALETTE.update({k: "#%02X%02X%02X" % c for k, (c, _) in A.SKIN.items()})
