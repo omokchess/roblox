@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """canyon_float.py — 사막에서 아무 데도 닿지 않고 떠 있는 것을 찾는다(2026-12-26). geo_float.py 와 달리 틀의 진짜 조각 크기를 Studio 에서 읽어 본다.
-  python tools/canyon_float.py [틈 .2]     (맵이 올라간 Studio 가 켜져 있어야 한다, 20초쯤)"""
+  python tools/canyon_float.py [틈 .2] [나온 폴더 canyon_out] [맵 이름 사막협곡]     (맵이 올라간 Studio 가 켜져 있어야 한다, 20초쯤)
+  늪: python tools/canyon_float.py .2 mire_out 늪지대3"""
 import collections
 import json
 import os
@@ -13,8 +14,8 @@ from geo_float import touch  # noqa: E402
 from studio_run import Studio  # noqa: E402
 
 KITS = """local o = {}
-for _, m in workspace.Surface["사막협곡"]:GetDescendants() do
-	if m:IsA("Model") and m.Name:match("^[FZO]_") then
+for _, m in workspace.Surface["%s"]:GetDescendants() do
+	if m:IsA("Model") and m.Name:match("^%%u_") then
 		for _, p in m:GetDescendants() do
 			if p:IsA("BasePart") and p.Transparency < 0.95 then
 				table.insert(o, table.concat({ m.Name, tostring(m:GetPivot().Position), p.Size.X, p.Size.Y, p.Size.Z, p.CFrame:GetComponents() }, "|"))
@@ -25,11 +26,11 @@ end
 return #o .. "\\n" .. table.concat(o, "\\n", math.min(#o + 1, %d), math.min(#o, %d))"""
 
 
-def kits():
+def kits(place):
     st, out, a = Studio(), [], 1
     try:
         while True:
-            n, *rows = st.run(KITS % (a, a + 249)).strip().split("\n")
+            n, *rows = st.run(KITS % (place, a, a + 249)).strip().split("\n")
             out += [r.split("|") for r in rows if r.count("|") == 16]
             a += 250
             if a > int(n):
@@ -41,11 +42,11 @@ def kits():
 
 def main():
     gap, cell = float(sys.argv[1]) if sys.argv[1:] else .2, 16
-    rows = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "canyon_out", "parts.json"), encoding="utf-8"))
+    rows = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), (sys.argv[2:] or ["canyon_out"])[0], "parts.json"), encoding="utf-8"))
     box = [(np.array(r[6][:3], float), np.array(r[6][3:], float).reshape(3, 3), np.array(r[5], float) / 2 + gap / 2) for r in rows if r[7] < .95]
     name, up, last = [(r[0], r[1]) for r in rows if r[7] < .95], [], {}
     up.extend(range(len(box)))
-    for k in kits():
+    for k in kits((sys.argv[3:] or ["사막협곡"])[0]):
         v = [float(q) for q in k[2:]]
         i = last.setdefault((k[0], k[1]), len(box))                                          # 같은 소품의 조각은 한 몸
         up.append(i)

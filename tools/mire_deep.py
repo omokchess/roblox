@@ -253,7 +253,7 @@ FALLING = [   # 벽에 삼켜진 것: (y, 벽 쪽, 종류, 벽을 따라 비낌,
 def falling(P):
     P.zone, P.group = "떨어지는 굴", "굴"
     x0, x1, z0, z1 = M.HOLE
-    shaft(P, x0, x1, z0, z1, D + 190, -30, VIO, speed=[(D + 150, 4, -130), (D + 4, D + 150, -58)], name="끌어내림")
+    shaft(P, x0, x1, z0, z1, D + 190, -26, VIO, speed=[(D + 150, 4, -130), (D + 4, D + 150, -58)], name="끌어내림")
     P.group = "삼켜진 것"
     cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
     for n, (y, side, what, off, tilt) in enumerate(FALLING):
@@ -263,6 +263,7 @@ def falling(P):
         elif what == "초롱":
             dx, dz = dict(N=(0, 3), S=(0, -3), W=(3, 0), E=(-3, 0))[side]
             lantern(P, x + dx, y, z + dz, 60, 2.6, 14)
+            P.box("초롱 대", *sorted((x - dx * .5 - .4 * (dx == 0), x + dx * 1.3 + .4 * (dx == 0))), y + 13.6, y + 14.4, *sorted((z - dz * .5 - .4 * (dz == 0), z + dz * 1.3 + .4 * (dz == 0))), "oldD", "Wood", hit=False)
         elif what == "배":
             dx, dz = dict(N=(0, 1), S=(0, -1), W=(1, 0), E=(-1, 0))[side]
             boat(P, x + dx, y, z + dz, 90 if dz else 0, 74 if side in "NW" else -74)
@@ -375,7 +376,7 @@ def lake(P):
     for x, z, w in ((1866, 1101.6, 16), (2060, 1538.4, 12)):
         P.box("물켜", x - w / 2, x + w / 2, WL - .4, D + 112, z - 1, z + 1, "murk", "SmoothPlastic", t=.4, hit=False)
     P.group = "빛"
-    for x, y, z, f, s in ((1642, 14, 1250, "W", 2.4), (1642, 40, 1390, "W", 3), (1700, 26, 1102, "N", 2.6), (1960, 18, 1102, "N", 2.4), (2180, 34, 1102, "N", 3), (2238, 20, 1180, "E", 2.4), (2238, 30, 1420, "E", 2.8), (1860, 20, 1538, "S", 2.6), (1700, 34, 1538, "S", 3), (2000, 60, 1538, "S", 3.4), (1642, 86, 1300, "W", 4), (2238, 92, 1300, "E", 4)):
+    for x, y, z, f, s in ((1642, 14, 1250, "W", 2.4), (1642, 40, 1390, "W", 3), (1700, 26, 1102, "N", 2.6), (1960, 18, 1102, "N", 2.4), (2180, 34, 1102, "N", 3), (2238, 20, 1180, "E", 2.4), (2238, 30, 1420, "E", 2.8), (1860, 20, 1538, "S", 2.6), (1700, 34, 1538, "S", 3), (2000, 60, 1538, "S", 3.4), (1637, 86, 1300, "W", 4), (2242, 92, 1300, "E", 4)):
         fungi(P, x, D + y, z, f, s)
     P.put("바람 자리", (18, .6, 18), (2110, D + 3, 1150), "fungD", "SmoothPlastic", hit=False, light=[170, 240, 224, 56, 1.6])
     for i, (dx, dz) in enumerate(((-13, -9), (13, -11), (-12, 12), (14, 10))):           # 바람 기둥 둘레에 꽂은 바람개비: 올라가는 자리라는 표시
@@ -644,7 +645,7 @@ def chambers(P):
     mesh(P, "Wells", x, D, z)
     solid(P, x - 5.4, x + 5.4, D, D + 15, z - 5.4, z + 5.4)
     for dx, dz in ((-46, -46), (-44, 10), (2, -48)):
-        P.box("초롱 장대", x + dx - .4, x + dx + .4, D - 1, D + 11, z + dz - .4, z + dz + .4, "oldD", "Wood")
+        P.box("초롱 장대", x + dx - .4, x + dx + .4, D - 1, D + 12, z + dz - .4, z + dz + .4, "oldD", "Wood")
         lantern(P, x + dx, D + 12.6, z + dz, 42, 1.5)
     # 진흙 구덩이: 정예 싸움터. 가운데는 비우고 벽 쪽에만
     x0, x1, z0, z1 = room("진흙 구덩이")
@@ -698,8 +699,8 @@ def descent(P):
     for i, (dx, dz) in enumerate(((12, -11), (12, 11))):
         pinwheel(P, 3130 + dx, E, 1510 + dz, 70 + i * 40, 1 + i * .1)
     P.group = "불"
-    for x, z, y in ((3150, 990, D + 30), (3134, 1120, D + 24), (3166, 1226, D + 18), (3136, 1326, D + 10)):
-        lantern(P, x, y, z, 48, 1.5, 14)
+    for x, z, y, l in ((3150, 990, D + 30, 14), (3134, 1120, D + 24, 20.6), (3166, 1226, D + 18, 19.6), (3136, 1326, D + 10, 17.8)):
+        lantern(P, x, y, z, 48, 1.5, l)
 
 
 def antechamber(P):
@@ -748,7 +749,7 @@ def sealed(P):
             door(P, cx + dx, E + k * 7.9, z1 + (.2, 1)[(i + k) % 2], 180, -t, "ABC"[(i * 2 + k) % 3])
     P.group = "벽 앞 초롱"                                                   # 문짝마다 비추는 초롱 넷과, 틈으로 새는 보랏빛
     for x, y, z, l in ((cx - 21, E + 13, z1 + 15, 32), (cx + 19, E + 17, z1 + 13, 28), (cx - 7, E + 27, z1 + 14, 18), (cx + 9, E + 31, z1 + 16, 14)):
-        lantern(P, x, y, z, 50, 2.6, l)
+        lantern(P, x, y, z, 50, 2.6, l + 7)                                 # 천장 돌 속까지
     crack(P, cx - 3, E + 17, z1 + 1.7, 30, 0, .5, 36, 2, True)
     P.group = "손잡이"
     P.put("손잡이", (1.2, 1.2, 1.2), (cx, E + 4, z1 + 3.4), "pale", "SmoothPlastic", t=1.0, hit=False, tags=["DoorLever"], attr=dict(DoorId="늪 막힌 벽", Text="문을 밀어 본다", Locked=True, Need="늪 히든퀘스트"))
@@ -888,7 +889,7 @@ def window(P, x0, x1, y0, y1, z):
             P.box("창 쇠장식", x - 1.1, x + 1.1, y - 3.2, y + 3.2, z + 1.2, z + 4.3, "rust", "Metal", hit=False)
     for x in (x0 + 45, x1 - 45):
         P.put("빛 자리", (1, 1, 1), (x, y0 + 40, z + 16), "vio", "SmoothPlastic", t=1.0, hit=False, light=[150, 140, 236, 60, 2.6])
-    for x, a, y, z1 in ((x0 + 34, 9, F2 + .3, z + 17), (x1 - 40, -14, F2 + .3, z + 20)):                                       # 창을 보고 앉는 긴 의자
+    for x, a, y, z1 in ((x0 + 34, 9, F2, z + 17), (x1 - 40, -14, F2, z + 20)):                                       # 창을 보고 앉는 긴 의자
         P.push(x, y, z1, a)
         P.box("긴 의자", -9, 9, 1.9, 2.6, -1.7, 1.7, "oldw", "Wood")
         for s in (-1, 1):
@@ -966,7 +967,7 @@ def build(P, S, views, spots, doors):
     rows = [r for r in P.rows if r[8] and r[0] not in gates]
     lo, hi, _ = B.world_boxes(rows)
     bad = ["지하 길 %d %s" % (i, v) for i, w in enumerate(WALK) for v in CB.walk_check(lo, hi, w, lambda x, z: -9999, 2.6)]
-    for name, (x0, x1, z0, z1), y0, y1 in (("떨어지는 굴", M.HOLE, D + 2, 30), ("더 깊은 굴", M.DROP2, M.FALL2 + 2, E + 20), ("되돌아오는 바람", WIND3, M.FALL2 + 2, E + 20), *((a, b, D + 4 if b[0] < 2200 else D - 12, d + 30) for a, b, c, d in M.WIND)):   # 떨어지고 올라가는 몸(폭 6)이 걸리면 안 된다
+    for name, (x0, x1, z0, z1), y0, y1 in (("떨어지는 굴", M.HOLE, D + 2, 12), ("더 깊은 굴", M.DROP2, M.FALL2 + 2, E + 20), ("되돌아오는 바람", WIND3, M.FALL2 + 2, E + 20), *((a, b, D + 4 if b[0] < 2200 else D - 12, d + 30) for a, b, c, d in M.WIND)):   # 떨어지고 올라가는 몸(폭 6)이 걸리면 안 된다
         a, b, c, d = x0 + 7, x1 - 7, z0 + 7, z1 - 7
         hit = (lo[:, 0] < b) & (hi[:, 0] > a) & (lo[:, 2] < d) & (hi[:, 2] > c) & (lo[:, 1] < y1) & (hi[:, 1] > y0)
         bad += ["%s 막힘 %s %s" % (name, rows[i][1], rows[i][6][:3]) for i in np.where(hit)[0]]

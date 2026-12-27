@@ -101,6 +101,8 @@ ROCK = ("mesa", "cy3", "mesaL", "cy2", "mesa", "cyT", "cy3")
 class Sheet:
     """모래 한 장. mask·val = 칸(nx, nz)마다 덮나·높이, flat = 이 높이 그대로(집터·길 끝), heaps = 위 함수들. top = 이보다 위는 top 으로 맞춘다. road = 길(잔칸): 층 대신 .7 씩 낮은 단으로 이어 걸어 오른다"""
 
+    INSET = .14                                                                              # 돌 겹 끝을 겹마다 들이는 폭(늪은 .04: 넓으면 겹마다 벌어져 세로 틈이 보인다)
+
     def __init__(self, mask, val, heaps, flat=None, lock=None, top=None, zero=10.0, road=None):
         self.mask = mask
         fat = lambda a: a.repeat(F, 0).repeat(F, 1)  # noqa: E731
@@ -154,6 +156,7 @@ class Sheet:
 
     def _stones(self):
         """층 가장자리마다 낮은 쪽에 돌 겹"""
+        self.edges = []
         y, m, e, seq = self.y, self.m, C / F * K, 0
         for ax, d in ((1, 1), (1, -1), (0, 1), (0, -1)):                                      # ax = 낮은 쪽을 바라보는 축
             Y, M, W = (y, m, self.road) if ax == 1 else (y.T, m.T, self.road.T)                                          # Y[줄을 따라, 바깥]
@@ -179,9 +182,10 @@ class Sheet:
                     tread = min(TREAD, (room * e - .6) / n)
                     edge = (j + (d > 0)) * e
                     grow = [ax == 1 and (not 0 <= q < len(on) or not M[q, j] or Y[q, j] < hi - LIP) for q in (a - 1, i)]   # 볼록한 모서리는 한쪽 축만 감싼다
+                    self.edges.append((ax, d, j, edge, a, i, hi, lo, (n - 1) * tread))
                     for t in range(1, n):
                         dep = (n - t) * tread
-                        s, z1 = a * e - dep * grow[0] + .14 * t, i * e + dep * grow[1] - .14 * t     # 겹마다 끝을 조금씩 들여 반짝이지 않게
+                        s, z1 = a * e - dep * grow[0] + self.INSET * t, i * e + dep * grow[1] - self.INSET * t     # 겹마다 끝을 조금씩 들여 반짝이지 않게
                         seq += 1
                         L, row = ROW[(seq * 5 + t) % len(ROW)]
                         s0 = s - (seq * 7.3 + t * 11.9) % L
@@ -190,6 +194,8 @@ class Sheet:
                                 if seq % 2:
                                     p, q = L - q, L - p
                                 p, q = max(s, s0 + p), min(z1, s0 + q)
+                                if self.INSET < .1:                                          # 끝에 남는 토막은 옆 돌이 마저 덮는다
+                                    p, q = s if p < s + 1.7 else p, z1 if q > z1 - 1.7 else q
                                 if q - p < 1.6:
                                     continue
                                 r = (edge - .14 * t, edge + dep + f * tread * .28) if d > 0 else (edge - dep - f * tread * .28, edge + .14 * t)

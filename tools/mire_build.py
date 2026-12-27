@@ -58,6 +58,13 @@ SHORE = [(97, [(0, 22, 5, -2.4), (21, 34, 9, -5.6), (33, 58, 3.4, .6), (57, 66, 
          (131, [(0, 26, 6.6, -3), (25, 37, 12.4, -7.2), (36, 70, 3.2, -.2), (69, 88, 8.8, -4.6), (87, 101, 5, -2), (100, 131.4, 3.6, .5)])]
 
 
+# 층 위 가장자리 한 줄: (시작, 끝, 안쪽으로, 바깥으로, 솟음, 돌인가) — 폭과 내민 길이가 다 다르게
+LIPS = [(52, [(0, 11, 3.2, 2.4, .1, 0), (9.6, 14.2, 5.4, 3.6, .42, 1), (17, 21, 2.2, 4.8, .16, 0), (24.4, 37, 6.4, 1.5, .24, 0), (35.6, 39.6, 2.6, 4.2, .5, 1), (43, 50, 4.4, 3.3, .12, 0)]),
+        (61, [(0, 5.4, 6.2, 2.8, .46, 1), (4.6, 18, 2.8, 1.8, .14, 0), (16.4, 24, 5.2, 4.4, .22, 0), (27.6, 32, 3.4, 3, .38, 1), (35, 48, 4.4, 2.2, .1, 0), (46.8, 53, 6.8, 5, .28, 0), (56, 60, 2.4, 3.6, .5, 1)]),
+        (45, [(0, 8, 4.8, 4.2, .2, 0), (6.6, 11.4, 2.4, 2, .44, 1), (15, 29, 5.6, 2.7, .12, 0), (27.4, 32.6, 3, 5.2, .26, 0), (35.6, 41, 6, 3.2, .4, 1)]),
+        (57, [(0, 13.4, 4, 1.7, .16, 0), (12, 16.6, 6.6, 4, .48, 1), (20, 26.4, 3, 3.8, .1, 0), (25, 34, 5, 2, .3, 0), (38, 42.4, 2.8, 4.8, .36, 1), (41.2, 54, 3.8, 2.6, .2, 0)])]
+
+
 def grids():
     """칸마다 (땅인가, 높이, 종류) · 길 잔칸"""
     nx, nz = (M.X1 - M.X0) // C, (M.Z1 - M.Z0) // C
@@ -89,6 +96,8 @@ def grids():
 class Mire(N.Sheet):
     """늪 땅: 길은 표에 적은 높이 그대로(물·낮은 땅 위로는 둑이 된다)"""
 
+    INSET = .04
+
     def __init__(self, m, h, k, road, val, heaps=()):
         near = val.copy()                                                                    # 길 옆 두 잔칸은 길 높이로 당겨 비탈을 눕힌다
         N.C = C
@@ -108,6 +117,7 @@ class Mire(N.Sheet):
         self.y, self.road = np.round(y, 3), r
         self.rows, self.near = [], {}
         self._stones()
+        self._lips()
 
     TOPS = {0: None, 1: ("bed", "Mud"), 2: ("gr3", "Grass"), 3: None, 4: ("mud", "Mud"), 5: ("roadS", "Ground")}
 
@@ -130,14 +140,51 @@ class Mire(N.Sheet):
         low = np.where(self.m, self.y, 999)
         for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             low = np.minimum(low, np.roll(np.where(self.m, self.y, 999), d, (0, 1)))
-        e = C / N.F
+        e, self.paint, skins = C / N.F, np.zeros(self.y.shape, int), []
         for n, (q0, q1, r0, r1, y, kind) in enumerate(B.rects(self.y.T, (self.kind + 1).T, self.m.T)):
             a, b, c, d = M.X0 + q0 * e, M.X0 + q1 * e, M.Z0 + r0 * e, M.Z0 + r1 * e
             g = float(low[q0:q1, r0:r1].min())
             col, mat = self.skin(kind - 1, y, n)
             P.box("땅", a, b, y - 1, y, c, d, col, mat)
             P.box("땅 밑", a, b, min(g - 1.5, y - 3), y - 1, c, d, ("mudD", "rkW")[n % 2] if kind != 4 else "pit3", "Mud" if n % 2 == 0 else "Slate")
+            self.paint[q0:q1, r0:r1] = n
+            skins.append((col, mat))
         self.lay(P, self.rows)
+        for x0, x1, y0, y1, z0, z1, rock, i, j in self.lips:                                 # 윗땅과 같은 색 풀 자락, 사이사이 반쯤 묻힌 돌
+            c, mat = (rock, "Slate") if rock else skins[self.paint[i, j]]
+            P.box("턱 돌" if rock else "땅 자락", x0, x1, y0, y1, z0, z1, c, mat)
+
+    def _lips(self):
+        """층 위 가장자리를 들쭉날쭉하게(2026-12-27 사용자: "땅이 위쪽에 딱 1자로 잘려있어서 부자연스러운 느낌"): 풀 자락은 돌 겹 위로 내밀고, 돌은 윗땅에 반쯤 묻는다"""
+        e, self.lips = C / N.F, []
+        for n, (ax, d, j, edge, a, b, hi, lo, reach) in enumerate(self.edges):
+            Y, M_, W = (self.y, self.m, self.road) if ax == 1 else (self.y.T, self.m.T, self.road.T)
+            L, row = LIPS[n * 3 % len(LIPS)]
+            s, end = a * e, b * e
+            u = s - n * 13.7 % L
+            while u < end:
+                for k, (p, q, back, out, dh, rock) in enumerate(row):
+                    if n % 2:
+                        p, q = L - q, L - p
+                    p, q = max(s + .3, u + p), min(end - .3, u + q)
+                    if q - p < 2:
+                        continue
+                    i0, i1 = int(p // e), min(b, int(q // e) + 1)
+                    if W[i0:i1, j].any():
+                        continue
+                    top = float(Y[i0:i1, j].max())
+                    o = j - d
+                    deep = 0 <= o < Y.shape[1] and (M_[i0:i1, o] & ~W[i0:i1, o] & (abs(Y[i0:i1, o] - top) < .9)).all()
+                    back, out = back if deep else min(back, 3.6), min(out, max(1.0, reach - .5))
+                    r = sorted((edge - d * back, edge + d * out))
+                    i = min(i1 - 1, int((p + q) / 2 // e))
+                    x = (p + M.X0, q + M.X0, r[0] + M.Z0, r[1] + M.Z0) if ax == 1 else (r[0] + M.X0, r[1] + M.X0, p + M.Z0, q + M.Z0)
+                    box = (x[0], x[1], min(top - 1.7, lo + .4), top + dh + (n * 7 + k * 3) % 11 * .013, x[2], x[3])
+                    self.lips.append((*box, ("rk0", "rk1", "rk3", "rk2")[(n + k) % 4] if rock else None, *((i, j) if ax == 1 else (j, i))))
+                    for g in range(int(x[0] // 12), int(x[1] // 12) + 1):
+                        for h in range(int(x[2] // 12), int(x[3] // 12) + 1):
+                            self.near.setdefault((g, h), []).append(box)
+                u += L
 
     def lay(self, P, rows):
         for x0, x1, y0, y1, z0, z1, cap, rock in rows:
@@ -177,6 +224,20 @@ def rocks(P, S):
                 P.box("바위 이끼", q[0] - .5, q[1] + .5, y - 1.6, y, q[2] - .5, q[3] + .5, ("moss", "mossL", "mossD")[(n + i) % 3], "Grass")
 
 
+def den(P, S):
+    """수렁 어귀를 품은 바위 무더기(M.DEN)"""
+    P.zone, P.group = "바위", "수렁 어귀"
+    for i, (a, b, c, d, y0, y1, cap) in enumerate(M.DEN):
+        tone = ("rk0", "rk1", "rk3", "rk0", "rk2")[i * 2 % 5]
+        if y0 is None:                                                                        # 땅에 박힌 덩이는 밑동을 한 단 굵게
+            g = min(v for v in (S.at(x, z) for x in (a, b) for z in (c, d)) if v is not None)
+            P.box("바위 밑동", a - .7, b + .7, BED, g + (y1 - g) * (.2 + .05 * (i % 3)), c - .7, d + .7, ("rkW", "rk3")[i % 2], "Slate")
+            y0 = BED
+        P.box("바위", a, b, y0, y1 - (1.6 if cap else 0), c, d, tone, "Slate")
+        if cap:
+            P.box("바위 이끼", a - .5, b + .5, y1 - 1.6, y1, c - .5, d + .5, ("moss", "mossL", "mossD")[i % 3], "Grass")
+
+
 def shore(P, S):
     """섬 둘레: 물가 바위와 밑바위"""
     P.zone, P.group = "땅", "물가"
@@ -198,7 +259,7 @@ def shore(P, S):
                 u0, u1 = a * C + (M.X0 if ax == 1 else M.Z0), i * C + (M.X0 if ax == 1 else M.Z0)
                 edge = (j + (d > 0)) * C + (M.Z0 if ax == 1 else M.X0)
                 x, z = ((u0 + u1) / 2, edge) if ax == 1 else (edge, (u0 + u1) / 2)
-                if M.ins(M.PIT[0][0], x, z):
+                if M.ins(M.HOLE, x, z):
                     continue
                 seq += 1
                 L, row = SHORE[seq % 4]
@@ -218,7 +279,7 @@ def shore(P, S):
                     s += L
     P.group = "밑바위"
     solid = m.copy()
-    (x0, x1, z0, z1), _ = M.PIT[0]
+    x0, x1, z0, z1 = M.HOLE
     solid[(x0 - M.X0) // C:(x1 - M.X0) // C, (z0 - M.Z0) // C:(z1 - M.Z0) // C] = False
     for q0, q1, r0, r1, *_ in B.rects(solid.T.astype(float), solid.T.astype(int), solid.T):
         P.box("밑바위", M.X0 + q0 * C + .05, M.X0 + q1 * C - .05, BED, -5.5, M.Z0 + r0 * C + .05, M.Z0 + r1 * C - .05, "rkW", "Slate")
@@ -237,7 +298,7 @@ def water(P, S):
 
 
 VIEWS = [   # (이름, 선 자리 x z, 볼 자리 x z, 볼 높이, 사람)
-    ("휴식처에서", 2265, 660, 2180, 900, 14, True), ("큰나무 쪽", 2170, 1060, 1960, 1300, 8, True), ("수렁 가", 2080, 1330, 1940, 1320, -14, True), ("제단 길", 2040, 902, 1710, 930, 16, True), ("마녀 섬", 2380, 1196, 2660, 1214, 14, True),
+    ("휴식처에서", 2265, 660, 2180, 900, 14, True), ("큰나무 쪽", 2170, 1060, 1960, 1300, 8, True), ("수렁 바위 앞", 2110, 1320, 1950, 1320, 20, True), ("수렁 어귀", 1852, 1312, 1880, 1358, 12, True), ("수렁 굴 안", 1888, 1354, 1944, 1318, 5, True), ("제단 길", 2040, 902, 1710, 930, 16, True), ("마녀 섬", 2380, 1196, 2660, 1214, 14, True),
     ("큰길", 2300, 1480, 2560, 1640, 10, True), ("마을 북문", 2740, 1650, 2740, 1900, 12, True), ("서브보스", 2060, 1905, 1800, 1900, 4, True), ("서쪽 물가", 1560, 1180, 1640, 1400, 14, True), ("논", 2740, 2270, 2500, 2380, 5, True), ("동쪽 언덕", 3150, 1440, 2980, 1700, 14, True), ("북 언덕", 2010, 700, 1760, 600, 20, True),
 ]
 
@@ -249,11 +310,12 @@ def main():
     S.build(P)
     rough = CB.settle(P) if False else []
     rocks(P, S)
+    den(P, S)
     shore(P, S)
     water(P, S)
-    lo, hi, _ = B.world_boxes(P.rows)                                                        # 바람 구멍 안으로 나온 층 돌·물가 바위는 뺀다
+    lo, hi, _ = B.world_boxes(P.rows)                                                        # 바람 구멍과 수렁 안으로 나온 층 돌·물가 바위는 뺀다
     clog = np.zeros(len(P.rows), bool)
-    for _, (a, b, c, d), *_ in M.WIND:
+    for a, b, c, d in [w[1] for w in M.WIND] + [M.HOLE]:
         clog |= (lo[:, 0] < b - 1) & (hi[:, 0] > a + 1) & (lo[:, 2] < d - 1) & (hi[:, 2] > c + 1) & (hi[:, 1] > -60)
     P.rows[:] = [r for r, x in zip(P.rows, clog) if not (x and r[0].startswith("땅/"))]
     views = [[n, x, z, S.at(x, z), tx, tz, ty, w] for n, x, z, tx, tz, ty, w in VIEWS]
@@ -264,7 +326,7 @@ def main():
     B.unflicker(P.rows)
     os.makedirs(OUT, exist_ok=True)
     e = S.m[::N.F, ::N.F].copy()
-    e[(M.PIT[0][0][0] - M.X0) // C:(M.PIT[0][0][1] - M.X0) // C, (M.PIT[0][0][2] - M.Z0) // C:(M.PIT[0][0][3] - M.Z0) // C] = True
+    e[(M.HOLE[0] - M.X0) // C:(M.HOLE[1] - M.X0) // C, (M.HOLE[2] - M.Z0) // C:(M.HOLE[3] - M.Z0) // C] = True
     for _, (a, b, c, d), *_ in M.WIND:                                                        # 바람 굴 자리의 바다 지형도 판다
         e[(a - M.X0) // C:(b - M.X0) // C, (c - M.Z0) // C:(d - M.Z0) // C] = True
     f = e.copy()
@@ -279,9 +341,11 @@ def main():
         n[r[0].split("/")[0]] = n.get(r[0].split("/")[0], 0) + 1
     print("부품 %d" % len(P.rows), n)
     bad = rough + ["반짝임 %s ↔ %s %s" % (P.rows[a][1], P.rows[b][1], P.rows[a][6][:3]) for a, b, *_ in B.flicker(P.rows)]
-    lo, hi, _ = B.world_boxes([r for r in P.rows if r[0].split("/")[0] in ("땅", "바위") and r[1] not in ("땅", "땅 밑", "층 돌", "이끼", "늪물") or r[0].split("/")[0] in ("꾸밈", "마을")])
+    lo, hi, _ = B.world_boxes([r for r in P.rows if r[0].split("/")[0] in ("땅", "바위") and r[1] not in ("땅", "땅 밑", "층 돌", "이끼", "늪물", "땅 자락", "턱 돌") or r[0].split("/")[0] in ("꾸밈", "마을")])
     for name, _, pts in M.PATHS:
         bad += ["길 %s %s" % (name, v) for v in CB.walk_check(lo, hi, [(x, z, S.at(x, z)) for x, z, _ in M.steps(pts, 4)], lambda x, z: S.at(x, z) if S.at(x, z) is not None else -99)]
+    lo, hi, _ = B.world_boxes([r for r in P.rows if r[8] and r[0].split("/")[0] in ("바위", "꾸밈", "나무")])          # 숨은 어귀는 늘 걸어 들어갈 수 있어야 한다
+    bad += ["수렁 어귀 %s" % v for v in CB.walk_check(lo, hi, [(x, z, S.at(x, z)) for x, z, _ in M.steps(M.DEN_WAY, 3)], lambda x, z: S.at(x, z) if S.at(x, z) is not None else -99)]
     for b in bad[:50]:
         print("  !", b)
     print("문제 %d" % len(bad))
