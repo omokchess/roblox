@@ -97,13 +97,14 @@ class Mire(N.Sheet):
     """늪 땅: 길은 표에 적은 높이 그대로(물·낮은 땅 위로는 둑이 된다)"""
 
     INSET = .04
+    FLAT = ("섬", "구덩이", "터")                                                              # 높이를 뭉개지 않고 표에 적은 그대로 두는 땅
 
     def __init__(self, m, h, k, road, val, heaps=()):
         near = val.copy()                                                                    # 길 옆 두 잔칸은 길 높이로 당겨 비탈을 눕힌다
         N.C = C
         self.kind = k.repeat(N.F, 0).repeat(N.F, 1)
         self.kind[road] = KIND.index("길")
-        flat = np.isin(k, [KIND.index(q) for q in ("섬", "구덩이", "터")])
+        flat = np.isin(k, [KIND.index(q) for q in self.FLAT])
         super().__init__(m, h, heaps, flat=flat, zero=0.0, road=None)
         y, r = self.y, road & self.m
         y[r] = np.round(near[r] / .7) * .7

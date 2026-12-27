@@ -89,7 +89,7 @@ return #data"""
 
 KITS = HEAD + """local n = 0
 for _, k in HS:JSONDecode(%s) do
-	local m = (SS.RomanKit:FindFirstChild(k[2]) or SS.RuinsKit:FindFirstChild(k[2]) or SS.ForestKit[k[2]]):Clone()        -- 나무는 온 섬이 ForestKit 하나로
+	local m = (SS.RomanKit:FindFirstChild(k[2]) or SS.RuinsKit:FindFirstChild(k[2]) or SS.JeolhwaKit:FindFirstChild(k[2]) or SS.JeolhwaProps:FindFirstChild(k[2]) or SS.ForestKit[k[2]]):Clone()        -- 나무는 온 섬이 ForestKit 하나로
 	if k[7] ~= 1 then m:ScaleTo(k[7]) end
 	if DIM < 1 then
 		for _, d in m:GetDescendants() do
@@ -190,7 +190,7 @@ def main():
             n = st.run(KITS % js([k for k in kits if k[0] in zones])).strip()
             st.run(SPOTS % js([s for s in spots if s["zone"] in zones]))
             st.run(MODELS % js([m for m in load("models.json") if m[0] in zones]))
-            if os.environ.get("GEO_TOP") in ("광산2", "탑의성역3"):                                              # 기본 나무 무늬는 어두운 데서 핏빛이 된다: 무늬 없이 결만 있는 갈래(mine_wood)
+            if os.environ.get("GEO_TOP") in ("광산2", "탑의성역3", "평원2", "숲3"):                                              # 기본 나무 무늬는 어두운 데서 핏빛이 된다: 무늬 없이 결만 있는 갈래(mine_wood)
                 st.run(HEAD + MINE_WOOD + "for _, n in HS:JSONDecode(%s) do wood(zone(n)) end" % js(zones))
             if load("carve.json"):                                                           # 땅 밑 지형(사막 협곡): 그 자리 바닷물·모래 지형을 파낸다
                 st.run(HEAD + "for _, b in HS:JSONDecode(%s) do workspace.Terrain:FillBlock(CFrame.new((b[1] + b[2]) / 2, -18, (b[3] + b[4]) / 2), Vector3.new(b[2] - b[1], 44, b[4] - b[3]), Enum.Material.Air) end" % js(load("carve.json")))

@@ -15,9 +15,10 @@
 local PlazaService = {}
 PlazaService.__index = PlazaService
 
-local SPAWN_CENTER = Vector3.new(225, 2, 520)
--- 시작할 때 바라볼 곳: 궁 정문
-local LOOK_AT = Vector3.new(225, 8, 640)
+-- 2026-12-28 평원 2판(tools/green_plan.py): 나루에서 시작해 들을 가로질러 절화 성벽을 본다
+local SPAWN_CENTER = Vector3.new(-220, 10, 680)
+-- 시작할 때 바라볼 곳: 절화 서문
+local LOOK_AT = Vector3.new(210, 40, 670)
 
 local function surfaceYAt(x: number, z: number, ignore: Instance?): number
 	local params = RaycastParams.new()

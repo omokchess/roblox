@@ -15,7 +15,7 @@ from studio_run import Studio  # noqa: E402
 
 KITS = """local o = {}
 for _, m in workspace.Surface["%s"]:GetDescendants() do
-	if m:IsA("Model") and m.Name:match("^%%u_") then
+	if m:IsA("Model") and m.Name:match("^%%u%%l*_") then
 		for _, p in m:GetDescendants() do
 			if p:IsA("BasePart") and p.Transparency < 0.95 then
 				table.insert(o, table.concat({ m.Name, tostring(m:GetPivot().Position), p.Size.X, p.Size.Y, p.Size.Z, p.CFrame:GetComponents() }, "|"))

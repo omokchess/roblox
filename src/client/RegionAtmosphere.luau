@@ -32,8 +32,8 @@ local SNOW_STREAK = "rbxassetid://341774729"
 
 -- { 이름, 중심 x, 중심 z, 반지름 } — 섬 모양이 길면 점을 둘로
 local REGIONS: { { any } } = {
-	{ "평원", 380, 560, 820 },
-	{ "숲", -1470, 540, 1000 },
+	{ "평원", 400, 570, 900 }, -- 2판(2026-12-28, tools/green_plan.py) 네 모서리까지
+	{ "숲", -1975, 1555, 2000 }, -- 2판 네 모서리까지
 	{ "늪지대", 2330, 1510, 1400 }, -- 3판(2026-12-27, tools/mire_build.py) 네 모서리까지
 	{ "사막", 2690, -600, 1400 }, -- 협곡(2026-12-26, tools/canyon_build.py) 네 모서리까지
 	{ "탑의성역", 400, -1467, 960 },
@@ -364,6 +364,9 @@ function RegionAtmosphere.RegionAt(x: number, z: number, y: number?): string
 	end
 	if y and inMine(x, y, z) then
 		return if y > 6 then "광산마을" else "광산속" -- 산 속 여덟 층은 지하보다 밝다(등만으로는 큰 방이 안 밝아진다)
+	end
+	if y and y < 29 and y > -4 and x > 430 and x < 710 and z > 650 and z < 850 then -- 절화 표본고(tools/plain_under.py)
+		return "광산속"
 	end
 	if y and inZenithUnder(x, y, z) then
 		return "사막지하"

@@ -68,7 +68,29 @@ local ROOMS = {
 			{ "Ijeongjang", -12.35, -2.4, -90 },
 		},
 		-- 궁 소주방(침전 동쪽). 흙바닥 부엌
-		coversBy = { ["침전"] = {} },
+		coversBy = { ["침전"] = {}, ["약방"] = { { -13.05, 13.05, -8.05, 8.05, MARU } }, ["대장간"] = {} },
+		-- 평원 2판(2026-12-28). 약방: 뒷벽 약장 셋 앞에 셈대, 양옆에 말림 시렁과 뒤주
+		["약방"] = {
+			{ "Yakjang", -7.8, 7.2, 0 },
+			{ "Yakjang", 0, 7.2, 0 },
+			{ "Yakjang", 7.8, 7.2, 0 },
+			{ "Counter", 0, 2.6, 0 },
+			{ "Malim", -9.6, 3.0, 0 },
+			{ "Malim", 9.6, 3.0, 0 },
+			{ "Duiju", 11.6, -4.4, 90 },
+			{ "Gwe", -11.4, -4.6, -90 },
+			{ "Soban", -8.0, -1.0, 15 },
+			{ "Bangseok", -9.8, -1.2, 0 },
+			{ "Hwaro", 7.6, -.8, 0 },
+			{ "Chorong", -4.0, -2.4, 0, 7.8 },
+			{ "Chorong", 4.0, -2.4, 0, 7.8 },
+		},
+		-- 대장간: 화덕·모루는 plain_dress.smith_yard 가 놓는다
+		["대장간"] = {
+			{ "Counter", -4.4, -3.4, 0 },
+			{ "Gwe", -11.4, 5.6, -90 },
+			{ "Chorong", -4.0, 1.0, 0, 7.8 },
+		},
 		["침전"] = {
 			{ "Buttumak", 0, 5.2, 0 },
 			{ "Chanjang", 12.4, -4.0, 90 },
@@ -205,6 +227,21 @@ local ROOMS = {
 			{ "Gwe", -9.9, -3.0, -90 },
 			{ "Chorong", 0, 0, 0, 4.9 },
 		},
+		-- 전장: 셈대 뒤로 돈궤와 뒤주가 줄지어 선 곳간
+		["전장"] = {
+			{ "Counter", 0, 0.6, 0 },
+			{ "Gwe", -8.6, 5.0, 0 },
+			{ "Gwe", -5.2, 5.0, 0 },
+			{ "Duiju", 0, 5.2, 0 },
+			{ "Gwe", 5.2, 5.0, 0 },
+			{ "Gwe", 8.6, 5.0, 0 },
+			{ "Duiju", 9.9, 0.4, 90 },
+			{ "Duiju", -9.9, 0.4, -90 },
+			{ "Seoan", -7.4, -3.4, 180 },
+			{ "Bangseok", -7.4, -1.8, 0 },
+			{ "Chorong", -4.6, -2.0, 0, 4.9 },
+			{ "Chorong", 4.6, -2.0, 0, 4.9 },
+		},
 	},
 	Building_Hall = {
 		-- 안 x ±19.05, z ±12.55, 바닥 3.9. 초석 r 1.5 (x ±19.5, ±11.7, ±3.9 앞뒤 줄, 옆 z ±4.33). 창 턱 5.84
@@ -228,11 +265,36 @@ local ROOMS = {
 			{ "Deungjan", 9.0, 3.0, 0 },
 			{ "Deungjan", -9.0, 3.0, 0 },
 		},
+		-- 플레인 길드 지부: 가운데 접수대, 뒤에 지부장 자리, 양옆에 쉬는 평상과 장부 시렁
+		["플레인 지부"] = {
+			{ "Byeongpung", 0, 11.2, 0 },
+			{ "Boryo", 0, 9.0, 0 },
+			{ "Seoan", -0.6, 6.2, 0 },
+			{ "Chotdae", 4.0, 10.2, 0 },
+			{ "Chotdae", -4.0, 10.2, 0 },
+			{ "Counter", -7.6, 2.0, 0 },
+			{ "Counter", 7.6, 2.0, 0 },
+			{ "Sirung", -15.6, 11.4, 0 },
+			{ "Sirung", 15.6, 11.4, 0 },
+			{ "Sabang_Takja", -8.4, 11.6, 0 },
+			{ "Sabang_Takja", 8.4, 11.6, 0 },
+			{ "Pyeongsang", -14.6, -6.0, 90 },
+			{ "Pyeongsang", 14.6, -6.0, 90 },
+			{ "Soban", -14.6, -6.0, 0, 1.32 },
+			{ "Soban", 14.6, -6.0, 0, 1.32 },
+			{ "Mungap", 18.4, 0, 90 },
+			{ "Mungap", -18.4, 0, -90 },
+			{ "Hyangro", 0, -1.4, 0 },
+			{ "Chorong", 7.0, -4.0, 0, 10.4 },
+			{ "Chorong", -7.0, -4.0, 0, 10.4 },
+			{ "Chorong", 7.0, 6.0, 0, 10.4 },
+			{ "Chorong", -7.0, 6.0, 0, 10.4 },
+		},
 		-- 척수관. 짐승 표본을 갈무리해 내보내는 곳
 		["척수관"] = {
-			{ "Specimen_Shelf", -13.5, 10.8, 0 },
-			{ "Specimen_Shelf", 0, 10.8, 0 },
-			{ "Specimen_Shelf", 13.5, 10.8, 0 },
+			{ "V_Jar_Shelf", -13.5, 9.7, 0 },
+			{ "V_Jar_Shelf", 0, 9.7, 0 },
+			{ "V_Jar_Shelf", 13.5, 9.7, 0 },
 			{ "Yakjang", 18.45, 0.3, 90 },
 			{ "Yakjang", -18.45, 0.3, -90 },
 			{ "Haebudae", -6.0, 2.0, 0 },
@@ -307,17 +369,13 @@ local ROOMS = {
 			{ "Gungdeung", 11.0, 5.0, 0, "ceil" },
 			{ "Gungdeung", -21.0, -3.0, 0, "ceil" },
 			{ "Gungdeung", 21.0, -3.0, 0, "ceil" },
-			-- 월대. 위 단 네 귀 드므, 가운데 계단 양옆 정, 아래 단 앞 귀와 가운데 계단 양옆 서수
+			-- 월대. 위 단 네 귀 드므, 가운데 계단 양옆 정, 짐승 상(서수)은 2026-12-23 에 다 뺐다
 			{ "Deumeu", -35.5, -22.3, 0, "drop" },
 			{ "Deumeu", 35.5, -22.3, 0, "drop" },
 			{ "Deumeu", -35.5, 22.3, 0, "drop" },
 			{ "Deumeu", 35.5, 22.3, 0, "drop" },
 			{ "Jeong", -14.0, -22.3, 0, "drop" },
 			{ "Jeong", 14.0, -22.3, 0, "drop" },
-			{ "Seosu", -43.5, -29.5, 0, "drop" },
-			{ "Seosu", 43.5, -29.5, 0, "drop" },
-			{ "Seosu", -13.5, -28.5, 0, "drop" },
-			{ "Seosu", 13.5, -28.5, 0, "drop" },
 		},
 	},
 	Pavilion_Nugak = {
@@ -397,7 +455,7 @@ end
 local ok, err = pcall(function()
 	local SS = game:GetService("ServerStorage")
 	local kit = assert(SS:FindFirstChild("JeolhwaProps"), "ServerStorage.JeolhwaProps 가 없다. Jeolhwa_Props.luau 를 먼저 돌려라")
-	local root = assert(workspace:FindFirstChild("Jeolhwa"), "Workspace.Jeolhwa 가 없다")
+	local root = assert(workspace.Surface:FindFirstChild("평원2"), "Surface.평원2 가 없다") -- 2026-12-28: 절화는 평원 2판 안에 있다(plain_dress.py)
 	local old = root:FindFirstChild("안살림")
 	if old then
 		old:Destroy()
@@ -448,7 +506,7 @@ local ok, err = pcall(function()
 				op.FilterDescendantsInstances = { m }
 				rpCeil.FilterDescendantsInstances = { m }
 				for _, e in ipairs(layout) do
-					local tpl = assert(kit:FindFirstChild(e[1]), "소품 틀이 없다: " .. e[1])
+					local tpl = assert(kit:FindFirstChild(e[1]) or SS.RomanKit:FindFirstChild(e[1]), "소품 틀이 없다: " .. e[1])
 					local c = tpl:Clone()
 					local cf = pv * CFrame.new(e[2], spec.floor + (tonumber(e[5]) or 0), e[3]) * CFrame.Angles(0, math.rad(e[4] or 0), 0)
 					if e[5] == "drop" then
@@ -507,11 +565,4 @@ end)
 if not ok then
 	say("ERR %s", tostring(err))
 end
-local HS = game:GetService("HttpService")
-local was = HS.HttpEnabled
-HS.HttpEnabled = true
-pcall(function()
-	HS:PostAsync("http://127.0.0.1:34999/interiors", table.concat(report, "\n"))
-end)
-HS.HttpEnabled = was
-print("interiors", #report, ok)
+return table.concat(report, "\n")
