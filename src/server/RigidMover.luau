@@ -6,6 +6,8 @@
 	서 있을 땐 전부 고정. 파트는 root 에 WeldConstraint 로 붙인다(root 도 parts 에 넣어도 된다).
 ]]
 
+local RunService = game:GetService("RunService")
+
 local RigidMover = {}
 RigidMover.__index = RigidMover
 
@@ -99,6 +101,34 @@ end
 
 function RigidMover.Move(self: Mover, cf: CFrame)
 	self.guide.CFrame = cf
+end
+
+-- from → to 를 일정한 빠르기로(양끝 RAMP 초만 빨라지고 느려진다). 다 올 때까지 기다린다.
+-- 가운데가 빨라지는 곡선이면 물리(초속 약 70)가 못 따라와 도착 전에 선다 → speed 는 60 까지
+local RAMP = 1.6
+function RigidMover.Glide(self: Mover, from: CFrame, to: CFrame, speed: number)
+	local dist = (to.Position - from.Position).Magnitude
+	local ramp = math.min(RAMP, dist / speed) -- 짧은 거리는 가속만 하다 끝나지 않게
+	local duration = dist / speed + ramp
+	self:Begin()
+	local started = os.clock()
+	while true do
+		local t = math.min(os.clock() - started, duration)
+		local rest = duration - t
+		local gone = if t < ramp
+			then speed * t * t / (2 * ramp)
+			elseif rest < ramp then dist - speed * rest * rest / (2 * ramp)
+			else speed * (t - ramp / 2)
+		self:Move(from:Lerp(to, gone / dist))
+		if rest <= 0 then
+			break
+		end
+		RunService.Heartbeat:Wait()
+	end
+	while (self.root.Position - to.Position).Magnitude > 0.3 and os.clock() - started < duration + 6 do
+		RunService.Heartbeat:Wait() -- 칸이 뒤처졌으면 다 온 다음에 고정한다
+	end
+	self:End(to)
 end
 
 -- 끝: 마지막 자리 cf 로 놓고 고정

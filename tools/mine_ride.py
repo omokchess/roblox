@@ -1,0 +1,73 @@
+# -*- coding: utf-8 -*-
+"""mine_ride.py — 광산 큰 승강기를 플레이로 타 본다: 층 단추를 진짜로 눌러 1F → 층마다 → 1F. 칸·사람 높이, 문이 열렸나, 못 가는 B6, 안 이어진 층 잇기를 잰다.
+  python tools/mine_ride.py <사진 폴더> [층,…]   (한 번에 1분쯤: 2F,8F / 1F,B6 처럼 나눠 돌린다. B6 = 안 이어진 층을 잇는 시험)"""
+import base64
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mine_build as B  # noqa: E402
+from studio_run import Studio  # noqa: E402
+
+out, want = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else "2F,5F,8F,1F").split(",")
+os.makedirs(out, exist_ok=True)
+st = Studio()
+L = "local L=workspace.Surface['광산2']['승강기']['큰 승강기'] local r=L.Cab.LiftRoot local me=game.Players:GetPlayers()[1].Character.HumanoidRootPart "
+STATE = L + "local g={} for _,m in L:GetChildren() do if m.Name:find('^Gate_') and not m:FindFirstChildWhichIsA('BasePart').CanCollide then g[#g+1]=m.Name end end return string.format('칸 %.1f · 사람 %.1f(칸 가운데서 %.1f) · 열린 문 %s · 덮개 %s', r.Position.Y - @H@, me.Position.Y-3, (Vector3.new(me.Position.X,0,me.Position.Z)-Vector3.new(r.Position.X,0,r.Position.Z)).Magnitude, table.concat(g,','), tostring(L.Hatch:FindFirstChildWhichIsA('BasePart').CanCollide))"
+cu, cv = B.W(538), B.Z(320)
+
+
+def shot(name, cam, at):
+    for q in st.tool("screen_capture", capture_id="ScreenCapture_1", datamodel_type="Client", camera_position=cam, look_at_position=at):
+        if q["type"] == "image":
+            open(os.path.join(out, name + ".png"), "wb").write(base64.b64decode(q["data"]))
+
+
+def press(name):
+    """단추 쪽을 보게 한 뒤(게임 카메라 그대로) 화면의 그 자리를 누른다"""
+    x, y = st.run(L + "local b=L.Cab.Buttons['%s'] local c=workspace.CurrentCamera c.CameraType=Enum.CameraType.Scriptable c.CFrame=CFrame.lookAt(b.Position+Vector3.new(7,1,1),b.Position) task.wait(.1) c.CameraType=Enum.CameraType.Custom task.wait(.6) local v=c:WorldToViewportPoint(b.Position) return math.floor(v.X)..' '..math.floor(v.Y - game:GetService('GuiService'):GetGuiInset().Y)" % name, "Client").split()
+    st.tool("user_mouse_input", datamodel_type="Client", actions=[dict(action="moveTo", x=int(x), y=int(y)), dict(action="wait", wait_time_ms=300), dict(action="mouseButtonClick", mouse_button="left")])
+
+
+def main():
+    st.tool("start_stop_play", is_start=True)
+    time.sleep(11)
+    try:
+        st.run("game.Players:GetPlayers()[1].Character:PivotTo(CFrame.new(%f,12,%f))" % (cu, cv), "Server")
+        time.sleep(3)
+        st.run("for _, g in game.Players.LocalPlayer.PlayerGui:GetChildren() do if g:IsA('ScreenGui') then g.Enabled = false end end", "Client")
+        base = st.run(L + "return r.Position.Y-8", "Server").strip()
+        state = lambda: st.run(STATE.replace("@H@", base), "Server")  # noqa: E731
+        print("처음", state(), flush=True)
+        y = 8
+        shot("button", [B.W(540), 13, B.Z(311)], [B.W(526), 11, B.Z(309)])
+        for f in [f for f in want if f != "B6"]:
+            press(f)
+            t = abs(B.FL[f] - y) / 50 + 1.6
+            time.sleep(t / 2)
+            print("  가는 길", state(), flush=True)
+            time.sleep(t / 2 + .6)
+            y = B.FL[f]
+            print(f, state(), flush=True)
+            shot("ride_" + f, [cu + 9, y + 9, cv + 9], [cu - 40, y + 2, cv - 14])
+        if "B6" not in want:
+            return
+        press("B6")
+        time.sleep(2)
+        print("안 이어진 B6 를 눌러 봄", state(), flush=True)
+        st.run("game.Players:GetPlayers()[1].Character:PivotTo(CFrame.new(%f,%f,%f))" % (B.W(518), B.FL["B6"] + 4, cv - 6), "Server")
+        time.sleep(3)
+        st.run("local p=workspace.Surface['광산2']['승강기']['큰 승강기'].Call_B6.ProximityPrompt p:InputHoldBegin() task.wait(.6) p:InputHoldEnd()", "Client")
+        time.sleep((y - B.FL["B6"]) / 50 + 3)
+        print("B6 에서 이은 뒤", state(), flush=True)
+        shot("B6_call", [B.W(480), B.FL["B6"] + 14, cv - 20], [B.W(526), B.FL["B6"] + 6, cv])
+        print('단추', st.run(L + "return tostring(L.Call_B6.ProximityPrompt.Enabled)..' '..L.Call_B6.ProximityPrompt.ActionText", 'Server'))
+    finally:
+        st.tool("start_stop_play", is_start=False)
+        st.close()
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    main()

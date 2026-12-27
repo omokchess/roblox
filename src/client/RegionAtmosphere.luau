@@ -39,7 +39,7 @@ local REGIONS: { { any } } = {
 	{ "탑의성역", 400, -1480, 820 },
 	{ "화산", -1260, -2890, 1200 }, -- 섬 네 모서리까지
 	{ "화산", -1480, -4250, 1400 }, -- 큰산(2026-12-27, tools/geo_peak.py)
-	{ "광산", 1260, -3120, 800 },
+	{ "광산", 2955, -2840, 1050 }, -- 새 광산 섬(2026-12-27, tools/mine_build.py)
 	-- 설원 땅은 아래 SNOW_BOX 상자로 판정(옛 원 둘은 섬을 옮기기 전 자리라 마을이 '바다'로 잡혔다)
 	-- 설원 안쪽 방(공중 방 모음)
 	{ "설원", -7600, -2470, 400 },
@@ -189,13 +189,21 @@ local MOOD: { [string]: Mood } = {
 			{ Where = "Air", Texture = SPARK, Color = RGB(236, 212, 166), Size = { 0.12, 0.08 }, Alpha = { 0.4, 0.8 }, Life = { 6, 10 }, Rate = 10, Speed = { 0.2, 0.8 }, Accel = Vector3.new(0, -0.06, 0), Spread = 180 },
 		},
 	},
-	-- 광산: 먼지 낀 누런 공기, 피어오르는 김
-	["광산"] = {
-		Brightness = 2.4, Ambient = RGB(84, 78, 70), Outdoor = RGB(128, 120, 106),
-		Density = 0.34, Offset = 0.06, Fog = RGB(200, 190, 160), Decay = RGB(108, 96, 72), Haze = 2, Glare = 0.3,
-		Tint = RGB(252, 246, 228), Saturation = -0.08, Contrast = 0.18, Bloom = 0.9, Rays = 0.14, RaySpread = 0.8,
+	-- 광산 속(2026-12-27): 산 안과 지하. 바깥 햇빛·먼지 없이 어둑하고, 등불에 뜬 돌가루만
+	["광산속"] = {
+		Brightness = 1, Ambient = RGB(134, 123, 104), Outdoor = RGB(134, 123, 104), Diffuse = 0,
+		Density = 0.12, Offset = 0, Fog = RGB(56, 50, 42), Decay = RGB(38, 33, 27), Haze = 0, Glare = 0,
+		Tint = RGB(255, 246, 230), Saturation = 0, Contrast = 0.12, Bloom = 0.6, Rays = 0, RaySpread = 0.5,
 		Particles = {
-			{ Where = "Ground", Texture = SMOKE, Color = RGB(236, 232, 220), Size = { 6, 20 }, Alpha = { 0.8, 1 }, Life = { 5, 9 }, Rate = 6, Speed = { 2, 5 }, Accel = Vector3.new(0.3, 1, 0), Spread = 20, Dir = Enum.NormalId.Top, Rot = { -10, 10 } },
+			{ Where = "Air", Texture = SPARK, Color = RGB(226, 208, 170), Size = { 0.12, 0.08 }, Alpha = { 0.4, 0.8 }, Life = { 6, 10 }, Rate = 10, Speed = { 0.2, 0.8 }, Accel = Vector3.new(0, -0.06, 0), Spread = 180 },
+		},
+	},
+	-- 광산: 먼지 낀 누런 공기
+	["광산"] = {
+		Brightness = 2.4, Ambient = RGB(112, 103, 88), Outdoor = RGB(152, 139, 116),
+		Density = 0.34, Offset = 0.06, Fog = RGB(200, 190, 160), Decay = RGB(108, 96, 72), Haze = 2, Glare = 0.3,
+		Tint = RGB(252, 246, 228), Saturation = 0, Contrast = 0.18, Bloom = 0.9, Rays = 0.14, RaySpread = 0.8,
+		Particles = {
 			{ Where = "Air", Texture = SPARK, Color = RGB(214, 196, 150), Size = { 0.14, 0.1 }, Alpha = { 0.4, 0.8 }, Life = { 4, 7 }, Rate = 14, Speed = { 0.3, 1 }, Spread = 180 },
 		},
 	},
@@ -289,6 +297,34 @@ local GEO_UNDER = {
 	{ -1290, -1170, -4652, -4622, 97 }, -- 큰산 굴뚝 방
 }
 
+-- 광산 산 속(x0, x1, z0, z1, 아래, 위) = tools/mine_plan_draw.py 의 MOUNT. 선반은 덩어리 밖이라 바깥이다
+local MINE = {
+	{ 2720, 3280, -3240, -2800, 8, 108 }, -- 1F
+	{ 2764, 3240, -3216, -2828, 108, 176 }, -- 2F
+	{ 2764, 3210, -3200, -2856, 176, 217 }, -- 3F 아래
+	{ 2789, 3210, -3200, -2856, 217, 238 }, -- 3F 위
+	{ 2789, 3210, -3184, -2880, 238, 268 }, -- 4F 아래
+	{ 2820, 3210, -3184, -2880, 268, 294 }, -- 4F 위
+	{ 2820, 3210, -3176, -2904, 294, 315 }, -- 5F 아래
+	{ 2853, 3210, -3176, -2904, 315, 346 }, -- 5F 위
+	{ 2853, 3184, -3168, -2928, 346, 402 }, -- 6F
+	{ 2853, 3184, -3160, -2952, 402, 468 }, -- 7F
+	{ 2937, 3184, -3130, -2984, 468, 524 }, -- 8F
+	{ 2720, 3280, -3240, -2800, -460, 8 }, -- 지하
+	{ 3280, 3314, -3240, -2800, -460, -30 }, -- 지하 동쪽
+}
+local function inMine(x: number, y: number, z: number): boolean
+	if x > 3216 and z > -3000 and y > 6 and y < 108 then -- 승강기 마당은 하늘이 보인다
+		return false
+	end
+	for _, b in MINE do
+		if x > b[1] and x < b[2] and z > b[3] and z < b[4] and y > b[5] and y < b[6] then
+			return true
+		end
+	end
+	return false
+end
+
 -- 제니스 신전 밑 던전(tools/canyon_dungeon.py): 유적 바닥(−150)보다 아래
 local function inZenithUnder(x: number, y: number, z: number): boolean
 	return y < -160 and x > 3100 and x < 3580 and z > -560 and z < -140
@@ -316,6 +352,9 @@ function RegionAtmosphere.RegionAt(x: number, z: number, y: number?): string
 	end
 	if y and inGeoUnder(x, y, z) then
 		return "지열지하"
+	end
+	if y and inMine(x, y, z) then
+		return "광산속"
 	end
 	if y and inZenithUnder(x, y, z) then
 		return "사막지하"

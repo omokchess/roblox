@@ -13,14 +13,12 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
-local RunService = game:GetService("RunService")
 
 local RigidMover = require(script.Parent.RigidMover)
 
 local MastLiftService = {}
 
 local SPEED = 9 -- 스터드/초
-local RAMP = 1.6 -- 비탈 곤돌라가 빨라지고 느려지는 시간(초)
 
 local function setup(holder: Model)
 	local cab = holder:FindFirstChild("Sn3_MastLift")
@@ -110,34 +108,7 @@ local function setup(holder: Model)
 		sealed = false
 		refresh()
 		local from, to = if target == "top" then bottomCF else topCF, if target == "top" then topCF else bottomCF
-		-- 긴 비탈은 일정한 빠르기로: 가운데가 1.5배 빨라지는 곡선이면 물리(초속 약 70)가 못 따라와 도착 전에 선다
-		local long, dist = holder:GetAttribute("Run") ~= nil, travel.Magnitude
-		local duration = dist / speed + (if long then RAMP else 0)
-		mover:Begin()
-		local started = os.clock()
-		while true do
-			local t = math.min(os.clock() - started, duration)
-			local f = t / duration
-			local e = f * f * (3 - 2 * f)
-			if long then
-				local rest = duration - t
-				e = (
-					if t < RAMP
-						then speed * t * t / (2 * RAMP)
-						elseif rest < RAMP then dist - speed * rest * rest / (2 * RAMP)
-						else speed * (t - RAMP / 2)
-				) / dist
-			end
-			mover:Move(from:Lerp(to, e))
-			if f >= 1 then
-				break
-			end
-			RunService.Heartbeat:Wait()
-		end
-		while (root.Position - to.Position).Magnitude > 0.3 and os.clock() - started < duration + 6 do
-			RunService.Heartbeat:Wait() -- 칸이 뒤처졌으면 다 온 다음에 고정한다
-		end
-		mover:End(to)
+		mover:Glide(from, to, speed)
 		at = target
 		moving = false
 		refresh()
