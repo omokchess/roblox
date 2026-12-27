@@ -587,12 +587,12 @@ def sheet(names):
     cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
     s.collection.objects.link(cam)
     h = (y + 1) * 25
-    cam.data.type, cam.data.ortho_scale, cam.data.clip_end = "ORTHO", 146, 2000
+    cam.data.type, cam.data.ortho_scale, cam.data.clip_end, cam.data.sensor_fit = "ORTHO", 146, 2000, "HORIZONTAL"
     cam.location, cam.rotation_euler = (72, -400, 22 - h / 2), (PI / 2, 0, 0)
     s.camera, s.render.engine = cam, "BLENDER_WORKBENCH"
     s.display.shading.light, s.display.shading.color_type, s.display.shading.show_cavity, s.display.shading.show_shadows = "STUDIO", "MATERIAL", True, True
     s.render.resolution_x, s.render.resolution_y = 1900, int(1900 * h / 146)
-    s.render.filepath = os.path.join(HERE, "render", "canyon_kit.png")
+    s.render.filepath = os.path.join(HERE, "render", globals().get("SHEET", "canyon_kit.png"))
     bpy.ops.render.render(write_still=True)
 
 

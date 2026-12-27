@@ -39,6 +39,13 @@ do   -- 지하 틀(models/kalodor_under.py COLORS)에만 쓰는 빛깔
 	SKIN.ClothRed, SKIN.ClothTeal, SKIN.ClothCream, SKIN.ClothGold = { RGB(158, 62, 46), M.Fabric }, { RGB(58, 118, 120), M.Fabric }, { RGB(226, 210, 178), M.Fabric }, { RGB(206, 158, 74), M.Fabric }
 	SKIN.Clay, SKIN.ClayDark, SKIN.Rope = { RGB(178, 106, 70), M.Slate }, { RGB(124, 70, 48), M.Slate }, { RGB(156, 132, 88), M.Fabric }
 	SKIN.Timber, SKIN.TimberDark = { RGB(122, 90, 62), M.Wood }, { RGB(84, 64, 46), M.Wood }
+	-- 늪 지하 틀(models/mire_kit.py 의 PALETTE)
+	SKIN.MireWood, SKIN.MireDark, SKIN.MirePale, SKIN.MireRoof, SKIN.MireRoofDark = { RGB(104, 92, 78), M.Wood }, { RGB(74, 64, 56), M.Wood }, { RGB(142, 132, 112), M.Wood }, { RGB(70, 82, 80), M.Slate }, { RGB(54, 62, 62), M.Slate }
+	SKIN.Moss, SKIN.Pane, SKIN.Linen, SKIN.LinenDark, SKIN.ClothGreen = { RGB(86, 98, 68), M.Grass }, { RGB(232, 178, 104), M.Neon }, { RGB(178, 170, 150), M.SmoothPlastic }, { RGB(138, 130, 114), M.SmoothPlastic }, { RGB(78, 104, 84), M.SmoothPlastic }
+	SKIN.ClothRust, SKIN.Bark, SKIN.BarkDark, SKIN.BarkPale, SKIN.Cap = { RGB(122, 74, 56), M.SmoothPlastic }, { RGB(94, 78, 62), M.Wood }, { RGB(70, 58, 48), M.Wood }, { RGB(122, 104, 82), M.Wood }, { RGB(92, 150, 140), M.SmoothPlastic }
+	SKIN.CapPale, SKIN.Gill, SKIN.StarRock, SKIN.StarPale, SKIN.StarDeep, SKIN.Soot, SKIN.MireStone = { RGB(168, 200, 180), M.SmoothPlastic }, { RGB(142, 226, 196), M.Neon }, { RGB(214, 180, 104), M.Neon }, { RGB(255, 236, 176), M.Neon }, { RGB(150, 112, 60), M.Neon }, { RGB(34, 31, 40), M.SmoothPlastic }, { RGB(90, 84, 96), M.Slate }
+	SKIN.MireStoneDark, SKIN.Paper, SKIN.MireRope, SKIN.RustIron, SKIN.MireIron, SKIN.Candle = { RGB(67, 62, 74), M.Slate }, { RGB(190, 178, 148), M.SmoothPlastic }, { RGB(138, 122, 92), M.Fabric }, { RGB(76, 60, 52), M.Metal }, { RGB(92, 90, 96), M.Metal }, { RGB(203, 189, 159), M.SmoothPlastic }
+	NOCOLLIDE.Pane, NOCOLLIDE.Gill, NOCOLLIDE.StarRock, NOCOLLIDE.StarPale, NOCOLLIDE.StarDeep = true, true, true, true, true
 end
 """
 BODY = """
@@ -176,8 +183,8 @@ def main():
         head = src[:src.index("local function skin(")]
         pre = dict(re.findall(r'\("(\w+)", "(K\w+)", \w+\)', open(os.path.join(MODELS, "build_kalodor.py"), encoding="utf-8").read()))
         furn = {}
-        canyon = "CanyonKit" in sys.argv                                                        # 사막 틀은 따로(앞머리 D01… 이 KalodorDetail 과 겹친다)
-        for f in ("CanyonKit",) if canyon else ("KalodorFurn", "KalodorStreet", "KalodorDetail", "KalodorUnder", "KalodorGiants", "KalodorObjects"):                                         # 가구 F00… · 길 구조물 S00…(부딪힘은 geo_props.HIT)
+        canyon = next((a for a in ("CanyonKit", "MireKit") if a in sys.argv), None)                                                        # 사막 틀은 따로(앞머리 D01… 이 KalodorDetail 과 겹친다)
+        for f in (canyon,) if canyon else ("KalodorFurn", "KalodorStreet", "KalodorDetail", "KalodorUnder", "KalodorGiants", "KalodorObjects"):                                         # 가구 F00… · 길 구조물 S00…(부딪힘은 geo_props.HIT)
             rows = json.load(open(os.path.join(MODELS, f + ".json"), encoding="utf-8"))
             poses = rows.pop("_poses", {})
             rows.pop("_skin", 0)
@@ -186,7 +193,7 @@ def main():
         for n in furn:
             w = hit.get(n)
             furn[n]["parts"] = [["", 0, w[3], w[2] / 2, w[0], w[1], w[2], 0]] if w else []
-        for imp in [a for a in sys.argv[1:] if a.startswith(("Kalodor", "CanyonKit"))] or ["KalodorKit", "KalodorFurn", "KalodorDetail", "KalodorGiants", *sorted(f[:-4] for f in os.listdir(MODELS) if re.fullmatch(r"Kalodor(Street|Objects|Under)(_\d)?\.fbx", f))]:
+        for imp in [a for a in sys.argv[1:] if a.startswith(("Kalodor", "CanyonKit", "MireKit"))] or ["KalodorKit", "KalodorFurn", "KalodorDetail", "KalodorGiants", *sorted(f[:-4] for f in os.listdir(MODELS) if re.fullmatch(r"Kalodor(Street|Objects|Under)(_\d)?\.fbx", f))]:
             d = {"import": imp, "prefix": {v: k for k, v in pre.items()}, "range": RANGE, "bright": BRIGHT, "data": data if imp.startswith(("KalodorKit", "KalodorHalls")) else furn}
             print(imp, st.run(head + UNDER_SKIN + BODY % json.dumps(d, ensure_ascii=False)))
             if imp == "KalodorGiants":                                                      # 부위 → 자세별 거인(부딪힘은 geo_giants.py)

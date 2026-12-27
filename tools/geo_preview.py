@@ -67,7 +67,7 @@ def main():
         for f in ("KalodorKit", "KalodorFurn"):
             j = json.load(open(os.path.join(HERE, "..", "models", f + ".json"), encoding="utf-8"))
             lampof.update({n: d["LampPt"] for n, d in j.items() if "LampPt" in d})
-        for _, name, x, y, z, yaw, k in kits:
+        for _, name, x, y, z, yaw, k, *_ in kits:
             e = bpy.data.objects.new(name, None)
             e.instance_type, e.instance_collection = "COLLECTION", cols["KIT_" + name]
             e.location, e.rotation_euler, e.scale = V.bl((x, y, z)), (0, 0, math.radians(180 + yaw)), (k, k, k)

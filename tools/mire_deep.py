@@ -88,25 +88,49 @@ def root(P, pts, t0, t1, hit=True):
         seg(P, "뿌리", pts[i], pts[i + 1], t, ("root", "rootD", "root", "rootL")[(i + int(pts[0][0])) % 4], "Wood", t * .86, hit and t > 1.6)
 
 
+def mesh(P, name, x=0, y=0, z=0, yaw=0, rx=0, rz=0, s=1):
+    """블렌더 틀(models/mire_kit.py, 앞 = -z) 하나. 기울기까지 지금 자리(P.frames)를 따른다. 부딪힘은 없다"""
+    R, p = P.frames[-1]
+    Q, c = R @ B.rot(rx, yaw, rz), R @ np.array([x, y, z], float) + p
+    c = [round(float(v), 3) for v in c]
+    P.kits.append([P.zone, "Y_" + name, *c, yaw, s, c + [round(float(v), 6) for v in Q.reshape(9)], P.group])
+
+
+def veil(P, f, *a, **k):
+    """상자로 짓던 물건을 안 보이는 부딪힘 상자와 불빛으로만 남긴다"""
+    n, P.veil = len(P.rows), True
+    f(P, *a, **k)
+    P.veil = False
+    P.rows[n:] = [q for q in P.rows[n:] if q[8] or q[9] and ("light" in q[9] or "tags" in q[9])]
+
+
+def solid(P, *g):
+    P.box("막이", *g, "blk0", "SmoothPlastic", t=1.0)
+
+
+def glow(P, x, y, z, c, r, b, **k):
+    P.put("빛 자리", (1, 1, 1), (x, y, z), "vio", "SmoothPlastic", t=1.0, hit=False, light=[*c, r, b], **k)
+
+
 def fungi(P, x, y, z, face, big=1.0, lit=True):
     """벽에 붙은 넓적버섯 다섯. face = 벽이 있는 쪽 N S W E"""
-    P.push(x, y, z, {"N": 0, "S": 180, "W": 90, "E": -90}[face])
-    for i, (a, b, w, d) in enumerate(((0, 0, 3.2, 2.2), (2.1, 1.7, 2.2, 1.6), (-2.3, 1.2, 2.5, 1.8), (.7, 3.3, 1.7, 1.3), (-1.2, -1.6, 1.9, 1.5))):
-        P.put("버섯갓", (w * big, .5 * big, d * big), (a * big, b * big, d * big / 2 - .2), "fung" if i % 2 == 0 else "fungD", "Neon" if i % 2 == 0 else "SmoothPlastic", hit=False, **(dict(light=[150, 232, 204, 30 * big, 1.5]) if i == 0 and lit else {}))
-        P.put("버섯대", (w * .3 * big, .4 * big, .7 * big), (a * big, (b - .4) * big, .3), "paleD", "SmoothPlastic", hit=False)
+    P.push(x, y, z, {"N": 180, "S": 0, "W": -90, "E": 90}[face])
+    mesh(P, "Fungi", 0, 0, 1, s=.8 * big)
+    if lit:
+        glow(P, 0, 0, -2 * big, (150, 232, 204), 30 * big, 1.5)
     P.pop()
 
 
 def lantern(P, x, y, z, r=34, b=1.5, hang=0):
     """꺼지지 않는 초롱(가운데 자리)"""
     if hang:
-        P.box("초롱 줄", x - .1, x + .1, y + 1.6, y + hang, z - .1, z + .1, "ropeP", "Fabric", hit=False)
-    for s, h, w in ((1.5, 1.5, 2.2), (-1.7, .4, 2)):
-        P.box("초롱 틀", x - w / 2, x + w / 2, y + s - h / 2 + .4, y + s + .5, z - w / 2, z + w / 2, "oldD", WD, hit=False)
-    P.put("초롱 불", (1.3, 2.2, 1.3), (x, y, z), "lamp", "Neon", hit=False, light=[255, 196, 118, r, b])
-    for a in (-1, 1):
-        for c in (-1, 1):
-            P.box("초롱 살", x + a * .8 - .1, x + a * .8 + .1, y - 1.5, y + 1.3, z + c * .8 - .1, z + c * .8 + .1, "oldD", WD, hit=False)
+        P.box("초롱 줄", x - .1, x + .1, y + 2.1, y + hang, z - .1, z + .1, "ropeP", "Fabric", hit=False)
+    mesh(P, "Lantern", x, y, z, int(x * 7 + z * 3) % 31 - 15)
+    glow(P, x, y, z, (255, 196, 118), r, b)
+
+
+def pinwheel(P, x, y, z, yaw, s=1.0):
+    mesh(P, "Pinwheel", x, y, z, yaw, s=s)
 
 
 ZIG = ((0, .17, 1.4, 1.5), (.15, .36, -1.1, 2.1), (.33, .52, .9, 2.6), (.5, .73, -1.6, 1.8), (.7, 1, .5, .9))
@@ -125,10 +149,7 @@ def crack(P, x, y, z, l, yaw, w=.5, r=40, b=1.3, up=False):
 
 
 # ================================================================ 똑같은 집(앞면만). 어디에 놓아도 판자 하나까지 같다. 다른 것은 기울기와 가라앉은 깊이뿐
-def house(P, x, y, z, yaw, tilt=0.0, sink=0.0, lit=True, lean=0.0):
-    """(x, z) = 벽 면 가운데, 앞 = -z(yaw 0). 폭 17, 처마까지 14"""
-    R, p = P.frames[-1]
-    P.frames.append((R @ B.rot(lean, yaw, tilt), R @ np.array([x, y - sink, z], float) + p))
+def house_hit(P, lit=True):
     b = lambda n, x0, x1, y0, y1, z0, z1, c, m=WD, **k: P.box(n, x0, x1, y0, y1, z0, z1, c, m, **k)  # noqa: E731
     for i, (a, c, t, k) in enumerate(((-8.5, -6.1, 13.6, 0), (-6, -2.9, 13.9, 1), (-2.8, .2, 13.5, 0), (.3, 2.6, 13.8, 2), (2.7, 5.9, 13.6, 1), (6, 8.5, 13.9, 0))):
         b("판자벽", a, c, -4, t, -1.9 - (i % 3) * .12, 1, ("oldw", "oldD", "paleD")[k])
@@ -150,23 +171,34 @@ def house(P, x, y, z, yaw, tilt=0.0, sink=0.0, lit=True, lean=0.0):
     for i, (d, h, w) in enumerate(((-4.6, 13.3, 21), (-2.9, 14.3, 20.6), (-1.2, 15.3, 20.2))):   # 처마 세 겹
         P.put("집 지붕", (w, .7, 2.4), (0, h, d), ("roofG", "roofD", "roofG")[i], WD, (-30, 0, 0))
     b("지붕마루", -10, 10, 15.6, 16.8, -.9, 1, "roofD")
+
+
+def house(P, x, y, z, yaw, tilt=0.0, sink=0.0, lit=True, lean=0.0, whole=False):
+    """(x, z) = 벽 면 가운데, 앞 = -z(yaw 0). 폭 17, 처마까지 14. whole = 몸통과 지붕까지(사방에서 보이는 자리)"""
+    R, p = P.frames[-1]
+    P.frames.append((R @ B.rot(lean, yaw, tilt), R @ np.array([x, y - sink, z], float) + p))
+    veil(P, house_hit, lit)
+    mesh(P, "House")
+    if whole:
+        mesh(P, "House_Body")
+        solid(P, -8.6, 8.6, -5, 14, .8, 13.6)
     P.frames.pop()
 
 
-def door(P, x, y, z, yaw, tilt=0.0, h=8.6, c="oldD"):
-    """그 집의 문짝 하나(앞 = -z)"""
-    for i, a in enumerate((-1.55, 0, 1.55)):
-        P.push(x, y, z, yaw)
-        P.put("문짝", (1.5, h - i % 2 * .15, .7), (a * math.cos(math.radians(tilt)), h / 2 + a * math.sin(math.radians(tilt)), 0), (c, "rootD", "paleD")[i % 3 if h > 8 else 0], WD, (0, 0, tilt))
-        P.pop()
-    P.push(x, y, z, yaw)
-    for v in (1.4, h - 1.6):
-        P.put("문 가로대", (4.7, .7, .4), (-(v - h / 2) * math.sin(math.radians(tilt)), h / 2 + (v - h / 2) * math.cos(math.radians(tilt)), -.5), "pale", WD, (0, 0, tilt), hit=False)
-    P.put("문고리", (.5, .5, .4), (1.5, h * .48, -.55), "rust", "Metal", hit=False)
-    P.pop()
+def door(P, x, y, z, yaw, tilt=0.0, kind="A"):
+    """그 집의 문짝 하나(앞 = -z, y = 밑)"""
+    mesh(P, "Door_" + kind, x, y + 4.3, z, yaw, rz=tilt)
 
 
 def boat(P, x, y, z, yaw, tilt=8):
+    veil(P, boat_hit, x, y, z, yaw, tilt)
+    R, p = P.frames[-1]
+    P.frames.append((R @ B.rot(5, yaw, tilt), R @ np.array([x, y, z], float) + p))
+    mesh(P, "Boat")
+    P.frames.pop()
+
+
+def boat_hit(P, x, y, z, yaw, tilt):
     """가라앉은 거룻배: 길이 22"""
     R, p = P.frames[-1]
     P.frames.append((R @ B.rot(5, yaw, tilt), R @ np.array([x, y, z], float) + p))
@@ -183,9 +215,8 @@ def boat(P, x, y, z, yaw, tilt=8):
 
 def crate(P, x, y, z, yaw, s=3.0):
     P.push(x, y, z, yaw)
-    P.box("짐궤", -s / 2, s / 2, 0, s * .8, -s / 2, s / 2, "oldw", WD)
-    for v in (.06, .66):
-        P.box("짐궤 띠", -s / 2 - .12, s / 2 + .12, s * v, s * (v + .12), -s / 2 - .12, s / 2 + .12, "paleD", WD, hit=False)
+    solid(P, -s / 2, s / 2, 0, s * .9, -s / 2, s / 2)
+    mesh(P, "Crate", s=s / 4)
     P.pop()
 
 
@@ -236,9 +267,10 @@ def falling(P):
             dx, dz = dict(N=(0, 1), S=(0, -1), W=(1, 0), E=(-1, 0))[side]
             boat(P, x + dx, y, z + dz, 90 if dz else 0, 74 if side in "NW" else -74)
         else:
-            dx, dz = dict(N=(1, 0), S=(1, 0), W=(0, 1), E=(0, 1))[side]
-            root(P, [(x - dx * 17, y + 22, z - dz * 17), (x - dx * 8, y + 9, z - dz * 8), (x + dx * 2, y + 3, z + dz * 2), (x + dx * 9, y - 12, z + dz * 9), (x + dx * 16, y - 26, z + dz * 16)], 4.2, 2)
-            root(P, [(x - dx * 12, y + 2, z - dz * 12), (x - dx * 4, y - 9, z - dz * 4), (x + dx * 3, y - 20, z + dz * 3)], 2.4, 1.2)
+            P.push(x, y, z, yaw)
+            veil(P, root, [(-17, 22, 0), (-8, 9, 0), (2, 3, 0), (9, -12, 0), (17, -26, 0)], 4.2, 2)
+            mesh(P, "Root_Wall")
+            P.pop()
 
 
 # ================================================================ 2. 가라앉은 호수
@@ -254,6 +286,12 @@ def tower(P, x, y, z, yaw, tilt, lean=6):
     """가라앉은 바람 탑: 옛 윈드헌터가 세운 것. 기울어 반쯤 잠겼다(보이는 높이 120)"""
     R, p = P.frames[-1]
     P.frames.append((R @ B.rot(lean, yaw, tilt), R @ np.array([x, y, z], float) + p))
+    veil(P, tower_hit)
+    mesh(P, "Wind_Tower")
+    P.frames.pop()
+
+
+def tower_hit(P):
     for i, (h0, h1, a, b) in enumerate(((-14, 24, 15, 14), (24, 52, 13, 12), (52, 78, 11, 10.2), (78, 100, 9.4, 8.6))):
         for s in (-1, 1):
             for k, (u, v) in enumerate(((-1, -.34), (-.32, .3), (.32, 1))):
@@ -269,15 +307,13 @@ def tower(P, x, y, z, yaw, tilt, lean=6):
     for i, (w, h) in enumerate(((12.5, 101), (10, 104), (7, 107), (3.6, 110))):
         P.box("탑 지붕", -w, w, h, h + 3.2, -w, w, ("roofG", "roofD")[i % 2], WD)
     P.put("날개 축", (3, 3, 9), (0, 88, -12.5), "oldD", "Wood")
-    for a, l, gone in ((18, 46, 0), (108, 46, 2), (198, 21, 0), (288, 46, 3)):  # 셋째 날개는 부러졌다
-        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
-        P.put("날개 대", (1.4, l, 1.2), (s * l / 2, 88 + c * l / 2, -15.6), "pale", "Wood", (0, 0, -a))
-        for k in range(int(l // 8)):
-            if k != gone or not gone:
-                t = 6 + k * 8
-                P.put("날개 살", (8.6, .7, .7), (s * t + c * 3.4, 88 + c * t - s * 3.4, -16), "paleD", "Wood", (0, 0, -a), hit=False)
-                P.put("날개 천", (7.4, 7, .3), (s * (t + 4) + c * 3.6, 88 + c * (t + 4) - s * 3.6, -16.1), "linenD", "Fabric", (0, 0, -a), hit=False)
-    P.frames.pop()
+
+
+LAKEBITS = [   # 섬 물가의 풀과 버섯: (틀, x, 높이, z, 돌림, 배율)
+    ("Reeds", 1706, 1.4, 1170, 0, 1.4), ("Reeds", 1784, 1.4, 1220, 70, 1.6), ("Reeds", 1779, 1.4, 1214, 10, 1), ("Reeds", 2052, 1.2, 1200, 30, 1.5), ("Reeds", 2060, 1.2, 1203, 120, 1.1), ("Reeds", 2146, 1.2, 1128, 80, 1.5), ("Reeds", 1750, 1.4, 1410, 15, 1.6), ("Reeds", 1846, 1.4, 1474, 60, 1.3),
+    ("Reeds", 1996, 1, 1476, 40, 1.7), ("Reeds", 2004, 1, 1474, 0, 1.2), ("Reeds", 2060, 1, 1476, 90, 1.4), ("Reeds", 2234, 1, 1476, 20, 1.5), ("Reeds", 1900, .7, 1426, 50, 1.2), ("Reeds", 2176, 1.2, 1344, 10, 1.3), ("Reeds", 1664, 1, 1346, 0, 1.4),
+    ("Toadstools", 1784, 1.4, 1168, 0, 1.3), ("Toadstools", 2142, 1.2, 1198, 70, 1.5), ("Toadstools", 1842, 1.4, 1410, 140, 1.4), ("Toadstools", 2020, 1, 1532, 20, 1.6), ("Toadstools", 1692, 1, 1306, 60, 1.2), ("Toadstools", 2206, 1.2, 1292, 200, 1.4),
+]
 
 
 def lake(P):
@@ -320,20 +356,19 @@ def lake(P):
     P.group = "가라앉은 것"
     tower(P, 1768, D - 8, 1290, 24, -13)
     for x, z, yaw, tilt, s in ((1742, 1168, 200, 6, 0), (1802, 1442, -30, -9, 1.2), (2122, 1523, 8, 4, 0), (2196, 1318, 78, 13, 1), (2060, 1140, 150, -6, 0)):
-        house(P, x, D + 1.5, z, yaw, tilt, s)
-        P.push(x, D + 1.5 - s, z, yaw)                                                      # 앞면 뒤에 몸통과 지붕(섬 위의 집은 사방에서 보인다)
-        for a, b, c, d, y0, y1, col in ((-8.4, 8.4, .8, 13, -5, 13.4, "oldD"), (-9.6, 9.6, -.8, 14.4, 13.2, 14.4, "roofD"), (-8.6, 8.6, 1.4, 12, 14.4, 16.4, "roofG"), (-7.6, 7.6, 3.6, 9.8, 16.4, 18.2, "roofD")):
-            P.box("집 몸", a, b, y0, y1, c, d, col, WD)
-        P.pop()
+        house(P, x, D + 1.5, z, yaw, tilt, s, whole=True)
     for x, z, yaw, t in ((1880, 1396, 34, 9), (2012, 1236, -62, -14), (1690, 1432, 96, 12), (2156, 1404, 12, -8)):
         boat(P, x, D - 3.4, z, yaw, t)
     P.group = "뿌리"
-    for pts, t0, t1 in (                                                                     # 굴 어귀에서 늘어진 뿌리
+    for k, (pts, t0, t1) in enumerate((                                                                     # 굴 어귀에서 늘어진 뿌리
         ([(1914, D + 191, 1300), (1910, D + 168, 1294), (1902, D + 140, 1290), (1896, D + 104, 1282), (1890, D + 78, 1280)], 6, 2), ([(1964, D + 191, 1320), (1970, D + 172, 1326), (1978, D + 146, 1330), (1980, D + 116, 1340), (1988, D + 92, 1342)], 6.6, 2),
         ([(1930, D + 191, 1344), (1928, D + 170, 1350), (1920, D + 142, 1360), (1918, D + 118, 1364)], 5, 1.8), ([(1950, D + 191, 1296), (1954, D + 160, 1288), (1962, D + 128, 1284), (1960, D + 96, 1276), (1966, D + 66, 1272)], 5, 1.4),
         ([(1642, D + 120, 1180), (1660, D + 92, 1190), (1668, D + 60, 1186), (1682, D + 30, 1196), (1688, D - 4, 1200)], 9, 4), ([(2238, D + 100, 1240), (2222, D + 74, 1232), (2216, D + 44, 1236), (2202, D + 16, 1228), (2198, D - 5, 1222)], 8, 3.6),
-        ([(1980, D + 110, 1538), (1970, D + 80, 1522), (1974, D + 48, 1514), (1960, D + 20, 1510), (1958, D - 5, 1506)], 8, 3.4), ([(1760, D + 96, 1102), (1770, D + 66, 1116), (1766, D + 34, 1122), (1778, D - 5, 1130)], 7, 3.4)):
-        root(P, pts, t0, t1)
+        ([(1980, D + 110, 1538), (1970, D + 80, 1522), (1974, D + 48, 1514), (1960, D + 20, 1510), (1958, D - 5, 1506)], 8, 3.4), ([(1760, D + 96, 1102), (1770, D + 66, 1116), (1766, D + 34, 1122), (1778, D - 5, 1130)], 7, 3.4))):
+        veil(P, root, pts, t0, t1)
+        mesh(P, "Lake_Root_" + "ABCDEFGH"[k], *pts[0])
+    for name, x, y, z, yaw, k in LAKEBITS:
+        mesh(P, name, x, D + y, z, yaw, s=k)
     P.group = "물줄기"
     for x, z, w, d in ((1922, 1298.6, 9, 1.2), (1952, 1341.4, 7, 1.2), (1918.6, 1326, 1.2, 10), (1961.4, 1308, 1.2, 8)):   # 수렁에서 함께 떨어지는 물
         P.box("물켜", x - w / 2, x + w / 2, WL - .4, D + 192, z - d / 2, z + d / 2, "murk", "SmoothPlastic", t=.4, hit=False)
@@ -344,10 +379,7 @@ def lake(P):
         fungi(P, x, D + y, z, f, s)
     P.put("바람 자리", (18, .6, 18), (2110, D + 3, 1150), "fungD", "SmoothPlastic", hit=False, light=[170, 240, 224, 56, 1.6])
     for i, (dx, dz) in enumerate(((-13, -9), (13, -11), (-12, 12), (14, 10))):           # 바람 기둥 둘레에 꽂은 바람개비: 올라가는 자리라는 표시
-        P.box("바람개비 대", 2110 + dx - .3, 2110 + dx + .3, D, D + 11 + i, 1150 + dz - .3, 1150 + dz + .3, "pale", "Wood", hit=False)
-        for a in (20, 110, 200, 290):
-            c, s = math.cos(math.radians(a + i * 17)), math.sin(math.radians(a + i * 17))
-            P.put("바람개비", (1.3, 3.2, .2), (2110 + dx + s * 1.7, D + 11 + i + c * 1.7, 1150 + dz - .5), ("fung", "linen")[a // 90 % 2], "Fabric", (0, 0, -a - i * 17), hit=False)
+        pinwheel(P, 2110 + dx, D + .6, 1150 + dz, 20 + i * 27, 1 + i * .09)
     P.group = "바람"
     P.put("바람", (20, 188, 20), (2110, D + 95, 1150), "fung", "SmoothPlastic", t=1.0, hit=False, tags=["Updraft"], attr=dict(Speed=110))
     for name, (a, b, c, d), lo, hi in M.WIND:
@@ -367,7 +399,8 @@ def neck(P):
     roof(P, x0, x1, z0, z1, D + 30, 1)
     for x, f, z in ((2280, "N", z0 + 2), (2352, "S", z1 - 2)):
         fungi(P, x, D + 9, z, f, 1.6)
-    root(P, [(2300, D + 30, 1492), (2306, D + 22, 1500), (2316, D + 24, 1516), (2322, D + 14, 1527)], 3, 2)
+    for x, z, a, k in ((2292, 1500, 0, 1), (2316, 1520, 80, 1.2), (2344, 1503, 160, .9)):
+        mesh(P, "Ceil_Roots", x, D + 30, z, a, s=k)
 
 
 # ================================================================ 3. 미로
@@ -390,8 +423,20 @@ FUNGI = [   # 뿌리 길·곁길의 버섯 불빛: (칸 x, 칸 z, 벽, 높이, �
 MIREHOLE = [   # 진흙 골: 끓는 진흙 못 (칸 x0, x1, z0, z1) — 못은 길 한쪽으로 치우쳐 옆으로 돌아갈 수 있다
     (25.55, 25.95, 27.2, 28.4), (26.1, 26.5, 23.4, 24.8), (25.5, 25.9, 21, 22), (28, 29.6, 19.6, 19.95), (31.9, 32.45, 16.6, 18), (31.55, 32, 13.4, 14.6), (30, 32.4, 26, 27.6), (32.6, 34, 27.4, 28.6),
 ]
-STAKES = [   # 박아 놓은 말뚝 줄: (칸 x, 칸 z, 길이 방향, 말뚝 높이들)
-    (26.42, 28.8, "z", (7, 5, 8, 6)), (25.6, 25.4, "z", (6, 8, 4, 7)), (27.2, 20.4, "x", (5, 7, 6, 9)), (30.6, 19.6, "x", (8, 5, 7, 4)), (32.4, 15.2, "z", (6, 9, 5, 7)), (29.3, 29, "x", (7, 6, 9, 5)), (33.8, 25.4, "z", (5, 8, 6, 7)),
+STAKES = [(26.26, 28.8, "z"), (25.74, 25.4, "z"), (27.2, 20.26, "x"), (30.6, 19.74, "x"), (32.26, 15.2, "z"), (29.3, 29, "x"), (33.8, 25.4, "z")]      # 박아 놓은 말뚝 줄: (칸 x, 칸 z, 길이 방향)
+WALLBITS = [   # 벽에 붙은 뿌리발 · 벽이 삼킨 집 조각: (틀, 칸 x, 칸 z, 벽, 배율)
+    ("Wall_Roots", 18, 28.5, "W", 1), ("Wall_Roots", 18, 24.6, "E", 1.15), ("Wall_Roots", 17.4, 22, "N", .9), ("Wall_Roots", 11, 22, "S", 1.05), ("Wall_Roots", 10, 19.6, "E", 1.1), ("Wall_Roots", 10, 17.6, "W", .95), ("Wall_Roots", 14.2, 10, "S", 1), ("Wall_Roots", 16, 8.6, "W", 1.1), ("Wall_Roots", 16, 6.2, "E", 1),
+    ("Wall_Roots", 17.8, 2, "S", 1.1), ("Wall_Roots", 22.4, 2, "N", 1), ("Wall_Roots", 26.4, 2, "N", 1.15), ("Wall_Roots", 30.4, 2, "S", 1), ("Wall_Roots", 33.6, 2, "N", 1.1), ("Wall_Roots", 4, 16, "E", 1), ("Wall_Roots", 4, 9.8, "W", 1.1), ("Wall_Roots", 7, 14, "S", .9), ("Wall_Roots", 10.4, 6, "N", 1), ("Wall_Roots", 6.4, 30, "N", 1.05), ("Wall_Roots", 16, 30, "S", 1),
+    ("Wall_Boards", 10, 24.4, "W", 1), ("Wall_Boards", 8, 28.2, "E", 1.1), ("Wall_Boards", 22, 24.6, "E", 1.1), ("Wall_Boards", 22, 21.8, "E", 1), ("Wall_Boards", 34, 22.2, "E", 1.15), ("Wall_Boards", 34, 23.4, "W", 1), ("Wall_Boards", 28, 3.4, "E", 1.1), ("Wall_Boards", 20, 11.4, "W", 1.1), ("Wall_Boards", 20, 14.5, "E", 1), ("Wall_Boards", 26, 14.6, "W", 1.05), ("Wall_Boards", 12, 3.6, "W", 1),
+    ("Wall_Boards", 21, 20, "N", 1), ("Wall_Boards", 23.6, 30, "N", 1.1), ("Wall_Boards", 13, 30, "S", 1), ("Wall_Boards", 5, 30, "S", 1.05), ("Wall_Boards", 8, 29.1, "W", 1),
+]
+FLOORBITS = [   # 천장에서 늘어진 뿌리 · 길섶의 풀과 버섯(가운데는 비운다): (틀, 칸 x, 칸 z, 돌림, 배율)
+    ("Ceil_Roots", 18.1, 27.2, 0, 1), ("Ceil_Roots", 13, 21.9, 70, 1), ("Ceil_Roots", 10, 18.2, 150, 1.1), ("Ceil_Roots", 16.1, 6.4, 40, 1), ("Ceil_Roots", 19.8, 2, 210, 1.1), ("Ceil_Roots", 27.4, 2.1, 100, 1), ("Ceil_Roots", 31.7, 1.9, 10, 1.1), ("Ceil_Roots", 4, 15.2, 60, 1), ("Ceil_Roots", 4.1, 7.2, 190, 1.1),
+    ("Ceil_Roots", 10, 25.8, 30, 1), ("Ceil_Roots", 22, 25, 130, 1), ("Ceil_Roots", 34, 21.6, 80, 1), ("Ceil_Roots", 20, 10.4, 20, 1), ("Ceil_Roots", 24.6, 30, 160, 1.1), ("Ceil_Roots", 3.6, 29.9, 220, 1), ("Ceil_Roots", 13.2, 30, 90, 1),
+    ("Ceil_Roots", 2, 19, 0, 2), ("Ceil_Roots", 4.6, 21.4, 110, 1.8), ("Ceil_Roots", 9, 11.6, 50, 2), ("Ceil_Roots", 11.6, 9.4, 170, 1.7), ("Ceil_Roots", 24, 8.6, 30, 2), ("Ceil_Roots", 26.4, 11.4, 200, 1.8), ("Ceil_Roots", 7.4, 2.6, 0, 1.6), ("Ceil_Roots", 30, 28.4, 75, 2), ("Ceil_Roots", 33.4, 26, 20, 1.9),
+    ("Reeds", 17.66, 27.9, 0, 1.1), ("Reeds", 18.34, 25.2, 50, 1), ("Reeds", 15.2, 21.66, 10, 1.1), ("Reeds", 9.66, 19.2, 90, 1), ("Reeds", 10.34, 16.4, 30, 1.1), ("Reeds", 16.34, 7.4, 70, 1), ("Reeds", 15.66, 5, 0, 1.1), ("Reeds", 19, 2.34, 20, 1), ("Reeds", 23, 1.66, 60, 1.1), ("Reeds", 29.6, 2.34, 0, 1), ("Reeds", 34, 1.66, 40, 1.1), ("Reeds", 4.34, 11, 80, 1), ("Reeds", 3.66, 6.4, 10, 1.1),
+    ("Toadstools", 17.68, 25.8, 0, .9), ("Toadstools", 18.32, 23.4, 90, .8), ("Toadstools", 11.6, 22.32, 40, .9), ("Toadstools", 10.32, 18.6, 150, .8), ("Toadstools", 9.68, 16, 0, .9), ("Toadstools", 15.68, 8, 60, .8), ("Toadstools", 21.6, 2.32, 200, .9), ("Toadstools", 27.8, 1.68, 20, .8), ("Toadstools", 33, 2.32, 110, .9), ("Toadstools", 4.32, 13.6, 0, .9), ("Toadstools", 10.32, 24.6, 70, .8), ("Toadstools", 22.32, 23.6, 10, .9), ("Toadstools", 20.32, 14.2, 130, .8),
+    ("Toadstools", 8.2, 9.2, 0, 1.6), ("Toadstools", 12.2, 12.2, 80, 1.4), ("Toadstools", 8.3, 12.3, 160, 1.3), ("Toadstools", 23, 12.2, 30, 1.5), ("Reeds", 11.6, 8.9, 0, 1.6), ("Reeds", 27, 8, 50, 1.5), ("Reeds", 12.2, 9.8, 100, 1.3),
 ]
 
 
@@ -489,32 +534,50 @@ def labyrinth(P):
     for n, (c, r, ax, k) in enumerate(ROOTS):
         x, z = at(c, r)
         rr, cc = min(M.MH - 1, round(r)), min(M.MW - 1, round(c))
+        P.push(x, fy[rr, cc], z, (0 if ax == "x" else -90) + n % 2 * 180)
         for i, pts in enumerate(ARCH[k]):
-            s = -1 if n % 2 else 1
-            q = [(x + s * a, fy[rr, cc] + b, z + d) if ax == "x" else (x + d, fy[rr, cc] + b, z + s * a) for a, b, d in pts]
-            root(P, q, (4.2, 2.8, 2.2)[i], (2.4, 1.5, 1.2)[i])
+            veil(P, root, pts, (4.2, 2.8, 2.2)[i], (2.4, 1.5, 1.2)[i])
+        mesh(P, "Arch_" + "ABC"[k])
+        P.pop()
     P.group = "버섯"
     for c, r, side, h, s in FUNGI:
         if s:
             x, z, _ = wallspot(c, r, side)
             dx, dz = dict(N=(0, 2), S=(0, -2), W=(2, 0), E=(-2, 0))[side]
             fungi(P, x + dx, fy[min(M.MH - 1, round(r)), min(M.MW - 1, round(c))] + h, z + dz, side, s)
+    P.group = "벽이 삼킨 것"
+    for name, c, r, side, k in WALLBITS:
+        (x, z, yaw), rr, cc = wallspot(c, r, side), round(r), round(c)
+        dr, dc = dict(N=(-1, 0), S=(1, 0), W=(0, -1), E=(0, 1))[side]
+        for u in (-.3, .3):                                                  # 벽이 정말 벽인지
+            a, b = (rr, round(c + u)) if dr else (round(r + u), cc)
+            assert get(a, b) and not get(a + dr, b + dc), ("벽 없음", name, c, r, side)
+        o = 2.1 if name == "Wall_Boards" else 1.6                            # 벽 덩이가 2.6 까지 나온다: 너무 묻히지도 뜨지도 않게
+        mesh(P, name, x - dc * o, fy[rr, cc], z - dr * o, yaw, s=k)
+    for name, c, r, yaw, k in FLOORBITS:
+        (x, z), rr, cc = at(c, r), round(r), round(c)
+        assert get(rr, cc), ("바닥 없음", name, c, r)
+        mesh(P, name, x, (cy if name == "Ceil_Roots" else fy)[rr, cc], z, yaw, s=k)
     P.group = "진흙"
     for n, (a, b, c, d) in enumerate(MIREHOLE):
         x0, x1, z0, z1 = X0 + a * U, X0 + b * U, Z0 + c * U, Z0 + d * U
         y = D + M.level(int(a), int(c))
         P.box("끓는 진흙", x0, x1, y - .2, y + .35, z0, z1, "rust", MUD, hit=False)
-        for i, (u, v, w) in enumerate(((.2, .3, 1.6), (.6, .2, 2.4), (.4, .7, 2), (.8, .8, 1.2), (.1, .85, 1.4))):
-            P.box("진흙 방울", x0 + (x1 - x0) * u - w / 2, x0 + (x1 - x0) * u + w / 2, y, y + .5 + w * .28, z0 + (z1 - z0) * v - w / 2, z0 + (z1 - z0) * v + w / 2, ("rust", "mudD")[i % 2], MUD, hit=False)
+        w, l = sorted((x1 - x0, z1 - z0))
+        for i in range(max(1, int(l / w + .4))):                             # 거품: 못 폭에 맞춰 줄로
+            t = (i + .5) / max(1, int(l / w + .4))
+            mesh(P, "Bubbles", *(((x0 + x1) / 2, y + .3, z0 + l * t) if z1 - z0 > x1 - x0 else (x0 + l * t, y + .3, (z0 + z1) / 2)), i * 137 + n * 50, s=w / 9.6)
+        if n % 2 == 0:
+            glow(P, (x0 + x1) / 2, y + 2, (z0 + z1) / 2, (232, 128, 78), 26, 1.1)
         for s, (p, q, e, f) in enumerate(((x0 - 1.4, x0 + .3, z0 - 1, z1 + .6), (x1 - .3, x1 + 1.6, z0 - .4, z1 + 1.2), (x0, x1, z0 - 1.5, z0 + .3), (x0 - .4, x1, z1 - .3, z1 + 1.3))):
             P.box("진흙 테", p, q, y - .3, y + .8 - s * .1, e, f, ("mudD", "fl1")[s % 2], MUD)
-        P.rows[-9][9] = dict(light=[232, 128, 78, 26, 1.1]) if n % 2 == 0 else P.rows[-9][9]
-    for c, r, ax, hs in STAKES:
+    for n, (c, r, ax) in enumerate(STAKES):
         x, z = at(c, r)
-        for i, h in enumerate(hs):
-            dx, dz = ((i * 3.4 - 5), (i % 2) * .8) if ax == "x" else ((i % 2) * .8, i * 3.4 - 5)
-            P.put("말뚝", (1, h, 1), (x + dx, D + h / 2 - .6, z + dz), ("oldD", "root", "rootD")[i % 3], "Wood", ((i * 7 % 9) - 4, i * 23, (i * 5 % 11) - 5))
-        lantern(P, x + (0 if ax == "x" else 0), D + max(hs) + 1.6, z, 30, 1.3)
+        P.push(x, D, z, 0 if ax == "x" else 90)
+        solid(P, -5.9, 5.9, -1, 5, -.8, .8)
+        mesh(P, "Stakes_" + "AB"[n % 2])
+        lantern(P, (-1.7, 1.7)[n % 2], (8.6, 9.6)[n % 2], -.1 + n % 2 * .5, 30, 1.3)                    # 가장 높은 말뚝에 꽂은 초롱
+        P.pop()
     chambers(P)
 
 
@@ -523,65 +586,63 @@ def room(n):
     return M.M0[0] + a * U, M.M0[0] + (b + 1) * U, M.M0[1] + e * U, M.M0[1] + (f + 1) * U
 
 
+def foot_hit(P, x, z):
+    for i, (w, a, b) in enumerate(((17, 30, 48), (13, 14, 32), (10.4, 4, 16), (14, -1, 5))):
+        P.put("뿌리 밑동", (w, b - a, w * .9), (x + i % 2, D + (a + b) / 2, z - i % 2), ("root", "rootD")[i % 2], "Wood", (0, 16 + i * 23, 0))
+    for a, l in ((14, 21), (78, 26), (140, 20), (205, 18), (262, 28), (318, 22)):
+        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+        root(P, [(x + c * 5, D + 9, z + s * 5), (x + c * 11, D + 5, z + s * 11), (x + c * l * .7, D + 2, z + s * l * .7), (x + c * l, D - 1, z + s * l)], 4, 2)
+
+
 def chambers(P):
     """막다른 곳과 방마다 하나씩"""
     # 별의 파편: 천장에서 떨어진 별이 바닥에 박혔다
     x0, x1, z0, z1 = room("별의 파편")
     x, z = (x0 + x1) / 2, (z0 + z1) / 2 + 8
     P.group = "별의 파편"
-    for i, (a, b, c, d, h) in enumerate(((-26, -12, -20, 14, 2.6), (12, 27, -14, 20, 2.2), (-14, 16, 14, 28, 3), (-17, 13, -27, -15, 1.6), (-19, -9, 10, 22, 3.8), (9, 19, -22, -10, 2.8), (-34, -24, -8, 10, 1.3), (22, 33, -6, 12, 1.2))):   # 튀어오른 흙
-        P.box("파인 자리", x + a, x + b, D - 1, D + h, z + c, z + d, ("fl2", "fl0", "fl1")[i % 3], MUD)
-    P.box("파인 바닥", x - 12, x + 12, D - .5, D + .12, z - 15, z + 14, "blk0", SL)
-    for i, (w, h, dx, dz, rx, ry, rz) in enumerate(((3.4, 10, 0, 0, 14, 22, -11), (2.2, 6.4, 2.4, 1.2, -9, 50, 24), (1.8, 5, -2.2, .8, 20, 5, 28), (1.3, 3.6, .6, -2.4, -31, 12, 6))):
-        P.put("별의 파편", (w, h, w), (x + dx, D + h * .42, z + dz), "starG", "Neon", (rx, ry, rz), hit=False, **(dict(light=[255, 236, 170, 60, 2.2], tags=["StarShard"]) if i == 0 else {}))
-    for i, (dx, dz) in enumerate(((9, -9), (-10, -6), (11, 7), (-7, 11), (3, 13))):
-        P.put("별 부스러기", (.8, .8, .8), (x + dx, D + .5, z + dz), "starG", "Neon", (30, i * 31, 20), hit=False)
+    mesh(P, "Crater", x, D, z)
+    mesh(P, "Star", x, D, z, 20)
+    solid(P, x - 2.6, x + 2.6, D - 1, D + 8, z - 2.6, z + 2.6)
+    glow(P, x, D + 7, z, (255, 236, 170), 60, 2.2, tags=["StarShard"])
     # 가라앉은 배: 짐까지 그대로
     x0, x1, z0, z1 = room("가라앉은 배")
     x, z = (x0 + x1) / 2, (z0 + z1) / 2
     P.group = "가라앉은 배"
     y = D + 8
     boat(P, x + 3, y - .2, z - 6, 62, 10)
-    for dx, dz, yaw, s in ((-20, -18, 12, 4), (-15, -21, -20, 3), (-21, -12, 34, 2.6), (20, 16, 8, 3.6), (22, 10, 50, 2.6)):
+    for name, dx, dz, yaw, w, d in (("Cargo", -17, -21, 168, 6.8, 2.3), ("Cargo", 19, 20, -14, 6.8, 2.3)):      # 줄 맞춰 쌓은 짐
+        P.push(x + dx, y, z + dz, yaw)
+        mesh(P, name)
+        solid(P, -w + 1, w, 0, 4, -d, d)
+        P.pop()
+    for dx, dz, yaw, s in ((-22, -9, 34, 4), (22, 9, 80, 3.4)):
         crate(P, x + dx, y, z + dz, yaw, s)
-    P.box("그물 말이", x + 10, x + 19, y, y + 1.6, z + 19, z + 23, "ropeP", "Fabric")
     lantern(P, x - 6, y + 13, z + 4, 46, 1.6, 33)
     # 옷가지 방: 삼킨 사람들의 옷을 빨아 개어 걸어 두었다
     x0, x1, z0, z1 = room("옷가지 방")
     P.group = "옷가지 방"
-    for k, zz in enumerate((z0 + 11, z0 + 25, z0 + 39)):
-        P.box("빨랫대", x0 + 5, x0 + 5.7, D, D + 9.4, zz - .35, zz + .35, "oldD", "Wood")
-        P.box("빨랫대", x1 - 11.7, x1 - 11, D, D + 9.4, zz - .35, zz + .35, "oldD", "Wood")
-        P.box("빨랫줄", x0 + 5, x1 - 11, D + 8.8, D + 9, zz - .1, zz + .1, "ropeP", "Fabric", hit=False)
-        for i, (w, h, c) in enumerate(((3.4, 5.6, "linen"), (3, 4.4, "greenC"), (3.4, 5.6, "linenD"), (2.6, 6.2, "clothD"), (3.4, 5.6, "linen"), (3, 4.4, "greenC"), (3.4, 5.2, "linenD"), (2.4, 3.4, "linen"), (3.2, 5.8, "greenC"))[k:k + 7]):
-            xx = x0 + 9.4 + i * 4.6
-            P.box("걸린 옷", xx - w / 2, xx + w / 2, D + 8.9 - h, D + 9.1, zz - .22, zz + .22, c, "Fabric", hit=False)
-            for s in (-1, 1):
-                P.put("걸린 소매", (.9, h * .6, .4), (xx + s * (w / 2 + .5), D + 8.4 - h * .3, zz), c, "Fabric", (0, 0, s * 9), hit=False)
-    for i in range(6):                                                       # 벽 쪽 선반에 줄 맞춘 신발
-        P.box("신발", x0 + 6 + i * 6, x0 + 7 + i * 6, D + .1, D + .8, z1 - 5.4, z1 - 3.2, ("rust", "oldD")[i % 2], "Fabric", hit=False)
-        P.box("신발", x0 + 7.4 + i * 6, x0 + 8.4 + i * 6, D + .1, D + .8, z1 - 5.4, z1 - 3.2, ("rust", "oldD")[i % 2], "Fabric", hit=False)
+    for k, zz in enumerate((z0 + 11, z0 + 24, z0 + 37)):
+        mesh(P, "Laundry", x0 + 27, D, zz, k % 2 * 180)
+        for q in (-20.6, 20.6):
+            solid(P, x0 + 26.4 + q, x0 + 27.6 + q, D, D + 9.4, zz - .6, zz + .6)
+    for q in (10, 22.5, 35):                                                 # 벽 쪽 선반: 개어 쌓은 옷과 줄 맞춘 신발
+        mesh(P, "Folded", x0 + q, D, z1 - 2.4)
+        solid(P, x0 + q - 5.6, x0 + q + 5.6, D, D + 8.2, z1 - 4.6, z1 - 2)
     lantern(P, (x0 + x1) / 2, D + 15, (z0 + z1) / 2, 44, 1.5, 31)
     # 뿌리 방: 천장을 뚫고 내려온 큰나무의 뿌리 밑동(늪 한가운데 그 나무)
     x0, x1, z0, z1 = room("뿌리 방")
     x, z = x0 + 21, (z0 + z1) / 2 + 3                                       # 길(방 가운데·동쪽)에서 비켜 서쪽에
     P.group = "뿌리 방"
-    for i, (w, a, b) in enumerate(((17, 30, 48), (13, 14, 32), (10.4, 4, 16), (14, -1, 5))):
-        P.put("뿌리 밑동", (w, b - a, w * .9), (x + i % 2, D + (a + b) / 2, z - i % 2), ("root", "rootD")[i % 2], "Wood", (0, 16 + i * 23, 0))
-    for a, l in ((14, 21), (78, 26), (140, 20), (205, 18), (262, 28), (318, 22)):
-        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
-        root(P, [(x + c * 5, D + 9, z + s * 5), (x + c * 11, D + 5, z + s * 11), (x + c * l * .7, D + 2, z + s * l * .7), (x + c * l, D - 1, z + s * l)], 4, 2)
+    veil(P, foot_hit, x, z)
+    mesh(P, "Root_Foot", x, D, z)
     for a in (40, 170, 290):
-        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
-        P.put("버섯갓", (4, .8, 3.4), (x + c * 7.6, D + 11 + a % 5, z + s * 7), "fung", "Neon", (0, -a, 0), hit=False, light=[150, 232, 204, 48, 1.6])
+        glow(P, x + 9 * math.cos(math.radians(a)), D + 11, z + 9 * math.sin(math.radians(a)), (150, 232, 204), 48, 1.6)
     # 세 갈래 방: 우물 셋을 겹쳐 쌓은 자리(위에서 떨어진 그대로)
     x0, x1, z0, z1 = room("세 갈래 방")
     x, z = (x0 + x1) / 2 + 22, (z0 + z1) / 2 + 24
     P.group = "세 갈래 방"
-    for i, (dx, dz, y, w) in enumerate(((0, 0, 0, 13), (1.4, -1, 5, 12), (-1, 1.2, 10, 12.6))):
-        for a, b, c, d in ((-w / 2, w / 2, -w / 2, -w / 2 + 2.4), (-w / 2, w / 2, w / 2 - 2.4, w / 2), (-w / 2, -w / 2 + 2.4, -w / 2 + 2.4, w / 2 - 2.4), (w / 2 - 2.4, w / 2, -w / 2 + 2.4, w / 2 - 2.4)):
-            P.box("우물돌", x + dx + a, x + dx + b, D + y, D + y + 4.9, z + dz + c, z + dz + d, ("rk1", "rk0", "rk3")[(i + int(a > 0)) % 3], SL)
-    P.put("우물 두레박", (2.6, 2.4, 2.6), (x - 10, D + 1.1, z - 7), "oldD", WD, (0, 30, 74))
+    mesh(P, "Wells", x, D, z)
+    solid(P, x - 5.4, x + 5.4, D, D + 15, z - 5.4, z + 5.4)
     for dx, dz in ((-46, -46), (-44, 10), (2, -48)):
         P.box("초롱 장대", x + dx - .4, x + dx + .4, D - 1, D + 11, z + dz - .4, z + dz + .4, "oldD", "Wood")
         lantern(P, x + dx, D + 12.6, z + dz, 42, 1.5)
@@ -635,10 +696,7 @@ def descent(P):
     P.box("바람 자리", 3121, 3139, E, E + .5, 1501, 1519, "fungD", "SmoothPlastic", hit=False, light=[170, 240, 224, 44, 1.6])
     P.put("바람", (20, 42, 20), (3130, E + 21, 1510), "fung", "SmoothPlastic", t=1.0, hit=False, tags=["Updraft"], attr=dict(Speed=110))
     for i, (dx, dz) in enumerate(((12, -11), (12, 11))):
-        P.box("바람개비 대", 3130 + dx - .3, 3130 + dx + .3, E, E + 10 + i, 1510 + dz - .3, 1510 + dz + .3, "pale", "Wood", hit=False)
-        for a in (20, 110, 200, 290):
-            c, s = math.cos(math.radians(a + i * 17)), math.sin(math.radians(a + i * 17))
-            P.put("바람개비", (1.3, 3.2, .2), (3130 + dx + s * 1.7, E + 10 + i + c * 1.7, 1510 + dz - .5), ("fung", "linen")[a // 90 % 2], "Fabric", (0, 0, -a - i * 17), hit=False)
+        pinwheel(P, 3130 + dx, E, 1510 + dz, 70 + i * 40, 1 + i * .1)
     P.group = "불"
     for x, z, y in ((3150, 990, D + 30), (3134, 1120, D + 24), (3166, 1226, D + 18), (3136, 1326, D + 10)):
         lantern(P, x, y, z, 48, 1.5, 14)
@@ -663,21 +721,15 @@ def antechamber(P):
         P.box("흙 기둥", x - 7.4, x + 6.6, E - 1, E + 3 + i % 3, z - 6.8, z + 7.2, VIO[(i + 2) % 5], MUD)
         P.box("흙 기둥", x - 7, x + 7.4, E + 40 - i % 3, E + 47, z - 7, z + 6.6, VIO[(i + 1) % 5], SL)
         s = 1 if z < 1480 else -1
-        door(P, x, E + 3 + i % 2, z + s * 5.6, 180 if s > 0 else 0, (4, -7, 10, -3, 7, -12, 5)[i])
+        door(P, x, E + 3 + i % 2, z + s * 5.6, 180 if s > 0 else 0, (4, -7, 10, -3, 7, -12, 5)[i], "ABCABCA"[i])
         lantern(P, x - 7.4, E + 13, z + s * 2, 40, 1.5)
         P.box("초롱 걸이", x - 7.7, x - 4.8, E + 15.2, E + 15.7, z + s * 2 - .25, z + s * 2 + .25, "oldD", "Wood", hit=False)
     P.group = "흔적"                                                          # 초대 바람의 주인을 찾으러 왔던 윈드헌터들의 자리
-    for x, z, yaw, c in ((3584, 1512, 10, "greenC"), (3598, 1524, 40, "linenD"), (3570, 1526, -30, "greenC")):
-        P.push(x, E, z, yaw)
-        P.box("깔개", -3.4, 3.4, 0, .3, -1.8, 1.8, c, "Fabric", hit=False)
-        P.box("말아 둔 담요", 2, 3.4, .3, 1.4, -1.6, 1.6, "linen", "Fabric", hit=False)
-        P.pop()
-    crate(P, 3608, E, 1506, 14, 3.4)
-    for i, (dx, r) in enumerate(((-2, 8), (0, -5), (2, 14))):
-        P.put("세워 둔 창", (.4, 14, .4), (3612 + dx, E + 6.8, 1532), "pale", "Wood", (-12, 0, r), hit=False)
-        P.put("창끝", (.7, 2.2, .3), (3612 + dx - 7.6 * math.sin(math.radians(r)), E + 14.3, 1530.4), "iron2", "Metal", (-12, 0, r), hit=False)
-    P.box("깃대", 3553.6, 3554.4, E, E + 22, 1424.6, 1425.4, "pale", "Wood")
-    P.box("바람 깃발", 3554.4, 3562, E + 12, E + 21, 1424.9, 1425.1, "greenC", "Fabric", hit=False)
+    mesh(P, "Camp", 3588, E, 1516, 8)
+    mesh(P, "Spears", 3606, E, z1 - 2.4)
+    solid(P, 3601, 3611, E, E + 12, z1 - 4, z1 - 2)
+    crate(P, 3611, E, 1504, 14, 3.4)
+    lantern(P, 3611, E + 4.5, 1504, 48, 1.8)
 
 
 # 막힌 벽: 똑같은 문짝을 겹쳐 막았다. (줄마다 x 비낌, 기울기 넷…) — 손 표
@@ -693,7 +745,7 @@ def sealed(P):
     P.box("벽 속", x0, x1, E, E + 41, z1 - 3, z1 - .6, "blk1", SL)
     for k, row in enumerate(WALLED):
         for i, (dx, t) in enumerate(row):
-            door(P, cx + dx, E + k * 7.9, z1 + (.2, 1)[(i + k) % 2], 0 if False else 0, t, 8.6, ("oldD", "oldw", "rootD")[(i + k) % 3])
+            door(P, cx + dx, E + k * 7.9, z1 + (.2, 1)[(i + k) % 2], 180, -t, "ABC"[(i * 2 + k) % 3])
     P.group = "벽 앞 초롱"                                                   # 문짝마다 비추는 초롱 넷과, 틈으로 새는 보랏빛
     for x, y, z, l in ((cx - 21, E + 13, z1 + 15, 32), (cx + 19, E + 17, z1 + 13, 28), (cx - 7, E + 27, z1 + 14, 18), (cx + 9, E + 31, z1 + 16, 14)):
         lantern(P, x, y, z, 50, 2.6, l)
@@ -743,19 +795,21 @@ def lair(P):
     P.group = "제단"
     for i, (r, h) in enumerate(((34, 1), (27, 2), (20, 3))):
         P.box("바람 단", cx - r, cx + r, E - 1, E + h, cz - 150 - r * .8, cz - 150 + r * .8, ("blk2", "v1", "v2")[i], SL)
-    P.box("바람의 주인 자리", cx - 4, cx + 4, E + 3, E + 5.4, cz - 153, cz - 147, "pale", "Wood")
+    mesh(P, "Seat", cx, E + 3, cz - 151, 180)
+    solid(P, cx - 3.6, cx + 3.6, E + 3, E + 6.6, cz - 153.6, cz - 148.8)
+    for q in (-7.6, 7.6):
+        solid(P, cx + q - 1, cx + q + 1, E + 3, E + 24, cz - 153.4, cz - 151.4)
     P.group = "기둥"
     for i, (x, z, r, h) in enumerate(((3244, 944, 11, 134), (3246, 1050, 9, 134), (3242, 1160, 12, 134), (3246, 1268, 9, 134), (3246, 1372, 11, 134), (3534, 1044, 10, 134), (3538, 1140, 12, 134), (3534, 1236, 9, 134), (3330, 916, 9, 134), (3452, 916, 10, 134), (3330, 1386, 10, 134), (3440, 1388, 9, 134))):
         for k, (a, b, g, ox, oz) in enumerate(((0, .16, 1.5, 0, 1), (.15, .46, 1.05, 1, 0), (.45, .72, .84, -1, 1), (.71, .9, 1.1, 0, -1), (.89, 1.02, 1.6, 1, 0))):
             P.box("바람에 깎인 기둥", x - r * g + ox, x + r * g + ox, E - 1 + h * a, E + h * b, z - r * g + oz, z + r * g + oz, BLACK[(i + k) % 5], SL)
-    P.group = "찢긴 깃발"                                                     # 천장에서 드리운 윈드헌터 깃발(머리 위 30 부터)
+    P.group = "찢긴 깃발"                                                     # 천장에서 드리운 윈드헌터 깃발
     for i, (x, z, w, l, yaw) in enumerate(((3300, 990, 13, 62, 14), (3480, 1010, 11, 48, -22), (3290, 1110, 12, 54, 38), (3500, 1190, 14, 70, 8), (3310, 1240, 11, 44, -30), (3470, 1330, 13, 58, 26), (3390, 1330, 10, 50, -8), (3390, 960, 12, 40, 4))):
-        P.push(x, H - 14, z, yaw)
-        P.box("깃발 가로대", -w / 2 - 2, w / 2 + 2, -.5, .5, -.5, .5, "pale", "Wood", hit=False)
-        for s in (-1, 1):
-            P.box("깃발 줄", s * w / 2 - .15, s * w / 2 + .15, 0, 15, -.15, .15, "ropeP", "Fabric", hit=False)
-        for k, (a, b, f) in enumerate(((-.5, -.2, .7), (-.19, .14, 1), (.15, .5, .84))):
-            P.box("찢긴 깃발", w * a, w * b, -l * f, 0, -.15 - k * .05, .15, ("greenC", "murk", "greenC")[k], "Fabric", hit=False)
+        k, y = l / (58, 44)[l < 53], E + 24 + l                              # 끝이 머리 위 24. 더 높으면 어둠에 묻혀 안 보인다
+        mesh(P, "Banner_" + "AB"[l < 53], x, y, z, yaw, s=k)
+        P.push(x, y, z, yaw)
+        for q in (-1, 1):
+            P.box("깃발 줄", q * w * .3 * k - .15, q * w * .3 * k + .15, 14.8 * k, H - y + .5, -.15, .15, "ropeP", "Fabric", hit=False)
         P.pop()
     P.group = "빛"
     for x, y, z, r, b in ((cx, 46, cz, 60, 3), (cx, 24, cz - 150, 60, 3.4), (3280, 26, 1300, 60, 2.6), (3500, 26, 1300, 60, 2.6), (3280, 26, 1080, 60, 2.6), (3500, 26, 1080, 60, 2.6), (3280, 26, 1190, 60, 2.2), (3500, 26, 1190, 60, 2.2), (cx, 24, 1350, 60, 2.4)):
@@ -808,75 +862,81 @@ WIND3 = (3736, 3756, 1000, 1020)
 
 
 # ================================================================ 6. 심연 관측실
-GLASS = (3882, 3970, 1140, 1230)
-RINGS = [   # 창 아래로 보이는 심연: (깊이, 안쪽 반지름, 두께, 폭, 빠진 조각) — 둥근 우물 벽에 붙은 깨진 고리 땅
-    (-70, 92, 14, 40, (1, 5)), (-150, 82, 10, 52, (3, 4, 9)), (-235, 96, 16, 38, (0, 7)), (-325, 74, 12, 60, (2, 6, 10)), (-420, 88, 14, 46, (4, 8)), (-520, 62, 12, 70, (1, 9, 11)),
-]
+WINDOW = (3772, 3972, 3, 94)                                                # 북쪽 벽의 창: 똑같은 집의 창을 그대로 키운 것(x0, x1, 바닥에서 아래·위)
+
+
+def window(P, x0, x1, y0, y1, z):
+    """똑같은 집의 창(문틀 · 십자 창살 · 덧문)을 폭 200 으로 키운 것. 유리는 막혀 있다(보기만)"""
+    P.group = "창"
+    P.box("창 유리", x0, x1, y0, y1, z - 2.4, z - 2, "aGlow", "SmoothPlastic", t=.965)
+    P.box("창 문지방", x0 - 6, x1 + 6, y0 - 4, y0, z - 7, z + 5, "blk2", SL)
+    w = 5
+    for i, (a, b, c, d) in enumerate(((x0 - 2, x0 + w, y0 - 1, y1 + 3), (x1 - w, x1 + 2, y0 - 1, y1 + 3))):                    # 문설주: 널 세 겹
+        for k, (u, v, q) in enumerate(((0, 1, 2.6), (.12, .62, 3.6), (.5, .94, 3.1))):
+            P.box("큰 창틀", a + (b - a) * u, a + (b - a) * v, c, d - k * .7, z - 5, z + q, ("oldD", "pale", "oldw")[k], "Wood")
+    for i, (c, d, k) in enumerate(((y1 - 3, y1 + 4, 0), (y0 - .6, y0 + 3.4, 1))):
+        P.box("큰 창틀", x0 - 5, x1 + 5, c, d, z - 5, z + 3, "oldD", "Wood")
+        P.box("큰 창틀", x0 - 6.4, x1 + 6.4, c + 1, d - 1.2, z - 5, z + 4 + k, ("pale", "oldw")[k], "Wood")
+    m, n = (x0 + x1) / 2, y0 + (y1 - y0) * .4
+    P.box("큰 창살", m - 1.5, m + 1.5, y0 + 3, y1 - 3, z - 4, z + .8, "oldD", "Wood")                                                 # 십자 창살(집의 창과 같은 비율)
+    P.box("큰 창살", m - .8, m + .8, y0 + 3, y1 - 3, z - 4.4, z + 1.4, "pale", "Wood")
+    P.box("큰 창살", x0 + w, x1 - w, n - 1.3, n + 1.3, z - 3.8, z + .6, "oldD", "Wood")
+    P.box("큰 창살", x0 + w, x1 - w, n - .7, n + .7, z - 4.2, z + 1.2, "pale", "Wood")
+    for x in (x0 + w / 2, m, x1 - w / 2):                                    # 이음매마다 쇠 장식과 못
+        for y in (y0 + 1.5, n, y1):
+            P.box("창 쇠장식", x - 3.2, x + 3.2, y - 1.1, y + 1.1, z + 1.3, z + 4.4, "iron2", "Metal", hit=False)
+            P.box("창 쇠장식", x - 1.1, x + 1.1, y - 3.2, y + 3.2, z + 1.2, z + 4.3, "rust", "Metal", hit=False)
+    for x in (x0 + 45, x1 - 45):
+        P.put("빛 자리", (1, 1, 1), (x, y0 + 40, z + 16), "vio", "SmoothPlastic", t=1.0, hit=False, light=[150, 140, 236, 60, 2.6])
+    for x, a, y, z1 in ((x0 + 34, 9, F2 + .3, z + 17), (x1 - 40, -14, F2 + .3, z + 20)):                                       # 창을 보고 앉는 긴 의자
+        P.push(x, y, z1, a)
+        P.box("긴 의자", -9, 9, 1.9, 2.6, -1.7, 1.7, "oldw", "Wood")
+        for s in (-1, 1):
+            P.box("긴 의자", s * 7 - .6, s * 7 + .6, 0, 1.9, -1.4, 1.4, "oldD", "Wood")
+        P.pop()
+
+
+F2 = M.FALL2
 
 
 def observatory(P):
     P.zone, P.group = "심연 관측실", "방"
     x0, x1, z0, z1 = M.VIEW
     F, h = M.FALL2, 120
-    gx0, gx1, gz0, gz1 = GLASS
-    for i, q in enumerate(((x0, gx0, z0, z1), (gx0, gx1, z0, gz0), (gx0, gx1, gz1, z1), (gx1, x1, z0, z1))):
-        ground(P, *q, F, i, BLACK, SL, 2.4)
+    gx0, gx1, gy0, gy1 = WINDOW
+    ground(P, x0, x1, z0, z1, F, 0, BLACK, SL, 2.4)
     for n, (lo, hi, back) in enumerate(((F - 1, F + 50, 0), (F + 50, F + h, 5))):
         for ax, v, o, a, b in (("x", z0, -1, x0, x1), ("x", z1, 1, x0, x1), ("z", x0, -1, z0, z1), ("z", x1, 1, z0, z1)):
-            bank(P, ax, v + o * back, o, a, b, lo, hi, n + (o > 0), BLACK, ext=2 + back * 2)
+            for p, q in ((a, gx0), (gx1, b)) if ax == "x" and o < 0 else ((a, b),):                # 북쪽 벽은 창을 비운다
+                bank(P, ax, v + o * back, o, p, q, lo, hi, n + (o > 0), BLACK, ext=(2 + back * 2) if q - p > 50 and (p, q) == (a, b) else 0)
             if n:
                 p, q = sorted((v + o * (back - 6), v + o * (back + 2)))
-                P.box("벽 턱", *((a, b, lo - 1.4, lo + .2, p, q) if ax == "x" else (p, q, lo - 1.4, lo + .2, a, b)), "blk2", SL)
+                for u, t in ((a, gx0), (gx1, b)) if ax == "x" and o < 0 else ((a, b),):
+                    P.box("벽 턱", *((u, t, lo - 1.4, lo + .2, p, q) if ax == "x" else (p, q, lo - 1.4, lo + .2, u, t)), "blk2", SL)
+    bank(P, "x", z0 - 5, -1, gx0, gx1, F + gy1, F + h, 2, BLACK, ext=0)
     d, w = M.DROP2, WIND3
     cut = [x0 - 7, w[0], w[1], d[0], d[1], x1 + 7]
     for a, b in zip(cut, cut[1:]):
         for c, e in {w[0]: ((z0 - 7, w[2]), (w[3], z1 + 7)), d[0]: ((z0 - 7, d[2]), (d[3], z1 + 7))}.get(a, ((z0 - 7, z1 + 7),)):
             P.box("굴천장", a, b, F + h, F + h + 6, c, e, "blk1", SL)
-    for i, (a, b, c, e, t) in enumerate(((3650, 3726, 1040, 1150, 16), (3700, 3770, 1140, 1232, 24), (3840, 3930, 966, 1070, 18), (3900, 3976, 1050, 1130, 30), (3780, 3870, 1130, 1220, 14), (3646, 3710, 966, 1030, 26))):
+    for i, (a, b, c, e, t) in enumerate(((3650, 3726, 1040, 1150, 16), (3700, 3770, 1140, 1232, 24), (3840, 3930, 980, 1070, 10), (3900, 3976, 1050, 1130, 12), (3780, 3870, 1130, 1220, 14), (3646, 3710, 966, 1030, 26))):
         P.box("천장 덩이", a, b, F + h - t, F + h + 1, c, e, BLACK[i % 5], SL)
     P.box("받이 못", d[0] - 6, d[1] + 6, F - .4, F + .12, d[2] - 6, d[3] + 6, "murkD", MUD, hit=False)
-    P.group = "창"                                                            # 바닥에 난 창: 볼 수만 있다. 유리 = 굳은 심연의 껍질
-    P.box("심연의 창", gx0, gx1, F - 2.4, F - .1, gz0, gz1, "vioD", "SmoothPlastic", t=.86)
-    for i, (a, b, c, e) in enumerate(((gx0 - 5, gx1 + 4, gz0 - 5, gz0), (gx0 - 5, gx1 + 4, gz1, gz1 + 5), (gx0 - 5, gx0, gz0, gz1), (gx1, gx1 + 5, gz0, gz1))):
-        P.box("창 테", a, b, F - 6, F + 1.1, c, e, ("blk2", "v1")[i % 2], SL)
-    for i, (x, z, l, yaw) in enumerate(((3906, 1160, 40, 32), (3940, 1190, 52, -24), (3912, 1212, 30, 70), (3954, 1156, 26, 8))):
-        crack(P, x, F - .22, z, l, yaw, .22, 20, .5)
-    for z in (1162, 1208):
-        P.put("빛 자리", (1, 1, 1), ((gx0 + gx1) / 2, F - 12, z), "vio", "SmoothPlastic", t=1.0, hit=False, light=[172, 112, 250, 60, 4])
-    P.group = "심연"
-    cx, cz = (gx0 + gx1) / 2, (gz0 + gz1) / 2
-    for k in range(16):                                                      # 우물 벽
-        a = math.radians(k * 22.5)
-        P.put("심연 벽", (54, 640, 12), (cx + math.sin(a) * 132, F - 326, cz + math.cos(a) * 132), ("blk1", "blk0", "v3")[k % 3], SL, (0, math.degrees(a), 0), hit=False)
-    for n, (y, r, t, w, gone) in enumerate(RINGS):
-        for k in range(12):
-            if k in gone:
-                continue
-            a = math.radians(k * 30 + n * 11)
-            P.put("심연의 땅", (r * .5, t, w), (cx + math.sin(a) * (r + w / 2), F + y - k * 5 % 7, cz + math.cos(a) * (r + w / 2)), ("v1", "blk2", "v0", "v3")[(k + n) % 4], SL, (0, math.degrees(a), 0), hit=False)
-            if k % 3 == n % 3:                                               # 고리 위에 부러진 신전 기둥
-                P.put("심연 기둥", (5, 26 - n * 2, 5), (cx + math.sin(a) * (r + 12), F + y + t / 2 + 12 - n, cz + math.cos(a) * (r + 12)), "pale", "Marble", (0, math.degrees(a), (k * 7 % 13) - 6), hit=False)
-            if k % 4 == 1:
-                P.put("심연 불빛", (3, 3, 3), (cx + math.sin(a) * (r + 6), F + y + t / 2 + 3, cz + math.cos(a) * (r + 6)), "vio", "Neon", (30, 40, 0), hit=False, light=[168, 108, 244, 60, 2])
-    P.box("심연 바닥빛", cx - 130, cx + 130, F - 648, F - 640, cz - 130, cz + 130, "vioD", "Neon", hit=False)
+    window(P, gx0, gx1, F + gy0, F + gy1, z0)
     # 순례자의 유해: 벗어 놓은 옷, 등짐, 그리고 바위에 박힌 못 한 쌍. 시신은 없다
     P.group = "순례자의 유해"
     x, z = 3706, 1164
-    for i, (r, h, ox) in enumerate(((22, 1.1, 0), (15, 2.2, 1), (9, 3.3, -1))):
+    for i, (r, h, ox) in enumerate(((22, 1.1, 0), (15, 2.2, 1))):
         P.box("유해 단", x - r + ox, x + r + ox, F - 1, F + h, z - r * .8, z + r * .8, ("blk2", "v1", "v2")[i], SL)
-    y = F + 3.3
-    P.box("접어 둔 옷", x - 4.4, x + 1, y, y + .9, z - 2.4, z + 2.4, "clothD", "Fabric", hit=False)
-    P.box("접어 둔 옷", x - 3.8, x + .4, y + .9, y + 1.5, z - 1.9, z + 1.9, "cloth", "Fabric", hit=False)
-    P.box("등짐", x - 8, x - 5, y, y + 3.6, z - 1.8, z + 1.6, "oldD", "Fabric")
-    P.box("등짐 덮개", x - 8.2, x - 4.8, y + 3, y + 4, z - 2, z + 1.8, "rust", "Fabric", hit=False)
-    for s in (-1, 1):                                                        # 순례자 전용 무기(겉모습): 큰 못 한 쌍
-        P.put("순례자의 못", (.9, 8.4, .9), (x + 4 + s * 1.7, y + 3.6, z), "iron2", "Metal", (s * 4, 12, s * 9), hit=False, **(dict(tags=["PilgrimRelic"], light=[196, 176, 255, 44, 3.4]) if s > 0 else {}))
-        P.put("못 머리", (2, .9, 2), (x + 4 + s * 1.7 - s * 9 * .07, y + 7.8, z + s * .3), "rust", "Metal", (s * 4, 12, s * 9), hit=False)
-        P.put("못에 감은 천", (1.2, 1.6, 1.2), (x + 4 + s * 1.7 - s * .3, y + 5.4, z), "clothD", "Fabric", (s * 4, 12, s * 9), hit=False)
+    P.push(x, F + 2.2, z, -45)
+    mesh(P, "Pilgrim")
+    solid(P, 1.2, 6, 0, 9, -1.2, 1.6)
+    glow(P, 3.6, 8, -3, (196, 176, 255), 44, 3.4, tags=["PilgrimRelic"])
+    P.pop()
     P.group = "빛"
-    for x, z, f, hh in ((x0 + 2, 1040, "W", 14), (3700, z0 + 2, "N", 18), (3860, z0 + 2, "N", 12), (x1 - 2, 1050, "E", 16), (3770, z1 - 2, "S", 14)):
+    for x, z, f, hh in ((x0 + 2, 1040, "W", 14), (3700, z0 + 2, "N", 18), (x1 - 2, 1050, "E", 16), (3770, z1 - 2, "S", 14)):
         fungi(P, x, F + hh, z, f, 2.4)
-    for x, z in ((3926, 1130), (3760, 1100), (3850, 1200), (3926, 1216), (3706, 1190), (3690, 1040)):
+    for x, z in ((3926, 1130), (3760, 1100), (3706, 1190), (3690, 1040)):
         P.put("빛 자리", (1, 1, 1), (x, F + 16, z), "vio", "SmoothPlastic", t=1.0, hit=False, light=[160, 120, 240, 60, 2.6])
 
 
@@ -885,7 +945,7 @@ DEEP_VIEWS = [   # (이름, 선 자리 x z, 볼 자리 x z, 볼 높이, 사람, 
     ("미로 어귀", 2420, 1510, 2560, 1510, D + 6, True, D), ("잠긴 골목", 2690, 1440, 2690, 1330, D + 6, True, D), ("똑같은 집 마당", 2690, 1395, 2690, 1310, D + 6, True, D - 4), ("골목 안", 2720, 1230, 2860, 1230, D + 4, True, D - 4),
     ("뿌리 길", 2610, 1340, 2610, 1200, D + 8, True, D), ("뿌리 방", 2580, 1140, 2620, 1100, D + 12, True, D), ("별의 파편", 2490, 1270, 2470, 1330, D + 5, True, D), ("가라앉은 배", 2575, 942, 2560, 962, D + 12, True, D + 8), ("옷가지 방", 2478, 1430, 2440, 1424, D + 6, False, D),
     ("진흙 골", 2930, 1480, 2930, 1340, D + 6, True, D), ("진흙 구덩이", 3000, 1465, 3060, 1440, D + 6, True, D), ("세 갈래 방", 2880, 1080, 2920, 1130, D + 8, True, D), ("긴 내림길", 3150, 1050, 3150, 1300, D - 4, True, D + 8), ("막힌 벽 앞 홀", 3210, 1480, 3560, 1470, E + 14, True, E), ("막힌 벽", 3582, 1488, 3590, 1420, E + 18, True, E),
-    ("보스방", 3390, 1370, 3390, 1000, E + 26, True, E), ("보스방 옆", 3280, 1200, 3500, 1060, E + 30, True, E), ("열리는 길", 3590, 955, 3642, 1010, E + 6, True, E), ("관측실", 3680, 1010, 3900, 1190, M.FALL2 + 8, True, M.FALL2), ("심연의 창", 3926, 1134, 3926, 1190, M.FALL2 - 70, True, M.FALL2), ("순례자의 유해", 3740, 1130, 3706, 1164, M.FALL2 + 5, True, M.FALL2),
+    ("보스방", 3390, 1370, 3390, 1000, E + 26, True, E), ("보스방 옆", 3280, 1200, 3500, 1060, E + 30, True, E), ("열리는 길", 3590, 955, 3642, 1010, E + 6, True, E), ("관측실", 3802, 1130, 3860, 960, M.FALL2 + 40, True, M.FALL2), ("심연의 창", 3872, 984, 3850, 900, M.FALL2 + 18, True, M.FALL2), ("순례자의 유해", 3740, 1130, 3706, 1164, M.FALL2 + 5, True, M.FALL2), ("창 앞에서 왼쪽", 3940, 972, 3840, 922, M.FALL2 + 16, False, M.FALL2), ("창 앞에서 오른쪽", 3800, 972, 3890, 905, M.FALL2 + 20, False, M.FALL2),
     ("떨어지는 중", 1940, 1330, 1938, 1301, -300, False, -270), ("떨어지는 중 2", 1930, 1330, 1948, 1302, -770, False, -745),
 ]
 WALK = [[(1940, 1330, D), (1950, 1440, D), (2000, 1500, D), (2230, 1510, D), (2410, 1510, D)]] + [[(*at(c, r), D + M.level(c, r)) for c, r in p] for p in ([(0, 30), (18, 30)] + M.ROUTES[0][2][1:], [(14, 30)] + M.ROUTES[1][2][1:], [(26, 30)] + M.ROUTES[2][2][1:])] + [
@@ -896,6 +956,8 @@ SPOTS = [("수렁 바닥", 2010, D, 1398), ("미로 어귀", 2420, D, 1510), ("�
 
 def build(P, S, views, spots, doors):
     n = len(P.rows)
+    import mire_abyss
+    mire_abyss.build(P, seg)
     for f in (falling, lake, neck, labyrinth, descent, antechamber, sealed, lair, beyond, observatory):
         f(P)
     views += [[name, x, z, y, tx, tz, ty, who] for name, x, z, tx, tz, ty, who, y in DEEP_VIEWS]

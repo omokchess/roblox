@@ -45,7 +45,7 @@ for _, r in data do
 	p.Shape, p.Material, p.Color = Enum.PartType[r[3]], Enum.Material[r[4]], C(r[5][1], r[5][2], r[5][3])
 	if DIM < 1 and r[4] == "Neon" then p.Color = p.Color:Lerp(C(70, 34, 14), 0.45) end
 	p.Transparency, p.CanCollide, p.CanTouch, p.CanQuery = r[8], r[9], false, r[9]
-	p.CastShadow = r[4] ~= "Neon" and math.max(r[6][1], r[6][2], r[6][3]) > 1.5 and r[8] < 0.9
+	p.CastShadow = r[4] ~= "Neon" and math.max(r[6][1], r[6][2], r[6][3]) > 1.5 and r[8] < 0.9 and not (type(r[10]) == "table" and r[10].flat)
 	local e = r[10]
 	if type(e) == "table" then
 		if e.light then
@@ -88,8 +88,8 @@ for _, k in HS:JSONDecode(%s) do
 			elseif d:IsA("BasePart") and d.Material == Enum.Material.Neon then d.Color = d.Color:Lerp(Color3.fromRGB(70, 34, 14), 0.45) end
 		end
 	end
-	m:PivotTo(CFrame.new(k[3], k[4], k[5]) * CFrame.Angles(0, math.rad(k[6]), 0))
-	m.Parent = group(k[1], ({ U_Lift_Cab = "사슬 승강기/Sn3_MastLift" })[k[2]] or "건물")          -- 승강기 칸은 바닥과 함께 움직인다
+	m:PivotTo(if k[8] then CFrame.new(table.unpack(k[8])) else CFrame.new(k[3], k[4], k[5]) * CFrame.Angles(0, math.rad(k[6]), 0))        -- k[8] = 기울여 놓는 틀의 자리 열둘, k[9] = 넣을 무리(mire_deep.mesh)
+	m.Parent = group(k[1], k[9] or ({ U_Lift_Cab = "사슬 승강기/Sn3_MastLift" })[k[2]] or "건물")          -- 승강기 칸은 바닥과 함께 움직인다
 	n += 1
 end
 return n"""
@@ -106,6 +106,7 @@ end"""
 
 MODELS = HEAD + """for _, m in HS:JSONDecode(%s) do
 	local g = group(m[1], m[2])
+	if m[4].Persistent then g.ModelStreamingMode = Enum.ModelStreamingMode.Persistent end        -- 멀리서 보는 풍경(심연)은 흘려 받지 않고 늘 둔다
 	for k, v in m[4] do g:SetAttribute(k, if type(v) == "table" then Vector3.new(v[1], v[2], v[3]) else v) end
 	for _, t in m[3] do g:AddTag(t) end
 end"""

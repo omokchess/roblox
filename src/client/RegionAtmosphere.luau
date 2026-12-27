@@ -172,8 +172,8 @@ local MOOD: { [string]: Mood } = {
 	},
 	-- 심연 바로 위(2026-12-27): 아래에서 올라오는 보랏빛
 	["심연가"] = {
-		Brightness = 1, Ambient = RGB(80, 72, 98), Outdoor = RGB(80, 72, 98), Diffuse = 0,
-		Density = 0.2, Offset = 0, Fog = RGB(44, 34, 60), Decay = RGB(28, 20, 40), Haze = 0, Glare = 0,
+		Brightness = 1, Ambient = RGB(112, 102, 134), Outdoor = RGB(112, 102, 134), Diffuse = 0,
+		Density = 0.11, Offset = 0, Fog = RGB(44, 34, 60), Decay = RGB(28, 20, 40), Haze = 0, Glare = 0,
 		Tint = RGB(242, 236, 255), Saturation = 0, Contrast = 0.12, Bloom = 1.1, Rays = 0, RaySpread = 0.5,
 		Particles = {
 			{ Where = "Ground", Texture = SPARK, Color = RGB(176, 124, 250), Size = { 0.3, 0.1 }, Alpha = { 0.2, 1 }, Life = { 5, 9 }, Rate = 14, Speed = { 0.6, 1.8 }, Accel = Vector3.new(0, 0.5, 0), Spread = 30, Dir = Enum.NormalId.Top, Light = 1 },
