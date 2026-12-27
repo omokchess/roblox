@@ -76,6 +76,7 @@ local function setup(holder: Model)
 	local sealed = holder:GetAttribute("StartTop") == true
 	local bottomCF = if sealed then root.CFrame - travel else root.CFrame
 	local topCF = bottomCF + travel
+	holder:SetAttribute("Bottom", bottomCF.Position) -- 사슬을 돌리는 화면(ChainLiftView)이 칸이 간 거리를 잰다
 
 	local function newPrompt(parent: Instance): ProximityPrompt
 		local p = Instance.new("ProximityPrompt")
