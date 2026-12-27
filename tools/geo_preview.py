@@ -36,6 +36,8 @@ def main():
     sc.eevee.taa_render_samples = 16 if half else 40
     sc.view_settings.view_transform = "Standard"
     sc.render.image_settings.file_format = "PNG"
+    if os.environ.get("GEO_MOOD") == "늪":
+        mood[1:3] = (104, 122, 116), (92, 104, 106)
     bag = V.Bag(mood)
     lights = []
     for g, name, shape, mat, rgb, size, cf, t, hit, extra in rows:
@@ -43,7 +45,8 @@ def main():
             bag.add(shape, size, cf, rgb, mat, t)
         if extra and extra.get("light"):
             lights.append((cf[:3], extra["light"]))
-    bag.add("Block", (9000, 2, 9000), (-1260, -4.5, -2880, 1, 0, 0, 0, 1, 0, 0, 0, 1), (40, 52, 60), "SmoothPlastic")
+    if os.environ.get("GEO_SEA") != "0":                                     # 구덩이가 바다보다 깊은 늪은 끈다
+        bag.add("Block", (24000, 2, 24000), (-1260, -4.5, -2880, 1, 0, 0, 0, 1, 0, 0, 0, 1), (40, 52, 60), "SmoothPlastic")
     bag.build()
     kits = json.load(open(os.path.join(DATA, "kits.json"), encoding="utf-8"))
     blend = os.environ.get("GEO_KIT") or os.path.join(HERE, "geo_out", "roman_kit.blend")             # geo_kitblend.py 가 만든다
@@ -51,7 +54,10 @@ def main():
         names = sorted({"KIT_" + k[1] for k in kits})
         with bpy.data.libraries.load(blend) as (_, dst):
             dst.collections = list(names)
-        cols = dict(zip(names, dst.collections))
+        cols = {n: c for n, c in zip(names, dst.collections) if c}
+        if len(cols) < len(names):
+            print("미리보기에 없는 틀", sorted(set(names) - set(cols)))
+        kits = [k for k in kits if "KIT_" + k[1] in cols]
         for col in cols.values():
             for ob in col.objects:
                 h = ob["hex"].lstrip("#")

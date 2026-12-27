@@ -34,7 +34,7 @@ local SNOW_STREAK = "rbxassetid://341774729"
 local REGIONS: { { any } } = {
 	{ "평원", 380, 560, 820 },
 	{ "숲", -1470, 540, 1000 },
-	{ "늪지대", 2360, 1080, 1000 },
+	{ "늪지대", 2330, 1510, 1400 }, -- 3판(2026-12-27, tools/mire_build.py) 네 모서리까지
 	{ "사막", 2690, -600, 1400 }, -- 협곡(2026-12-26, tools/canyon_build.py) 네 모서리까지
 	{ "탑의성역", 400, -1480, 820 },
 	{ "화산", -1260, -2890, 1200 }, -- 섬 네 모서리까지
@@ -119,7 +119,7 @@ local MOOD: { [string]: Mood } = {
 		Density = 0.5, Offset = 0, Fog = RGB(170, 170, 128), Decay = RGB(78, 84, 58), Haze = 3.2, Glare = 0.05,
 		Tint = RGB(246, 252, 220), Saturation = -0.16, Contrast = 0.1, Bloom = 0.75, Rays = 0.05, RaySpread = 0.8,
 		Particles = {
-			{ Where = "Ground", Texture = SMOKE, Color = RGB(214, 214, 176), Size = { 18, 34 }, Alpha = { 0.82, 0.7 }, Life = { 12, 18 }, Rate = 7, Speed = { 0.3, 0.9 }, Accel = Vector3.new(0.2, 0, 0.2), Spread = 180, Rot = { -6, 6 } },
+			{ Where = "Ground", Texture = SMOKE, Color = RGB(214, 214, 176), Size = { 18, 34 }, Alpha = { 0.95, 0.9 }, Life = { 12, 18 }, Rate = 7, Speed = { 0.3, 0.9 }, Accel = Vector3.new(0.2, 0, 0.2), Spread = 180, Rot = { -6, 6 } },
 			{ Where = "Air", Texture = SPARK, Color = RGB(255, 236, 120), Size = { 0.3, 0.12 }, Alpha = { 0.1, 0.9 }, Life = { 4, 7 }, Rate = 9, Speed = { 0.4, 1.4 }, Spread = 180, Light = 1 },
 		},
 	},
@@ -159,6 +159,24 @@ local MOOD: { [string]: Mood } = {
 		Tint = RGB(255, 236, 222), Saturation = 0.05, Contrast = 0.14, Bloom = 1.3, Rays = 0, RaySpread = 0.5,
 		Particles = {
 			{ Where = "Ground", Texture = SPARK, Color = RGB(255, 132, 40), Size = { 0.25, 0.08 }, Alpha = { 0.1, 1 }, Life = { 3, 6 }, Rate = 8, Speed = { 1, 3 }, Accel = Vector3.new(0, 0.8, 0), Spread = 40, Dir = Enum.NormalId.Top, Light = 1 },
+		},
+	},
+	-- 수렁(2026-12-27): 젖은 흙과 버섯 불빛. 바깥 햇빛 없이 푸르스름한 어둠, 떠다니는 홀씨
+	["늪지하"] = {
+		Brightness = 1, Ambient = RGB(98, 104, 106), Outdoor = RGB(98, 104, 106), Diffuse = 0,
+		Density = 0.2, Offset = 0, Fog = RGB(42, 54, 52), Decay = RGB(26, 34, 36), Haze = 0, Glare = 0,
+		Tint = RGB(236, 250, 244), Saturation = -0.04, Contrast = 0.12, Bloom = 0.9, Rays = 0, RaySpread = 0.5,
+		Particles = {
+			{ Where = "Air", Texture = SPARK, Color = RGB(150, 232, 204), Size = { 0.2, 0.1 }, Alpha = { 0.3, 0.8 }, Life = { 6, 11 }, Rate = 12, Speed = { 0.2, 0.8 }, Accel = Vector3.new(0, 0.1, 0), Spread = 180, Light = 1 },
+		},
+	},
+	-- 심연 바로 위(2026-12-27): 아래에서 올라오는 보랏빛
+	["심연가"] = {
+		Brightness = 1, Ambient = RGB(80, 72, 98), Outdoor = RGB(80, 72, 98), Diffuse = 0,
+		Density = 0.2, Offset = 0, Fog = RGB(44, 34, 60), Decay = RGB(28, 20, 40), Haze = 0, Glare = 0,
+		Tint = RGB(242, 236, 255), Saturation = 0, Contrast = 0.12, Bloom = 1.1, Rays = 0, RaySpread = 0.5,
+		Particles = {
+			{ Where = "Ground", Texture = SPARK, Color = RGB(176, 124, 250), Size = { 0.3, 0.1 }, Alpha = { 0.2, 1 }, Life = { 5, 9 }, Rate = 14, Speed = { 0.6, 1.8 }, Accel = Vector3.new(0, 0.5, 0), Spread = 30, Dir = Enum.NormalId.Top, Light = 1 },
 		},
 	},
 	-- 제니스 지하 던전(2026-12-26): 바깥 햇빛·모래바람 없이 서늘하고 어둑한 공기, 떠다니는 먼지
@@ -290,6 +308,9 @@ end
 
 -- 이 자리의 지역 이름(바다 = 어디에도 안 듦). y 를 주면 지열지대 지하도 가린다
 function RegionAtmosphere.RegionAt(x: number, z: number, y: number?): string
+	if y and y < -20 and x > 1380 and x < 4040 and z > 860 and z < 1580 then -- 수렁(tools/mire_deep.py)
+		return if y < -1900 then "심연가" else "늪지하"
+	end
 	if y and inGeoUnder(x, y, z) then
 		return "지열지하"
 	end

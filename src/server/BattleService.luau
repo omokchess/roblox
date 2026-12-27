@@ -255,6 +255,8 @@ function BattleService:_buildSkyArenas()
 		floor.Position = Vector3.new(origin.X, origin.Y - SkyArena.FLOOR_THICKNESS / 2, origin.Z)
 		floor.Color = Color3.fromRGB(38, 32, 52)
 		floor.Material = Enum.Material.Slate
+		-- 2026-12-27: 싸우는 내내 배경(ArenaScenery)이 대신하므로 늘 안 보인다. 켜 두면 필드에서 하늘에 떠 있는 조각 줄로 보였다
+		floor.Transparency, floor.CastShadow = 1, false
 		floor.TopSurface = Enum.SurfaceType.Smooth
 		floor.Parent = folder
 		local rails = {
@@ -271,7 +273,7 @@ function BattleService:_buildSkyArenas()
 			rail.Position = Vector3.new(origin.X, origin.Y, origin.Z) + spec[2]
 			rail.Color = Color3.fromRGB(120, 96, 170)
 			rail.Material = Enum.Material.Neon
-			rail.Transparency = 0.72
+			rail.Transparency, rail.CastShadow = 1, false
 			rail.Parent = folder
 		end
 	end
