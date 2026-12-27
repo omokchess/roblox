@@ -195,4 +195,23 @@ run(0.2)
 shot("next_turn")
 settled("다음 턴")
 shot("next_rest")
+-- 발걸음을 하나 쓴 뒤 · 겹친 자리에서 비켜설 유닛 고르기
+do
+	local id, other = "ally2", "ally3"
+	for x = 1, 6 do
+		for y = 1, 3 do
+			if GridBattle.StepsLeft(state) == 3 and GridBattle.StepReach(state, id)[x .. "," .. y] == 1 then
+				GridBattle.PlaceUnit(state, id, x, y)
+			end
+		end
+	end
+	refresh()
+	run(1)
+	shot("steps")
+	local snap = GridBattle.Snapshot(state)
+	snap.PartyMode, snap.Threats, snap.Preview = true, {}, {}
+	hud:Update(snap, { Selected = id, Busy = false, Miss = {}, Push = { Id = id, Other = other, Who = other } })
+	run(0.5)
+	shot("push")
+end
 print("장면", frame)

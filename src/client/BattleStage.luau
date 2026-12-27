@@ -258,6 +258,8 @@ end
 	  Buff/Debuff/Heal  서브코어-패치가 깐 칸 · Pending  검수 준비중(예고) · Gone  검수됨!(검은 칸)
 ]]
 BattleStage.BOARD = {
+	Foretell = Color3.fromRGB(255, 176, 120), -- 다음 턴 큰 공격(옅게)
+	Crack = Color3.fromRGB(255, 96, 48), -- 갈라진 땅
 	Buff = Color3.fromRGB(70, 225, 255), -- 하늘색(주황 위협 칸과 헷갈리지 않게)
 	Debuff = Color3.fromRGB(190, 80, 230),
 	Heal = Color3.fromRGB(90, 235, 120),
@@ -274,7 +276,12 @@ BattleStage.BOARD_TAG = { Buff = "▲ 버프", Debuff = "▼ 버그", Heal = "�
 	  Gone     검정 판 위로 검정·청록 화소가 깜박이며 흩어진다(지워진 데이터)
 	효과는 광선에 안 맞는다(드래그 판정 그대로). 같은 칸 묶음이면 다시 짓지 않는다.
 ]]
-local GROUP_LABEL = { Pending = "검수 준비중", Gone = "검수됨!" }
+local GROUP_LABEL = { Pending = "검수 준비중", Gone = "검수됨!", Foretell = "다음 턴 공격", Crack = "갈라진 땅" }
+-- 갈라진 땅 한 칸의 금: { x, z, 각도, 길이 }(칸 폭 1 기준, 가운데에서 번져 나가게 손으로 놓음)
+local CRACKS = {
+	{ -0.02, 0.02, 34, 0.34 }, { 0.17, -0.12, 72, 0.26 }, { 0.32, -0.05, 128, 0.2 }, { -0.19, 0.14, 8, 0.24 },
+	{ -0.33, 0.24, 58, 0.22 }, { -0.12, -0.16, -28, 0.3 }, { -0.24, -0.33, 14, 0.2 }, { 0.09, 0.22, -52, 0.3 }, { 0.26, 0.35, -14, 0.18 },
+}
 
 local function components(keys: { [string]: boolean }): { { { number } } }
 	local seen: { [string]: boolean } = {}
@@ -361,12 +368,14 @@ local function hideTileMarks(tiles: { [string]: { { BasePart } } }, kind: string
 	end
 end
 
-function BattleStage.GroupMarks(tiles: { [string]: { { BasePart } } }, kind: "Pending" | "Gone", keys: { [string]: boolean })
+function BattleStage.GroupMarks(tiles: { [string]: { { BasePart } } }, kind: "Pending" | "Gone" | "Foretell" | "Crack", keys: { [string]: boolean }, text: string?)
 	local first = tiles.Ally[1] and tiles.Ally[1][1]
 	if not first or not first.Parent then
 		return
 	end
-	hideTileMarks(tiles, kind, keys)
+	if kind == "Pending" or kind == "Gone" then
+		hideTileMarks(tiles, kind, keys)
+	end
 	local holderName = "Marks_" .. kind
 	local holder = first.Parent:FindFirstChild(holderName)
 	local list = {}
@@ -374,7 +383,7 @@ function BattleStage.GroupMarks(tiles: { [string]: { { BasePart } } }, kind: "Pe
 		table.insert(list, key)
 	end
 	table.sort(list)
-	local sig = table.concat(list, ";")
+	local sig = if #list > 0 then table.concat(list, ";") .. (text or "") else ""
 	if holder and holder:GetAttribute("Sig") == sig then
 		return
 	end
@@ -389,7 +398,7 @@ function BattleStage.GroupMarks(tiles: { [string]: { { BasePart } } }, kind: "Pe
 	folder:SetAttribute("Sig", sig)
 	folder.Parent = first.Parent
 	local color = BattleStage.BOARD[kind]
-	local edgeColor = if kind == "Pending" then Color3.fromRGB(255, 170, 235) else Color3.fromRGB(70, 220, 255)
+	local edgeColor = if kind == "Pending" then Color3.fromRGB(255, 170, 235) elseif kind == "Gone" then Color3.fromRGB(70, 220, 255) else color
 	-- 칸 한 칸 건너가는 거리(판이 어느 쪽으로 놓였든 이웃 칸 자리로 잰다)
 	local stepX = tiles.Ally[1][2].Position - first.Position
 	local stepY = tiles.Ally[2][1].Position - first.Position
@@ -413,6 +422,14 @@ function BattleStage.GroupMarks(tiles: { [string]: { { BasePart } } }, kind: "Pe
 				local plate = fxPart("Holo", t.CFrame + Vector3.new(0, 0.18, 0), size, color, 0.72, folder)
 				TweenService:Create(plate, pulse, { Transparency = 0.5 }):Play()
 				pixels(plate, { color, Color3.fromRGB(255, 200, 245) }, 3, 2.2, 1.4)
+			elseif kind == "Foretell" then
+				fxPart("Faint", t.CFrame + Vector3.new(0, 0.18, 0), size, color, 0.8, folder)
+			elseif kind == "Crack" then
+				for _, line in CRACKS do
+					local at = t.CFrame * CFrame.new(line[1] * t.Size.X, 0.17, line[2] * t.Size.Z) * CFrame.Angles(0, math.rad(line[3]), 0)
+					fxPart("Crack", at, Vector3.new(line[4] * t.Size.X, 0.05, 0.3), Color3.fromRGB(16, 9, 7), 0, folder).Material = Enum.Material.SmoothPlastic
+					fxPart("Glow", at + Vector3.new(0, 0.02, 0), Vector3.new(line[4] * t.Size.X * 0.8, 0.05, 0.09), color, 0.1, folder)
+				end
 			else
 				-- 지워진 데이터: 검정 판(칸 틈까지 가림) 위로 검정·청록 화소가 깜박이며 흩어진다
 				local plate = fxPart("Void", t.CFrame + Vector3.new(0, 0.16, 0), size, Color3.new(0, 0, 0), 0.05, folder)
@@ -427,7 +444,7 @@ function BattleStage.GroupMarks(tiles: { [string]: { { BasePart } } }, kind: "Pe
 				local across = stepX * d[1] + stepY * d[2]
 				local along = if d[1] ~= 0 then stepY else stepX
 				local mid = t.Position + across * 0.5 + Vector3.new(0, 0.21, 0)
-				local edge = fxPart("Edge", CFrame.lookAt(mid, mid + along.Unit), Vector3.new(0.16, 0.06, along.Magnitude + 0.16), edgeColor, 0.1, folder)
+				local edge = fxPart("Edge", CFrame.lookAt(mid, mid + along.Unit), Vector3.new(0.16, 0.06, along.Magnitude + 0.16), edgeColor, if kind == "Foretell" then 0.45 else 0.1, folder)
 				if kind == "Pending" then
 					TweenService:Create(edge, pulse, { Transparency = 0.45 }):Play()
 				end
@@ -448,10 +465,60 @@ function BattleStage.GroupMarks(tiles: { [string]: { { BasePart } } }, kind: "Pe
 		label.TextSize = 18
 		label.TextStrokeTransparency = 0.2
 		label.TextColor3 = if kind == "Gone" then Color3.fromRGB(235, 235, 235) else color
-		label.Text = if #group > 1 then string.format("%s ×%d", GROUP_LABEL[kind], #group) else GROUP_LABEL[kind]
+		label.Text = if text then text elseif #group > 1 and (kind == "Pending" or kind == "Gone") then string.format("%s ×%d", GROUP_LABEL[kind], #group) else GROUP_LABEL[kind]
 		label.Parent = b
 		b.Parent = anchor
 		UiSkin.Outline(b)
+	end
+end
+
+-- 돌진에 밀려날 방향(GridBattle.Foresee 의 Shoves): 칸에서 칸으로 바닥 화살표. 뒤가 막혔으면 화살표 끝에 막대
+function BattleStage.ShoveMarks(tiles: { [string]: { { BasePart } } }, shoves: { any })
+	local first = tiles.Ally[1] and tiles.Ally[1][1]
+	if not first or not first.Parent then
+		return
+	end
+	local list = {}
+	for _, s in shoves do
+		table.insert(list, s.X .. "," .. s.Y .. (if s.ToX then ">" else "|"))
+	end
+	table.sort(list)
+	local sig = table.concat(list, ";")
+	local holder = first.Parent:FindFirstChild("Marks_Shove")
+	if holder and holder:GetAttribute("Sig") == sig then
+		return
+	end
+	if holder then
+		holder:Destroy()
+	end
+	if sig == "" then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Marks_Shove"
+	folder:SetAttribute("Sig", sig)
+	folder.Parent = first.Parent
+	local step = tiles.Ally[1][2].Position - first.Position -- 뒤쪽 한 칸
+	local seen = {}
+	for _, s in shoves do
+		local t = tiles.Ally[s.Y] and tiles.Ally[s.Y][s.X]
+		if not t or seen[t] then
+			continue
+		end
+		seen[t] = true
+		local color = if s.ToX then Color3.fromRGB(255, 84, 64) else Color3.fromRGB(190, 200, 210)
+		local from = t.Position + Vector3.new(0, 0.62, 0)
+		local at = CFrame.lookAt(from, from + step)
+		local long = step.Magnitude * (if s.ToX then 0.92 else 0.44)
+		fxPart("Shaft", at * CFrame.new(0, 0, -long / 2 - 0.6), Vector3.new(0.42, 0.08, long - 0.6), color, 0.05, folder)
+		local tip = at * CFrame.new(0, 0, -long - 0.5)
+		if s.ToX then
+			for _, side in { -1, 1 } do
+				fxPart("Head", tip * CFrame.Angles(0, math.rad(42 * side), 0) * CFrame.new(0, 0, 0.75), Vector3.new(0.42, 0.08, 1.7), color, 0.05, folder)
+			end
+		else
+			fxPart("Stop", tip, Vector3.new(2.6, 0.08, 0.42), color, 0.05, folder)
+		end
 	end
 end
 

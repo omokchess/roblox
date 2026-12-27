@@ -937,6 +937,16 @@ local function enemyMotionSeconds(unit: any, skillId: string): number
 	return motionSeconds(SlimeMotions.Skills[skillId], 2)
 end
 
+-- 적 공격에서 때리는 순간까지의 초
+local function volleyLead(skillId: string): number
+	for _, ev in (SlimeMotions.Skills[skillId] or {} :: any).Events or {} do
+		if ev.k == "Hit" then
+			return ev.t
+		end
+	end
+	return 1
+end
+
 local function weaponType(unit: any): string?
 	return unit and unit.ClassId and WeaponDefinitions.Get(WeaponDefinitions.ForState(unit.ClassId, unit.Stacks)).Type
 end
@@ -956,7 +966,7 @@ end
 
 -- since 번호 뒤에 쌓인 사건을 연출하는 데 드는 초: 스킬 = 직업 모션, 적 공격 = 같은 적·같은 스킬 연속은 한 번(맞는 유닛이 여럿이어도 한 모션)
 function BattleService:_eventsSeconds(battle: GridBattle.State, since: number): number
-	local total, lastKey = 0, nil
+	local total, lastKey, last = 0, nil, 0
 	for _, ev in battle.Events do
 		if ev.Seq <= since then
 			continue
@@ -969,12 +979,14 @@ function BattleService:_eventsSeconds(battle: GridBattle.State, since: number): 
 		elseif ev.Kind == "EnemyAttack" then
 			local key = tostring(ev.Actor) .. ":" .. tostring(ev.SkillId)
 			if key ~= lastKey then
-				total += enemyMotionSeconds(battle.Units[ev.Actor], ev.SkillId) + 0.5
+				-- 앞 적이 때린 순간 다음 적이 덤빈다(BattleClient._pumpParty) — 마지막 것만 끝까지 기다린다
+				total += volleyLead(ev.SkillId)
+				last = enemyMotionSeconds(battle.Units[ev.Actor], ev.SkillId) + 0.5
 				lastKey = key
 			end
 		end
 	end
-	return math.clamp(total, MIN_ACTION_SECONDS, MAX_ACTION_SECONDS)
+	return math.clamp(total + last, MIN_ACTION_SECONDS, MAX_ACTION_SECONDS)
 end
 
 -- 턴 시작: 행동 순서대로 한 명씩 해소(매번 발행하고 연출만큼 기다림) → 적 행동 → 턴 끝 → 다음 예고 → 준비 단계
@@ -1059,9 +1071,9 @@ function BattleService:_runPartyTurn(player: Player)
 	end)
 end
 
--- 파티 세션의 GridAction. Place{Id,X,Y} · Choose{Id,SkillId|nil} · Homing{Id,On} · PickActor{Id=퍼펫티어,TargetId} · BeginTurn. 해소 중(Turning)에는 아무것도 못 바꾼다
+-- 파티 세션의 GridAction. Place{Id,X,Y,Push?} · UndoStep · TradeSteps · Cover{Id,On} · Choose{Id,SkillId|nil} · Homing{Id,On} · PickActor{Id=퍼펫티어,TargetId} · BeginTurn. 해소 중(Turning)에는 아무것도 못 바꾼다
 -- 카드 전투(회사/카드전투_사양.md): PlayCard{Key} · MoveCard{Key,To} · KeepCard{Key} · Reroll{What} · ReturnCard{Index} · UseSkill{Id,SkillId} · Undo
-local CARD_KINDS = { PlayCard = true, MoveCard = true, KeepCard = true, Reroll = true, ReturnCard = true, UseSkill = true, Undo = true }
+local CARD_KINDS = { PlayCard = true, MoveCard = true, KeepCard = true, Reroll = true, ReturnCard = true, UseSkill = true, Undo = true, UndoStep = true, TradeSteps = true }
 function BattleService:_handlePartyAction(player: Player, session: Session, battle: GridBattle.State, kind: string, request: any)
 	if kind == "BeginTurn" then
 		self:_runPartyTurn(player)
@@ -1088,6 +1100,10 @@ function BattleService:_handlePartyAction(player: Player, session: Session, batt
 			ok, why = GridBattle.ReturnCard(battle, math.floor(tonumber(request.Index) or 0))
 		elseif kind == "UseSkill" then
 			ok, why = GridBattle.UseSkill(battle, tostring(request.Id), tostring(request.SkillId))
+		elseif kind == "UndoStep" then
+			ok, why = GridBattle.UndoStep(battle)
+		elseif kind == "TradeSteps" then
+			ok, why = GridBattle.TradeSteps(battle)
 		else
 			ok, why = GridBattle.UndoAction(battle)
 		end
@@ -1104,7 +1120,13 @@ function BattleService:_handlePartyAction(player: Player, session: Session, batt
 	end
 	local ok, why = true, nil
 	if kind == "Place" then
-		ok, why = GridBattle.PlaceUnit(battle, id, math.floor(tonumber(request.X) or 0), math.floor(tonumber(request.Y) or 0))
+		-- 겹쳤을 때: Push = {Who, X, Y}(비켜설 유닛과 그 칸)
+		local push = if type(request.Push) == "table"
+			then { Who = tostring(request.Push.Who), X = math.floor(tonumber(request.Push.X) or 0), Y = math.floor(tonumber(request.Push.Y) or 0) }
+			else nil
+		ok, why = GridBattle.PlaceUnit(battle, id, math.floor(tonumber(request.X) or 0), math.floor(tonumber(request.Y) or 0), push)
+	elseif kind == "Cover" then
+		ok, why = GridBattle.SetCover(battle, id, request.On == true)
 	elseif kind == "Choose" then
 		ok, why = GridBattle.SetUnitSkill(battle, id, if type(request.SkillId) == "string" then request.SkillId else nil)
 	elseif kind == "PickActor" then
@@ -1507,7 +1529,7 @@ function BattleService:_syncSpots()
 		if not spot:IsA("BasePart") then
 			continue
 		end
-		local enemies = GeoRules.ParseEnemies(spot:GetAttribute("Enemies"), EnemyDefinitions.IsValid)
+		local enemies = EnemyDefinitions.Crowd(GeoRules.ParseEnemies(spot:GetAttribute("Enemies"), EnemyDefinitions.IsValid))
 		local leashValue = spot:GetAttribute("Leash")
 		local leash = if type(leashValue) == "number" then leashValue else SPOT_LEASH
 		for _, player in Players:GetPlayers() do
@@ -1578,7 +1600,7 @@ function BattleService:_checkEncounters()
 			toMob = if toMob.Magnitude > 0.01 then toMob.Unit else -marker.CFrame.LookVector
 			local at = CFrame.lookAt(marker.Position, marker.Position + toMob)
 			marker:Destroy()
-			local enemies = if spot then GeoRules.ParseEnemies(spot:GetAttribute("Enemies"), EnemyDefinitions.IsValid) else nil
+			local enemies = if spot then EnemyDefinitions.Crowd(GeoRules.ParseEnemies(spot:GetAttribute("Enemies"), EnemyDefinitions.IsValid)) else nil
 			local ok, reason = self:StartFieldBattle(owner, at, enemies, spot ~= nil)
 			if not ok then
 				self:_publish(owner, reason)

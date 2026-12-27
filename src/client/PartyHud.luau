@@ -510,7 +510,7 @@ end
 	스냅샷이 올 때마다(그리고 고른 유닛이 바뀔 때마다) 다시 그린다.
 	ui = { Selected = 고른 유닛 Id?, Busy = 연출 중인가, Acting = 지금 행동하는 유닛 Id | "Enemy" | nil, Miss = { [유닛 Id] = 빗나감 } }
 ]]
-function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: string?, Busy: boolean, Acting: string?, Miss: { [string]: boolean }, StandOf: ((string) -> Model?)?, Threatened: { [string]: boolean }?, EffectsOf: ((string) -> { any })?, Picking: string? })
+function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: string?, Busy: boolean, Acting: string?, Miss: { [string]: boolean }, StandOf: ((string) -> Model?)?, Threatened: { [string]: boolean }?, EffectsOf: ((string) -> { any })?, Picking: string?, Push: any? })
 	self:_clear()
 	self.standFailed = false
 	self.peek = nil -- 아직 올려져 있으면 패(HandView:Sync)가 다시 알린다
@@ -631,7 +631,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	end)
 
 	if cardMode then
-		self:_cards(party.Cards, members, units, selected)
+		self:_cards(party.Cards, members, units, selected, party.Steps, ui.Push)
 	end
 
 	-- 유도(책상 위 명패): 누르면 '적 고르기', 적 진형 칸을 누르면 그 적에게 붙는다. 붙은 유닛이면 '유도 적 이름'(누르면 뗀다)
@@ -645,6 +645,7 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		if cardMode then { HandView.SLOT_X + (party.Cards.ActionMax or 0) * (HandView.SLOT_W + HandView.SLOT_GAP) + 262, 6, 104, 34 } else AT.Homing
 	)
 	UiSkin.Set(homing, "Plaque")
+	homing.Visible = ui.Push == nil -- 비켜설 유닛 고르는 판이 이 자리를 덮는다
 	homing.ImageColor3 = if picking or attached then Color3.fromRGB(255, 176, 150) elseif usable then Color3.new(1, 1, 1) else Color3.fromRGB(122, 112, 104)
 	for i, text in {
 		if attached and targetName then "유도 " .. targetName else "유도",
@@ -956,7 +957,7 @@ end
 	카드 전투 화면의 틀: 유닛마다 패 머리글(이름 · 체력 · 가드 · 호흡), 행동 칸, 리롤 두 단추, 되돌리기, 더미.
 	카드 자체(뽑기·들기·날기·합치기·리롤·킵 움직임)는 HandView 가 맡고, 여기서는 카드마다 보일 글을 채워 넘긴다.
 ]]
-function PartyHud:_cards(cards: any, members: { [string]: any }, units: any, selected: string?)
+function PartyHud:_cards(cards: any, members: { [string]: any }, units: any, selected: string?, steps: any?, push: any?)
 	local stances = cards.Stances or {}
 	local mults = cards.GradeMult or {}
 	local full = #cards.Actions >= (cards.ActionMax or 0)
@@ -1090,6 +1091,18 @@ function PartyHud:_cards(cards: any, members: { [string]: any }, units: any, sel
 				self.callbacks.TipSkill(if over then skill else nil, button)
 			end)
 		end
+		-- 월 필그림: 옆 아군 대신 맞기 켜고 끄기
+		if member.Cover ~= nil then
+			right -= 26
+			local button = plate("Cover" .. i, right, HEAD_Y + 2, 25, HEAD_H - 4, if member.Cover then Color3.fromRGB(255, 196, 92) else Color3.fromRGB(116, 100, 88), true)
+			label(button, "대신", UDim2.new(), UDim2.fromScale(1, 1), { Font = Enum.Font.GothamBlack, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Center })
+			onClick(self, button, function()
+				local cover = self.callbacks.Cover
+				if cover then
+					cover(id, not member.Cover)
+				end
+			end)
+		end
 	end
 
 	-- 행동 칸(카드 모양 자리). 넣은 카드는 HandView 가 그 위에 앉힌다. 누르면 되가져온다
@@ -1151,9 +1164,60 @@ function PartyHud:_cards(cards: any, members: { [string]: any }, units: any, sel
 		local dot = make("Frame", { Name = "RerollDot" .. i, Position = UDim2.fromOffset(noteX + 3 + (i - 1) * 12, 46), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = if i <= left then GOLD else MUTED, BackgroundTransparency = if i <= left then 0 else 0.6, BorderSizePixel = 0, Rotation = 45 }, frame)
 		dot.Parent = frame
 	end
-	label(frame, string.format("리롤 %d번 (칸 하나씩)     고정 %d / %d", left, kept, cards.KeepMax or 0), UDim2.fromOffset(noteX + max * 12 + 8, 43), UDim2.fromOffset(230, 14), { TextSize = 10, TextColor3 = if kept > 0 then GOLD else BONE })
-	-- 책상 소품과 카드 더미
-	picture("Candle", "PropCandle", x + 176, 2, 50, 54.5)
+	label(frame, string.format("리롤 %d번   고정 %d / %d", left, kept, cards.KeepMax or 0), UDim2.fromOffset(noteX + max * 12 + 6, 43), UDim2.fromOffset(110, 14), { TextSize = 10, TextColor3 = if kept > 0 then GOLD else BONE })
+	-- 발걸음(회사/발걸음_사양.md): 남은 만큼 발자국이 찍혀 있고 쓰면 지워진다 · 이동 무르기 · 두 걸음을 리롤 한 번으로
+	if steps then
+		local sx = noteX + 154
+		for i = 1, steps.Max do
+			local on = i <= steps.Left
+			for _, part in { { 0, 0, 8, 9 }, { 1.5, 10.5, 5, 4.5 } } do
+				local mark = make("Frame", { Name = "Step" .. i, Position = UDim2.fromOffset(sx + (i - 1) * 13 + part[1], (if i % 2 == 0 then 39 else 42) + part[2]), Size = UDim2.fromOffset(part[3], part[4]), Rotation = 12, BackgroundColor3 = if on then BONE else INK, BackgroundTransparency = if on then 0 else 0.55, BorderSizePixel = 0 }, frame)
+				make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, mark)
+			end
+		end
+		label(frame, if steps.Free then "첫 턴 배치는 공짜" else string.format("발걸음 %d", steps.Left), UDim2.fromOffset(sx + steps.Max * 13 + 4, 43), UDim2.fromOffset(90, 14), { TextSize = 10, TextColor3 = if steps.Left > 0 then BONE else MUTED })
+		local undoMove = plate("StepUndo", sx + 138, 41, 58, 17, Color3.fromRGB(255, 176, 150), steps.CanUndo == true)
+		centered(undoMove, "이동 무르기", 0, 16, 9)
+		onClick(self, undoMove, function()
+			if steps.CanUndo and self.callbacks.UndoStep then
+				self.callbacks.UndoStep()
+			end
+		end)
+		local canTrade = steps.Left >= steps.Trade
+		local trade = plate("StepTrade", sx + 200, 41, 76, 17, Color3.new(1, 1, 1), canTrade)
+		centered(trade, string.format("%d걸음 → 리롤 1", steps.Trade), 0, 16, 9)
+		onClick(self, trade, function()
+			if canTrade and self.callbacks.TradeSteps then
+				self.callbacks.TradeSteps()
+			end
+		end)
+	end
+	-- 겹친 자리: 누가 비켜설지 고른다(어디로는 칸을 누르거나 WASD). 전장 칸을 가리지 않게 리롤 줄 위에 덮는다
+	if push then
+		local cover = board(frame, { Name = "PushBoard", Position = UDim2.fromOffset(noteX - 4, 3), Size = UDim2.fromOffset(436, 56), ZIndex = 5, Active = true })
+		label(cover, "누가 비켜설까", UDim2.fromOffset(10, 6), UDim2.fromOffset(120, 18), { TextSize = 14, ZIndex = 6 })
+		label(cover, "초록 칸을 누르거나 WASD", UDim2.fromOffset(10, 28), UDim2.fromOffset(150, 14), { TextSize = 10, TextColor3 = MUTED, ZIndex = 6 })
+		for i, id in { push.Other, push.Id } do
+			local on = push.Who == id
+			local pick = plate("PushWho" .. i, 0, 11, 96, 34, if on then Color3.fromRGB(255, 176, 150) else Color3.fromRGB(150, 138, 126), true)
+			pick.Parent, pick.Position, pick.ZIndex = cover, UDim2.fromOffset(160 + (i - 1) * 101, 11), 6
+			burnt(pick, if units[id] then units[id].Name else id, UDim2.new(), UDim2.fromScale(1, 1), { TextXAlignment = Enum.TextXAlignment.Center, TextSize = 13, TextColor3 = if on then PAPER_RED else BURNT, ZIndex = 7 })
+			onClick(self, pick, function()
+				if self.callbacks.PushWho then
+					self.callbacks.PushWho(id)
+				end
+			end)
+		end
+		local cancel = plate("PushCancel", 0, 11, 62, 34, Color3.fromRGB(150, 138, 126), true)
+		cancel.Parent, cancel.Position, cancel.ZIndex = cover, UDim2.fromOffset(364, 11), 6
+		burnt(cancel, "취소", UDim2.new(), UDim2.fromScale(1, 1), { TextXAlignment = Enum.TextXAlignment.Center, TextSize = 13, ZIndex = 7 })
+		onClick(self, cancel, function()
+			if self.callbacks.PushWho then
+				self.callbacks.PushWho(nil)
+			end
+		end)
+	end
+	-- 카드 더미
 	local deck = HandView.DECK
 	for i = 3, 1, -1 do
 		if i == 3 then

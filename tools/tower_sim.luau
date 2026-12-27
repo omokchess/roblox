@@ -33,6 +33,10 @@ for index = 5, #process.args do
 		TowerDefinitions.BOSS_HEALTH[key] = tonumber(value) -- 보스 하나의 체력(예: KingLava=6300)
 		continue
 	end
+	if key and GridBattle[key] then
+		GridBattle[key] = tonumber(value) -- 전투 상수(예: FOE_DAMAGE=1.3 · STEPS=3 · PLANTED=0.2)
+		continue
+	end
 	assert(key and TowerDefinitions[key], "없는 상수: " .. process.args[index])
 	TowerDefinitions[key] = tonumber(value)
 end
@@ -227,3 +231,4 @@ for _, stat in themes do
 end
 print(string.format("  잡몹전 긴장: 적이 깎은 체력 %.0f%% · 쓰러짐 %.2f명 · 누군가 30%% 밑 %.0f%%", 100 * tense.Hurt / tense.Fights, tense.Down / tense.Fights, 100 * tense.Low / tense.Fights))
 print(string.format("  아군 체력 변화(한 등반): 내 행동 %+.0f · 적 공격 %+.0f · 턴 끝 %+.0f", -loss.Act / climbs, -loss.Foe / climbs, -loss.End / climbs))
+print(string.format("  위험한 턴 가운데 하나도 안 맞은 턴 %.0f%%(비켜서기로 한 턴만)", 100 * Bot.Dodged.Clear / math.max(1, Bot.Dodged.Danger)))

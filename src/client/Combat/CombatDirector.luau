@@ -1196,7 +1196,7 @@ end
 	파티 전투의 적 공격: 모션 하나에 맞는 아군이 여럿이다(QTE 가 없어 등급은 늘 Fail — 방어 기술은 엔진이 피해를 줄인다).
 	victims = { { Id = 맞는 아군, Grade = "Fail"|"Partial"|"Success" } … }. 맞는 순간 유닛마다 등급대로 반응한다.
 ]]
-function CombatDirector:PlayEnemyVolley(enemyId: string, skillId: string, victims: { { Id: string, Grade: string } }, onDone: (() -> ())?)
+function CombatDirector:PlayEnemyVolley(enemyId: string, skillId: string, victims: { { Id: string, Grade: string, Push: CFrame? } }, onDone: (() -> ())?)
 	local a = self.Actors[enemyId]
 	if not a then
 		if onDone then
@@ -1217,6 +1217,10 @@ function CombatDirector:PlayEnemyVolley(enemyId: string, skillId: string, victim
 				local t = self.Actors[victim.Id]
 				if t then
 					self:_react(t, if victim.Grade == "Success" then "Dodge" elseif victim.Grade == "Partial" then "Guard" else "Hit")
+					-- 돌진에 밀린 유닛은 맞는 순간 뒤 칸으로 미끄러진다
+					if victim.Push then
+						self:SetHome(victim.Id, victim.Push)
+					end
 				end
 			end
 		end,

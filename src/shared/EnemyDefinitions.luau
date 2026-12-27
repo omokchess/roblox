@@ -66,6 +66,8 @@ export type EnemyDefinition = {
 	Block: { number }?,
 	-- 이 적이 쓰는 스킬 Id(BattleSkills 의 몹 스킬). 없으면 슬라임 공격 둘(BattleSkills.EnemyList)
 	Skills: { string }?,
+	-- 세 턴에 한 번 돌아가며 쓰는 큰 공격 Id(카드 전투, 한 턴 앞서 예고 — GridBattle.BigPlan)
+	Big: { string }?,
 }
 
 local CORE_CELLS = {}
@@ -201,6 +203,7 @@ local definitions: { [string]: EnemyDefinition } = {
 		MotionId = "Slime",
 		Behavior = "Strike",
 		Scale = 3,
+		Big = { "KingCrush" },
 		Block = { 2, 2 },
 		Traits = { Split = "SlimeSmall" },
 		Passives = { { Name = "갈라짐", Description = "사망시 슬라임 두마리 생성." } },
@@ -274,6 +277,7 @@ local definitions: { [string]: EnemyDefinition } = {
 		MotionId = "Slime",
 		Behavior = "Strike",
 		Scale = 3,
+		Big = { "KingCrush", "KingShare" },
 		Block = { 2, 2 },
 		Traits = { Poison = 4, Split = "SlimePoison" },
 		Passives = { { Name = "독 묻은 몸", Description = "공격이 닿으면 [독] 4를 검." }, { Name = "갈라짐", Description = "쓰러지면 독 슬라임 둘로 나뉨." } },
@@ -314,6 +318,7 @@ local definitions: { [string]: EnemyDefinition } = {
 		MotionId = "Slime",
 		Behavior = "Focus",
 		Scale = 3,
+		Big = { "KingCrush" },
 		Block = { 2, 2 },
 		Traits = { Mend = 0.04, MendCap = 60, Poison = 3, Split = "SlimeHealer" },
 		Passives = { { Name = "썩은 물", Description = "턴이 끝날 때 적 모두 최대 체력의 4%를 회복함. 하나당 최대 60." }, { Name = "독 묻은 몸", Description = "공격이 닿으면 [독] 3을 검." }, { Name = "갈라짐", Description = "쓰러지면 치유 슬라임 둘로 나뉨." } },
@@ -327,6 +332,7 @@ local definitions: { [string]: EnemyDefinition } = {
 		MotionId = "Slime",
 		Behavior = "Guard",
 		Scale = 3,
+		Big = { "KingCrush", "KingShare" },
 		Block = { 2, 2 },
 		Traits = { Shield = 0.7, Anger = 0.1, Split = "SlimeHard" },
 		Passives = { { Name = "광석 껍질", Description = "최대 체력 70%의 보호막을 두르고 나타남." }, { Name = "분이 안 풀림", Description = "턴이 끝날 때마다 [가하는 피해량] +10%." }, { Name = "갈라짐", Description = "쓰러지면 단단한 슬라임 둘로 나뉨." } },
@@ -340,6 +346,7 @@ local definitions: { [string]: EnemyDefinition } = {
 		MotionId = "Slime",
 		Behavior = "Strike",
 		Scale = 3,
+		Big = { "KingCrush" },
 		Block = { 2, 2 },
 		Traits = { Frost = 0.2, Split = "SlimeFrost" },
 		Passives = { { Name = "얼어붙는 몸", Description = "공격이 닿으면 2턴 동안 [가하는 피해량] −20%를 검." }, { Name = "갈라짐", Description = "쓰러지면 서리 슬라임 둘로 나뉨." } },
@@ -353,6 +360,7 @@ local definitions: { [string]: EnemyDefinition } = {
 		MotionId = "Slime",
 		Behavior = "Strike",
 		Scale = 3,
+		Big = { "KingCrush", "KingShare" },
 		Block = { 2, 2 },
 		Traits = { Burn = 5, Anger = 0.1, Split = "SlimeFire" },
 		Passives = { { Name = "끓는 몸", Description = "공격이 닿으면 [화상] 5를 검." }, { Name = "분이 안 풀림", Description = "턴이 끝날 때마다 [가하는 피해량] +10%." }, { Name = "갈라짐", Description = "쓰러지면 불 슬라임 둘로 나뉨." } },
@@ -597,6 +605,22 @@ end
 
 function EnemyDefinitions.IsValid(id: string): boolean
 	return definitions[id] ~= nil
+end
+
+-- 잡몹 싸움은 한 판에 적어도 CROWD 마리(2026-12-27 사용자). 모자라면 목록을 처음부터 되풀이해 채운다. 보스가 낀 편성은 그대로
+EnemyDefinitions.CROWD = 5
+function EnemyDefinitions.Crowd(ids: { string }): { string }
+	local out = table.clone(ids)
+	for _, id in ids do
+		local def = EnemyDefinitions.Get(id)
+		if def.Block or def.Parts or def.Solo then
+			return out
+		end
+	end
+	while #ids > 0 and #out < EnemyDefinitions.CROWD do
+		table.insert(out, ids[(#out - #ids) % #ids + 1])
+	end
+	return out
 end
 
 function EnemyDefinitions.FirstEncounter(): { string }

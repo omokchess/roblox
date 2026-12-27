@@ -64,9 +64,9 @@ if volcano then
 		end
 		return false
 	end
-	check(has(volcano.Battles, { "SlimeAshen", "SlimeFire", "SlimeAshen" }), "지열 전투 1")
-	check(has(volcano.Battles, { "SlimeClinker", "SlimeMourner", "SlimeFire" }), "지열 전투 2")
-	check(has(volcano.Elites, { "SlimeClinker", "SlimeAshen", "SlimeAshen", "SlimeMourner" }), "지열 정예")
+	check(has(volcano.Battles, { "SlimeAshen", "SlimeFire", "SlimeAshen", "SlimeFire", "SlimeMourner" }), "지열 전투 1")
+	check(has(volcano.Battles, { "SlimeClinker", "SlimeMourner", "SlimeFire", "SlimeAshen", "SlimeFire" }), "지열 전투 2")
+	check(has(volcano.Elites, { "SlimeClinker", "SlimeAshen", "SlimeAshen", "SlimeMourner", "SlimeClinker" }), "지열 정예")
 	check(volcano.Boss.Enemies[1] == "KingLava", "용암 왕 그대로")
 end
 

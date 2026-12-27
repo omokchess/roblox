@@ -48,6 +48,43 @@ function Fx.SlimeAcid(ctx: any, _ev: any, at: Vector3?)
 	ctx.Vfx.Flash(p, { Color = ACID, Size = 6, Life = 0.25 })
 end
 
+-- 예고 칸들의 가운데(바닥 높이). 칸이 없으면 대상 자리
+local function field(ctx: any): Vector3
+	local sum, n = Vector3.zero, 0
+	for _, tile in ctx.ThreatTiles or {} do
+		sum += tile.Position
+		n += 1
+	end
+	return if n > 0 then sum / n else ctx.Target
+end
+
+-- 왕의 큰 공격이 땅을 때림: 칸마다 돌조각이 튀고 가운데서 파문이 두 겹 퍼진다
+function Fx.KingCrush(ctx: any)
+	local mid = field(ctx)
+	for _, tile in ctx.ThreatTiles or {} do
+		ctx.Vfx.Burst(tile.Position + Vector3.new(0, 0.4, 0), { Count = 7, Colors = { c(96, 84, 74), c(64, 54, 48), c(132, 118, 104) }, Size = 0.6, Speed = 26, Dir = Vector3.new(0, 1, 0), Spread = 38, Gravity = 90, Life = 0.8, Material = Enum.Material.Slate })
+	end
+	goo(ctx.Vfx, mid + Vector3.new(0, 0.6, 0), Vector3.new(0, 1, 0), 20, 30)
+	local ground = CFrame.new(mid + Vector3.new(0, 0.2, 0))
+	ctx.Vfx.Ring(ground, { R0 = 2, R1 = 11, Color = c(240, 230, 210), Life = 0.4, Width = 0.8, Height = 0.12 })
+	ctx.Vfx.Ring(ground, { R0 = 1, R1 = 7, Color = c(150, 130, 110), Life = 0.6, Width = 0.5, Height = 0.2 })
+	ctx.Vfx.Shake(0.8, 0.4)
+end
+
+-- 덩어리를 높이 쏘아 올린다(떨어지는 때 = Hit, 0.8초 뒤)
+function Fx.KingLob(ctx: any)
+	local from = (ctx.Root * CFrame.new(0, 4, 0)).Position
+	ctx.Vfx.Projectile(from, field(ctx), {
+		Time = 0.8,
+		Arc = 22,
+		Build = function()
+			return ctx.Vfx.Part(Vector3.new(4.5, 4.5, 4.5), CFrame.new(from), GOO[2], Enum.Material.Glass)
+		end,
+		TrailColor = GOO[1],
+	})
+	goo(ctx.Vfx, from, Vector3.new(0, 1, 0), 10, 24)
+end
+
 function Fx.SlimeMelt(ctx: any)
 	local g = Vector3.new(ctx.Root.Position.X, ctx.Ground, ctx.Root.Position.Z)
 	goo(ctx.Vfx, g + Vector3.new(0, 0.6, 0), Vector3.new(0, 1, 0), 18, 22)

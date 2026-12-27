@@ -1,6 +1,6 @@
 --[[
 	party_bot.luau — 파티 전투를 끝까지 대신 두는 봇. tower_sim(탑)·boss_party_sim(탑 밖 보스)이 같이 쓴다. 2026-12-19.
-	예고된 칸에 선 유닛을 dodge 확률로 안전한 칸에 옮기고, 패에서 값어치가 큰 카드부터 낸다. 리롤·킵은 안 쓴다.
+	턴마다 dodge 확률로 발걸음을 써서 덜 맞는 자리를 찾고(2026-12-27 발걸음판), 패에서 값어치가 큰 카드부터 낸다. 리롤·킵은 안 쓴다.
 	값어치 = 그 기술이 여태 적 하나에게 실제로 깎은 체력의 평균(등급 1배로 환산) × 등급 × 지금 맞는 적 수. 적힌 피해만 보면 여러 번 때리거나 쌓아서 세지는 기술(청의 검사·결투사)을
 	안 쓰고 센 척하는 기술만 써서 직업 힘이 거꾸로 나온다(2026-12-20). 쿨타임 있는 지원기는 평균짜리 공격의 SUPPORT 배로 쳐 준다.
 ]]
@@ -88,16 +88,64 @@ local function allyHealth(state: any): number
 	return sum
 end
 
--- 지금 예고대로면 누가 몇 번 맞나
-local function threats(state: any): any
-	local out = { Count = 0, By = {} }
-	for _, threat in GridBattle.PlannedThreatList(state) do
-		for _, id in threat.Targets do
-			out.Count += 1
-			out.By[id] = (out.By[id] or 0) + 1
-		end
+-- 지금 자리로 적 차례가 오면 파티가 입을 위력(갈라진 땅까지)
+local function danger(state: any): number
+	local sum = 0
+	for _, load in GridBattle.Foresee(state).Load do
+		sum += load
 	end
-	return out
+	for _, crack in state.Cracks or {} do
+		local id = BattleGrid.Occupant(state.Grid, "Ally", crack.X, crack.Y)
+		sum += if id and state.Units[id] then state.Units[id].MaxHealth * GridBattle.CRACK_HURT else 0
+	end
+	return sum
+end
+
+-- 발걸음 쓰기: 발걸음 하나에 위험을 가장 많이 줄이는 이동(겹치면 비켜설 칸까지)을 남은 만큼 되풀이한다
+Bot.Dodged = { Danger = 0, Clear = 0 } -- 위험했던 턴 · 그중 하나도 안 맞게 된 턴
+local function sidestep(state: any)
+	local now = danger(state)
+	if now <= 0 then
+		return
+	end
+	Bot.Dodged.Danger += 1
+	for _ = 1, GridBattle.STEPS do
+		local best, bestGain = nil, 0
+		for _, unit in GridBattle.Allies(state) do
+			for key, cost in GridBattle.StepReach(state, unit.Id) do
+				if cost > GridBattle.StepsLeft(state) then
+					continue
+				end
+				local x, y = string.match(key, "(%d+),(%d+)")
+				local cx, cy = tonumber(x) :: number, tonumber(y) :: number
+				local other = BattleGrid.Occupant(state.Grid, "Ally", cx, cy)
+				local pushes: { any } = { false }
+				if other then
+					pushes = {}
+					for _, who in { unit.Id, other } do
+						for _, d in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+							table.insert(pushes, { Who = who, X = cx + d[1], Y = cy + d[2] })
+						end
+					end
+				end
+				for _, push in pushes do
+					if GridBattle.PlaceUnit(state, unit.Id, cx, cy, push or nil) then
+						local gain = (now - danger(state)) / math.max(cost, 0.5)
+						if gain > bestGain then
+							best, bestGain = { unit.Id, cx, cy, push or nil }, gain
+						end
+						assert(GridBattle.UndoStep(state))
+					end
+				end
+			end
+		end
+		if not best then
+			break
+		end
+		assert(GridBattle.PlaceUnit(state, best[1], best[2], best[3], best[4]))
+		now = danger(state)
+	end
+	Bot.Dodged.Clear += if now <= 0 then 1 else 0
 end
 
 -- 돌려주는 것: 턴 수. loss = { Act, Foe, End } 를 넘기면 아군 체력이 어디서 깎였는지(내 행동 · 적 공격 · 턴 끝) 더해 준다
@@ -106,27 +154,9 @@ function Bot.Fight(state: any, rng: () -> number, dodge: number, maxTurns: numbe
 	while state.Outcome == "Ongoing" and turns < maxTurns do
 		turns += 1
 		GridBattle.EnemyPlan(state, rng)
-		-- 비켜서기: 위협받는 유닛마다 확률대로, 맞는 수가 가장 줄어드는 빈칸으로(슬라임은 같은 행 맨 앞을 노려 자리를 옮기면 위협도 바뀐다)
-		for _, unit in GridBattle.Allies(state) do
-			local now = threats(state)
-			if (now.By[unit.Id] or 0) > 0 and rng() < dodge then
-				local from = BattleGrid.CellOf(state.Grid, unit.Id)
-				local best, bestCount, home = nil, now.Count, { from.X, from.Y }
-				for x = 1, state.Grid.Width do
-					for y = 1, state.Grid.Height do
-						if not BattleGrid.Occupant(state.Grid, "Ally", x, y) and BattleGrid.Move(state.Grid, unit.Id, x, y) then
-							local count = threats(state).Count
-							if count < bestCount then
-								best, bestCount = { x, y }, count
-							end
-							BattleGrid.Move(state.Grid, unit.Id, home[1], home[2])
-						end
-					end
-				end
-				if best then
-					GridBattle.PlaceUnit(state, unit.Id, best[1], best[2])
-				end
-			end
+		-- 비켜서기: 턴마다 dodge 확률로 한다
+		if rng() < dodge then
+			sidestep(state)
 		end
 		-- 카드 네 장
 		for _ = 1, GridBattle.ActionMax(state) do

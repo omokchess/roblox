@@ -183,6 +183,13 @@ export type Skill = {
 	Pool: { Cells: number, Turns: number }?,
 	-- 샌드웜(2026-12-26): "Devour" 뼈가 가장 많은 아군 줄 하나를 훑어 뼈를 먹음 · "Barrage" [포식] 수만큼 때림(GridBattle wormPlan 이 칸을 정한다)
 	Worm: ("Devour" | "Barrage")?,
+	-- 카드 전투의 큰 공격(2026-12-27, 회사/발걸음_사양.md): Big = 한 턴 앞서 보여 주는 공격 · Scale = 피해 배율 · Crack = 친 빈칸이 갈라짐 ·
+	-- Share = 칸 안에 선 인원이 피해를 나눔(아무도 없으면 모두가 절반씩) · Shove = 맞은 유닛이 한 칸 밀려남
+	Big: boolean?,
+	Scale: number?,
+	Crack: boolean?,
+	Share: boolean?,
+	Shove: boolean?,
 }
 
 -- 기준점 어디서든 판 전체를 덮는 상대 좌표(퀘이사 특이점 3단계 "적 진영 전체" — 격자 밖 칸은 CellsInShape 가 걸러 낸다)
@@ -198,10 +205,11 @@ local enemySkills: { Skill } = {
 	{
 		Id = "SlimeTackle",
 		Name = "몸통 박치기",
-		Description = "앞의 적을 공격함.",
+		Description = "- 앞 두 칸의 아군을 공격함.\n- 맞으면 뒤로 한 칸 밀림. 가드 중이거나 뒤가 막혔으면 버팀.",
 		Damage = 12,
 		Range = "Melee",
 		Shape = { Kind = "Line", Radius = 2 },
+		Shove = true,
 	},
 	{
 		Id = "SlimeSpit",
@@ -260,10 +268,11 @@ local mobSkills: { Skill } = {
 	{
 		Id = "FrogPounce",
 		Name = "덮치기",
-		Description = "앞 두 칸의 아군을 공격함.",
+		Description = "- 앞 두 칸의 아군을 공격함.\n- 맞으면 뒤로 한 칸 밀림. 가드 중이거나 뒤가 막혔으면 버팀.",
 		Damage = 18,
 		Range = "Melee",
 		Shape = { Kind = "Line", Radius = 2 },
+		Shove = true,
 	},
 	{
 		Id = "MudSpit",
@@ -288,8 +297,9 @@ local mobSkills: { Skill } = {
 	{
 		Id = "SandDevour",
 		Name = "뼈 삼키기",
-		Description = "- 뼈가 가장 많은 아군 줄 하나를 통째로 공격함.\n- 턴이 끝날 때 그 줄에 남은 뼈를 먹고 하나당 [포식] 1을 얻음.",
+		Description = "- 뼈가 가장 많은 아군 줄 하나를 통째로 공격함.\n- 턴이 끝날 때 그 줄에 남은 뼈를 먹고 하나당 [포식] 1을 얻음.\n- 친 빈칸은 다음 턴까지 갈라짐.",
 		Damage = 12,
+		Crack = true,
 		Range = "Ranged",
 		Shape = { Kind = "Row" },
 		Worm = "Devour",
@@ -302,6 +312,29 @@ local mobSkills: { Skill } = {
 		Range = "Melee",
 		Shape = { Kind = "Square" },
 		Worm = "Barrage",
+	},
+	-- 왕 슬라임의 큰 공격(2026-12-27, 회사/발걸음_사양.md)
+	{
+		Id = "KingCrush",
+		Name = "깔아뭉개기",
+		Description = "- 아군이 많이 선 3×2칸을 공격함.\n- 한 턴 앞서 칸을 보여 줌.\n- 친 빈칸은 다음 턴까지 갈라짐. 갈라진 칸에서 턴을 마치면 최대 체력의 15% 피해를 받음.",
+		Damage = 12,
+		Scale = 1.7,
+		Range = "Melee",
+		Shape = { Kind = "Square" },
+		Big = true,
+		Crack = true,
+	},
+	{
+		Id = "KingShare",
+		Name = "덩어리 떨구기",
+		Description = "- 2×2칸에 떨어짐. 한 턴 앞서 칸을 보여 줌.\n- 칸 안에 선 아군이 피해를 나눠 받음.\n- 칸이 비어 있으면 아군 모두가 절반씩 받음.",
+		Damage = 12,
+		Scale = 3.2,
+		Range = "Ranged",
+		Shape = { Kind = "Square" },
+		Big = true,
+		Share = true,
 	},
 	-- 올드룸(자란 프레쉬룸, 몹_사양.md 2-1절)
 	{
@@ -1945,6 +1978,7 @@ local ATTR_BY_ID: { [string]: string } = {
 	HitAndRun = "Nature", VineWhip = "Nature", VineBite = "Physical", VineHowl = "Curse",
 	FrogPounce = "Physical", MudSpit = "Water", MudPool = "Water",
 	SandDevour = "Physical", SandBarrage = "Physical",
+	KingCrush = "Physical", KingShare = "Physical",
 	SporeSlam = "Nature", SporeSweep = "Nature", SporeCloud = "Nature",
 	-- 적: 디버그
 	BreakpointBeam = "Arcane", CoreDump = "Arcane", StackTrace = "Arcane", Watchpoint = "Arcane", BreakStorm = "Arcane",

@@ -6,7 +6,7 @@
 	  Mood  그 층 싸움터의 하늘·안개(RegionAtmosphere 의 지역 이름)   배경 조각은 클라이언트 ArenaScenery 가 테마 Id 로 짓는다
 	  Affinity  그 테마의 적이 스킬 속성마다 더(+) 덜(−) 받는 피해(2026-12-20 사용자 "테마마다 유리한 직업이 다르게"). 지속 피해는 속성이 없다.
 	            속성 하나가 약점인 테마가 하나나 둘, 내성인 테마도 하나나 둘이 되게 나눴다. 성역은 상성이 없다
-	테마마다 전투·정예 편성 목록이 있고 그중 하나가 나온다. 보스는 테마마다 정해져 있다.
+	테마마다 전투·정예 편성 목록이 있고 그중 하나가 나온다. 한 판에 적어도 다섯(2026-12-27 사용자). 보스는 테마마다 정해져 있다.
 
 	배율은 tools/tower_sim.luau 로 잰 값이다(들판은 boss_party_sim 에 적 이름을 쉼표로) — 고치면 다시 잴 것. 2026-12-22: 봇(리롤·킵·시련 안 씀) 완주율 4%(못 피함) ~ 16%(잘 피함). 2026-12-26 보스 체력 올린 뒤 65% 피함에서 약 18%,
 	잡몹전 5턴·한 판에 파티 체력 10~13%를 잃음, 보스 6~11턴.
@@ -41,8 +41,15 @@ local THEMES: { Theme } = {
 		Name = "평원",
 		Mood = "평원",
 		Affinity = { Physical = 0.33, Dark = 0.33, Holy = -0.33 },
-		Battles = { { "Slime", "Slime" }, { "Slime", "Slime", "Slime" }, { "SlimeAngry", "Slime" } },
-		Elites = { { "SlimeAngry", "SlimeAngry" }, { "SlimeHard", "Slime", "Slime" } },
+		Battles = {
+			{ "Slime", "Slime", "Slime", "Slime", "Slime" },
+			{ "SlimeAngry", "Slime", "Slime", "Slime", "Slime" },
+			{ "SlimeHard", "Slime", "Slime", "SlimeAngry", "Slime" },
+		},
+		Elites = {
+			{ "SlimeAngry", "SlimeAngry", "Slime", "Slime", "SlimeHard" },
+			{ "SlimeHard", "SlimeHard", "Slime", "Slime", "Slime", "SlimeAngry" },
+		},
 		Boss = { Name = "킹 슬라임", Enemies = { "SlimeKing" } },
 	},
 	{
@@ -50,8 +57,15 @@ local THEMES: { Theme } = {
 		Name = "숲",
 		Mood = "숲",
 		Affinity = { Fire = 0.33, Curse = 0.33, Nature = -0.33, Water = -0.33 },
-		Battles = { { "Freshroom", "Freshroom", "Freshroom" }, { "VineWolf", "Freshroom" }, { "SlimePoison", "Freshroom", "Freshroom" } },
-		Elites = { { "VineWolf", "VineWolf" }, { "VineWolf", "Freshroom", "Freshroom", "SlimeHealer" } },
+		Battles = {
+			{ "Freshroom", "Freshroom", "Freshroom", "Freshroom", "Freshroom" },
+			{ "VineWolf", "Freshroom", "Freshroom", "Freshroom", "Freshroom" },
+			{ "SlimePoison", "Freshroom", "Freshroom", "SlimePoison", "Freshroom" },
+		},
+		Elites = {
+			{ "VineWolf", "VineWolf", "Freshroom", "Freshroom", "Freshroom" },
+			{ "VineWolf", "Freshroom", "Freshroom", "SlimeHealer", "Freshroom", "SlimePoison" },
+		},
 		Boss = { Name = "엘더우드", Enemies = { "KingMoss" } },
 	},
 	{
@@ -59,8 +73,15 @@ local THEMES: { Theme } = {
 		Name = "사막",
 		Mood = "사막",
 		Affinity = { Water = 0.33, Nature = 0.33, Fire = -0.33, Holy = -0.33 },
-		Battles = { { "SlimeHard", "SlimeHard" }, { "SlimeHard", "SlimeFire" }, { "SlimeAngry", "SlimeFire", "Slime" } },
-		Elites = { { "SlimeHard", "SlimeHard", "SlimeAngry" }, { "SlimeFire", "SlimeFire", "SlimeHard" } },
+		Battles = {
+			{ "SlimeHard", "SlimeHard", "SlimeFire", "Slime", "Slime" },
+			{ "SlimeFire", "SlimeHard", "SlimeFire", "SlimeAngry", "Slime" },
+			{ "SlimeAngry", "SlimeFire", "Slime", "SlimeFire", "SlimeHard" },
+		},
+		Elites = {
+			{ "SlimeHard", "SlimeHard", "SlimeAngry", "SlimeFire", "SlimeAngry" },
+			{ "SlimeFire", "SlimeFire", "SlimeHard", "SlimeAngry", "SlimeFire", "SlimeHard" },
+		},
 		Boss = { Name = "샌드웜(유체)", Enemies = { "KingSand" } },
 	},
 	{
@@ -68,8 +89,15 @@ local THEMES: { Theme } = {
 		Name = "늪지대",
 		Mood = "늪지대",
 		Affinity = { Holy = 0.33, Arcane = 0.33, Nature = -0.33, Dark = -0.33 },
-		Battles = { { "FacelessFrog", "SlimePoison" }, { "FacelessFrog", "FacelessFrog" }, { "SlimePoison", "SlimeHealer", "SlimePoison" } },
-		Elites = { { "FacelessFrog", "FacelessFrog", "SlimeHealer" }, { "FacelessFrog", "SlimePoison", "SlimePoison", "SlimeHard" } },
+		Battles = {
+			{ "FacelessFrog", "SlimePoison", "SlimePoison", "SlimePoison", "SlimeHealer" },
+			{ "FacelessFrog", "FacelessFrog", "SlimePoison", "SlimePoison", "Slime" },
+			{ "SlimePoison", "SlimePoison", "FacelessFrog", "SlimeHealer", "SlimePoison" },
+		},
+		Elites = {
+			{ "FacelessFrog", "FacelessFrog", "FacelessFrog", "SlimeHealer", "SlimePoison" },
+			{ "FacelessFrog", "FacelessFrog", "SlimePoison", "SlimePoison", "SlimeHealer", "SlimeHard" },
+		},
 		Boss = { Name = "거스트 더 몬순", Enemies = { "KingBog" } },
 	},
 	{
@@ -77,8 +105,15 @@ local THEMES: { Theme } = {
 		Name = "광산",
 		Mood = "광산",
 		Affinity = { Arcane = 0.33, Nature = 0.33, Physical = -0.33, Curse = -0.33 },
-		Battles = { { "SlimeHard", "SlimeHard", "SlimeHealer" }, { "SlimeHard", "SlimeAngry", "SlimeAngry" }, { "SlimeHard", "SlimeHard", "SlimeHard" } },
-		Elites = { { "SlimeHard", "SlimeHard", "SlimeHealer", "SlimeHealer" }, { "SlimeHard", "SlimeHard", "SlimeAngry", "SlimeAngry" } },
+		Battles = {
+			{ "SlimeHard", "SlimeHard", "SlimeAngry", "SlimeHealer", "SlimeHard" },
+			{ "SlimeAngry", "SlimeHard", "SlimeAngry", "SlimeHard", "SlimeAngry" },
+			{ "SlimeHard", "SlimeHard", "SlimeHard", "SlimeHard", "SlimeHard" },
+		},
+		Elites = {
+			{ "SlimeHard", "SlimeHard", "SlimeHard", "SlimeHealer", "SlimeHealer", "SlimeAngry" },
+			{ "SlimeHard", "SlimeHard", "SlimeAngry", "SlimeAngry", "SlimeAngry" },
+		},
 		Boss = { Name = "그리디", Enemies = { "KingOre" } },
 	},
 	{
@@ -86,8 +121,15 @@ local THEMES: { Theme } = {
 		Name = "설원",
 		Mood = "설원",
 		Affinity = { Fire = 0.33, Physical = 0.33, Water = -0.33, Arcane = -0.33 },
-		Battles = { { "SlimeFrost", "SlimeFrost", "Slime" }, { "SlimeFrost", "SlimeHard", "SlimeHealer" }, { "SlimeFrost", "SlimeFrost", "SlimeAngry" } },
-		Elites = { { "SlimeFrost", "SlimeFrost", "SlimeHealer", "SlimeAngry" }, { "SlimeFrost", "SlimeFrost", "SlimeHard", "SlimeHard" } },
+		Battles = {
+			{ "SlimeFrost", "SlimeFrost", "SlimeFrost", "Slime", "Slime" },
+			{ "SlimeFrost", "SlimeHard", "SlimeFrost", "SlimeHealer", "SlimeFrost" },
+			{ "SlimeFrost", "SlimeFrost", "SlimeAngry", "SlimeAngry", "SlimeHard" },
+		},
+		Elites = {
+			{ "SlimeFrost", "SlimeFrost", "SlimeAngry", "SlimeHealer", "SlimeFrost", "SlimeAngry" },
+			{ "SlimeFrost", "SlimeFrost", "SlimeFrost", "SlimeHard", "SlimeHard" },
+		},
 		Boss = { Name = "그로세 게비터", Enemies = { "KingFrost" } },
 	},
 	{
@@ -95,10 +137,18 @@ local THEMES: { Theme } = {
 		Name = "지열지대",
 		Mood = "화산",
 		Affinity = { Water = 0.33, Curse = 0.33, Fire = -0.33, Physical = -0.33 },
-		Battles = { { "SlimeFire", "SlimeFire", "SlimeAngry" }, { "SlimeFire", "SlimeFire", "SlimeHard", "Slime" }, { "SlimeAngry", "SlimeAngry", "SlimeHealer" },
-			{ "SlimeAshen", "SlimeFire", "SlimeAshen" }, { "SlimeClinker", "SlimeMourner", "SlimeFire" } },
-		Elites = { { "SlimeFire", "SlimeFire", "SlimeAngry", "SlimeAngry" }, { "SlimeFire", "SlimeFire", "SlimeHard", "SlimeHealer" },
-			{ "SlimeClinker", "SlimeAshen", "SlimeAshen", "SlimeMourner" } },
+		Battles = {
+			{ "SlimeFire", "SlimeFire", "SlimeAngry", "SlimeFire", "SlimeAngry" },
+			{ "SlimeHard", "SlimeFire", "SlimeFire", "SlimeAshen", "Slime" },
+			{ "SlimeAngry", "SlimeAngry", "SlimeFire", "SlimeHealer", "SlimeClinker" },
+			{ "SlimeAshen", "SlimeFire", "SlimeAshen", "SlimeFire", "SlimeMourner" },
+			{ "SlimeClinker", "SlimeMourner", "SlimeFire", "SlimeAshen", "SlimeFire" },
+		},
+		Elites = {
+			{ "SlimeFire", "SlimeFire", "SlimeAngry", "SlimeAngry", "SlimeAshen", "SlimeAngry" },
+			{ "SlimeHard", "SlimeFire", "SlimeFire", "SlimeHealer", "SlimeClinker", "SlimeAshen" },
+			{ "SlimeClinker", "SlimeAshen", "SlimeAshen", "SlimeMourner", "SlimeClinker" },
+		},
 		Boss = { Name = "히드라", Enemies = { "KingLava" } },
 	},
 	{

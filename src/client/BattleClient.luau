@@ -308,6 +308,30 @@ function BattleClient:_buildUi()
 					self:_partySend({ Kind = "Undo" })
 				end
 			end,
+			-- 발걸음(회사/발걸음_사양.md)
+			UndoStep = function()
+				if self:_partyCanEdit() then
+					self:_partySend({ Kind = "UndoStep" })
+				end
+			end,
+			TradeSteps = function()
+				if self:_partyCanEdit() then
+					self:_partySend({ Kind = "TradeSteps" })
+				end
+			end,
+			Cover = function(id: string, on: boolean)
+				if self:_partyCanEdit() then
+					self:_partySend({ Kind = "Cover", Id = id, On = on })
+				end
+			end,
+			-- 겹친 자리에서 비켜설 유닛. nil = 취소
+			PushWho = function(id: string?)
+				if self.partyPush then
+					self.partyPush = if id then { Id = self.partyPush.Id, Other = self.partyPush.Other, X = self.partyPush.X, Y = self.partyPush.Y, Who = id } else nil
+					self:_refreshParty()
+					self:_paintTiles()
+				end
+			end,
 			-- 솔로 스킬 바와 같은 설명 말풍선(BattleHud.ShowSkillTip / ShowEffectTip)
 			TipSkill = function(skill: any?, anchor: GuiObject?)
 				if skill and anchor then
@@ -1634,6 +1658,7 @@ function BattleClient:_setupBattle()
 	self.partyHover = nil
 	self.partyHoverUnit = nil
 	self.partyPicking = nil
+	self.partyPush = nil
 	self.partyBusyShown = false
 	self.dolls = {}
 	self.hud:SetPartyMode(self.partyMode == true)
@@ -2728,6 +2753,12 @@ function BattleClient:_bindInput()
 			end
 			-- 파티 전투: 1~6 은 고른 유닛의 스킬. Space·QTE 는 없다
 			if self.partyMode then
+				if input.KeyCode == Enum.KeyCode.Escape and self.partyPush then
+					self.partyPush = nil
+					self:_refreshParty()
+					self:_paintTiles()
+					return
+				end
 				if input.KeyCode == Enum.KeyCode.Escape and self.partyActorPicking then
 					self.partyActorPicking = nil
 					self.hud:SetLog("배우 선택을 취소했다")
@@ -2978,6 +3009,7 @@ end
 ]]
 local PARTY_GAP = 0.25
 local PARTY_ORANGE = Color3.fromRGB(255, 150, 40)
+local PARTY_SHARE = Color3.fromRGB(120, 210, 255) -- 나눠 맞는 공격(피할 칸이 아니라 모일 칸)
 local TILE_SELECT = Color3.fromRGB(236, 186, 78)
 
 --[[
@@ -3101,7 +3133,7 @@ function BattleClient:_partyDrag()
 	if not self.partyMode or not director then
 		return
 	end
-	if not press or not press.Id or self.partyPicking or self.partyActorPicking then
+	if not press or not press.Id or self.partyPicking or self.partyActorPicking or self.partyPush then
 		self:_partyLetGo(nil)
 		return
 	end
@@ -3115,9 +3147,108 @@ function BattleClient:_partyDrag()
 		self.partyHeld = press.Id
 		self.partyHoldCell = press.Cell
 		director:Grab(press.Id)
+		self:_paintTiles() -- 갈 수 있는 칸을 보여 준다
 	end
 	self.partyHoldCell = over or self.partyHoldCell
 	director:HoldAt(self.partyHeld, self:_home("Ally", self.partyHoldCell.X, self.partyHoldCell.Y).Position + Vector3.new(0, 2.2, 0))
+end
+
+--[[
+	유닛 옮기기(끌기 · 칸 누르기 · WASD 가 다 여기로). 아군이 선 칸이면 누가 어디로 비켜설지 고르는 모드(partyPush)로 간다.
+	서버가 값(발걸음)과 자리를 다시 본다.
+]]
+function BattleClient:_partyMove(id: string, x: number, y: number)
+	local other = self:_unitIdAt(x, y)
+	local steps = self.snapshot and self.snapshot.Party.Steps
+	if steps and other and other ~= id then
+		local cost = (steps.Reach[id] or {})[x .. "," .. y]
+		if cost and cost <= steps.Left then
+			self.partyPush = { Id = id, Other = other, Who = other, X = x, Y = y }
+			-- 비켜설 칸이 하나도 없으면 고를 것도 없다
+			if next(self:_pushCells()) == nil then
+				self.partyPush.Who = id
+				if next(self:_pushCells()) == nil then
+					self.partyPush = nil
+					self.hud:SetLog("비켜설 칸이 없다")
+				end
+			end
+			return
+		end
+	end
+	self:_partySend({ Kind = "Place", Id = id, X = x, Y = y })
+end
+
+-- 고르는 중인 겹침에서 비켜설 수 있는 칸 { ["x,y"] = { x, y } }(규칙은 GridBattle.StepUnit 과 같다)
+function BattleClient:_pushCells(): { [string]: { number } }
+	local out: { [string]: { number } } = {}
+	local push, snapshot = self.partyPush, self.snapshot
+	local mover = push and snapshot and snapshot.Units[push.Id]
+	if not mover or not mover.X then
+		return out
+	end
+	local grid = self:_gridFromSnapshot()
+	local closed = table.clone(self.goneCells or {})
+	for _, m in snapshot.MudPools or {} do
+		closed[m.X .. "," .. m.Y] = true
+	end
+	local reach = if push.Who == push.Other and mover.ClassId == "Berserker" then 2 else 1
+	for _, d in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+		for far = 1, reach do
+			local x, y = push.X + d[1] * far, push.Y + d[2] * far
+			local key = x .. "," .. y
+			local there = BattleGrid.Occupant(grid, "Ally", x, y)
+			if closed[key] or not BattleGrid.IsEnabled(grid, "Ally", x, y) or (there ~= nil and there ~= push.Id) then
+				break
+			end
+			if there == nil or push.Who == push.Other then
+				out[key] = { x, y }
+			end
+		end
+	end
+	-- 첫 턴 배치는 멀리서도 맞바꾼다
+	if snapshot.Party.Steps.Free and push.Who == push.Other then
+		out[mover.X .. "," .. mover.Y] = { mover.X, mover.Y }
+	end
+	return out
+end
+
+-- 비켜설 칸을 골랐다
+function BattleClient:_pushTo(cell: { number }?)
+	local push = self.partyPush
+	local mover = push and self.snapshot and self.snapshot.Units[push.Id]
+	if not cell or not mover then
+		return
+	end
+	self.partyPush = nil
+	local swap = push.Who == push.Other and cell[1] == mover.X and cell[2] == mover.Y
+	self:_partySend({ Kind = "Place", Id = push.Id, X = push.X, Y = push.Y, Push = if swap then nil else { Who = push.Who, X = cell[1], Y = cell[2] } })
+	self:_refreshParty()
+	self:_paintTiles()
+end
+
+-- WASD: 화면에서 그 쪽에 가장 가까운 칸 방향(판이 어느 쪽으로 놓였든)
+function BattleClient:_stepDirection(key: Enum.KeyCode): { number }?
+	local camera = workspace.CurrentCamera
+	local tiles = self.tiles and self.tiles.Ally
+	if not camera or not tiles then
+		return nil
+	end
+	local look = camera.CFrame.LookVector
+	local up = Vector3.new(look.X, 0, look.Z).Unit
+	local right = camera.CFrame.RightVector
+	local want = if key == Enum.KeyCode.W then up elseif key == Enum.KeyCode.S then -up elseif key == Enum.KeyCode.D then right elseif key == Enum.KeyCode.A then -right else nil
+	if not want then
+		return nil
+	end
+	local stepX, stepY = (tiles[1][2].Position - tiles[1][1].Position).Unit, (tiles[2][1].Position - tiles[1][1].Position).Unit
+	local best, bestDot = nil, -math.huge
+	for _, d in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+		local dot = (stepX * d[1] + stepY * d[2]):Dot(want)
+		if dot > bestDot then
+			best, bestDot = d, dot
+		end
+	end
+	return best
 end
 
 -- 들고 있던 유닛을 cell(nil = 제자리)에 내려놓는다. 서버가 거절하면 0.6초 뒤 서버 자리로 맞춘다
@@ -3168,6 +3299,19 @@ function BattleClient:_partyRelease()
 	if not self.snapshot or not clicked then
 		return
 	end
+	-- 비켜설 칸 고르는 중: 초록 칸이면 거기로, 다른 곳이면 취소
+	if self.partyPush then
+		local cell = self:_partyCursorCell()
+		local to = if cell then self:_pushCells()[cell.X .. "," .. cell.Y] else nil
+		if to and self:_partyCanEdit() then
+			self:_pushTo(to)
+		else
+			self.partyPush = nil
+			self:_refreshParty()
+			self:_paintTiles()
+		end
+		return
+	end
 	-- 배우 선택 중이면 이 클릭은 아군 지목이다(후보가 아닌 곳을 누르면 취소)
 	if self.partyActorPicking then
 		local owner = self.partyActorPicking
@@ -3212,12 +3356,12 @@ function BattleClient:_partyRelease()
 	self:_partyLetGo(if moved then cell else nil)
 	if press.Id and moved then
 		self.partySelected = press.Id
-		self:_partySend({ Kind = "Place", Id = press.Id, X = cell.X, Y = cell.Y })
+		self:_partyMove(press.Id, cell.X, cell.Y)
 	elseif cell.X == press.Cell.X and cell.Y == press.Cell.Y then
 		if id then
 			self.partySelected = id
 		elseif self.partySelected then
-			self:_partySend({ Kind = "Place", Id = self.partySelected, X = cell.X, Y = cell.Y })
+			self:_partyMove(self.partySelected, cell.X, cell.Y)
 		end
 	end
 	self:_refreshParty()
@@ -3296,7 +3440,7 @@ function BattleClient:_partyPickEnemy(enemyId: string)
 	self:_paintTiles()
 end
 
--- 숫자키 1~6: 고른 유닛의 스킬 고르기. 카드 전투: 숫자 = 고른 유닛의 몇 번째 카드 쓰기, Backspace = 되돌리기
+-- 숫자키 1~6: 고른 유닛의 스킬 고르기. 카드 전투: 숫자 = 고른 유닛의 몇 번째 카드 쓰기, Backspace = 되돌리기, WASD = 한 칸 옮기기, Z = 이동 무르기
 function BattleClient:_partyHotkey(input: InputObject)
 	local snapshot = self.snapshot
 	if snapshot and snapshot.Party and snapshot.Party.Cards then
@@ -3305,6 +3449,27 @@ function BattleClient:_partyHotkey(input: InputObject)
 		end
 		if input.KeyCode == Enum.KeyCode.Backspace then
 			self:_partySend({ Kind = "Undo" })
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.Z and snapshot.Party.Steps then
+			self:_partySend({ Kind = "UndoStep" })
+			return
+		end
+		-- WASD: 고른 유닛을 한 칸 옮긴다. 비켜설 칸을 고르는 중이면 그 방향으로 비켜선다
+		local dir = if snapshot.Party.Steps then self:_stepDirection(input.KeyCode) else nil
+		if dir then
+			local unit = if self.partySelected then snapshot.Units[self.partySelected] else nil
+			if self.partyPush then
+				local x, y = self.partyPush.X + dir[1], self.partyPush.Y + dir[2]
+				self:_pushTo(self:_pushCells()[x .. "," .. y])
+			elseif unit and unit.X then
+				local x, y = unit.X + dir[1], unit.Y + dir[2]
+				if x >= 1 and x <= GRID_WIDTH and y >= 1 and y <= GRID_HEIGHT then
+					self:_partyMove(unit.Id or self.partySelected, x, y)
+					self:_refreshParty()
+					self:_paintTiles()
+				end
+			end
 			return
 		end
 		local left = CARD_KEYS[input.KeyCode]
@@ -3387,8 +3552,9 @@ function BattleClient:_refreshParty()
 			end
 		end
 	end
-	if self.partyActorPicking and not (self:_partyCanEdit()) then
+	if not self:_partyCanEdit() then
 		self.partyActorPicking = nil
+		self.partyPush = nil
 	end
 	self.partyHoverUnit = nil
 	self.partyHover = nil -- 창을 다시 그리면 마우스가 올라 있던 슬롯도 새로 만들어진다
@@ -3399,6 +3565,10 @@ function BattleClient:_refreshParty()
 		for id, unit in snapshot.Units do
 			if unit.Side == "Ally" and unit.ClassId and unit.Alive and not unit.Summon and unit.X and keys[unit.X .. "," .. unit.Y] then
 				threatened[id] = true
+			end
+			-- 밀려서 맞는 것 · 월 필그림이 대신 맞는 것까지 센 엔진 값이 있으면 그것을 쓴다
+			if snapshot.Foresee and unit.Side == "Ally" then
+				threatened[id] = (snapshot.Foresee.Hits[id] or 0) > 0 or nil
 			end
 		end
 		-- 유닛의 효과 아이콘(솔로 효과 줄과 같은 함수) — 고른 유닛, 또는 마우스를 올린 카드의 주인
@@ -3430,6 +3600,7 @@ function BattleClient:_refreshParty()
 			Threatened = threatened,
 			Picking = self.partyPicking,
 			ActorPicking = self.partyActorPicking,
+			Push = self.partyPush,
 		})
 		-- 기록 한 줄은 아래 띠 바로 위
 		self.hud:SetLogBottom(self.partyHud:Height() + 6)
@@ -3494,7 +3665,8 @@ function BattleClient:_updatePartyInfo()
 		;(gui :: BillboardGui).StudsOffset = Vector3.new(0, -3.8 - (if (unit.X or 0) % 2 == 0 then 1.7 else 0), 0)
 		local text = (gui :: BillboardGui):FindFirstChild("Text") :: TextLabel
 		local shown = (self.hpShown and self.hpShown[id]) or unit.Health
-		text.Text = string.format("%s%s%s  %d/%d", if aimed[id] then "노림 ▶ " else "", if unit.Strung then "실 ▶ " else "", unit.Name, math.ceil(shown), unit.MaxHealth)
+		local steps = snapshot.Party.Steps
+		text.Text = string.format("%s%s%s%s  %d/%d", if steps and snapshot.Party.Phase == "Prepare" and steps.Planted[id] then "버팀 · " else "", if aimed[id] then "노림 ▶ " else "", if unit.Strung then "실 ▶ " else "", unit.Name, math.ceil(shown), unit.MaxHealth)
 		text.TextColor3 = if aimed[id] then Color3.fromRGB(255, 120, 110) elseif PartyHud then PartyHud.ClassColor(unit.ClassId) else Color3.new(1, 1, 1)
 		;(gui :: BillboardGui).Enabled = unit.Alive
 	end
@@ -3725,6 +3897,12 @@ function BattleClient:_partyThreatKeys(snapshot: any, grid: BattleGrid.Grid): { 
 		for _, c in cells do
 			local key = c[1] .. "," .. c[2]
 			-- 샌드웜 몰아치기: 겹쳐 맞는 칸은 몇 번 맞는지 적는다
+			local share = plan and BattleSkills.ById(plan.SkillId)
+			if share and share.Share then
+				keys[key] = keys[key] or {}
+				table.insert(keys[key], { Group = "Share", Color = PARTY_SHARE, Label = "나눠 맞는 칸" })
+				continue
+			end
 			local times = if keys[key] and plan and plan.SkillId == "SandBarrage" then (keys[key][1].Times or 1) + 1 else 1
 			keys[key] = { { Group = if times > 1 then "Threat" .. times else "Threat", Color = PARTY_ORANGE, Label = if times > 1 then "공격 범위 ×" .. times else "공격 범위", Times = times } }
 		end
@@ -3884,11 +4062,45 @@ function BattleClient:_paintPartyTiles()
 		local skill = BattleSkills.ById(preview.SkillId)
 		missText = skill ~= nil and (skill.Damage or 0) > 0 and next(hitIds) == nil
 	end
+	-- 발걸음: 비켜설 칸 / 들고 있는 유닛이 갈 수 있는 칸
+	local steps = snapshot.Party.Steps
+	local pushAt = if self.partyPush then self:_pushCells() else {}
+	local reach = if steps and self.partyHeld then steps.Reach[self.partyHeld] or {} else {}
+	local mudAt: { [string]: number } = {}
+	for _, m in snapshot.MudPools or {} do
+		mudAt[m.X .. "," .. m.Y] = m.Turns
+	end
+	local covered: { [string]: string } = {}
+	for pilgrim, id in if snapshot.Foresee then snapshot.Foresee.Covers else {} do
+		local unit = snapshot.Units[pilgrim]
+		if unit and unit.X and snapshot.Units[id] then
+			covered[unit.X .. "," .. unit.Y] = snapshot.Units[id].Name .. " 대신 맞음"
+		end
+	end
+	-- 적이 때리는 순서(준비 단계)
+	local foeOrder: { [string]: number } = {}
+	for n, id in if steps and snapshot.Party.Phase == "Prepare" then snapshot.Planned or {} else {} do
+		local unit = snapshot.Units[id]
+		if unit and unit.Alive and unit.X and unit.GridSide ~= "Ally" then
+			foeOrder[unit.X .. "," .. unit.Y] = foeOrder[unit.X .. "," .. unit.Y] or n
+		end
+	end
 	for y = 1, GRID_HEIGHT do
 		for x = 1, GRID_WIDTH do
 			local key = x .. "," .. y
 			local ally = self.tiles.Ally[y][x]
-			if selectedUnit and selectedUnit.X == x and selectedUnit.Y == y then
+			local cost = reach[key]
+			local canGo = cost ~= nil and steps ~= nil and cost <= steps.Left
+			BattleStage.Tag(
+				ally,
+				if mudAt[key] then string.format("진흙 웅덩이\n%d턴 막힘", mudAt[key]) elseif canGo and not steps.Free then "발걸음 " .. cost else covered[key],
+				if mudAt[key] then Color3.fromRGB(176, 140, 92) elseif canGo then Color3.fromRGB(200, 255, 190) else Color3.fromRGB(255, 214, 130)
+			)
+			if mudAt[key] then
+				BattleStage.PaintGone(ally)
+			elseif pushAt[key] or canGo then
+				BattleStage.Paint(ally, TILE_DROP, pushAt[key] ~= nil)
+			elseif selectedUnit and selectedUnit.X == x and selectedUnit.Y == y then
 				BattleStage.Paint(ally, TILE_SELECT, true)
 			elseif allyRange[key] then
 				BattleStage.Paint(ally, TILE_DROP, true)
@@ -3908,8 +4120,10 @@ function BattleClient:_paintPartyTiles()
 				BattleStage.Paint(foe, if occupied[key] then TILE_OCCUPIED else TILE_IDLE, occupied[key] ~= nil)
 			end
 			BattleStage.Tag(foe, if missText and firstEnemyCell.X == x and firstEnemyCell.Y == y then "빗나감" else nil, Color3.fromRGB(255, 120, 110))
+			BattleStage.OrderMark(foe, foeOrder[key], false, false)
 		end
 	end
+	self:_paintForesight(snapshot)
 
 	local threatKeys = if self.layers and self.layers.Range then self:_partyThreatKeys(snapshot, grid) else {}
 	local director = self.director
@@ -3917,6 +4131,28 @@ function BattleClient:_paintPartyTiles()
 		local model = director and director:Model(id)
 		return model and model.PrimaryPart
 	end)
+end
+
+-- 다음 턴 큰 공격(옅게) · 갈라진 땅 · 밀려날 화살표
+function BattleClient:_paintForesight(snapshot: any)
+	local ahead: { [string]: boolean } = {}
+	local text: string? = nil
+	for _, unit in snapshot.Units do
+		if unit.Alive and unit.Foretell then
+			for _, c in unit.Foretell.Cells do
+				ahead[c[1] .. "," .. c[2]] = true
+			end
+			local skill = BattleSkills.ById(unit.Foretell.SkillId)
+			text = "다음 턴 " .. (if skill then skill.Name else "공격")
+		end
+	end
+	BattleStage.GroupMarks(self.tiles, "Foretell", ahead, text)
+	local cracks: { [string]: boolean } = {}
+	for _, c in snapshot.Cracks or {} do
+		cracks[c.X .. "," .. c.Y] = true
+	end
+	BattleStage.GroupMarks(self.tiles, "Crack", cracks)
+	BattleStage.ShoveMarks(self.tiles, if snapshot.Foresee then snapshot.Foresee.Shoves else {})
 end
 
 -- 서버 사건을 대기열에 넣는다: 아군 스킬(Skill) · 적 공격(EnemyAttack — 같은 적·같은 스킬 연속은 한 번 휘두르고 여럿이 맞는다) · 보스 행동(Cast)
@@ -3939,6 +4175,8 @@ function BattleClient:_consumePartyEvents(snapshot: any)
 			end
 		elseif ev.Kind == "Cast" then
 			table.insert(queue, { Kind = "Cast", Event = ev })
+		elseif ev.Kind == "Ground" then
+			table.insert(queue, { Kind = "Ground", Event = ev })
 		end
 	end
 	if #queue > 0 then
@@ -4002,7 +4240,7 @@ function BattleClient:_playPartyItem(item: any)
 		for _, ev in item.Events do
 			local h = ev.Hits and ev.Hits[1] and ev.Hits[1][1]
 			if h and director:Has(h.Id) then
-				table.insert(victims, { Id = h.Id, Grade = h.Grade or ev.Grade or "Fail" })
+				table.insert(victims, { Id = h.Id, Grade = h.Grade or ev.Grade or "Fail", Push = if ev.Push then self:_home("Ally", ev.Push.X, ev.Push.Y) else nil })
 				table.insert(hits, h)
 				if h.Killed then
 					director:Kill(h.Id)
@@ -4017,7 +4255,18 @@ function BattleClient:_playPartyItem(item: any)
 		if play then
 			play:SetResult({ Hits = { hits }, Reflect = reflect, ReflectKilled = reflectKilled })
 		end
+		self.volleyPlay = play
 		self.partyActing = "Enemy"
+	elseif item.Kind == "Ground" then
+		-- 갈라진 땅에 서 있던 유닛
+		for _, h in item.Event.Hits do
+			local model = director:Model(h.Id)
+			local root = model and model.PrimaryPart
+			if root then
+				CombatVfx.Burst(root.Position - Vector3.new(0, 2.4, 0), { Count = 10, Colors = { Color3.fromRGB(96, 84, 74), Color3.fromRGB(255, 96, 48) }, Size = 0.5, Speed = 18, Dir = Vector3.yAxis, Spread = 40, Gravity = 70, Life = 0.6 })
+				CombatVfx.Number(root.Position + Vector3.new(0, 2, 0), tostring(h.Damage), { Color = Color3.fromRGB(255, 110, 70) })
+			end
+		end
 	elseif item.Kind == "Cast" then
 		local ev = item.Event
 		if director:Has(ev.Actor) then
@@ -4061,6 +4310,9 @@ function BattleClient:_pumpParty()
 	end
 	local nextUp = queue[1]
 	local linked = nextUp ~= nil and nextUp.Kind == "Skill" and director:CanLink(nextUp.Event.Actor, nextUp.Event.SkillId)
+	-- 적이 여럿이면 앞 적이 때린 순간 다음 적이 덤빈다(다섯씩 나오므로 하나씩 기다리면 늘어진다)
+	local before = self.volleyPlay
+	linked = linked or (nextUp ~= nil and nextUp.Kind == "Volley" and before ~= nil and not before.Done and before.HitCount > 0 and before.HitsSeen >= before.HitCount and before.Actor.Id ~= nextUp.Actor)
 	if #queue > 0 and (linked or not director:IsBusy() and os.clock() >= (self.partyGapUntil or 0)) then
 		self:_playPartyItem(table.remove(queue, 1))
 		self.partyGapUntil = os.clock() + PARTY_GAP

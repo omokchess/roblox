@@ -95,7 +95,7 @@ do
 	check(freshroom.MaxHealth == 34 and freshroom.Power == 6, "프레쉬룸 34/6")
 	check(wolf.MaxHealth == 58 and wolf.Power == 7, "덩굴늑대 58/7")
 	check(frog.MaxHealth == 64 and frog.Power == 7, "개구리 64/7")
-	check(#BattleSkills.Mobs() == 12, "몹 스킬 열둘(새 몹 일곱 + 올드룸 셋 + 샌드웜 둘)")
+	check(#BattleSkills.Mobs() == 14, "몹 스킬 열넷(새 몹 일곱 + 올드룸 셋 + 샌드웜 둘 + 왕 큰 공격 둘)")
 	check(#BattleSkills.EnemyList("Slime") == 2 and BattleSkills.EnemyList("Slime") == BattleSkills.Enemy(), "슬라임은 옛 스킬 둘")
 	check(#BattleSkills.EnemyList("모르는적") == 2, "모르는 적은 슬라임 공격 둘")
 	check(BattleSkills.OfEnemy("VineWolf", 99).Id == "VineHowl" and BattleSkills.OfEnemy("VineWolf", "x").Id == "VineWhip", "번호는 목록 안으로 접힌다")
@@ -563,10 +563,15 @@ do
 		end
 		return table.concat(out, " | ")
 	end
-	check(flat(forest.Battles) == "Freshroom+Freshroom+Freshroom | VineWolf+Freshroom | SlimePoison+Freshroom+Freshroom", "숲 전투 " .. flat(forest.Battles))
-	check(flat(forest.Elites) == "VineWolf+VineWolf | VineWolf+Freshroom+Freshroom+SlimeHealer", "숲 정예")
-	check(flat(swamp.Battles) == "FacelessFrog+SlimePoison | FacelessFrog+FacelessFrog | SlimePoison+SlimeHealer+SlimePoison", "늪 전투")
-	check(flat(swamp.Elites) == "FacelessFrog+FacelessFrog+SlimeHealer | FacelessFrog+SlimePoison+SlimePoison+SlimeHard", "늪 정예")
+	-- 2026-12-27: 한 판에 적어도 다섯. 숲엔 프레쉬룸·덩굴늑대, 늪엔 개구리가 나온다
+	for name, theme in { ["숲"] = { forest, "Freshroom", "VineWolf" }, ["늪"] = { swamp, "FacelessFrog", "FacelessFrog" } } :: any do
+		for _, lists in { theme[1].Battles, theme[1].Elites } do
+			for _, list in lists do
+				check(#list >= 5, name .. " 다섯 이상")
+			end
+			check(flat(lists):find(theme[2]) ~= nil and flat(lists):find(theme[3]) ~= nil, name .. " 새 몹")
+		end
+	end
 	check(forest.Boss.Enemies[1] == "KingMoss" and swamp.Boss.Enemies[1] == "KingBog", "보스는 그대로")
 	-- 한 판을 끝까지(아군이 다 맞으며) 돌려 오류가 없는지
 	for _, enemies in { forest.Elites[2], swamp.Elites[2], swamp.Battles[2] } do
