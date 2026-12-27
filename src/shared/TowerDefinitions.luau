@@ -176,7 +176,8 @@ TowerDefinitions.POWER_PER_FLOOR = 0.24
 -- 잡몹전(전투·정예)만 더 세게(보스는 그대로): 체력 × · 공격력 배율 +
 -- 2026-12-22 사용자 "잡몹전에 긴장감이 없다 — 적들의 스펙을 대대적으로 높이자"
 -- 파티가 먼저 행동해 예고된 공격 셋 중 둘은 때리기 전에 죽어 사라졌다 → 공격력보다 체력을 크게 올린다(한 대는 이미 체력의 1/3)
-TowerDefinitions.BATTLE_HEALTH = 1.6
+-- 2026-12-27 한 판에 다섯 이상 나오게 되면서 1.6 → 1.1(사용자 승인, 회사/발걸음_사양.md)
+TowerDefinitions.BATTLE_HEALTH = 1.1
 TowerDefinitions.BATTLE_POWER = 1
 -- 들판 몹 자리(MobSpot)의 배율. 매번 가득 찬 체력으로 시작하고 이어지는 싸움이 없어 탑 1층보다 높다
 TowerDefinitions.FIELD_HEALTH = 9
