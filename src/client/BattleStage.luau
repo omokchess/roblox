@@ -423,7 +423,7 @@ function BattleStage.GroupMarks(tiles: { [string]: { { BasePart } } }, kind: "Pe
 				TweenService:Create(plate, pulse, { Transparency = 0.5 }):Play()
 				pixels(plate, { color, Color3.fromRGB(255, 200, 245) }, 3, 2.2, 1.4)
 			elseif kind == "Foretell" then
-				fxPart("Faint", t.CFrame + Vector3.new(0, 0.18, 0), size, color, 0.8, folder)
+				fxPart("Faint", t.CFrame + Vector3.new(0, 0.18, 0), size, color, 0.9, folder)
 			elseif kind == "Crack" then
 				for _, line in CRACKS do
 					local at = t.CFrame * CFrame.new(line[1] * t.Size.X, 0.17, line[2] * t.Size.Z) * CFrame.Angles(0, math.rad(line[3]), 0)
@@ -444,7 +444,7 @@ function BattleStage.GroupMarks(tiles: { [string]: { { BasePart } } }, kind: "Pe
 				local across = stepX * d[1] + stepY * d[2]
 				local along = if d[1] ~= 0 then stepY else stepX
 				local mid = t.Position + across * 0.5 + Vector3.new(0, 0.21, 0)
-				local edge = fxPart("Edge", CFrame.lookAt(mid, mid + along.Unit), Vector3.new(0.16, 0.06, along.Magnitude + 0.16), edgeColor, if kind == "Foretell" then 0.45 else 0.1, folder)
+				local edge = fxPart("Edge", CFrame.lookAt(mid, mid + along.Unit), Vector3.new(0.16, 0.06, along.Magnitude + 0.16), edgeColor, if kind == "Foretell" then 0.6 else 0.1, folder)
 				if kind == "Pending" then
 					TweenService:Create(edge, pulse, { Transparency = 0.45 }):Play()
 				end
@@ -499,6 +499,10 @@ function BattleStage.ShoveMarks(tiles: { [string]: { { BasePart } } }, shoves: {
 	folder:SetAttribute("Sig", sig)
 	folder.Parent = first.Parent
 	local step = tiles.Ally[1][2].Position - first.Position -- 뒤쪽 한 칸
+	-- 네온은 번져서 모양이 안 보인다 → 무광
+	local function bar(name: string, cf: CFrame, size: Vector3, color: Color3)
+		fxPart(name, cf, size, color, 0, folder).Material = Enum.Material.SmoothPlastic
+	end
 	local seen = {}
 	for _, s in shoves do
 		local t = tiles.Ally[s.Y] and tiles.Ally[s.Y][s.X]
@@ -506,18 +510,18 @@ function BattleStage.ShoveMarks(tiles: { [string]: { { BasePart } } }, shoves: {
 			continue
 		end
 		seen[t] = true
-		local color = if s.ToX then Color3.fromRGB(255, 84, 64) else Color3.fromRGB(190, 200, 210)
+		local color = if s.ToX then Color3.fromRGB(226, 52, 40) else Color3.fromRGB(190, 200, 210)
 		local from = t.Position + Vector3.new(0, 0.62, 0)
 		local at = CFrame.lookAt(from, from + step)
 		local long = step.Magnitude * (if s.ToX then 0.92 else 0.44)
-		fxPart("Shaft", at * CFrame.new(0, 0, -long / 2 - 0.6), Vector3.new(0.42, 0.08, long - 0.6), color, 0.05, folder)
+		bar("Shaft", at * CFrame.new(0, 0, -long / 2 - 0.6), Vector3.new(0.6, 0.08, long - 0.6), color)
 		local tip = at * CFrame.new(0, 0, -long - 0.5)
 		if s.ToX then
 			for _, side in { -1, 1 } do
-				fxPart("Head", tip * CFrame.Angles(0, math.rad(42 * side), 0) * CFrame.new(0, 0, 0.75), Vector3.new(0.42, 0.08, 1.7), color, 0.05, folder)
+				bar("Head", tip * CFrame.Angles(0, math.rad(42 * side), 0) * CFrame.new(0, 0, 0.75), Vector3.new(0.6, 0.08, 2), color)
 			end
 		else
-			fxPart("Stop", tip, Vector3.new(2.6, 0.08, 0.42), color, 0.05, folder)
+			bar("Stop", tip, Vector3.new(2.8, 0.08, 0.6), color)
 		end
 	end
 end

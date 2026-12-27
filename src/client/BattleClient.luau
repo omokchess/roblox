@@ -4151,7 +4151,9 @@ function BattleClient:_paintForesight(snapshot: any)
 	for _, c in snapshot.Cracks or {} do
 		cracks[c.X .. "," .. c.Y] = true
 	end
-	BattleStage.GroupMarks(self.tiles, "Crack", cracks)
+	if not self:_busy() then -- 땅은 맞는 순간이 지나고 갈라진다(결과가 연출보다 먼저 보이지 않게)
+		BattleStage.GroupMarks(self.tiles, "Crack", cracks)
+	end
 	BattleStage.ShoveMarks(self.tiles, if snapshot.Foresee then snapshot.Foresee.Shoves else {})
 end
 
