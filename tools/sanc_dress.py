@@ -361,7 +361,7 @@ def tower(P, D):
     """새 탑(models/sanc_tower_kit.py): 틀은 모두 원점이 같다. 여기서는 안 보이는 부딪힘과 속 불빛. 도는 고리와 코어 = tools/sanc_tower.py"""
     P.zone, P.group = "탑", "탑"
     x, z, y = D.X(700), D.Z(700), 13
-    for n in ("Base", "Hall", "Fins_A", "Fins_B", "1", "2", "3", "4", "5", "Head_A", "Head_B", "Stair_A", "Stair_B"):
+    for n in ("Base", "Hall", "Fins_A", "Fins_B", "1", "2", "3", "4", "5", "Head_A", "Head_B", "Stair_A", "Stair_B", "Rise"):
         P.kit("V_Tw_" + n, x, y, z, 0, 1)
         P.kits[-1] += [False, P.group]
     wall = lambda *b: P.box("막이", *b, "ir", "SmoothPlastic", t=1.0)                            # noqa: E731
@@ -391,7 +391,9 @@ def tower(P, D):
         P.pop()
     TOWN.glow(P, x, y + 12, z, 50, 1.6, (140, 206, 255))
     TOWN.glow(P, x, y + 110, z, 60, 1.2, (140, 206, 255))
-    TOWN.glow(P, x, y + 260, z, 60, 1.0, (140, 206, 255))
+    TOWN.glow(P, x, y + 262, z, 60, 1.6, (140, 206, 255))                                    # 구멍과 끊긴 허리 사이로 새는 푸른빛
+    TOWN.glow(P, x, y + 418, z, 60, 2.2, (140, 206, 255))
+    TOWN.glow(P, x + 8, y + 560, z - 8, 60, 2.2, (140, 206, 255))
 
 
 def parapet(P, D):

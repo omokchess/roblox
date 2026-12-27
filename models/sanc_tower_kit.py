@@ -4,7 +4,8 @@
   blender -b -P models/sanc_tower_kit.py · -- sheet [이름 …] · -- 이름 …     약속은 mine_kit.py 와 같다(블렌더 (x, y, z) = 로블록스 (-x, z, y))
 모든 틀의 원점이 같다: 탑 가운데, 기단 윗면(로블록스 y 13). 그래서 전부 한자리에 놓으면 탑이 된다.
 팔각 몸통 일곱을 쌓았고 몸통마다 짜임이 다르다: 밑동(문 넷·버팀벽 넷) → 벽감 → 세로 갈빗대 → 통짜 돌 → 뚫린 기둥층 → 네모 틀 → 뜯긴 머리. 속은 비어 밑에서 꼭대기 빛이 보인다.
-겉에는 끊어진 돌계단이 두 바퀴 반 감긴다. 북동쪽(블렌더 -x -y)이 뜯겼다 — 떨어진 탑 토막이 나온 자리."""
+겉에는 끊어진 돌계단이 두 바퀴 반 감긴다. 북동쪽(블렌더 -x -y)이 뜯겼다 — 떨어진 탑 토막이 나온 자리.
+2026-12-28 2차(사용자 "높이가 낮아진 것 같고 부숴짐이 슴슴하다"): 몸통 함수의 치수는 처음 그대로 두고, 돌이 쌓이는 순간 place() 가 ① 위로 갈수록 덜 가늘고 더 높게 늘리고 ② 구멍·균열에 걸린 돌을 빼거나 밀어내고 ③ 허리(376) 위를 통째로 기울인다."""
 import math
 import os
 import random
@@ -12,6 +13,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sanc_kit as S  # noqa: E402
+from mathutils import Matrix  # noqa: E402
 from sanc_kit import A, AT, C, PI, RX, RY, RZ, V, frag, plank, quad, slab  # noqa: E402
 
 ST = ("TStone", "TStoneL", "TStone", "TStoneL", "TStoneL", "TStone", "TStoneL")                        # 튀어나온 돌은 밝게
@@ -20,6 +22,104 @@ SP = ("TStone", "TStone", "TWeather", "TStone", "TStone", "TStone", "TStoneL")  
 E8 = math.tan(PI / 8)                                                                               # 팔각 한 면의 반폭 = 안반지름 × E8
 BITE = math.atan2(-1, -1)                                                                          # 뜯긴 쪽
 F8 = lambda k: RZ(k * PI / 4 + PI / 2)                                                             # 짝수 = 문 쪽(동서남북), 홀수 = 귀. 면은 -y  # noqa: E731
+
+
+# ================================================================ 늘리기와 부서짐(손 표)
+STRETCH = [(-99, -99, 1.0), (62, 62, 1.0), (100, 101, 1.0), (150, 156, 1.05), (232, 250, 1.14), (306, 336, 1.2), (376, 412, 1.30), (446, 512, 1.36), (604, 668, 1.36)]        # (처음 높이, 새 높이, 굵기 배)
+BREAK, TILT, LIFT, CORE = 376, .14, 10, (-15.5, -15.5, 715)                                                       # 허리가 끊긴 높이 · 윗몸통이 기운 각(북동으로) · 뜬 틈 · 코어 높이
+BITES = [(-2.25, 262, 62, 78), (.22, 306, 50, 60), (1.85, 196, 40, 48), (-.68, 150, 44, 46), (.95, 530, 42, 52), (-1.15, 480, 30, 46), (2.75, 366, 34, 34)]        # (방향, 높이, 반폭, 반높이). 0 = 서쪽(서문에서 보이는 쪽), 1.57 = 남, -2.36 = 북동
+PLUG = [(46, 58, 30, .5, -.35, .2), (40, 62, -34, .45, .4, -.25), (34, 40, 26, .5, -.3, .3), (40, 34, 20, .4, .35, .2), (36, 30, -26, .5, .3, .25), (30, 26, 18, .45, -.4, -.2), None]        # 구멍에서 통째로 떨어져 나온 벽 한 판: (밖으로, 위로, 옆으로, 남는 크기, 숙임, 돎)
+CRACKS = [((-1.45, 222), (-1.0, 258), (-.72, 300), (-.3, 326)), ((.8, 330), (1.2, 362), (1.45, 410)), ((1.6, 152), (1.3, 124), (1.42, 96), (1.2, 70)), ((-2.7, 190), (-2.95, 156), (-2.75, 118), (-3.0, 84))]    # 구멍에서 뻗은 균열
+LOOSE = random.Random(9)
+ON = [False]
+UP = AT(0, 0, LIFT) @ AT(80 * math.cos(-2.356), 80 * math.sin(-2.356), 412) @ Matrix.Rotation(TILT, 4, V((-math.sin(-2.356), math.cos(-2.356), 0))) @ AT(-80 * math.cos(-2.356), -80 * math.sin(-2.356), -412)
+
+
+def stretch(z):
+    for (a, p, f), (b, q, h) in zip(STRETCH, STRETCH[1:]):
+        if z < b or b == 604:
+            t = (z - a) / (b - a)
+            return p + (q - p) * t, f + (h - f) * min(1, t), (q - p) / (b - a)
+
+
+def wound(th, z):
+    """그 자리가 얼마나 다쳤나: 1 아래 = 뜯겨 나감, 1.16 아래 = 들뜸"""
+    arc = lambda a: ((th - a + PI) % (2 * PI) - PI) * 74                                               # noqa: E731
+    d = min(math.hypot(arc(a) / w, (z - y) / h) for a, y, w, h in BITES) + .13 * math.sin(th * 9 + z * .09) + .09 * math.sin(th * 4 - z * .21)
+    for pts in CRACKS:
+        for i, ((a, y), (b, q)) in enumerate(zip(pts, pts[1:])):
+            x, L = arc(a), arc(a) - arc(b)
+            t = max(0, min(1, (-x * -L + (z - y) * (q - y)) / (L * L + (q - y) ** 2)))
+            d = min(d, math.hypot(x + L * -t, z - y - (q - y) * t) / (8.5 - 1.7 * (i + t)))
+    if z > 380:
+        d = min(d, abs(z - 412) / (7 + 6 * math.sin(th * 3 + 1) + 3 * math.sin(th * 7)) if math.sin(th * 3 + 1) > -.8 else 9)
+    return d
+
+
+def place(m, M, c, size):
+    """돌 하나의 새 자리(없어지면 None). c = 돌 가운데, size = 가장 긴 변"""
+    z, f, k = stretch(c.z)
+    p, r, th = V((c.x * f, c.y * f, z)), math.hypot(c.x, c.y) * f, math.atan2(c.y, c.x)
+    d = wound(th, z) if z > 70 and r > 12 else 9
+    q, rnd, whole = Matrix(), LOOSE, None
+    out = V((math.cos(th), math.sin(th), 0))
+    if d < 1 and 46 < r < 100:
+        for (a, y, w, h), t in zip(BITES, PLUG):
+            if t and math.hypot(((th - a + PI) % (2 * PI) - PI) * 74 / w, (z - y) / h) + .1 * math.sin(th * 13 + z * .13) < t[3]:
+                o, at = V((math.cos(a), math.sin(a), 0)), V((64 * math.cos(a), 64 * math.sin(a), y))
+                whole = AT(*(at + o * t[0] + V((-o.y, o.x, 0)) * t[2] + V((0, 0, t[1])))) @ RZ(a) @ RZ(t[5]) @ RY(t[4]) @ RX(t[5] * .8) @ RZ(-a) @ AT(*-at)
+    if whole:
+        pass
+    elif d < 1:
+        if r < 50 or not 4.5 < size < 22 or m in ("TJoint", "TBlue") or rnd.random() > .13:
+            return None
+        u = rnd.random() ** 1.7                                                                     # 떨어져 나온 돌: 구멍 앞에 몰리고 멀어질수록 드물고 높다
+        p += out * (10 + 60 * u) + V((rnd.uniform(-8, 8), rnd.uniform(-8, 8), rnd.uniform(-6, 10) + 60 * u))
+        q = RZ(rnd.uniform(-1, 1) * (.4 + 2 * u)) @ RX(rnd.uniform(-1, 1) * (.4 + 2 * u)) @ RY(rnd.uniform(-1, 1)) @ Matrix.Scale(1.15 - .4 * u, 4)
+    elif d < 1.16:                                                                                   # 가장자리: 들떠서 밀려 나온 돌
+        e = (1.16 - d) * 5
+        p += out * rnd.uniform(-.5, 4) * e
+        q = RZ(rnd.uniform(-.2, .2) * e) @ RX(rnd.uniform(-.16, .16) * e) @ RY(rnd.uniform(-.16, .16) * e)
+    elif z > 70 and size < 16 and rnd.random() < (.03 if d < 1.5 else .004):                            # 군데군데 이 빠진 자리
+        return None
+    if m == "TJoint" and d < 1.3:
+        return None
+    return (UP if c.z >= BREAK else Matrix()) @ (whole or Matrix()) @ AT(*p) @ q @ Matrix.Diagonal((f, f, k, 1)) @ AT(-c.x, -c.y, -c.z) @ M
+
+
+_loft, _frag = C.loft, frag
+
+
+def loft(g, m, M, rings):
+    if ON[0]:
+        v = [M @ V(p) for r in rings for p in r]
+        lo, hi = (V([f(p[i] for p in v) for i in range(3)]) for f in (min, max))
+        M = place(m, M, (lo + hi) / 2, max(hi - lo))
+        if M is None:
+            return
+    _loft(g, m, M, rings)
+
+
+def frag(g, m, M, w, d, h, *a):
+    if ON[0]:
+        M = place(m, M, M @ V((0, 0, h / 2)), max(w, d, h))
+        if M is None:
+            return
+    was, ON[0] = ON[0], False
+    _frag(g, m, M, w, d, h, *a)
+    ON[0] = was
+
+
+C.loft = loft
+
+
+def broken(f, seed):
+    def go(g):
+        LOOSE.seed(seed)
+        ON[0] = True
+        f(g)
+        ON[0] = False
+    return go
 
 
 def blk(g, m, M, w, d, h, c=.5):
@@ -455,22 +555,48 @@ def chunk(n):
     return f
 
 
-KIT = dict(Tw_Base=base, Tw_Hall=hall, Tw_Fins_A=fins((1, 3)), Tw_Fins_B=fins((5, 7)), Tw_1=tier1, Tw_2=tier2, Tw_3=tier3, Tw_4=tier4, Tw_5=tier5, Tw_Head_A=head(0), Tw_Head_B=head(1), Tw_Stair_A=stair(0, 90), Tw_Stair_B=stair(90, N),
-           Tw_Ring_A=hoopstone(38, ((.2, 2.3), (2.9, 4.4), (4.9, 5.9)), 8, 5, True), Tw_Ring_B=hoopstone(54, ((.5, 1.9), (2.5, 4.6), (5.2, 6.0)), 10, 6), Tw_Ring_C=hoopstone(71, ((0, 1.2), (1.9, 2.8), (3.5, 4.3), (4.9, 5.7)), 11, 7), Tw_Chunk_A=chunk(0), Tw_Chunk_B=chunk(1), Tw_Chunk_C=chunk(2))
+SWIRL = 662                                                                                        # 이 위의 돌은 벽에 안 걸리니 코어 둘레를 돈다
+
+
+def rise(n, swirl):
+    def f(g):
+        """뜯긴 머리에서 코어로 빨려 올라가는 돌: 아래는 벽에서 막 떨어진 큰 돌, 위로 갈수록 작고 드물게 감겨 오른다"""
+        for i in range(n):
+            rnd = random.Random(i * 7 + 3)
+            t = rnd.random() ** 1.25
+            a = BITE + rnd.uniform(-1, 1) * 3.1
+            z0 = max(446, cut_top(a))
+            top = stretch(z0)[0]
+            p = UP @ V((61 * math.cos(a), 61 * math.sin(a), top + 5))
+            b, r = a + 1.5 * t, 61 + 20 * math.sin(t * PI) - 34 * t * t
+            w = rnd.uniform(7, 16) * (1.05 - .55 * t)
+            at = p.lerp(V((r * math.cos(b), r * math.sin(b), CORE[2] + rnd.uniform(-34, 26))) + V((CORE[0], CORE[1], 0)), t)
+            k = .25 + 2 * t
+            if (at.z > SWIRL) != swirl:
+                continue
+            if swirl:
+                at -= V(CORE)
+            frag(g, ST[i % 7], AT(at.x, at.y, at.z) @ RZ(b + PI / 2) @ RX(rnd.uniform(-k, k)) @ RY(rnd.uniform(-k, k)), w * 1.25, w * .9, w * .8, 500 + i, 4, .35)
+    return f
+
+
+KIT = dict(Tw_Base=base, Tw_Hall=hall, Tw_Fins_A=fins((1, 3)), Tw_Fins_B=fins((5, 7)), Tw_1=tier1, Tw_2=tier2, Tw_3=tier3, Tw_4=tier4, Tw_5=tier5, Tw_Head_A=head(0), Tw_Head_B=head(1), Tw_Stair_A=stair(0, 90), Tw_Stair_B=stair(90, N), Tw_Rise=rise(130, False), Tw_Swirl=rise(130, True),
+           Tw_Ring_A=hoopstone(38, ((.2, 2.3), (2.9, 4.4), (4.9, 5.9)), 8, 5, True), Tw_Ring_B=hoopstone(54, ((.5, 1.9), (2.5, 4.6), (5.2, 6.0)), 10, 6), Tw_Ring_C=hoopstone(66, ((0, 1.2), (1.9, 2.8), (3.5, 4.3), (4.9, 5.7)), 11, 7), Tw_Chunk_A=chunk(0), Tw_Chunk_B=chunk(1), Tw_Chunk_C=chunk(2))
+KIT.update({n: broken(f, i) for i, (n, f) in enumerate(KIT.items()) if n not in ("Tw_Base", "Tw_Hall", "Tw_Rise", "Tw_Swirl") and n[:7] not in ("Tw_Ring", "Tw_Chun")})
 PREFIX = {"V%02d" % (i + 1): "V_" + n for i, n in enumerate(KIT)}
 
 
 def whole(g, rings=True):
     for n, f in KIT.items():
-        if n[:7] not in ("Tw_Ring", "Tw_Chun"):
+        if n[:7] not in ("Tw_Ring", "Tw_Chun", "Tw_Swir"):
             f(g)
     if rings:
         for f, M in ((KIT["Tw_Ring_A"], RX(.5)), (KIT["Tw_Ring_B"], RX(-.7) @ RY(.3)), (KIT["Tw_Ring_C"], RY(.35))):
-            f(g, AT(0, 0, 644) @ M)
-    quad(g, "TBlue", AT(0, 0, 632), [(12, 12, 0), (12, 12, 24)])
+            f(g, AT(*CORE) @ M)
+    quad(g, "TBlue", AT(*CORE) @ AT(0, 0, -12), [(12, 12, 0), (12, 12, 24)])
 
 
-VIEW = [("멀리", (-560, -760, 60), (0, 0, 330), 34), ("뜯긴쪽", (-900, -900, 420), (0, 0, 350), 24), ("문앞", (10, -250, 8), (0, 0, 80), 20), ("밑동", (-190, -230, 60), (0, 0, 90), 26), ("속", (6, 0, 5), (0, .1, 600), 20), ("머리", (330, -330, 640), (0, 0, 540), 28)]
+VIEW = [("멀리", (1130, 240, 60), (0, 0, 390), 40), ("뜯긴쪽", (-800, -800, 420), (0, 0, 390), 40), ("문앞", (420, 60, 20), (0, 0, 210), 20), ("남", (260, 1050, 200), (0, 0, 390), 36), ("속", (6, 0, 5), (0, .1, 600), 20), ("머리", (330, -330, 690), (0, 0, 590), 24)]
 
 
 def look(out):
