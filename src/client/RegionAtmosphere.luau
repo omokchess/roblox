@@ -189,11 +189,20 @@ local MOOD: { [string]: Mood } = {
 			{ Where = "Air", Texture = SPARK, Color = RGB(236, 212, 166), Size = { 0.12, 0.08 }, Alpha = { 0.4, 0.8 }, Life = { 6, 10 }, Rate = 10, Speed = { 0.2, 0.8 }, Accel = Vector3.new(0, -0.06, 0), Spread = 180 },
 		},
 	},
-	-- 광산 속(2026-12-27): 산 안과 지하. 바깥 햇빛·먼지 없이 어둑하고, 등불에 뜬 돌가루만
+	-- 광산 속(2026-12-27): 산 안과 지하. Brightness = 0 이어야 바위 이음매로 해가 줄무늬로 새지 않는다. 바깥 햇빛·먼지 없이 어둑하고, 등불에 뜬 돌가루만
 	["광산속"] = {
-		Brightness = 1, Ambient = RGB(134, 123, 104), Outdoor = RGB(134, 123, 104), Diffuse = 0,
+		Brightness = 0, Ambient = RGB(166, 152, 128), Outdoor = RGB(166, 152, 128), Diffuse = 0,
 		Density = 0.12, Offset = 0, Fog = RGB(56, 50, 42), Decay = RGB(38, 33, 27), Haze = 0, Glare = 0,
-		Tint = RGB(255, 246, 230), Saturation = 0, Contrast = 0.12, Bloom = 0.6, Rays = 0, RaySpread = 0.5,
+		Tint = RGB(255, 246, 230), Saturation = -0.06, Contrast = 0.02, Bloom = 0.6, Rays = 0, RaySpread = 0.5,
+		Particles = {
+			{ Where = "Air", Texture = SPARK, Color = RGB(226, 208, 170), Size = { 0.12, 0.08 }, Alpha = { 0.4, 0.8 }, Life = { 6, 10 }, Rate = 10, Speed = { 0.2, 0.8 }, Accel = Vector3.new(0, -0.06, 0), Spread = 180 },
+		},
+	},
+	-- 광산 1F 마을 · 2F 정산층: 같은 공기, 낮등이 밝힌 만큼 환하다
+	["광산마을"] = {
+		Brightness = 0, Ambient = RGB(204, 187, 158), Outdoor = RGB(198, 181, 152), Diffuse = 0,
+		Density = 0.12, Offset = 0, Fog = RGB(82, 73, 60), Decay = RGB(56, 49, 40), Haze = 0, Glare = 0,
+		Tint = RGB(255, 246, 230), Saturation = -0.06, Contrast = 0, Bloom = 0.6, Rays = 0, RaySpread = 0.5,
 		Particles = {
 			{ Where = "Air", Texture = SPARK, Color = RGB(226, 208, 170), Size = { 0.12, 0.08 }, Alpha = { 0.4, 0.8 }, Life = { 6, 10 }, Rate = 10, Speed = { 0.2, 0.8 }, Accel = Vector3.new(0, -0.06, 0), Spread = 180 },
 		},
@@ -354,7 +363,7 @@ function RegionAtmosphere.RegionAt(x: number, z: number, y: number?): string
 		return "지열지하"
 	end
 	if y and inMine(x, y, z) then
-		return "광산속"
+		return if y > 6 then "광산마을" else "광산속" -- 산 속 여덟 층은 지하보다 밝다(등만으로는 큰 방이 안 밝아진다)
 	end
 	if y and inZenithUnder(x, y, z) then
 		return "사막지하"

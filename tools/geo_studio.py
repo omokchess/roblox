@@ -127,6 +127,23 @@ for _, d in HS:JSONDecode(%s) do
 end
 return #zone("문"):GetChildren()"""
 
+MINE_WOOD = """
+local MS = game:GetService("MaterialService")
+for a, b in { HP_Bark = "광산나무", HP_Planks = "광산널" } do
+	if not MS:FindFirstChild(b) then
+		local v = MS[a]:Clone()
+		v.Name, v.ColorMap, v.Parent = b, "", MS
+	end
+end
+local function wood(root)
+	for _, p in root:GetDescendants() do
+		if p:IsA("BasePart") then
+			if p.Material == Enum.Material.Wood then p.MaterialVariant = "광산나무" elseif p.Material == Enum.Material.WoodPlanks then p.MaterialVariant = "광산널" end
+		end
+	end
+end
+"""
+
 KEEP = """local SS = game:GetService("ServerStorage")
 local box = SS:FindFirstChild("화산_옛것_20261223") or Instance.new("Folder")
 box.Name = "화산_옛것_20261223" box.Parent = SS
@@ -162,6 +179,8 @@ def main():
             n = st.run(KITS % js([k for k in kits if k[0] in zones])).strip()
             st.run(SPOTS % js([s for s in spots if s["zone"] in zones]))
             st.run(MODELS % js([m for m in load("models.json") if m[0] in zones]))
+            if os.environ.get("GEO_TOP") == "광산2":                                              # 기본 나무 무늬는 어두운 데서 핏빛이 된다: 무늬 없이 결만 있는 갈래(mine_wood)
+                st.run(HEAD + MINE_WOOD + "for _, n in HS:JSONDecode(%s) do wood(zone(n)) end" % js(zones))
             if load("carve.json"):                                                           # 땅 밑 지형(사막 협곡): 그 자리 바닷물·모래 지형을 파낸다
                 st.run(HEAD + "for _, b in HS:JSONDecode(%s) do workspace.Terrain:FillBlock(CFrame.new((b[1] + b[2]) / 2, -18, (b[3] + b[4]) / 2), Vector3.new(b[2] - b[1], 44, b[4] - b[3]), Enum.Material.Air) end" % js(load("carve.json")))
             doors = st.run(DOORS % js(load("doors.json"))).strip()

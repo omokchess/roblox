@@ -14,9 +14,9 @@ from lift_kit import hoop  # noqa: E402
 from peak_kit import AT, C, K, PI, R, RX, RY, RZ, V, W, Z, bx, frag, lathe_at, plank, slab  # noqa: E402
 
 SKIN = {
-    "MWood": ((98, 73, 52), "Wood"), "MWoodD": ((70, 52, 38), "Wood"), "MWoodL": ((126, 97, 68), "Wood"), "MPlank": ((92, 69, 49), "WoodPlanks"), "MIron": ((66, 67, 70), "Metal"), "MIronD": ((46, 47, 51), "Metal"),
+    "MWood": ((114, 92, 66), "Wood"), "MWoodD": ((84, 67, 49), "Wood"), "MWoodL": ((142, 116, 82), "Wood"), "MPlank": ((108, 88, 63), "WoodPlanks"), "MIron": ((66, 67, 70), "Metal"), "MSteel": ((158, 156, 150), "Metal"), "MIronD": ((46, 47, 51), "Metal"),
     "MRust": ((116, 76, 57), "CorrodedMetal"), "MBrass": ((158, 126, 74), "Metal"), "MStone": ((138, 128, 103), "Sandstone"), "MStoneD": ((104, 97, 80), "Sandstone"), "MStoneL": ((190, 183, 163), "Limestone"),
-    "MAmber": ((255, 190, 104), "Neon"), "MGlass": ((226, 176, 104), "Glass"), "MCloth": ((134, 80, 58), "Fabric"), "MLeather": ((108, 76, 52), "Leather"), "MOre": ((82, 146, 134), "Slate"), "MGold": ((200, 164, 86), "Metal"), "MBlack": ((26, 24, 24), "Slate"),
+    "MAmber": ((255, 190, 104), "Neon"), "MGlass": ((226, 176, 104), "Glass"), "MCloth": ((134, 80, 58), "Fabric"), "MLeather": ((108, 76, 52), "Leather"), "MOre": ((104, 190, 170), "SmoothPlastic"), "MGold": ((224, 180, 88), "SmoothPlastic"), "MBlack": ((26, 24, 24), "Slate"),
 }
 R.PALETTE.update({k: "#%02X%02X%02X" % c for k, (c, _) in SKIN.items()})
 WD = ("MWood", "MWoodL", "MWoodD", "MWood")
@@ -296,15 +296,22 @@ def lamp_wall(g):
     lantern(g, AT(0, -2.5, 0), .75)
 
 
+def lamp_hang(g):
+    """방 안에 매다는 등(원점 = 천장): 쇠막대 하나에 네모 등"""
+    slab(g, "MIronD", AT(0, 0, -.3), .9, .9, .3, .08)
+    slab(g, "MIronD", AT(0, 0, -2.2), .16, .16, 2.0, .03)
+    lantern(g, AT(0, 0, -2.0), .72)
+
+
 def pick(g):
     """표지 · 광부 조합: 엇갈린 큰 곡괭이 둘(높이 13)"""
     slab(g, "MStoneD", AT(0, 0, -.6), 9, 4, 1.8, .3)
     for s in (-1, 1):
         M = AT(-s * 3.5, s * .5, 1.0) @ RY(s * .62)
         lathe_at(g, "MWoodL", M, [(.5, -.4), (.42, 5), (.5, 11.6), (.4, 12.4)], 12)
-        slab(g, "MIronD", M @ AT(0, 0, 10.6), 1.7, 1.5, 1.7, .2)
+        slab(g, "MIron", M @ AT(0, 0, 10.6), 1.7, 1.5, 1.7, .2)
         for t in (-1, 1):
-            C.loft(g, "MIron", M @ AT(0, 0, 11.4), [[V((t * x, y * q, z + p * q)) for y, p in ((-.55, -.6), (.55, -.6), (.55, .6), (-.55, .6))][::t] for x, z, q in ((.6, 0, 1.1), (2.6, -.15, .95), (4.4, -.8, .7), (5.9, -1.9, .3), (6.3, -2.3, .08))])
+            C.loft(g, "MSteel", M @ AT(0, 0, 11.4), [[V((t * x, y * q, z + p * q)) for y, p in ((-.55, -.6), (.55, -.6), (.55, .6), (-.55, .6))][::t] for x, z, q in ((.6, 0, 1.1), (2.6, -.15, .95), (4.4, -.8, .7), (5.9, -1.9, .3), (6.3, -2.3, .08))])
     slab(g, "MBrass", AT(0, 0, 4.9), 1.7, 2.5, 2.0, .3)
 
 
@@ -439,7 +446,7 @@ def table(g):
 
 
 KIT = dict(Rail=rail, Wheel=wheel, Head=head, Cage=cage, Stage=stage, Weight_S=weight(0), Weight_M=weight(1), Weight_L=weight(2), Counterweight=counter, Weight_Rack=rack,
-           Frame=frame(12, 12), Frame_Big=frame(20, 26, True), Win_Long=window(26, 10, 6), Win_Tall=window(12, 18, 3), Daylamp=daylamp, Lamp_Post=lamp_post, Lamp_Bracket=lamp_wall,
+           Frame=frame(12, 12), Frame_Big=frame(20, 26, True), Win_Long=window(26, 10, 6), Win_Tall=window(12, 18, 3), Daylamp=daylamp, Lamp_Post=lamp_post, Lamp_Bracket=lamp_wall, Lamp_Hang=lamp_hang,
            Mark_Pick=pick, Mark_Kettle=kettle, Mark_Anvil=anvil, Mark_Flask=flask, Mark_Vault=vault, Mark_Pack=pack, Big_Scale=scale, Scale_Beam=beam, Scale_Pan=pan, Ore_Heap=ore, Booth=booth, Prep_Table=table)
 PREFIX = {"V%02d" % (i + 1): "V_" + n for i, n in enumerate(KIT)}
 
