@@ -47,7 +47,7 @@ ROADS = [(14, NECK), (14, [(-1745, -3870, 265), (-1931, -3870, 268)]), (16, UP1[
          (14, [(-1178, -4045, 607), (-1240, -4045, 608), (-1725, -4045, 736)]), (14, [(-1732, -4052, 736), (-1732, -4262, 797)]), (16, [(-1724, -4270, 797), (-1665, -4270, 797)]), (16, RIM), (12, INTO[:3]), (12, INTO[3:5]), (12, INTO[5:]),
          (16, LOOP[1:]), (14, COVE[1:3]), (14, COVE[3:5]), (14, COVE[4:6]), (14, COVE[6:8]), (14, COVE[8:10]), (14, COVE[9:]), (12, [(TX, -5042, 78), (TX, -5008, 78)])]
 LANDINGS = [(-1946, -1930, -3878, -3862, 268), (-1946, -1858, -4239, -4224, 351), (-1874, -1857.6, -4698, -4682, 462), (-1178, -1162, -4608, -4560, 463), (-1178, -1161.6, -4053, -4037, 607), (-1740, -1724, -4053, -4037, 736), (-1740, -1724, -4278, -4262, 797), (-1630, -1610, -4357, -4342, 797), (-1624, -1610, -4211, -4198, 752), (-1426, -1409, -5110, -5094, 66), (-1673, -1657, -5112, -5097, 44), (-1673, -1657, -5163, -5147, 30)]
-WALKS = [("곤돌라 아래 역", [(-1325, -3557, 78), (-1338, -3557, 78), (-1355, -3557, 80)]), ("곤돌라 위 역", [(-1355, -4068, 797), (-1355, -4079, 797), (-1365.4, -4079, 797), (-1365.4, -4102, 797)]), ("재의 목", NECK), ("큰산 오름길 1", UP1), ("작업대 길", YARD), ("큰산 오름길 2", UP2), ("큰 테두리 길", RIM), ("화구 내림길", INTO + [(-1500, -4240, 752)]), ("둘레길", LOOP), ("검은 만 길", COVE), ("굴뚝 굴", BURROW)]
+WALKS = [("곤돌라 아래 역", [(-1325, -3560, 78), (-1338, -3560, 78), (-1355, -3560, 80)]), ("곤돌라 위 역", [(-1355, -4068, 797), (-1355, -4079, 797), (-1365.4, -4079, 797), (-1365.4, -4102, 797)]), ("재의 목", NECK), ("큰산 오름길 1", UP1), ("작업대 길", YARD), ("큰산 오름길 2", UP2), ("큰 테두리 길", RIM), ("화구 내림길", INTO + [(-1500, -4240, 752)]), ("둘레길", LOOP), ("검은 만 길", COVE), ("굴뚝 굴", BURROW)]
 VIEWS = [
     ("호수에서_큰산", -1330, -2664, 54, -1500, -4250, 640, 0), ("나루에서_큰산", -640, -2110, 8, -1480, -4250, 560, 0), ("벌판에서_큰산", -1240, -2450, 26, -1480, -4250, 600, 0), ("재의_목", -1745, -3690, 265, -1745, -3900, 330, 1),
     ("첫_턱", -1800, -3870, 265, -1938, -3960, 300, 1), ("서쪽_턱_오르막", -1938, -3990, 296, -1900, -4240, 380, 1), ("서쪽_둘째_턱", -1866, -4330, 375, -1850, -4600, 470, 1), ("작업대_들어섬", -1800, -4620, 463, -1560, -4560, 500, 1),
@@ -366,55 +366,94 @@ GX, G0, G1, HANG = -1355, (80.0, -3574), (797.2, -4056), 42                     
 CAB = [(-8.7, 8.7, -1.1, 0, -8.7, 8.7), (-9, -8, 0, 9, -8.7, 8.7), (8, 9, 0, 9, -8.7, 8.7), *((*sorted((s * 4.9, s * 8.7)), 0, 4.5, *sorted((e * 8, e * 8.7))) for s in (-1, 1) for e in (-1, 1))]
 
 
-DRUM, SHEAVE, PITCH = 8.9, 9.9, 8.0                                                         # 사슬 가운데가 도는 반지름(감개통 · 꼭대기 바퀴), 고리 간격(models/lift_kit.py 와 같다)
+SHEAVE, PITCH, STEP = 9.9, 8.0, 4.0                                                         # 꼭대기 바퀴에서 사슬 가운데가 도는 반지름, 고리 간격(models/lift_kit.py 와 같다), 감긴 표의 간격
+COIL, TURNS, SIDE = (8.0, 12.0, 16.0), 5, 11.0                                              # 통에 감기는 층마다 반지름, 한 층에 몇 바퀴, 옆으로 가는 폭의 절반
+AXLE, WZ, FULL = 78.2 + 21.8, -3535.0, 902.0                                                # 통 축 높이(lift_kit 의 AXLE) · z, 칸이 아래 있을 때 통에 감긴 사슬 길이
+
+
+def coil_table():
+    """사슬 길이 w 가 STEP 늘 때마다 감긴 각 · 반지름 · 옆 자리. 층 끝 0.35 바퀴 동안 테에 붙어 다음 층으로 올라탄다"""
+    out, w, t, dt, n = [[0.0, COIL[0], -SIDE]], 0.0, 0.0, .002, 1
+    while t < len(COIL) * TURNS * 2 * math.pi - .01:
+        t += dt
+        k, f = divmod(t / 2 / math.pi, TURNS)
+        k, up = int(k), max(0, f - TURNS + .35) / .35
+        r = COIL[k] + (COIL[min(k + 1, len(COIL) - 1)] - COIL[k]) * up
+        w += r * dt
+        if w >= n * STEP:
+            out.append([t, r, (-1 if k % 2 == 0 else 1) * SIDE * (1 - 2 * min(1, f / (TURNS - .35)))])
+            n += 1
+    return [[round(v, 3) for v in c] for c in zip(*out)]
 
 
 def chain_path():
-    """사슬 길: 감개통 속에서 풀려 나와 한 바퀴 → 비탈 → 꼭대기 바퀴 위 → 돌우물 속. 화면(ChainLiftView)이 같은 길로 고리를 옮긴다"""
+    """사슬 길과 감개통. 통에 감긴 만큼은 화면(ChainLiftView)이 같은 셈으로 감고 푼다"""
     (y0, z0), (y1, z1) = G0, G1
     k = (y1 - y0) / (z0 - z1)
     n = math.hypot(1, k)
     ns, nu, a = k / n, 1 / n, math.atan2(1, k)                                                  # 사슬 위쪽 옆(남쪽, 위)
-    line = lambda y: z0 - (y - y0 - HANG) / k
-    W = (78.2 + 12, line(90.2 - DRUM * nu) + DRUM * ns)                                         # 통 축(높이, z)
-    C = (797 + 60, line(857 + SHEAVE * nu) - SHEAVE * ns)                                       # 바퀴 축
-    p, q = (W[0] - DRUM * nu, W[1] - DRUM * ns), (C[0] + SHEAVE * nu, C[1] + SHEAVE * ns)
-    t = math.pi + a
-    segs = [["a", *W, 4.0, DRUM, t + 4.4, t + 3.2], ["a", *W, DRUM, DRUM, t + 3.2, t], ["l", *p, *q], ["a", *C, SHEAVE, SHEAVE, a, math.pi]]
-    size = lambda s: (s[3] + s[4]) / 2 * abs(s[6] - s[5]) if s[0] == "a" else math.hypot(s[3] - s[1], s[4] - s[2])
-    wound = size(segs[0]) + size(segs[1])
-    so = sum(map(size, segs))
-    count = 2 * math.ceil((so + 74) / PITCH / 2)                                                # 고리 수는 짝수, 우물 속으로 딱 맞게 내려간다
-    segs.append(["l", C[0], C[1] - SHEAVE, C[0] - (count * PITCH - so), C[1] - SHEAVE])
-    pin = wound + math.hypot(y0 + HANG - p[0], z0 - p[1])
-    return dict(x=GX, pitch=PITCH, pin=pin, segs=segs, drum=1 / DRUM, pinion=-10 / 2.9 / DRUM, sheave=-1 / SHEAVE), W, C, count, [size(s) for s in segs]
+    C = (797 + 60, z0 - (857 + SHEAVE * nu - y0 - HANG) / k - SHEAVE * ns)                      # 바퀴 축
+    pin, q = (y0 + HANG, z0), (C[0] + SHEAVE * nu, C[1] + SHEAVE * ns)
+    turn, rad, lat = coil_table()
+    p = dict(x=GX, pitch=PITCH, pin=pin, axis=(AXLE, WZ), top=C, step=STEP, turn=turn, rad=rad, lat=lat, pinion=19 / 2.9, sheave=-1 / SHEAVE, wp=0,
+             segs=[["l", *pin, *q], ["a", *C, SHEAVE, a, math.pi], ["l", C[0], C[1] - SHEAVE, C[0] - 134, C[1] - SHEAVE]])
+    free = float(np.linalg.norm(exit_point(p, FULL)[0] - np.array([GX, *pin])))
+    i = round((FULL + free) / PITCH + .5)                                                       # 꿰인 고리는 i 번째(1 부터)
+    return dict(p, wp=(i - .5) * PITCH, odd=i % 2)
 
 
-def chain_links(path, count, sizes):
-    """고리마다 (가운데, 회전) — 움직이기 전 자리"""
-    total = sum(sizes)
+def coil(p, w):
+    q = np.arange(len(p["turn"])) * STEP
+    return [float(np.interp(w, q, p[k])) for k in ("turn", "rad", "lat")]
 
-    def at(u):
-        u = min(max(u, 0), total)
-        for s, L in zip(path["segs"], sizes):
-            if u <= L or s is path["segs"][-1]:
-                f = u / L
-                if s[0] == "a":
-                    r, a = s[3] + (s[4] - s[3]) * f, s[5] + (s[6] - s[5]) * f
-                    return np.array([GX, s[1] + r * math.sin(a), s[2] + r * math.cos(a)])
-                return np.array([GX, s[1] + (s[3] - s[1]) * f, s[2] + (s[4] - s[2]) * f])
-            u -= L
-    for i in range(count):
-        u = (path["pin"] + i * PITCH) % total
-        a, b = at(u - PITCH / 2), at(u + PITCH / 2)
+
+def exit_point(p, wound, pin=None):
+    """감긴 길이가 wound 일 때 사슬이 통에서 떨어지는 점과 그 각"""
+    _, r, side = coil(p, wound)
+    y, z = (pin or p["pin"])[0] - p["axis"][0], (pin or p["pin"])[1] - p["axis"][1]
+    d2 = y * y + z * z
+    reach = math.sqrt(d2 - r * r)
+    a = math.atan2((r * y + reach * z) / d2, (r * z - reach * y) / d2) % (2 * math.pi)
+    return np.array([GX + side, p["axis"][0] + r * math.sin(a), p["axis"][1] + r * math.cos(a)]), a
+
+
+def chain_links(p):
+    """고리마다 (가운데, 회전): 칸이 아래 있을 때. ChainLiftView 와 같은 셈"""
+    size = [s[3] * abs(s[5] - s[4]) if s[0] == "a" else math.hypot(s[3] - s[1], s[4] - s[2]) for s in p["segs"]]
+    pin, wound = np.array([GX, *p["pin"]]), FULL
+    for _ in range(9):
+        src, a0 = exit_point(p, wound)
+        wound = p["wp"] - float(np.linalg.norm(pin - src))
+    phase = a0 + coil(p, wound)[0]
+
+    def at(w):
+        if w > p["wp"]:
+            u = w - p["wp"]
+            for s, L in zip(p["segs"], size):
+                if u <= L or s is p["segs"][-1]:
+                    f = u / L
+                    if s[0] == "a":
+                        a = s[4] + (s[5] - s[4]) * f
+                        return np.array([GX, s[1] + s[3] * math.sin(a), s[2] + s[3] * math.cos(a)])
+                    return np.array([GX, s[1] + (s[3] - s[1]) * f, s[2] + (s[4] - s[2]) * f])
+                u -= L
+        if w > wound:
+            return src + (pin - src) * (w - wound) / (p["wp"] - wound)
+        t, r, side = coil(p, w)
+        return np.array([GX + side, p["axis"][0] + r * math.sin(phase - t), p["axis"][1] + r * math.cos(phase - t)])
+    for i in range(1, int((p["wp"] + sum(size)) / PITCH) + 1):
+        a, b = at((i - 1) * PITCH), at(i * PITCH)
         d = (b - a) / np.linalg.norm(b - a)
-        x = np.array([1.0, 0, 0]) if i % 2 == 0 else np.cross(d, [1.0, 0, 0])
+        right = np.array([1.0, 0, 0]) - d * d[0]
+        right /= np.linalg.norm(right)
+        x = right if i % 2 == p["odd"] else np.cross(d, right)
         yield (a + b) / 2, np.column_stack([x, d, np.cross(x, d)])
 
 
 def gondola(P, first):
     (y0, z0), (y1, z1) = G0, G1
-    path, (wy, wz), (cy, cz), count, sizes = chain_path()
+    path = chain_path()
+    (wy, wz), (cy, cz) = path["axis"], path["top"]
     lo, hi, _ = B.world_boxes(P.rows)
     out = set()
     for i in range(first, len(P.rows)):                                                        # 위 역 자리: 벼랑 끝에 솟은 덩이를 테두리 높이로 깎는다
@@ -427,13 +466,13 @@ def gondola(P, first):
     P.rows[:] = [r for i, r in enumerate(P.rows) if i not in out]
     # 아래 역
     P.group = "곤돌라 아래 역"
-    for a, b, c, d, y, t in ((GX - 13, GX + 12.6, z0 + 9.4, z0 + 21.6, 79.5, "stone"), (GX - 14.4, GX + 14.4, z0 + 8, z0 + 22.6, 78.9, "stoneD"), (GX - 3.4, GX + 5.2, z0 + 10, z0 + 20.6, 79.8, "stoneL"), (GX - 9.6, GX + 9.6, z0 - 9, z0 + 9, 78.7, "char")):
+    for a, b, c, d, y, t in ((GX - 13, GX + 12.6, z0 + 9.4, z0 + 18, 79.5, "stone"), (GX - 14.4, GX + 14.4, z0 + 8, z0 + 18.6, 78.9, "stoneD"), (GX - 3.4, GX + 5.2, z0 + 10, z0 + 17.4, 79.8, "stoneL"), (GX - 9.6, GX + 9.6, z0 - 9, z0 + 9, 78.7, "char")):
         P.box("승강장", a, b, 76.5, y, c, d, t, S)
-    for a, b, c, d, y in ((GX - 14.4, GX - 10.6, z0 + 8, z0 + 11.4, 83.4), (GX + 10.8, GX + 14.4, z0 + 7.6, z0 + 11, 83.4), (GX - 14, GX - 11, z0 + 18.4, z0 + 22, 81.4)):
+    for a, b, c, d, y in ((GX - 14.4, GX - 10.6, z0 + 8, z0 + 11.4, 83.4), (GX + 10.8, GX + 14.4, z0 + 3.4, z0 + 6.8, 83.4), (GX - 14, GX - 11, z0 + 15, z0 + 18.4, 81.4)):
         P.box("승강장 기둥", a, b, 77, y, c, d, "stoneD", S)
         P.box("승강장 갓", a - .4, b + .4, y, y + .8, c - .4, d + .4, "stoneL", S)
     P.kit("V_Winch", GX, 78.2, wz)
-    P.box("막이", GX - 15.6, GX + 15.6, 78, 100, wz - 9.4, wz + 9.4, "stone", "SmoothPlastic", t=1.0)
+    P.box("막이", GX - 18.2, GX + 18.2, 78, 119, wz - 19, wz + 19, "stone", "SmoothPlastic", t=1.0)
     P.kit("U_Ingots", GX + 16.6, 78.5, z0 + 3, 74, 1.5)
     # 위 역: 벼랑 밖으로 다섯 내민 승강대와 도르래탑
     P.group = "곤돌라 위 역"
@@ -457,9 +496,9 @@ def gondola(P, first):
     P.put("Call_Bottom", (1, 1, 1), (GX + 7.6, 83, z0 + 12), "iron", t=1, hit=False)
     P.put("Call_Top", (1, 1, 1), (GX + 8, 801, -4070), "iron", t=1, hit=False)
     top = "사슬 곤돌라/"
-    for c, R in chain_links(path, count, sizes):                                               # 고리 하나하나(화면이 옮긴다)
+    for c, R in chain_links(path):                                               # 고리 하나하나(화면이 옮긴다)
         P.kits.append([P.zone, "V_Link", *(round(float(v), 3) for v in c), 0, 1, [round(float(v), 6) for v in (*c, *R.reshape(9))], top + "사슬"])
-    for kit, name, at in (("V_Drum", "감개통", (GX, wy, wz)), ("V_Pinion", "작은톱니", (GX - 14, 78.2 + 5, wz + 9.8)), ("V_Sheave", "도르래", (GX, cy, cz))):
+    for kit, name, at in (("V_Drum", "감개통", (GX, wy, wz)), ("V_Pinion", "작은톱니", (GX - 14.7, 78.2 + 7.2, wz + 15.8)), ("V_Sheave", "도르래", (GX, cy, cz))):
         P.kit(kit, *at)
         P.kits[-1] += [False, top + name]
     P.model("사슬 곤돌라/Sn3_MastLift")
