@@ -333,6 +333,7 @@ def main():
     for z in zones:
         for name, pts in z.WALKS:
             bad += ["길 %s %s" % (name, v) for v in walk_check(shut, pts)]
+    bad += [v for z in zones if hasattr(z, "gondola_check") for v in z.gondola_check(P.rows)]
     bad += ["못 나오는 틈 (%.0f, %.0f) 바닥 %.1f 넓이 %.0f" % (x, zz, y, a) for _, x, zz, y, _, a in traps]
     for b in bad[:120]:
         print("  !", b)

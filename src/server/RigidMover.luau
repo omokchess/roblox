@@ -106,6 +106,7 @@ function RigidMover.End(self: Mover, cf: CFrame)
 	self.guide.CFrame = cf
 	self.pos.Enabled = false
 	self.ori.Enabled = false
+	self.root.CFrame = cf -- 덜 온 채 굳지 않게(붙은 파트도 함께 간다)
 	self:SetAnchored(true)
 	self.root.AssemblyLinearVelocity = Vector3.zero
 	self.root.AssemblyAngularVelocity = Vector3.zero

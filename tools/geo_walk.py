@@ -188,7 +188,7 @@ def shops():
             else:
                 e = np.abs(M) @ np.array(r[5]) / 2
                 boxes.append([a, c, e[0], e[2], 1, 0, b - e[1], b + e[1], r[7] >= 1])
-        for _, n, a, b, c, q, s in kits:
+        for _, n, a, b, c, q, s, *_ in kits:
             if n.startswith("F_") and inside(a, c) and abs(b - y) < 12:
                 w_, d_, h_, o = hit.get(n, (0, 0, 0, 0))
                 q = math.radians(q)

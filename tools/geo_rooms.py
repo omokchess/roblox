@@ -145,7 +145,7 @@ def room(name, half):
             if extra and extra.get("light"):
                 LIGHTS.append((cf[:3], extra["light"]))
         bag.build()
-        for _, n, x, y, z, yaw, s in P.kits:
+        for _, n, x, y, z, yaw, s, *_ in P.kits:
             if n.startswith("F_"):
                 place(*furn(n), n, x, y, z, yaw, s)
     lamps(sc)

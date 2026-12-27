@@ -183,17 +183,17 @@ def main():
         head = src[:src.index("local function skin(")]
         pre = dict(re.findall(r'\("(\w+)", "(K\w+)", \w+\)', open(os.path.join(MODELS, "build_kalodor.py"), encoding="utf-8").read()))
         furn = {}
-        canyon = next((a for a in ("CanyonKit", "MireKit", "MireTop", "PeakKit") if a in sys.argv), None)                                                        # 사막 틀은 따로(앞머리 D01… 이 KalodorDetail 과 겹친다)
+        canyon = next((a for a in ("CanyonKit", "MireKit", "MireTop", "PeakKit", "LiftKit") if a in sys.argv), None)                                                        # 사막 틀은 따로(앞머리 D01… 이 KalodorDetail 과 겹친다)
         for f in (canyon,) if canyon else ("KalodorFurn", "KalodorStreet", "KalodorDetail", "KalodorUnder", "KalodorGiants", "KalodorObjects"):                                         # 가구 F00… · 길 구조물 S00…(부딪힘은 geo_props.HIT)
             rows = json.load(open(os.path.join(MODELS, f + ".json"), encoding="utf-8"))
             poses = rows.pop("_poses", {})
-            own = rows.pop("_skin", 0) if f in ("MireTop", "PeakKit") else rows.pop("_skin", 0) and 0          # 틀 파일이 스스로 적은 빛깔
-            pre.update({n: "%s%02d" % ("V" if canyon == "PeakKit" else "D", i + 1) if canyon else "%s%02d" % (f[7], i) for i, n in enumerate(rows)})
+            own = rows.pop("_skin", 0) if f in ("MireTop", "PeakKit", "LiftKit") else rows.pop("_skin", 0) and 0          # 틀 파일이 스스로 적은 빛깔
+            pre.update({n: "%s%02d" % ("V" if canyon in ("PeakKit", "LiftKit") else "D", i + 1) if canyon else "%s%02d" % (f[7], i) for i, n in enumerate(rows)})
             furn.update(rows)
         for n in furn:
             w = hit.get(n)
             furn[n]["parts"] = [["", 0, w[3], w[2] / 2, w[0], w[1], w[2], 0]] if w else []
-        for imp in [a for a in sys.argv[1:] if a.startswith(("Kalodor", "CanyonKit", "MireKit", "MireTop", "PeakKit"))] or ["KalodorKit", "KalodorFurn", "KalodorDetail", "KalodorGiants", *sorted(f[:-4] for f in os.listdir(MODELS) if re.fullmatch(r"Kalodor(Street|Objects|Under)(_\d)?\.fbx", f))]:
+        for imp in [a for a in sys.argv[1:] if a.startswith(("Kalodor", "CanyonKit", "MireKit", "MireTop", "PeakKit", "LiftKit"))] or ["KalodorKit", "KalodorFurn", "KalodorDetail", "KalodorGiants", *sorted(f[:-4] for f in os.listdir(MODELS) if re.fullmatch(r"Kalodor(Street|Objects|Under)(_\d)?\.fbx", f))]:
             d = {"import": imp, "prefix": {v: k for k, v in pre.items()}, "range": RANGE, "bright": BRIGHT, "data": data if imp.startswith(("KalodorKit", "KalodorHalls")) else furn}
             print(imp, st.run(head + UNDER_SKIN + "".join("SKIN.%s = { RGB(%d, %d, %d), Enum.Material.%s }\n" % (k, *c, m) for k, (c, m) in (own or {}).items()) + BODY % json.dumps(d, ensure_ascii=False)))
             if imp == "KalodorGiants":                                                      # 부위 → 자세별 거인(부딪힘은 geo_giants.py)

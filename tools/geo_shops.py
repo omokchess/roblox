@@ -23,7 +23,7 @@ def all_doors(P):
     """doors.json: 가게·집의 문 + 블렌더 건물 10채의 문(월드로). [이름표, x, y, z, 바깥쪽 yaw, 폭, 높이, 두께, [방 가운데 셋, 크기 셋, yaw]]. (x, y, z) = 문 밑·벽 두께 가운데"""
     data = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "models", "KalodorKit.json"), encoding="utf-8"))
     out = list(P.__dict__.get("doors", []))
-    for _, name, x, y, z, yaw, s in P.kits:
+    for _, name, x, y, z, yaw, s, *_ in P.kits:
         c, q = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
 
         def at(bx, by, bz):                                                                # 블렌더 (x, y, z) = 로블록스 (-x, z, y)

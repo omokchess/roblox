@@ -6,6 +6,8 @@
 	  Call_Bottom / Call_Top   1층·승강장 문 옆 ProximityPrompt 자리(고정, 보이지 않는 파트)
 	  속성 Rise = 올라가는 높이(스터드, 48)
 	  속성 Speed = 빠르기(없으면 9). 높은 벽을 오르는 사막 승강기는 14
+	  속성 Run = 위로 가면서 옆으로 가는 거리(Vector3, 없으면 곧게 위로). 큰산 곤돌라는 비탈을 따라 비스듬히 오른다
+	  속성 Title = 안내 이름(없으면 "승강기")
 	  속성 StartTop = 칸이 위에 놓여 있음. 아래에서 처음 부를 때까지 위에서는 못 탄다(지름길은 안쪽에서 연다)
 	탄 사람은 칸 안 서 있기 → 칸을 비고정 한 몸으로 풀어 서버가 끄므로 같이 실려 간다(RigidMover).
 ]]
@@ -18,6 +20,7 @@ local RigidMover = require(script.Parent.RigidMover)
 local MastLiftService = {}
 
 local SPEED = 9 -- 스터드/초
+local RAMP = 1.6 -- 비탈 곤돌라가 빨라지고 느려지는 시간(초)
 
 local function setup(holder: Model)
 	local cab = holder:FindFirstChild("Sn3_MastLift")
@@ -37,6 +40,7 @@ local function setup(holder: Model)
 		return
 	end
 	local rise = (holder:GetAttribute("Rise") :: number?) or 48
+	local travel = Vector3.new(0, rise, 0) + ((holder:GetAttribute("Run") :: Vector3?) or Vector3.zero)
 	local speed = (holder:GetAttribute("Speed") :: number?) or SPEED
 
 	local root = Instance.new("Part")
@@ -70,12 +74,12 @@ local function setup(holder: Model)
 	end
 	local mover = RigidMover.new(root, parts)
 	local sealed = holder:GetAttribute("StartTop") == true
-	local bottomCF = if sealed then root.CFrame - Vector3.new(0, rise, 0) else root.CFrame
-	local topCF = bottomCF + Vector3.new(0, rise, 0)
+	local bottomCF = if sealed then root.CFrame - travel else root.CFrame
+	local topCF = bottomCF + travel
 
 	local function newPrompt(parent: Instance): ProximityPrompt
 		local p = Instance.new("ProximityPrompt")
-		p.ObjectText = "승강기"
+		p.ObjectText = (holder:GetAttribute("Title") :: string?) or "승강기"
 		p.HoldDuration = 0.2
 		p.MaxActivationDistance = 10
 		p.RequiresLineOfSight = false
@@ -105,17 +109,32 @@ local function setup(holder: Model)
 		sealed = false
 		refresh()
 		local from, to = if target == "top" then bottomCF else topCF, if target == "top" then topCF else bottomCF
-		local duration = rise / speed
+		-- 긴 비탈은 일정한 빠르기로: 가운데가 1.5배 빨라지는 곡선이면 물리(초속 약 70)가 못 따라와 도착 전에 선다
+		local long, dist = holder:GetAttribute("Run") ~= nil, travel.Magnitude
+		local duration = dist / speed + (if long then RAMP else 0)
 		mover:Begin()
 		local started = os.clock()
 		while true do
-			local f = math.min((os.clock() - started) / duration, 1)
+			local t = math.min(os.clock() - started, duration)
+			local f = t / duration
 			local e = f * f * (3 - 2 * f)
+			if long then
+				local rest = duration - t
+				e = (
+					if t < RAMP
+						then speed * t * t / (2 * RAMP)
+						elseif rest < RAMP then dist - speed * rest * rest / (2 * RAMP)
+						else speed * (t - RAMP / 2)
+				) / dist
+			end
 			mover:Move(from:Lerp(to, e))
 			if f >= 1 then
 				break
 			end
 			RunService.Heartbeat:Wait()
+		end
+		while (root.Position - to.Position).Magnitude > 0.3 and os.clock() - started < duration + 6 do
+			RunService.Heartbeat:Wait() -- 칸이 뒤처졌으면 다 온 다음에 고정한다
 		end
 		mover:End(to)
 		at = target
