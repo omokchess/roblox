@@ -1139,64 +1139,65 @@ function PartyHud:_cards(cards: any, members: { [string]: any }, units: any, sel
 	local noteX = HandView.SLOT_X + (cards.ActionMax or 0) * (sw + HandView.SLOT_GAP) + 8
 	local x = noteX
 	local left, max = cards.RerollLeft or 0, cards.RerollMax or 0
-	for _, what in { "Kind", "Grade" } do
-		local on = left > 0 and not full
-		local button = plate("Reroll" .. what, x, 6, 88, 34, Color3.new(1, 1, 1), on)
-		centered(button, REROLL_NAMES[what], 5, 14, 13)
-		centered(button, REROLL_TIPS[what], 19, 10, 8, nil, 0.25)
-		onClick(self, button, function()
-			local reroll = self.callbacks.Reroll
-			if on and reroll then
-				reroll(what)
-			end
-		end)
-		x += 93
-	end
-	local undo = plate("UndoButton", x, 6, 62, 34, Color3.fromRGB(255, 176, 150), cards.CanUndo == true)
-	centered(undo, "되돌리기", 0, 33, 12)
-	onClick(self, undo, function()
-		local back = self.callbacks.Undo
-		if cards.CanUndo and back then
-			back()
+	if not push then -- 고르는 중엔 이 줄을 아예 안 만든다(덮어만 두면 판 뒤의 단추가 눌린다)
+		for _, what in { "Kind", "Grade" } do
+			local on = left > 0 and not full
+			local button = plate("Reroll" .. what, x, 6, 88, 34, Color3.new(1, 1, 1), on)
+			centered(button, REROLL_NAMES[what], 5, 14, 13)
+			centered(button, REROLL_TIPS[what], 19, 10, 8, nil, 0.25)
+			onClick(self, button, function()
+				local reroll = self.callbacks.Reroll
+				if on and reroll then
+					reroll(what)
+				end
+			end)
+			x += 93
 		end
-	end)
-	for i = 1, max do
-		local dot = make("Frame", { Name = "RerollDot" .. i, Position = UDim2.fromOffset(noteX + 3 + (i - 1) * 12, 46), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = if i <= left then GOLD else MUTED, BackgroundTransparency = if i <= left then 0 else 0.6, BorderSizePixel = 0, Rotation = 45 }, frame)
-		dot.Parent = frame
-	end
-	label(frame, string.format("리롤 %d번   고정 %d / %d", left, kept, cards.KeepMax or 0), UDim2.fromOffset(noteX + max * 12 + 6, 43), UDim2.fromOffset(110, 14), { TextSize = 10, TextColor3 = if kept > 0 then GOLD else BONE })
-	-- 발걸음(회사/발걸음_사양.md): 남은 만큼 발자국이 찍혀 있고 쓰면 지워진다 · 이동 무르기 · 두 걸음을 리롤 한 번으로
-	if steps then
-		local sx = noteX + 154
-		for i = 1, steps.Max do
-			local on = i <= steps.Left
-			for _, part in { { 0, 0, 8, 9 }, { 1.5, 10.5, 5, 4.5 } } do
-				local mark = make("Frame", { Name = "Step" .. i, Position = UDim2.fromOffset(sx + (i - 1) * 13 + part[1], (if i % 2 == 0 then 39 else 42) + part[2]), Size = UDim2.fromOffset(part[3], part[4]), Rotation = 12, BackgroundColor3 = if on then BONE else INK, BackgroundTransparency = if on then 0 else 0.55, BorderSizePixel = 0 }, frame)
-				make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, mark)
+		local undo = plate("UndoButton", x, 6, 62, 34, Color3.fromRGB(255, 176, 150), cards.CanUndo == true)
+		centered(undo, "되돌리기", 0, 33, 12)
+		onClick(self, undo, function()
+			local back = self.callbacks.Undo
+			if cards.CanUndo and back then
+				back()
 			end
+		end)
+		for i = 1, max do
+			local dot = make("Frame", { Name = "RerollDot" .. i, Position = UDim2.fromOffset(noteX + 3 + (i - 1) * 12, 46), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = if i <= left then GOLD else MUTED, BackgroundTransparency = if i <= left then 0 else 0.6, BorderSizePixel = 0, Rotation = 45 }, frame)
+			dot.Parent = frame
 		end
-		label(frame, if steps.Free then "첫 턴 배치는 공짜" else string.format("발걸음 %d", steps.Left), UDim2.fromOffset(sx + steps.Max * 13 + 4, 43), UDim2.fromOffset(90, 14), { TextSize = 10, TextColor3 = if steps.Left > 0 then BONE else MUTED })
-		local undoMove = plate("StepUndo", sx + 138, 41, 58, 17, Color3.fromRGB(255, 176, 150), steps.CanUndo == true)
-		centered(undoMove, "이동 무르기", 0, 16, 9)
-		onClick(self, undoMove, function()
-			if steps.CanUndo and self.callbacks.UndoStep then
-				self.callbacks.UndoStep()
+		label(frame, string.format("리롤 %d번   고정 %d / %d", left, kept, cards.KeepMax or 0), UDim2.fromOffset(noteX + max * 12 + 6, 43), UDim2.fromOffset(110, 14), { TextSize = 10, TextColor3 = if kept > 0 then GOLD else BONE })
+		-- 발걸음(회사/발걸음_사양.md): 남은 만큼 발자국이 찍혀 있고 쓰면 지워진다 · 이동 무르기 · 두 걸음을 리롤 한 번으로
+		if steps then
+			local sx = noteX + 154
+			for i = 1, steps.Max do
+				local on = i <= steps.Left
+				for _, part in { { 0, 0, 8, 9 }, { 1.5, 10.5, 5, 4.5 } } do
+					local mark = make("Frame", { Name = "Step" .. i, Position = UDim2.fromOffset(sx + (i - 1) * 13 + part[1], (if i % 2 == 0 then 39 else 42) + part[2]), Size = UDim2.fromOffset(part[3], part[4]), Rotation = 12, BackgroundColor3 = if on then BONE else INK, BackgroundTransparency = if on then 0 else 0.55, BorderSizePixel = 0 }, frame)
+					make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, mark)
+				end
 			end
-		end)
-		local canTrade = steps.Left >= steps.Trade
-		local trade = plate("StepTrade", sx + 200, 41, 76, 17, Color3.new(1, 1, 1), canTrade)
-		centered(trade, string.format("%d걸음 → 리롤 1", steps.Trade), 0, 16, 9)
-		onClick(self, trade, function()
-			if canTrade and self.callbacks.TradeSteps then
-				self.callbacks.TradeSteps()
-			end
-		end)
+			label(frame, if steps.Free then "첫 턴 배치는 공짜" else string.format("발걸음 %d", steps.Left), UDim2.fromOffset(sx + steps.Max * 13 + 4, 43), UDim2.fromOffset(90, 14), { TextSize = 10, TextColor3 = if steps.Left > 0 then BONE else MUTED })
+			local undoMove = plate("StepUndo", sx + 138, 41, 58, 17, Color3.fromRGB(255, 176, 150), steps.CanUndo == true)
+			centered(undoMove, "이동 무르기", 0, 16, 9)
+			onClick(self, undoMove, function()
+				if steps.CanUndo and self.callbacks.UndoStep then
+					self.callbacks.UndoStep()
+				end
+			end)
+			local canTrade = steps.Left >= steps.Trade
+			local trade = plate("StepTrade", sx + 200, 41, 76, 17, Color3.new(1, 1, 1), canTrade)
+			centered(trade, string.format("%d걸음 → 리롤 1", steps.Trade), 0, 16, 9)
+			onClick(self, trade, function()
+				if canTrade and self.callbacks.TradeSteps then
+					self.callbacks.TradeSteps()
+				end
+			end)
+		end
 	end
-	-- 겹친 자리: 누가 비켜설지 고른다(어디로는 칸을 누르거나 WASD). 전장 칸을 가리지 않게 리롤 줄 위에 덮는다
+	-- 겹친 자리: 누가 비켜설지 고른다(어디로는 칸을 누르거나 WASD). 전장 칸을 가리지 않게 리롤 줄 자리에 놓는다
 	if push then
 		local cover = board(frame, { Name = "PushBoard", Position = UDim2.fromOffset(noteX - 4, 3), Size = UDim2.fromOffset(436, 56), ZIndex = 5, Active = true })
-		label(cover, "누가 비켜설까", UDim2.fromOffset(10, 6), UDim2.fromOffset(120, 18), { TextSize = 14, ZIndex = 6 })
-		label(cover, "초록 칸을 누르거나 WASD", UDim2.fromOffset(10, 28), UDim2.fromOffset(150, 14), { TextSize = 10, TextColor3 = MUTED, ZIndex = 6 })
+		label(cover, "이동시킬 유닛", UDim2.fromOffset(8, 0), UDim2.fromOffset(148, 56), { TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6 })
 		for i, id in { push.Other, push.Id } do
 			local on = push.Who == id
 			local pick = plate("PushWho" .. i, 0, 11, 96, 34, if on then Color3.fromRGB(255, 176, 150) else Color3.fromRGB(150, 138, 126), true)

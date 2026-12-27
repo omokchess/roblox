@@ -41,6 +41,7 @@ local RegionAtmosphere = require(script.Parent.RegionAtmosphere)
 local BattleHud = require(script.Parent.BattleHud)
 local DamageTotal = require(script.Parent.DamageTotal)
 local GimmickAura = require(script.Parent.GimmickAura)
+local TrialUi = require(script.Parent.TrialUi)
 local UiSkin = require(script.Parent.UiSkin)
 -- 내가 싸우는 동안 남의 전투 판은 감춘다
 local BattleSpectator = require(script.Parent.BattleSpectator)
@@ -242,6 +243,7 @@ function BattleClient:_buildUi()
 
 	-- 파티 전투 화면(위 순서 띠 · 아래 준비 판). 파티 세션일 때만 켠다. 서버 명령: Place · Choose · Homing · BeginTurn
 	if PartyHud then
+		self.trial = TrialUi.new(self.Remotes)
 		self.partyHud = PartyHud.new(gui, {
 			Select = function(id: string?)
 				self.partySelected = id
@@ -255,7 +257,7 @@ function BattleClient:_buildUi()
 			end,
 			Homing = function(id: string, on: boolean)
 				if self:_partyCanEdit() then
-					self:_partySend({ Kind = "Homing", Id = id, On = on })
+					self:_partySend({ Kind = "Homing", Id = id, On = on }, if on then "Homing" else nil)
 				end
 			end,
 			Begin = function()
@@ -264,59 +266,66 @@ function BattleClient:_buildUi()
 					return
 				end
 				if self:_partyCanEdit() then
-					self:_partySend({ Kind = "BeginTurn" })
+					local safe = true
+					for _, hits in (self.snapshot.Foresee or {}).Hits or {} do
+						safe = safe and hits <= 0
+					end
+					self:_partySend({ Kind = "BeginTurn" }, if safe then "Dodge" else nil)
 				end
 			end,
 			Hover = function(skillId: string?, unitId: string?)
 				self.partyHover = skillId
 				self.partyHoverUnit = unitId
+				if skillId and unitId then
+					self.trial:Hovered()
+				end
 				self:_paintTiles()
 			end,
 			-- 카드 전투(회사/카드전투_사양.md): 패 카드 쓰기·옮기기, 카드 아닌 스킬, 되돌리기
 			PlayCard = function(key: number)
 				if self:_partyCanEdit() then
-					self:_partySend({ Kind = "PlayCard", Key = key })
+					self:_partySend({ Kind = "PlayCard", Key = key }, "Play")
 				end
 			end,
 			MoveCard = function(key: number, to: number)
 				if self:_partyCanEdit() then
-					self:_partySend({ Kind = "MoveCard", Key = key, To = to })
+					self:_partySend({ Kind = "MoveCard", Key = key, To = to }, "Merge")
 				end
 			end,
 			KeepCard = function(key: number)
 				if self:_partyCanEdit() then
-					self:_partySend({ Kind = "KeepCard", Key = key })
+					self:_partySend({ Kind = "KeepCard", Key = key }, "Keep")
 				end
 			end,
 			Reroll = function(what: string)
 				if self:_partyCanEdit() then
-					self:_partySend({ Kind = "Reroll", What = what })
+					self:_partySend({ Kind = "Reroll", What = what }, "Reroll")
 				end
 			end,
 			ReturnCard = function(index: number)
 				if self:_partyCanEdit() then
-					self:_partySend({ Kind = "ReturnCard", Index = index })
+					self:_partySend({ Kind = "ReturnCard", Index = index }, "Return")
 				end
 			end,
 			UseSkill = function(id: string, skillId: string)
 				if self:_partyCanEdit() then
-					self:_partySend({ Kind = "UseSkill", Id = id, SkillId = skillId })
+					self:_partySend({ Kind = "UseSkill", Id = id, SkillId = skillId }, "Guard")
 				end
 			end,
 			Undo = function()
 				if self:_partyCanEdit() then
-					self:_partySend({ Kind = "Undo" })
+					self:_partySend({ Kind = "Undo" }, "Return")
 				end
 			end,
 			-- 발걸음(회사/발걸음_사양.md)
 			UndoStep = function()
 				if self:_partyCanEdit() then
-					self:_partySend({ Kind = "UndoStep" })
+					self:_partySend({ Kind = "UndoStep" }, "Undo")
 				end
 			end,
 			TradeSteps = function()
 				if self:_partyCanEdit() then
-					self:_partySend({ Kind = "TradeSteps" })
+					self:_partySend({ Kind = "TradeSteps" }, "Trade")
 				end
 			end,
 			Cover = function(id: string, on: boolean)
@@ -864,6 +873,9 @@ function BattleClient:_onGridState(snapshot: any)
 	self.snapshot = snapshot
 	if snapshot then
 		self.partyMode = snapshot.PartyMode == true
+	end
+	if self.trial then
+		self.trial:Seen(snapshot)
 	end
 	-- 보스 정보 창이 열려 있으면 체력·예고를 새 스냅샷으로 고쳐 그린다(보스가 없어졌으면 닫는다)
 	if self.hud and self.hud:IsBossInfoOpen() then
@@ -3122,7 +3134,11 @@ function BattleClient:_partyCanEdit(): boolean
 		and not self:_busy()
 end
 
-function BattleClient:_partySend(request: { [string]: any })
+-- step = 이 명령이 통하면 끝나는 트라이얼 과제(TrialUi.STEPS 의 Id)
+function BattleClient:_partySend(request: { [string]: any }, step: string?)
+	if self.trial then
+		self.trial:Sent(step)
+	end
 	self.Remotes.GridAction:FireServer(request)
 end
 
@@ -3157,7 +3173,7 @@ end
 	유닛 옮기기(끌기 · 칸 누르기 · WASD 가 다 여기로). 아군이 선 칸이면 누가 어디로 비켜설지 고르는 모드(partyPush)로 간다.
 	서버가 값(발걸음)과 자리를 다시 본다.
 ]]
-function BattleClient:_partyMove(id: string, x: number, y: number)
+function BattleClient:_partyMove(id: string, x: number, y: number, step: string)
 	local other = self:_unitIdAt(x, y)
 	local steps = self.snapshot and self.snapshot.Party.Steps
 	if steps and other and other ~= id then
@@ -3175,7 +3191,7 @@ function BattleClient:_partyMove(id: string, x: number, y: number)
 			return
 		end
 	end
-	self:_partySend({ Kind = "Place", Id = id, X = x, Y = y })
+	self:_partySend({ Kind = "Place", Id = id, X = x, Y = y }, step)
 end
 
 -- 고르는 중인 겹침에서 비켜설 수 있는 칸 { ["x,y"] = { x, y } }(규칙은 GridBattle.StepUnit 과 같다)
@@ -3221,7 +3237,7 @@ function BattleClient:_pushTo(cell: { number }?)
 	end
 	self.partyPush = nil
 	local swap = push.Who == push.Other and cell[1] == mover.X and cell[2] == mover.Y
-	self:_partySend({ Kind = "Place", Id = push.Id, X = push.X, Y = push.Y, Push = if swap then nil else { Who = push.Who, X = cell[1], Y = cell[2] } })
+	self:_partySend({ Kind = "Place", Id = push.Id, X = push.X, Y = push.Y, Push = if swap then nil else { Who = push.Who, X = cell[1], Y = cell[2] } }, "Push")
 	self:_refreshParty()
 	self:_paintTiles()
 end
@@ -3356,12 +3372,12 @@ function BattleClient:_partyRelease()
 	self:_partyLetGo(if moved then cell else nil)
 	if press.Id and moved then
 		self.partySelected = press.Id
-		self:_partyMove(press.Id, cell.X, cell.Y)
+		self:_partyMove(press.Id, cell.X, cell.Y, "Drag")
 	elseif cell.X == press.Cell.X and cell.Y == press.Cell.Y then
 		if id then
 			self.partySelected = id
 		elseif self.partySelected then
-			self:_partyMove(self.partySelected, cell.X, cell.Y)
+			self:_partyMove(self.partySelected, cell.X, cell.Y, "Click")
 		end
 	end
 	self:_refreshParty()
@@ -3434,7 +3450,7 @@ function BattleClient:_partyPickEnemy(enemyId: string)
 	local unitId = self.partyPicking
 	self.partyPicking = nil
 	if unitId and self:_partyCanEdit() then
-		self:_partySend({ Kind = "Homing", Id = unitId, On = true, TargetId = enemyId })
+		self:_partySend({ Kind = "Homing", Id = unitId, On = true, TargetId = enemyId }, "Homing")
 	end
 	self:_refreshParty()
 	self:_paintTiles()
@@ -3448,11 +3464,11 @@ function BattleClient:_partyHotkey(input: InputObject)
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.Backspace then
-			self:_partySend({ Kind = "Undo" })
+			self:_partySend({ Kind = "Undo" }, "Return")
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.Z and snapshot.Party.Steps then
-			self:_partySend({ Kind = "UndoStep" })
+			self:_partySend({ Kind = "UndoStep" }, "Undo")
 			return
 		end
 		-- WASD: 고른 유닛을 한 칸 옮긴다. 비켜설 칸을 고르는 중이면 그 방향으로 비켜선다
@@ -3465,7 +3481,7 @@ function BattleClient:_partyHotkey(input: InputObject)
 			elseif unit and unit.X then
 				local x, y = unit.X + dir[1], unit.Y + dir[2]
 				if x >= 1 and x <= GRID_WIDTH and y >= 1 and y <= GRID_HEIGHT then
-					self:_partyMove(unit.Id or self.partySelected, x, y)
+					self:_partyMove(unit.Id or self.partySelected, x, y, "Key")
 					self:_refreshParty()
 					self:_paintTiles()
 				end
@@ -3477,7 +3493,7 @@ function BattleClient:_partyHotkey(input: InputObject)
 			if card.Unit == self.partySelected then
 				left -= 1
 				if left == 0 then
-					self:_partySend({ Kind = "PlayCard", Key = card.Key })
+					self:_partySend({ Kind = "PlayCard", Key = card.Key }, "Play")
 				end
 			end
 		end

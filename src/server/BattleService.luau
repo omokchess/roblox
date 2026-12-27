@@ -114,6 +114,7 @@ export type Spec = {
 	Encounter: { Name: string, Enemies: { string }, HealthScale: number, PowerScale: number }?, -- 통째로 정한 편성(탑). F2 시험 설정(무적 등)도 안 먹인다
 	Floor: number?,
 	OnEnd: ((outcome: string, battle: GridBattle.State) -> ())?, -- 이기거나 지면 한 번. 그만두거나 나가면 안 부른다
+	Trial: boolean?, -- 트라이얼(무적, 첫 턴 공짜 배치 없이 시작)
 }
 
 export type Session = {
@@ -131,9 +132,19 @@ export type Session = {
 	Turning: boolean?,
 	OnEnd: ((string, GridBattle.State) -> ())?,
 	Tower: boolean?, -- 지금 싸움이 탑의 싸움인가
+	Trial: boolean?, -- 지금 싸움이 트라이얼인가
 	-- 파티 명령이 거절된 까닭(다음 스냅샷에 실어 화면 기록 줄에 띄운다)
 	Notice: string?,
 }
+
+-- 트라이얼(조작 연습): 붙어 선 네 명과 잘 안 쓰러지는 슬라임 하나(둘이면 발걸음 셋으로 다 못 피하는 판이 많다). 과제 목록은 클라이언트 TrialUi
+local TRIAL_UNITS = {
+	{ ClassId = "WallMason", X = 3, Y = 1, Cards = {} },
+	{ ClassId = "Pulsar", X = 2, Y = 2, Cards = {} },
+	{ ClassId = "Musician", X = 3, Y = 2, Cards = {} },
+	{ ClassId = "Quasar", X = 2, Y = 3, Cards = {} },
+}
+local TRIAL_FOES = { Name = "트라이얼", Enemies = { "Slime" }, HealthScale = 200, PowerScale = 0.2 }
 
 local BattleService = {}
 BattleService.__index = BattleService
@@ -414,6 +425,7 @@ function BattleService:_publishBattle(player: Player, threats: { any }?)
 		-- 파티 전투: 화면이 파티 UI 로 갈리는 표지 · 턴 진행 중 · 유닛마다 이번 스킬의 범위 미리보기(유도 반영)
 		snapshot.PartyMode = true
 		snapshot.Turning = session.Turning == true
+		snapshot.Trial = session.Trial or nil
 		snapshot.Preview = self:_partyPreview(session.Battle)
 		snapshot.Notice = session.Notice
 		session.Notice = nil
@@ -672,10 +684,14 @@ function BattleService:StartBattle(player: Player, members: { GridBattle.PartyMe
 	end
 	local battle: GridBattle.State = result :: any
 	session.PartyMode = true
-	session.Tower = spec.Encounter ~= nil
+	session.Trial = spec.Trial == true
+	session.Tower = spec.Encounter ~= nil and not session.Trial
 	session.OnEnd = spec.OnEnd
 	session.Turning = false
-	if not session.Tower then
+	if session.Trial then
+		battle.Debug = { God = true, AllyDamageScale = 1, NoCooldown = false, Freeze = false, AutoDodge = false }
+		battle.Turn = 2 -- 첫 턴은 배치가 공짜라 발걸음을 익힐 수 없다
+	elseif not session.Tower then
 		battle.Debug = { God = config.God, AllyDamageScale = config.AllyDamageScale, NoCooldown = config.NoCooldown, Freeze = config.Freeze, AutoDodge = config.AutoQte ~= "Off" }
 	end
 	session.Battle = battle
@@ -685,9 +701,21 @@ function BattleService:StartBattle(player: Player, members: { GridBattle.PartyMe
 	GridBattle.EnemyPlan(battle, function()
 		return session.Rng:NextNumber()
 	end)
+	if session.Trial then
+		self:_refillTrial(session, true)
+	end
 	self:_publish(player, string.format("전투를 시작합니다 (%s).", encounter.Name))
 	self:_publishBattle(player)
 	return true, nil
+end
+
+-- 트라이얼: 다음 과제를 할 수 있게 발걸음(과 패)을 다시 채운다
+function BattleService:_refillTrial(session: Session, cards: boolean)
+	if session.Trial and session.Battle and not session.Turning then
+		GridBattle.PracticeRefill(session.Battle, function()
+			return session.Rng:NextNumber()
+		end, cards)
+	end
 end
 
 -- 전투를 치운다. 하늘 전장이었으면 잠시 뒤 원래 자리로.
@@ -695,7 +723,7 @@ function BattleService:_closeBattle(player: Player, delay: number)
 	local session = self:_session(player)
 	session.Battle = nil
 	session.OnEnd = nil
-	session.Tower = false
+	session.Tower, session.Trial = false, false
 	session.PartyMode = false
 	session.Turning = false
 	session.Threats = {}
@@ -1235,6 +1263,7 @@ local PUBLIC: { [string]: boolean } = {
 	ClearEncounters = true,
 	Restart = true,
 	StartParty = true,
+	Trial = true,
 }
 
 function BattleService:HandleAction(player: Player, request: any)
@@ -1265,6 +1294,24 @@ function BattleService:HandleAction(player: Player, request: any)
 		else
 			return
 		end
+	elseif kind == "Trial" then
+		-- 싸움이 없으면 트라이얼을 열고, 트라이얼 중이면 발걸음·패를 다시 채운다
+		if battle then
+			if session.Trial then
+				self:_refillTrial(session, request.Cards == true)
+				self:_publishBattle(player)
+			end
+			return
+		end
+		local members, why = self:_buildParty(player, { Units = TRIAL_UNITS }, false)
+		local ok, reason = false, why
+		if members then
+			ok, reason = self:StartBattle(player, members, { Arena = "Sky", Encounter = TRIAL_FOES, Trial = true })
+		end
+		if ok then
+			return
+		end
+		message = reason
 	elseif kind == "StartParty" then
 		local ok, reason = self:StartParty(player, request)
 		if not ok then

@@ -5786,6 +5786,26 @@ function GridBattle.UndoAction(state: State): (boolean, string?)
 	return true, nil
 end
 
+-- 트라이얼(조작 연습): 발걸음·유도를 다시 채운다. cards 면 패와 행동 칸도 새로 — 첫 유닛의 패는 카드 하나만 끌면 합쳐지게 놓는다
+function GridBattle.PracticeRefill(state: State, rng: () -> number, cards: boolean)
+	if prepareError(state) then
+		return
+	end
+	state.StepUsed, state.StepTrade, state.StepLog, state.StepWalked = 0, 0, {}, {}
+	for _, unit in allyUnits(state) do
+		unit.Homing, unit.HomingTarget = false, nil
+	end
+	if not cards then
+		return
+	end
+	state.Hand, state.HandTurn = {}, 0
+	GridBattle.DrawHands(state, rng)
+	local first = unitSpan(state, state.Hand[1].Unit)
+	for i, slot in { 1, 2, 1 } do
+		state.Hand[first + i - 1].Slot, state.Hand[first + i - 1].Grade = slot, "Bronze"
+	end
+end
+
 -- 이번 턴 남은 유도 수
 function GridBattle.HomingLeft(state: State): number
 	local used = 0
