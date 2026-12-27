@@ -38,6 +38,7 @@ local REGIONS: { { any } } = {
 	{ "사막", 2690, -600, 1400 }, -- 협곡(2026-12-26, tools/canyon_build.py) 네 모서리까지
 	{ "탑의성역", 400, -1480, 820 },
 	{ "화산", -1260, -2890, 1200 }, -- 섬 네 모서리까지
+	{ "화산", -1480, -4250, 1400 }, -- 큰산(2026-12-27, tools/geo_peak.py)
 	{ "광산", 1260, -3120, 800 },
 	-- 설원 땅은 아래 SNOW_BOX 상자로 판정(옛 원 둘은 섬을 옮기기 전 자리라 마을이 '바다'로 잡혔다)
 	-- 설원 안쪽 방(공중 방 모음)
@@ -284,6 +285,8 @@ local GEO_UNDER = {
 	{ -768, -704, -3340, -3228, 66 }, -- 신전 계단(아랫도막)
 	{ -1252, -1040, -3500, -3180, 58 }, -- 채석장 광차 굴
 	{ -932, -868, -3090, -3024, 54 }, -- 사슬 수직굴
+	{ -1240, -1220, -5008, -4652, 97 }, -- 큰산 굴뚝 굴
+	{ -1290, -1170, -4652, -4622, 97 }, -- 큰산 굴뚝 방
 }
 
 -- 제니스 신전 밑 던전(tools/canyon_dungeon.py): 유적 바닥(−150)보다 아래
@@ -292,7 +295,7 @@ local function inZenithUnder(x: number, y: number, z: number): boolean
 end
 
 local function inGeoUnder(x: number, y: number, z: number): boolean
-	if x < -2100 or x > -400 or z < -3740 or z > -2000 then
+	if x < -2440 or x > -400 or z < -5220 or z > -2000 then
 		return false
 	end
 	if y < -36 then

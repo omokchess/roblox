@@ -162,7 +162,7 @@ def island(P, skip, dress, voids=()):
                 P.box("재", x0, x1, y, y + 1, z0, z1, "cap", "Sand")
     P.group = "용암"
     for n, x, z, top, low in G.FALLS:
-        if any(inside(b, x, z) for b in dress) and n in ("용암 폭포", "골 끝"):
+        if any(inside(b, x, z) for b in dress) and n in ("용암 폭포", "골 끝", "큰 용암 줄기"):
             continue
         wide = 70 if n == "용암 폭포" else 24
         P.box(n, *((x - 4, x + 4, low, top, z - 35, z + 35) if wide == 70 else (x - 12, x + 12, low, top, z - 4, z + 4)), "lava", "Neon", hit=False)
@@ -275,7 +275,7 @@ def walk_check(rows, pts, half=5.0, step=2.0):
     return out
 
 
-ZONES = [m for m in ("geo_pilot", "geo_field", "geo_town", "geo_lake", "geo_spring", "geo_kiln", "geo_under", "geo_detail") if os.path.exists(os.path.join(HERE, m + ".py"))]
+ZONES = [m for m in ("geo_pilot", "geo_field", "geo_town", "geo_lake", "geo_spring", "geo_kiln", "geo_peak", "geo_under", "geo_detail") if os.path.exists(os.path.join(HERE, m + ".py"))]
 
 
 def main():
@@ -296,7 +296,14 @@ def main():
     import geo_traps
     if not only:
         geo_sides.widen(P, [(z.NAME, w[0], w[1]) for z in zones if z.NAME != "지하" for w in z.WALKS])
-    traps = geo_traps.seal(P, views, [b for z in zones for b in getattr(z, "VOIDS", [])], [(w[1], z.NAME == "지하") for z in zones for w in z.WALKS]) if not only else []
+    import geo_hang
+    voids = [b for z in zones for b in getattr(z, "VOIDS", [])]
+    walks = [w[1] for z in zones for w in z.WALKS]
+    if not only:
+        geo_hang.ground(P, voids, walks)
+    traps = geo_traps.seal(P, views, voids, [(w[1], z.NAME == "지하") for z in zones for w in z.WALKS]) if not only else []
+    if not only:
+        geo_hang.ground(P, voids, walks)                                              # 틈을 메운 돌까지 한 번 더
     unflicker(P.rows)
     lo, hi, _ = world_boxes(P.rows)
     solid = np.array([bool(r[8]) for r in P.rows])

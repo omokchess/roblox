@@ -13,7 +13,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get("GEO_DATA") or os.path.join(HERE, "geo_out")
 H, UP = .5, 6.2
-X0, X1, Z0, Z1 = -2140, -440, -3860, -2020
+X0, X1, Z0, Z1 = -2520, -380, -5290, -2020                                                 # 섬 전체(큰산까지)
 SEA = -3.0                                                                                   # 물 y -4, 헤엄치면 가슴께
 ROCK = {"기둥", "굵은 기둥", "바위", "땅", "덩이", "덩이_재", "재", "바위턱", "바위윗판", "판", "노반"}
 LIQ = ("용암", "물", "바다", "온천", "못물")
@@ -131,6 +131,8 @@ def find(rows, views, voids=(), walks=(), memo=None, thin=False):
             n = max(2, int(max(abs(b[0] - a[0]), abs(b[1] - a[1])) * 2))
             for t in np.linspace(0, 1, n):
                 i, k = int((a[0] + (b[0] - a[0]) * t - X0) / H), int((a[1] + (b[1] - a[1]) * t - Z0) / H)
+                if not (0 <= i < h.shape[0] and 0 <= k < h.shape[1]):                       # 지도 밖(음수 자르기는 지도 전체가 된다)
+                    continue
                 c = slice(max(0, i - 6), i + 7), slice(max(0, k - 6), k + 7)
                 b13 = slice(max(0, i - 13), i + 14), slice(max(0, k - 13), k + 14)
                 y = a[2] + (b[2] - a[2]) * t
@@ -144,8 +146,9 @@ def find(rows, views, voids=(), walks=(), memo=None, thin=False):
     home = flood(h, start, True)
     memo.update(good=go & home, h=h, mode=thin, warm=warm is not None)
     bad = go & ~home & (liq < h + 1)
-    for x0, x1, z0, z1, *_ in voids:                                                        # 지하로 내려가는 구멍(승강기·불기둥)은 뺀다
-        bad[max(0, int((x0 - X0) / H)):max(0, int((x1 - X0) / H) + 1), max(0, int((z0 - Z0) / H)):max(0, int((z1 - Z0) / H) + 1)] &= top[max(0, int((x0 - X0) / H)):max(0, int((x1 - X0) / H) + 1), max(0, int((z0 - Z0) / H)):max(0, int((z1 - Z0) / H) + 1)] > -900
+    for x0, x1, z0, z1, lo, up in voids:                                                    # 지하로 내려가는 구멍(승강기·불기둥)과 바닥이 보이는 굴뚝은 뺀다
+        c = slice(max(0, int((x0 - X0) / H)), max(0, int((x1 - X0) / H) + 1)), slice(max(0, int((z0 - Z0) / H)), max(0, int((z1 - Z0) / H) + 1))
+        bad[c] &= (top[c] > -900) & ~((top[c] > lo - 3) & (top[c] < up - 8))
     out = []
     for g in label(bad):
         i, k = np.unravel_index(g, h.shape)
@@ -199,7 +202,7 @@ def seal(P, views, voids=(), walks=(), rounds=8, thin=False, memo=None):
                 x0, z0 = X0 + (i0 + a) * H - .06 * rnd.random(), Z0 + (k0 + b) * H - .06 * rnd.random()
                 x1, z1 = X0 + (i0 + a + d) * H + .06 * rnd.random(), Z0 + (k0 + b + w) * H + .06 * rnd.random()
                 y1 = L - (.15 + .5 * rnd.random() if len(g) < 240 else .4 + 2.2 * rnd.random())
-                y0 = min(float(hh[a:a + d, b:b + w].min()), y1 - 3) - 1.5
+                y0 = max(-28.0, min(float(memo["top"][0][i0:i1, k0:k1][a:a + d, b:b + w].min()), y1 - 3) - 1.5)                    # 몸 폭으로 넓힌 높이가 아니라 진짜 바닥부터(뜬 돌이 안 생기게)
                 P.box("틈메움", x0, x1, y0, y1 - (.6 if cap else 0), z0, z1, tuple(body[4]), body[3])
                 if cap:
                     P.box("틈메움_재", x0 - .15, x1 + .15, y1 - .6, y1, z0 - .15, z1 + .15, tuple(cap[4]), "Sand")

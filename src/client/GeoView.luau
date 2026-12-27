@@ -56,7 +56,7 @@ function GeoView.Start()
 		return e
 	end
 
-	RunService.Heartbeat:Connect(function()
+	RunService.Heartbeat:Connect(function(dt: number)
 		local now = workspace:GetServerTimeNow()
 		local character = Players.LocalPlayer.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -84,8 +84,9 @@ function GeoView.Start()
 		end
 		for _, part in CollectionService:GetTagged("Updraft") do
 			if part:IsA("BasePart") and free and root and inside(part, 0) then
+				-- 프레임 수와 상관없이 같은 빠르기(2026-12-27: 느린 화면에서 중력을 못 이겨 굴뚝 중간에 멈췄다). 22 = 60 프레임에서 중력이 깎던 몫
 				local v, speed = root.AssemblyLinearVelocity, number(part, "Speed", 50)
-				root.AssemblyLinearVelocity = Vector3.new(v.X, v.Y + (speed - v.Y) * 0.15, v.Z)
+				root.AssemblyLinearVelocity = Vector3.new(v.X, v.Y + (speed - 22 - v.Y) * (1 - math.exp(-10 * dt)) + workspace.Gravity * dt, v.Z)
 			end
 		end
 		for _, part in CollectionService:GetTagged("SteamJet") do

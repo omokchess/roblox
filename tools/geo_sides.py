@@ -10,7 +10,7 @@ import numpy as np
 import geo_traps as T
 
 REACH, DROP, UPTO = 14, 1.6, 2.5
-ZONES = ("geo_pilot", "geo_field", "geo_town", "geo_lake", "geo_spring", "geo_kiln", "geo_detail")
+ZONES = ("geo_pilot", "geo_field", "geo_town", "geo_lake", "geo_spring", "geo_kiln", "geo_peak", "geo_detail")
 
 
 def ZNAME(m):
@@ -97,11 +97,15 @@ def lumps(P, walk, liq, memo):
 
 def lift(P, first):
     """새로 깐 돌에 묻힌 등불·이정표·나무 틀을 딸린 부품과 함께 새 바닥 위로"""
-    box = [(np.array(r[6][:3]), np.array(r[6][3:]).reshape(3, 3), np.array(r[5]) / 2) for r in P.rows[first:]]
+    new = P.rows[first:]
+    C, E = np.array([r[6][:3] for r in new]), np.array([r[5] for r in new]) / 2
+    M = np.array([r[6][3:] for r in new]).reshape(-1, 3, 3)
     move = []
     for k in P.kits:
         p = np.array([k[2], k[3] + .3, k[4]])
-        tops = [c[1] + e[1] for c, M, e in box if (np.abs(M.T @ (p - c)) < e).all()]
+        near = np.flatnonzero((np.abs(p - C) < E.sum(1)[:, None]).all(1))
+        near = near[(np.abs(np.einsum("nji,nj->ni", M[near], p - C[near])) < E[near]).all(1)]
+        tops = (C[near, 1] + E[near, 1]).tolist()
         if tops and max(tops) - k[3] > .4:
             move.append((k[2], k[4], k[3], max(tops) - k[3]))
     for x, z, y, d in {(round(x), round(z)): (x, z, y, d) for x, z, y, d in sorted(move, key=lambda t: t[3])}.values():
