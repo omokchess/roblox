@@ -65,7 +65,7 @@ class Studio:
     def run(self, code, where="Edit"):
         # print 를 모아 돌려준다(첫 줄에 붙여 줄 번호가 안 밀린다)
         head = "local __o = {} local function print(...) local t = table.pack(...) for i = 1, t.n do t[i] = tostring(t[i]) end table.insert(__o, table.concat(t, ' ')) end local __r = (function() "
-        tail = "\nend)() if __r ~= nil then table.insert(__o, tostring(__r)) end return table.concat(__o, '\\n')"
+        tail = "\nend)() if __r ~= nil then table.insert(__o, tostring(__r)) end local __s = table.concat(__o, '\\n') return utf8.len(__s) and __s or (__s:gsub('[\\128-\\255]', '?'))"  # 한글을 바이트로 자르면 응답이 안 돌아와 멈춘다(2026-12-28)
         return "".join(c.get("text", "") for c in self.tool("execute_luau", code=head + code + tail, datamodel_type=where))
 
     def close(self):

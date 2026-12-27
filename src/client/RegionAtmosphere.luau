@@ -36,7 +36,7 @@ local REGIONS: { { any } } = {
 	{ "숲", -1470, 540, 1000 },
 	{ "늪지대", 2330, 1510, 1400 }, -- 3판(2026-12-27, tools/mire_build.py) 네 모서리까지
 	{ "사막", 2690, -600, 1400 }, -- 협곡(2026-12-26, tools/canyon_build.py) 네 모서리까지
-	{ "탑의성역", 400, -1480, 820 },
+	{ "탑의성역", 400, -1467, 960 },
 	{ "화산", -1260, -2890, 1200 }, -- 섬 네 모서리까지
 	{ "화산", -1480, -4250, 1400 }, -- 큰산(2026-12-27, tools/geo_peak.py)
 	{ "광산", 2955, -2840, 1050 }, -- 새 광산 섬(2026-12-27, tools/mine_build.py)
@@ -136,9 +136,9 @@ local MOOD: { [string]: Mood } = {
 	},
 	-- 탑의 성역: 금빛으로 빛나는 공기, 위로 오르는 금가루
 	["탑의성역"] = {
-		Brightness = 2.9, Ambient = RGB(112, 104, 78), Outdoor = RGB(170, 156, 118),
-		Density = 0.26, Offset = 0.1, Fog = RGB(228, 216, 178), Decay = RGB(150, 138, 100), Haze = 1.3, Glare = 0.7,
-		Tint = RGB(255, 246, 222), Saturation = 0.1, Contrast = 0.16, Bloom = 1.6, Rays = 0.32, RaySpread = 0.7,
+		Brightness = 1.7, Ambient = RGB(96, 92, 80), Outdoor = RGB(134, 128, 112), -- 2026-12-28: 새 성역의 밝은 돌이 하얗게 타지 않게 낮춤
+		Density = 0.28, Offset = 0.05, Fog = RGB(200, 192, 170), Decay = RGB(140, 132, 108), Haze = 1.3, Glare = 0.2,
+		Tint = RGB(255, 248, 232), Saturation = 0.06, Contrast = 0.16, Bloom = 0.35, Rays = 0.12, RaySpread = 0.7,
 		Particles = {
 			{ Where = "Air", Texture = SPARK, Color = RGB(255, 222, 140), Size = { 0.25, 0.1 }, Alpha = { 0.2, 1 }, Life = { 6, 10 }, Rate = 16, Speed = { 0.4, 1 }, Accel = Vector3.new(0, 0.4, 0), Spread = 180, Light = 1 },
 		},
