@@ -127,9 +127,13 @@ def bridge(P, G, S):
                 box("난간 갓", s - 1.05, s + 1.05, f - .3, f + 1.9, y + 4.2, y + 5, "st0")
                 if i < m:
                     box("난간 돌대", s + .8, s + (u1 - u0) / m - .8, f + .35, f + 1.25, y + 2.6, y + 3.5, "st0")
-        for i in range(2):
-            s = u0 + (u1 - u0) * (i + 1) / 3
-            box("다리 기둥", s - 1.6, s + 1.6, v0 + 2, v1 - 2, -2, y - 1.8, "st3")
+        tall, legs = y > 50, 2 + (y > 50 and u1 - u0 > 130)
+        for i in range(legs):
+            s = u0 + (u1 - u0) * (i + 1) / (legs + 1)
+            w = 5.5 if tall else 1.6
+            box("다리 기둥", s - w, s + w, v0 + 2, v1 - 2, -2, y - 1.8, "st3")
+            for k, (o, a_, b_) in enumerate(((5, 0, 26), (2.4, 26, 58), (3.6, y - 13, y - 7.5), (8, y - 7.5, y - 2.5)) if tall else ()):           # 골짜기를 건너는 높은 다리: 발치는 굵고 판 밑은 어깨를 벌린다
+                box("다리 기둥", s - w - o, s + w + o, v0 + 2 - min(o, 4) * (k < 2), v1 - 2 + min(o, 4) * (k < 2), a_ - 4 * (k == 0), b_, ("st3", "st2", "st1", "st2")[k])
 
 
 def build(P, S, G, views, spots):

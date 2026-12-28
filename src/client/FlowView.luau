@@ -8,6 +8,7 @@
 ]]
 
 local RunService = game:GetService("RunService")
+local Continent = require(game:GetService("ReplicatedStorage").Shared.Continent)
 
 local FlowView = {}
 
@@ -189,6 +190,8 @@ local function addTop(part: BasePart, look: Look, way: Vector2 | (() -> Vector2)
 end
 
 local function courseAt(p: Vector3): Vector2
+	local _, x, z, _, lift = Continent.Locate(p.X, p.Z) -- 표는 옛(섬) 좌표
+	p = Vector3.new(x, p.Y - lift, z)
 	for _, c in COURSE do
 		if p.X >= c[1] and p.X <= c[2] and p.Z >= c[3] and p.Z <= c[4] and p.Y >= c[5] and p.Y <= c[6] then
 			return c[7]

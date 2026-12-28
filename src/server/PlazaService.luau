@@ -16,9 +16,9 @@ local PlazaService = {}
 PlazaService.__index = PlazaService
 
 -- 2026-12-28 평원 2판(tools/green_plan.py): 나루에서 시작해 들 한가운데 솟은 꽃나무 우듬지를 본다(도성은 땅 밑)
-local SPAWN_CENTER = Vector3.new(-3080, 10, -892) -- 대륙 좌표(평원 옛 좌표 -220, 680)
+local SPAWN_CENTER = Vector3.new(-3080, 170, -892) -- 대륙 좌표(평원 옛 좌표 -220, 680)
 -- 시작할 때 바라볼 곳: 절화 큰 꽃나무(tools/plain_pit.py TREE)
-local LOOK_AT = Vector3.new(-2390, 40, -1005)
+local LOOK_AT = Vector3.new(-2390, 200, -1005)
 
 local function surfaceYAt(x: number, z: number, ignore: Instance?): number
 	local params = RaycastParams.new()

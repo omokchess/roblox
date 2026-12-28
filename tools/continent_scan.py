@@ -15,7 +15,7 @@ CODE = """
 local P = RaycastParams.new() P.IgnoreWater = true P.FilterType = Enum.RaycastFilterType.Include
 local top, all = {}, { workspace.Schneereich }
 top[workspace.Schneereich] = 9
-for _, c in workspace.Surface:GetChildren() do if c.Name ~= "심연" and (%s or c.Name ~= "이음땅") then table.insert(all, c) end end
+for _, c in workspace.Surface:GetChildren() do if c.Name ~= "심연" and c.Name ~= "밑 채움" and (%s or c.Name ~= "이음땅") then table.insert(all, c) end end
 P.FilterDescendantsInstances = all
 local ID = { ["이음땅"] = 1, ["평원2"] = 2, ["탑의성역3"] = 3, ["숲3"] = 4, ["사막협곡"] = 5, ["지열지대"] = 6, ["늪지대3"] = 7, ["광산2"] = 8 }
 local rows = buffer.create(%d * %d * 9)
@@ -54,7 +54,13 @@ def scan(full):
             out.append(np.frombuffer(base64.b64decode(s), np.dtype([("y", "<f4"), ("c", "u1", 3), ("m", "u1"), ("r", "u1")])).reshape(8, NZ))
     finally:
         st.close()
-    return np.concatenate(out)
+    a = np.concatenate(out)
+    if not full:                                                                             # 이음 땅은 들어 올리기 전 높이로 셈하고 마지막에 올린다
+        from continent import LIFT
+        up = dict(zip((2, 3, 4, 5, 6, 7, 8, 9), (LIFT[k] for k in ("평원", "탑의성역", "숲", "사막", "화산", "늪지대", "광산", "설원"))))
+        for k, h in up.items():
+            a["y"][(a["r"] % 16 == k) & (a["y"] > -900)] -= h
+    return a
 
 
 def load(name):

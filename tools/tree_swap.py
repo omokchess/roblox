@@ -34,6 +34,7 @@ local function put(src, name, snow)
 		p.CollisionFidelity = if hard then Enum.CollisionFidelity.Hull else Enum.CollisionFidelity.Box
 		p.CanCollide, p.CanQuery, p.CanTouch = hard, hard, false
 		p.DoubleSided = name:find("Palm") ~= nil
+		p.RenderFidelity = Enum.RenderFidelity.Automatic                                     -- 멀면 저절로 성글게
 		if snow and p.Name == "LeafA" then p.Color, p.Material = Color3.fromRGB(232, 240, 248), Enum.Material.Snow end
 		if snow and p.Name == "LeafB" then p.Color, p.Material = Color3.fromRGB(104, 132, 142), Enum.Material.Snow end
 	end
@@ -105,6 +106,9 @@ if __name__ == "__main__":
     st = Studio()
     try:
         kits = [k for f in ("TreeKit", "WoodKit", "GreenKit") for k in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "models", f + ".json"), encoding="utf-8")) if k[0] != "_"]
+        if "나무만" in sys.argv:                                                                 # 나무 틀만 바뀌었을 때(다른 틀 소품은 안 건드린다)
+            sys.argv.remove("나무만")
+            kits = ["V_" + t for t in TREES]
         only = {k[2:] if k in ("V_" + t for t in TREES) else k: True for k in kits} | {"Snow_Pine_A": True, "Snow_Pine_B": True, "Snow_Birch_A": True}
         for a in sys.argv[1:]:
             print(st.run('local SS = game:GetService("ServerStorage")\n' + {"keep": KEEP, "forest": FOREST, "swap": SWAP % json.dumps(only), "done": DONE}[a]))

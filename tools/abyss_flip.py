@@ -16,7 +16,7 @@ from abyss_scan import HEAD
 from studio_run import Studio
 
 START = HEAD + """
-local TOP, TOWER = %f, Vector3.new(%f, 13, %f)
+local TOP, TOWER = %f, Vector3.new(%f, 73, %f)
 local AT = game:GetService("HttpService"):JSONDecode([==[%s]==])
 local kit = game.ServerStorage.RomanKit
 local old = workspace.Surface:FindFirstChild("심연") if old then old:Destroy() end

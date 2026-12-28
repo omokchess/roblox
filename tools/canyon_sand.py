@@ -102,6 +102,7 @@ class Sheet:
     """모래 한 장. mask·val = 칸(nx, nz)마다 덮나·높이, flat = 이 높이 그대로(집터·길 끝), heaps = 위 함수들. top = 이보다 위는 top 으로 맞춘다. road = 길(잔칸): 층 대신 .7 씩 낮은 단으로 이어 걸어 오른다"""
 
     SAME = .01                                                                               # 아래 판 높이가 이만큼 안에서 같으면 한 줄로 잇는다
+    JUMP = 1e9                                                                               # 이보다 큰 벼랑은 넘어서 고르지 않는다(이음 땅의 고원)
     INSET = .14                                                                              # 돌 겹 끝을 겹마다 들이는 폭(늪은 .04: 넓으면 겹마다 벌어져 세로 틈이 보인다)
 
     def __init__(self, mask, val, heaps, flat=None, lock=None, top=None, zero=10.0, road=None):
@@ -112,7 +113,7 @@ class Sheet:
         for _ in range(3):
             s, n = np.zeros_like(v), np.zeros_like(v)
             for d in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
-                w = np.roll(m, d, (0, 1))
+                w = np.roll(m, d, (0, 1)) & (abs(np.roll(v, d, (0, 1)) - v) < self.JUMP)
                 s, n = s + np.where(w, np.roll(v, d, (0, 1)), 0), n + w
             v = np.where(m & ~fl, s / np.maximum(n, 1), v)
         e = C / F
@@ -137,7 +138,7 @@ class Sheet:
                         continue
                     pile = up[q][mm].mean()
                     w, z = mm & (~fl[q] | (pile > 1.6)) & ~lk[q], mm & fl[q] & (pile <= 1.6) & ~lk[q]
-                    if w.any():
+                    for w in self.split(v[q] + up[q], w) if w.any() else ():
                         h = (v[q] + up[q])[w].mean()
                         h = zero + STEP * round((h - zero) / STEP) + off
                         y[q][w] = h if top is None or h < top - 2 else top
@@ -154,6 +155,13 @@ class Sheet:
         self.y, self.m = np.round(y, 3), m
         self.rows, self.near = [], {}
         self._stones()
+
+    def split(self, v, w):
+        """판 하나가 벼랑에 걸치면 벼랑 위와 아래로 가른다"""
+        s = np.sort(v[w])
+        cut = np.flatnonzero(np.diff(s) > self.JUMP)
+        k = np.digitize(v, (s[cut] + s[cut + 1]) / 2)
+        return [w & (k == i) for i in range(len(cut) + 1)]
 
     def _stones(self):
         """층 가장자리마다 낮은 쪽에 돌 겹"""

@@ -343,13 +343,14 @@ end
 
 -- 이 자리(대륙 좌표)의 지역 이름(바다 = 어디에도 안 듦). y 를 주면 지하도 가린다. 아래 네모들은 모두 옛(섬) 좌표
 function RegionAtmosphere.RegionAt(wx: number, wz: number, y: number?): string
-	local region, x, z, gap = Continent.Locate(wx, wz)
+	local region, x, z, gap, lift = Continent.Locate(wx, wz)
 	if y and y < -1100 then -- 이만큼 깊은 곳은 수렁뿐이다. 미로와 관측실은 대륙에서 화산·이어 주는 땅 밑까지 뻗는다
 		return if y < -1900 then "심연가" else "늪지하"
 	end
 	if gap > 0 then -- 이어 주는 땅은 가까운 지역 분위기를 따른다. 땅속 방은 지역 네모 안에만 있다
 		return if gap > SEA_GAP then "바다" else region
 	end
+	y = y and y - lift -- 아래 높이는 모두 지역을 들어 올리기 전 것
 	if y and y < -20 and x > 1380 and x < 4040 and z > 860 and z < 1580 then -- 수렁(tools/mire_deep.py)
 		return if y < -1900 then "심연가" else "늪지하"
 	end

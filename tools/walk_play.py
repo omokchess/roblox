@@ -8,6 +8,7 @@ import time
 import continent
 import green_plan as GP
 from studio_run import Studio
+import blocks
 
 WALKS = {"평원": [
     ("서문으로 궁까지", [(300, 600, 25), (384, 600, 25), (505, 600, -17), (567, 600, -17), (567, 650, -17), (570, 744, -17), (702, 744, -17), (702, 724, -17), (590, 724, -57), (600, 684, -57), (956, 672, -57), (956, 639, -57), (836, 639, -97), (828, 606, -97), (796, 606, -97), (775, 604, -97), (762, 574, -97), (640, 574, -97), (612, 592, -97), (587, 590, -97), (587, 554, -97), (712, 554, -137), (736, 545, -137), (738, 450, -137), (770, 440, -137), (770, 380, -137), (770, 352, -137)]),
@@ -26,8 +27,7 @@ WALKS = {"평원": [
     ("몸통 동쪽", [(2123, 1240, 11), (2180, 1254, 11), (2226, 1254, 11), (2300, 1240, 11), (2362, 1240, 11), (2390, 1268, 11), (2470, 1268, 11), (2560, 1255, 11)]),
     ("맥동", [(1200, 356, 29), (1200, 285, 13), (1070, 260, 13), (1070, 107, 13), (1096, 107, 13), (1240, 107, -35), (1280, 150, -35), (1200, 170, -35), (1110, 210, -35)]),
     ("도서관", [(1550, 2430, 29), (1520, 2470, 29), (1520, 2570, 29), (1466, 2573, 29), (1376, 2573, 59), (1374, 2807, 59), (1390, 2807, 59), (1390, 2794, 59), (1498, 2794, 89), (1498, 2807, 89), (1566, 2807, 89), (1566, 2590, 89)]),
-    ("서문에서 하이우드", [(20, 1800, 23), (160, 1692, 23), (315, 1643, 23), (405, 1566, 23), (470, 1590, 23), (562, 1570, 23), (720, 1536, 23), (880, 1640, 23), (1100, 1600, 17)]),
-    ("포구 길", [(2160, 1420, 9), (2160, 1660, 17), (2300, 1760, 17), (2500, 1800, 17), (2500, 1900, 31), (2500, 2220, 31), (2830, 2220, 31)]),
+    ("서문에서 하이우드", [(20, 1800, 23), (160, 1692, 23), (315, 1643, 23), (405, 1566, 23), (470, 1590, 23), (470, 1656, 23), (650, 1662, 23), (770, 1626, 23), (880, 1640, 23), (1100, 1600, 17)]),
     ("솔르헨 길", [(1240, 1880, 17), (1500, 1880, 17), (1500, 2140, 17), (1550, 2300, 17), (1550, 2440, 29), (1780, 2470, 29), (1800, 2600, 29), (1800, 2900, 29)]),
 ], "설원": [(n, [(p, q, GP.ground(GP.SNOW, p, q)[0] + 1) for p, q in pts]) for n, _, pts in GP.SNOW["roads"]]}                   # 설원은 길 표 그대로 걷는다
 CODE = """local P = game.Players.LocalPlayer local r, h = P.Character.HumanoidRootPart, P.Character.Humanoid
@@ -52,9 +52,12 @@ end
 return "O " .. tostring(r.Position)"""
 
 name, only = sys.argv[1], sys.argv[2:]
+for k_ in blocks.TABLE:                                                                      # 덩이로 오르는 산자락
+    WALKS[k_] = WALKS.get(k_, []) + blocks.routes(k_)
+WALKS["늪지대"] = WALKS["늪"]
 if name == "이음땅":                                                                          # 이어 주는 땅: 길 표 그대로, 지역에 닿는 끝은 40 더 들어가 본다
     import land_build
-    R, ax, az = land_build.raster().r, 0, 0
+    R, ax, az, ay = land_build.raster().r, 0, 0, 0
 
     def reach(a, b):
         l = ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** .5
@@ -62,20 +65,22 @@ if name == "이음땅":                                                         
         return [p] if R[int((p[0] + 4000) // 20), int((p[1] + 5000) // 20)] else []
     WALKS[name] = [(n, reach(p[0], p[1]) + [(x, z, y + 1) for x, z, y in p] + [(x, z, None) for x, z, _ in reach(p[-1], p[-2])]) for n, _, p in land_build.L.ROADS]
 else:
-    ax, az = {"평원": GP.PLAIN, "숲": GP.WOOD, "설원": GP.SNOW}[name]["at"]
+    ax, az = {"평원": GP.PLAIN, "숲": GP.WOOD, "설원": GP.SNOW, "늪": dict(at=(0, 0))}[name]["at"]
+    name = {"늪": "늪지대"}.get(name, name)
     ax, az = ax + continent.OFF[name][0], az + continent.OFF[name][1]                         # 대륙 자리
+    ay = continent.LIFT[name]
 st, bad = Studio(), 0
 try:
     st.play()
     for n, pts in WALKS[name]:
         if only and n not in only:
             continue
-        W = [(ax + p, y, az + q) for p, q, y in pts]
+        W = [(ax + p, y if y is None else y + ay, az + q) for p, q, y in pts]
         st.run("game.Players:GetPlayers()[1].Character:PivotTo(CFrame.new(%f, %f, %f)) task.wait(2.5)" % (W[0][0], W[0][1] + 2, W[0][2]), "Server")
         t = time.time()
         r = st.run(CODE % ("[==[" + json.dumps(W) + "]==]"), "Client").strip()
         bad += r[0] != "O"
-        print(n, r, "→ 설계도 좌표는 x - %d, z - %d" % (ax, az) if r[0] != "O" else "", "%.0f초" % (time.time() - t), flush=True)
+        print(n, r, "→ 설계도 좌표는 x - %d, y - %d, z - %d" % (ax, ay, az) if r[0] != "O" else "", "%.0f초" % (time.time() - t), flush=True)
 finally:
     st.tool("start_stop_play", is_start=False)
     st.close()

@@ -11,6 +11,7 @@ import json
 import math
 import os
 import sys
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -33,9 +34,9 @@ class Same:
 N.G, N.K, N.STEP, N.RISE = Same, 1.0, 2.0, 1.0
 C, BED = 10, -28.0
 B.C.update({
-    "gr0": (74, 86, 48), "gr1": (86, 100, 54), "gr2": (98, 112, 60), "gr3": (112, 126, 70), "gr4": (124, 138, 80), "gr5": (66, 74, 44),
-    "mud": (84, 68, 50), "mudD": (66, 53, 42), "mudL": (102, 84, 62), "bed": (52, 48, 38), "bedD": (42, 40, 34), "pit0": (62, 50, 52), "pit1": (52, 41, 50), "pit2": (42, 32, 46), "pit3": (32, 24, 40),
-    "rk0": (84, 84, 76), "rk1": (98, 97, 88), "rk2": (112, 110, 99), "rk3": (72, 73, 68), "rkW": (58, 60, 54), "moss": (82, 98, 54), "mossD": (66, 80, 46), "mossL": (100, 116, 66), "roadS": (124, 108, 84), "roadD": (104, 90, 70), "roadL": (140, 124, 98), "pool": (46, 74, 62), "poolD": (34, 50, 48),
+    "gr0": (66, 71, 42), "gr1": (73, 78, 45), "gr2": (81, 85, 50), "gr3": (90, 92, 55), "gr4": (99, 99, 62), "gr5": (57, 60, 38),
+    "mud": (74, 60, 43), "mudD": (58, 48, 36), "mudL": (90, 75, 54), "bed": (52, 48, 38), "bedD": (42, 40, 34), "pit0": (62, 50, 52), "pit1": (52, 41, 50), "pit2": (42, 32, 46), "pit3": (32, 24, 40),
+    "rk0": (72, 71, 56), "rk1": (81, 79, 62), "rk2": (91, 88, 68), "rk3": (62, 62, 50), "rkW": (50, 51, 41), "moss": (72, 80, 42), "mossD": (60, 67, 38), "mossL": (85, 92, 50), "roadS": (102, 87, 64), "roadD": (87, 74, 55), "roadL": (116, 100, 74), "pool": (40, 40, 25), "poolD": (33, 34, 22),
 })
 N.ROCK = ("rk0", "rk1", "rk3", "rk2", "rk0", "rk3", "rk1")
 KIND = ["땅", "물", "섬", "구덩이", "터", "길"]
@@ -147,7 +148,7 @@ class Mire(N.Sheet):
             g = float(low[q0:q1, r0:r1].min())
             col, mat = self.skin(kind - 1, y, n)
             P.box("땅", a, b, y - 1, y, c, d, col, mat)
-            P.box("땅 밑", a, b, min(g - 1.5, y - 3), y - 1, c, d, ("mudD", "rkW")[n % 2] if kind != 4 else "pit3", "Mud" if n % 2 == 0 else "Slate")
+            P.box("땅 밑", a, b, min(g - 1.5, y - 3), y - 1, c, d, ("mudD", "rkW")[n % 2 or y - g > 26] if kind != 4 else "pit3", "Slate" if n % 2 or y - g > 26 else "Mud")      # 높은 벼랑 틈으로 진흙판이 비치지 않게
             self.paint[q0:q1, r0:r1] = n
             skins.append((col, mat))
         self.lay(P, self.rows)
@@ -180,7 +181,7 @@ class Mire(N.Sheet):
                     r = sorted((edge - d * back, edge + d * out))
                     i = min(i1 - 1, int((p + q) / 2 // e))
                     x = (p + M.X0, q + M.X0, r[0] + M.Z0, r[1] + M.Z0) if ax == 1 else (r[0] + M.X0, r[1] + M.X0, p + M.Z0, q + M.Z0)
-                    box = (x[0], x[1], min(top - 1.7, lo + .4), top + dh + (n * 7 + k * 3) % 11 * .013, x[2], x[3])
+                    box = (x[0], x[1], max(min(top - 1.7, lo + .4), top - (11 if rock else 4.5)), top + dh + (n * 7 + k * 3) % 11 * .013, x[2], x[3])
                     self.lips.append((*box, ("rk0", "rk1", "rk3", "rk2")[(n + k) % 4] if rock else None, *((i, j) if ax == 1 else (j, i))))
                     for g in range(int(x[0] // 12), int(x[1] // 12) + 1):
                         for h in range(int(x[2] // 12), int(x[3] // 12) + 1):
@@ -295,7 +296,7 @@ def water(P, S):
         ok = np.zeros_like(S.m)
         ok[i0:i1, j0:j1] = S.m[i0:i1, j0:j1] & (S.y[i0:i1, j0:j1] < y - .15)
         for q0, q1, r0, r1, *_ in B.rects(ok.T.astype(float), ok.T.astype(int), ok.T):
-            P.box("늪물", M.X0 + q0 * e, M.X0 + q1 * e, y - .5, y, M.Z0 + r0 * e, M.Z0 + r1 * e, ("pool", "poolD")[n % 5 == 2], "Glass", t=.28, hit=False)
+            P.box("늪물", M.X0 + q0 * e, M.X0 + q1 * e, y - .5, y, M.Z0 + r0 * e, M.Z0 + r1 * e, ("pool", "poolD")[n % 5 == 2], "SmoothPlastic", t=.08, hit=False)
 
 
 VIEWS = [   # (이름, 선 자리 x z, 볼 자리 x z, 볼 높이, 사람)
@@ -305,26 +306,49 @@ VIEWS = [   # (이름, 선 자리 x z, 볼 자리 x z, 볼 높이, 사람)
 
 
 def main():
-    P = B.Parts()
-    S = Mire(*grids())
+    tone = dict(B.C)                                                                         # green_build 는 부르기만 해도 색표를 성역 돌색으로 덮는다(2026-12-28 "늪 본연의 탁한 색을 잃었어")
+    import blocks as BL
+    import green_build as GB
+    B.C.update(tone)
+    M.PATHS[:] = BL.roads("늪", M.PATHS)                                                     # 마을과 마른 등을 덩이째 올린다(2026-12-28)
+    P, g = B.Parts(), grids()
+    S = Mire(*g)
+    g1, dcell, trails, box = BL.lift("늪", g, M.X0, M.Z0, C, N.F, (0, 0), np.isin(g[2], [KIND.index(q) for q in ("물", "구덩이", "터")]))
+    N.Sheet.JUMP, was = 9.0, N.Sheet.JUMP
+    S1 = Mire(*g1)
+    N.Sheet.JUMP = was
+    high = GB.raised(SimpleNamespace(D=dict(ups=[], ground=[]), flat=(), W=lambda b: b), g1, trails, 9)      # 높은 벼랑만 이음 땅과 같은 바위로
+    tall = [(ax, *sorted((edge, edge + d * (reach + 6))), a * C / N.F - ax * (reach + 6), i * C / N.F + ax * (reach + 6)) for ax, d, j, edge, a, i, hi, lo, reach in S1.edges if hi - lo >= 9]
+    inside = lambda b: any((lambda p, q: s - 2 < p < e + 2 and u - 1 < q < v + 1)(*((lambda x, z: (x, z) if ax == 1 else (z, x))((b[0] + b[1]) / 2 - M.X0, (b[4] + b[5]) / 2 - M.Z0))) for ax, u, v, s, e in tall)      # noqa: E731
+    S1.rows, S1.lips = [b for b in S1.rows if not inside(b)], [b for b in S1.lips if not inside(b)] + high.lips
+    S1.near = {k: [b for b in v if not inside(b)] for k, v in S1.near.items()}
+    for k, v in high.near.items():
+        S1.near.setdefault(k, []).extend(v)
     P.zone, P.group = "땅", "땅"
-    S.build(P)
+    S1.build(P)
+    high.lay(P, high.rows)
     rough = CB.settle(P) if False else []
+    shore(P, S)
+    first = len(P.rows)
     rocks(P, S)
     den(P, S)
-    shore(P, S)
     water(P, S)
     lo, hi, _ = B.world_boxes(P.rows)                                                        # 바람 구멍과 수렁 안으로 나온 층 돌·물가 바위는 뺀다
     clog = np.zeros(len(P.rows), bool)
     for a, b, c, d in [w[1] for w in M.WIND] + [M.HOLE]:
         clog |= (lo[:, 0] < b - 1) & (hi[:, 0] > a + 1) & (lo[:, 2] < d - 1) & (hi[:, 2] > c + 1) & (hi[:, 1] > -60)
+    first -= sum(1 for r, x in zip(P.rows[:first], clog) if x and r[0].startswith("땅/"))
     P.rows[:] = [r for r, x in zip(P.rows, clog) if not (x and r[0].startswith("땅/"))]
     views = [[n, x, z, S.at(x, z), tx, tz, ty, w] for n, x, z, tx, tz, ty, w in VIEWS]
     spots, doors = [], []
     for name in ("mire_dress", "mire_town", "mire_deep"):
         if os.path.exists(os.path.join(HERE, name + ".py")):
             rough += __import__(name).build(P, S, views, spots, doors) or []
-    B.unflicker(P.rows)
+    rough += BL.carry(P, first, S, S1, dcell, M.X0, M.Z0, C, box, spots, views, doors, lanes=M.PATHS)
+    S = S1
+    P.zone, P.group = "땅", "땅"
+    print("덧댄 디딤돌", BL.ease(P, "늪", (0, 0)))
+    B.unflicker(P.rows, rounds=12)
     os.makedirs(OUT, exist_ok=True)
     e = S.m[::N.F, ::N.F].copy()
     e[(M.HOLE[0] - M.X0) // C:(M.HOLE[1] - M.X0) // C, (M.HOLE[2] - M.Z0) // C:(M.HOLE[3] - M.Z0) // C] = True

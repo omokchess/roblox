@@ -33,7 +33,8 @@ local function group(z, n) local f = zone(z) for w in n:gmatch("[^/]+") do local
 DIM = float(os.environ.get("GEO_DIM", .4 if os.environ.get("GEO_TOP") == "사막협곡" else 1))   # 불빛 세기 배율(2026-12-26 사용자 "사막 조명이 많이 세")
 HEAD += "local DIM = %s\n" % DIM
 DX, DZ = continent.of(os.environ.get("GEO_TOP", "지열지대"))                                    # 표는 옛(섬) 좌표, 스튜디오는 대륙 좌표(2026-12-28)
-HEAD += "local OFF = Vector3.new(%d, 0, %d)\n" % (DX, DZ)
+DY = continent.up(os.environ.get("GEO_TOP", "지열지대"))
+HEAD += "local OFF = Vector3.new(%d, %d, %d)\n" % (DX, DY, DZ)
 PARTS = HEAD + """local V, C = Vector3.new, Color3.fromRGB
 local data, cache = HS:JSONDecode(%s), {}
 for _, r in data do
@@ -125,9 +126,11 @@ MODELS = HEAD + """for _, m in HS:JSONDecode(%s) do
 	for k, v in m[4] do
 		if k == "ChainPath" then
 			local p = HS:JSONDecode(v)
-			p.x += OFF.X p.pin[2] += OFF.Z p.axis[2] += OFF.Z
-			for _, s in p.segs do s[3] += OFF.Z if s[1] == "l" then s[5] += OFF.Z end end
+			p.x += OFF.X p.pin[1] += OFF.Y p.pin[2] += OFF.Z p.axis[1] += OFF.Y p.axis[2] += OFF.Z p.top[1] += OFF.Y p.top[2] += OFF.Z
+			for _, s in p.segs do s[2] += OFF.Y s[3] += OFF.Z if s[1] == "l" then s[4] += OFF.Y s[5] += OFF.Z end end
 			v = HS:JSONEncode(p)
+		elseif k == "CableTop" then
+			v += OFF.Y
 		end
 		g:SetAttribute(k, if type(v) == "table" then Vector3.new(v[1], v[2], v[3]) + (if k:match("^P%%d$") then OFF else Vector3.zero) else v)
 	end
@@ -205,7 +208,7 @@ def main():
             if os.environ.get("GEO_TOP") in WOODY:                                              # 기본 나무 무늬는 어두운 데서 핏빛이 된다: 무늬 없이 결만 있는 갈래(mine_wood)
                 st.run(HEAD + MINE_WOOD + "for _, n in HS:JSONDecode(%s) do wood(zone(n)) end" % js(zones))
             if load("carve.json"):                                                           # 땅 밑 지형(사막 협곡): 그 자리 바닷물·모래 지형을 파낸다
-                st.run(HEAD + "for _, b in HS:JSONDecode(%s) do workspace.Terrain:FillBlock(CFrame.new((b[1] + b[2]) / 2, -18, (b[3] + b[4]) / 2) + OFF, Vector3.new(b[2] - b[1], 44, b[4] - b[3]), Enum.Material.Air) end" % js(load("carve.json")))
+                st.run(HEAD + "for _, b in HS:JSONDecode(%s) do workspace.Terrain:FillBlock(CFrame.new((b[1] + b[2]) / 2 + OFF.X, -18, (b[3] + b[4]) / 2 + OFF.Z), Vector3.new(b[2] - b[1], 44, b[4] - b[3]), Enum.Material.Air) end" % js(load("carve.json")))
             doors = st.run(DOORS % js(load("doors.json"))).strip()
             print("문", doors, "지음", zones, "부품", len(rows), "틀", n)
             print(st.run(HEAD + "local o = {} for _, z in top:GetChildren() do local n = 0 for _, d in z:GetDescendants() do n += d:IsA('BasePart') and 1 or 0 end table.insert(o, z.Name .. ' ' .. n) end return table.concat(o, ' · ')"))
@@ -227,7 +230,7 @@ def main():
             for i, (name, x, z, y, tx, tz, ty, who) in enumerate(load("views.json"), 1):
                 if want and i not in want:
                     continue
-                x, z, tx, tz = x + DX, z + DZ, tx + DX, tz + DZ
+                x, z, tx, tz, y, ty = x + DX, z + DZ, tx + DX, tz + DZ, y + DY, ty + DY
                 d = math.hypot(tx - x, tz - z)
                 back, up = (12.5, 7) if who else (0, 4.5)
                 cam = [x - (tx - x) / d * back, y + up, z - (tz - z) / d * back]

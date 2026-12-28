@@ -14,7 +14,7 @@ import continent  # noqa: E402
 from geo_float import touch  # noqa: E402
 from studio_run import Studio  # noqa: E402
 
-KITS = """local o, OFF = {}, Vector3.new(@DX@, 0, @DZ@)
+KITS = """local o, OFF = {}, Vector3.new(@DX@, @DY@, @DZ@)
 for _, m in workspace.Surface["%s"]:GetDescendants() do
 	if m:IsA("Model") and m.Name:match("^%%u%%l*_") then
 		for _, p in m:GetDescendants() do
@@ -29,7 +29,7 @@ return #o .. "\\n" .. table.concat(o, "\\n", math.min(#o + 1, %d), math.min(#o, 
 
 def kits(place):
     (dx, dz), (st, out, a) = continent.of(place), (Studio(), [], 1)
-    code = KITS.replace("@DX@", str(dx)).replace("@DZ@", str(dz))
+    code = KITS.replace("@DX@", str(dx)).replace("@DZ@", str(dz)).replace("@DY@", str(continent.up(place)))
     try:
         while True:
             n, *rows = st.run(code % (place, a, a + 249)).strip().split("\n")

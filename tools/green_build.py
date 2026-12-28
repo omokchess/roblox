@@ -16,6 +16,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import blocks as BL  # noqa: E402
 import canyon_build as CB  # noqa: E402
 import geo_build as B  # noqa: E402
 import green_plan as GP  # noqa: E402
@@ -43,6 +44,7 @@ LOOK = {   # 지역: (저장 폴더, 구역 묶음, 꾸밈 파일, 색)
 def region(name):
     """설계 표 하나를 mire_build 가 보는 땅 모양으로"""
     D = getattr(GP, {"평원": "PLAIN", "숲": "WOOD", "설원": "SNOW"}[name])
+    BL.replan(name, D)
     ax, az = D["at"]
     W = lambda b: (ax + b[0], ax + b[1], az + b[2], az + b[3])  # noqa: E731
     flat = D.get("flat", ())                                                                 # 다듬은 돌단(이름)
@@ -109,6 +111,17 @@ BACK = [(118, [(0, 26, 3.6, 1.0, 0), (24, 41, 5.4, .82, 1), (40, 71, 2.8, 1.06, 
 FRONT = [(118, [(6, 27, 12, .46, 1), (24, 38, 8.6, .7, 1), (58, 76, 14, .34, 1), (73, 90, 9.4, .6, 0)]),
          (131, [(0, 14, 9, .58, 1), (30, 54, 13, .4, 1), (50, 63, 8.8, .72, 0), (88, 108, 11, .5, 1), (104, 117, 15, .24, 1)]),
          (107, [(10, 24, 9.6, .64, 1), (20, 43, 13.6, .36, 1), (70, 86, 10.4, .52, 0), (83, 99, 15, .22, 1)])]
+# 큰 벼랑(이음 땅의 고원, 26 넘는 층): 세 줄. 뒤 = 벼랑 면을 이루는 넓은 기둥, 가운데 = 중턱 바위, 앞 = 발치에 무너져 기댄 넓은 덩이
+CLIFF = (
+    [(287, [(0, 74, 7, 1.0, 1), (70, 118, 13, .9, 1), (114, 190, 5, 1.03, 1), (186, 226, 15, .8, 0), (222, 287, 8, .97, 1)]),
+     (331, [(0, 52, 12, .93, 1), (48, 136, 5, 1.02, 1), (131, 172, 16, .84, 1), (168, 262, 7, 1.0, 0), (257, 331, 11, .95, 1)]),
+     (258, [(0, 88, 6, 1.0, 1), (83, 127, 14, .87, 0), (123, 204, 9, 1.04, 1), (199, 258, 12, .91, 1)])],
+    [(287, [(18, 62, 19, .72, 1), (58, 96, 24, .55, 1), (138, 178, 17, .78, 0), (196, 250, 22, .62, 1)]),
+     (331, [(6, 48, 21, .66, 1), (92, 150, 18, .74, 1), (146, 186, 25, .5, 0), (236, 296, 20, .68, 1)]),
+     (258, [(26, 70, 23, .58, 1), (66, 112, 18, .76, 1), (164, 222, 21, .64, 1)])],
+    [(287, [(0, 34, 32, .24, 1), (30, 74, 27, .4, 1), (112, 150, 34, .16, 1), (146, 200, 28, .34, 0), (232, 268, 33, .22, 1)]),
+     (331, [(34, 82, 30, .3, 1), (78, 104, 36, .14, 0), (160, 214, 29, .36, 1), (210, 246, 35, .18, 1), (290, 326, 31, .26, 1)]),
+     (258, [(8, 46, 33, .2, 1), (42, 92, 28, .38, 1), (128, 170, 35, .15, 1), (166, 206, 29, .32, 0)])])
 STEPS = [(74, [(0, 21, .3), (20, 33, -.4), (32, 58, .15), (57, 74, .6)]), (87, [(0, 14, -.2), (13, 40, .5), (39, 55, 0), (54, 87, .25)])]   # 걸어 오르는 낮은 턱
 
 
@@ -135,11 +148,15 @@ class Green(MB.Mire):
         super()._stones()
         self.rows, self.near, e, seq, edges = [], {}, MB.C / MB.N.F, 0, []
         ox, oz = MB.M.X0, MB.M.Z0
-        free = [self.G.W(s[1:5]) for s in self.G.D["ups"]]
+        free = [self.G.W(s[1:5]) for s in self.G.D["ups"]] + self.G.__dict__.get("falls", [])
         for n, (ax, d, j, edge, a, i, hi, lo, _) in enumerate(self.edges):
-            Y, M, R = (self.y, self.m, self.road) if ax == 1 else (self.y.T, self.m.T, self.road.T)
-            H, room = hi - lo, 0
-            while room < 4 and 0 <= j + d * (room + 1) < Y.shape[1] and (M[a:i, j + d * (room + 1)] & (abs(Y[a:i, j + d * (room + 1)] - lo) < .9)).all():
+            H, room, keep = hi - lo, 0, self.G.__dict__.get("keep")
+            if H < self.G.__dict__.get("only", 0):
+                continue
+            R = self.road if keep is None or H < 5.2 else self.road | keep                   # 걸어 다닐 산자락 가운데로는 벼랑 바위가 안 나온다
+            Y, M, R = (self.y, self.m, R) if ax == 1 else (self.y.T, self.m.T, R.T)
+            tall = self.G.__dict__.get("tall") and H > 26
+            while room < (5 if tall else 4) and 0 <= j + d * (room + 1) < Y.shape[1] and (M[a:i, j + d * (room + 1)] & (abs(Y[a:i, j + d * (room + 1)] - lo) < .9)).all():
                 room += 1
             room = max(room * e - .8, 2.2)
             s, end = a * e, i * e
@@ -149,7 +166,7 @@ class Green(MB.Mire):
                 if q - p < 3:
                     return
                 dep = min(dep, room)
-                for _ in range(3):                                                           # 길에 닿으면 얕게
+                for _ in range(8):                                                           # 길에 닿으면 얕게
                     c = sorted((j + d, j + d * int(math.ceil(dep / e))))
                     if not R[max(0, int(p // e)):int(q // e) + 1, max(0, c[0]):c[1] + 1].any():
                         break
@@ -164,7 +181,8 @@ class Green(MB.Mire):
                 r = (edge - .2, edge + dep) if d > 0 else (edge - dep, edge + .2)
                 self._put(ax, p, q, r[0], r[1], lo, top + (seq * 7 % 17) * .02 - .03 * ax, cap, k)
             if H < 5.2:                                                                      # 낮은 턱
-                c = max(1, math.ceil(H / 1.4) - 1)
+                k0 = keep if keep is None else keep if ax == 1 else keep.T
+                c = max(1, math.ceil(H / 1.4) - 1) + (H > 3 and k0 is not None and bool(k0[a:i, j + d].any()))      # 걸어 다닐 산자락은 디딤을 하나 더
                 for t in range(1, c + 1):
                     L, row = STEPS[(n + t) % 2]
                     u = s - (n * 23.7 + t * 31) % L
@@ -175,7 +193,7 @@ class Green(MB.Mire):
                         u += L
                 reach = c * 4.4
             else:
-                for z, table in enumerate((BACK, FRONT)):
+                for z, table in enumerate(CLIFF if tall else (BACK, FRONT)):
                     L, row = table[n % 3]
                     u = s - n * 37.3 % L
                     while u < end:
@@ -183,7 +201,7 @@ class Green(MB.Mire):
                             seq += 1
                             if n % 2:
                                 p, q = L - q, L - p
-                            put(u + p, u + q, dep + (H > 16) * z * 2, lo + H * f, cap, n * 2 + k + z)
+                            put(u + p, u + q, dep + (H > 16 and not tall) * z * 2, lo + H * f, cap, n * 2 + k + z)
                         u += L
                 reach = 4
             edges.append((ax, d, j, edge, a, i, hi, lo, reach))
@@ -224,6 +242,13 @@ LEDGE = [[(0, .36, .5, .1), (.36, .71, -.3, -.12), (.71, 1, .2, .04)], [(0, .22,
          [(0, .3, .35, .08), (.3, .56, -.25, -.1), (.56, 1, .4, .05)], [(0, .55, -.15, -.04), (.55, 1, .5, .1)]]
 FLANK = [(.06, 9, 1.8), (.3, 12, 4.4), (.58, 8, 2.6), (.82, 11, 5.6)]                       # 옆 바위: (어디쯤, 길이, 턱보다 솟음)
 
+# 폭 90 넘는 오름: (가로 비율 둘, 단이 몰리는 쪽(1 = 고르게, 크면 위로 몰림), 높낮이). 줄마다 단이 어긋나 긴 계단 띠로 안 보인다
+BROAD = [[(0, .15, .62, .2), (.15, .27, 1.5, -.15), (.27, .38, .8, .1), (.38, .63, 1, 0), (.63, .76, 1.45, .15), (.76, .88, .7, -.1), (.88, 1, 1.25, .1)],
+         [(0, .11, 1.4, -.1), (.11, .25, .75, .15), (.25, .36, 1.3, 0), (.36, .61, 1, .05), (.61, .7, .65, -.15), (.7, .87, 1.55, .1), (.87, 1, .85, .2)]]
+
+# 오름 양옆으로 흘러내리는 바위 어깨(2026-12-28 사용자: "길로 대충 때운 것들 지형으로 다 바꿔줘"). 두 단에 하나씩: (안쪽 폭, 안쪽 높이 비율, 바깥 폭, 바깥 높이 비율, 앞으로 비킨 만큼)
+SHOULDER = [(16, .92, 22, .5, 2), (9, .8, 14, .36, -3), (24, 1.04, 16, .62, 4), (12, .7, 26, .42, 0), (20, .86, 12, .3, -2), (7, 1.0, 20, .56, 5), (28, .76, 18, .44, 1)]
+
 
 def ledges(P, S, G):
     """오름: 넓은 바위 턱"""
@@ -245,7 +270,17 @@ def ledges(P, S, G):
         tread, w = run / n, wide[1] - wide[0]
         for i in range(n):
             y = lo + (hi - lo) * (i + 1) / n
-            for j, (u, v, f, dy) in enumerate(LEDGE[(i * 2 + k) % 5]):
+            for j, (u, v, f, dy) in enumerate(BROAD[k % 2] if w > 90 else ()):
+                s, e = run * (i / n) ** f, min(run + 1.5, run * (min(n, i + 2.2) / n) ** f)
+                o = (0, .5, .15, .6, .3, .05, .45)[(i * 3 + j * 5 + k) % 7] * run * ((i / n) ** f - (max(0, i - 1) / n) ** f)                 # 앞으로 내민 정도도, 옆 이음매도 단마다 다르게
+                u, v = u - (.0, .04, .015, .06, .025)[(i * 2 + j) % 5] * (j > 0), v + (.03, .0, .05, .01)[(i * 3 + j) % 4] * (v < 1)
+                s = max(-2.6 if (i + j) % 3 == 0 else 0, s - o)
+                cap, q = (i // 2 + j * 2 + k) % 4 < 2, (wide[0] + w * u, wide[0] + w * v)
+                y1 = y + (dy + (i * 5 + j * 3) % 7 * .03 if i < n - 1 else -.05 - .03 * j)
+                box("턱 바위", s, e, lo - 2, y1 - (.8 if cap else 0), *q, ("rk1", "rk2", "rk0", "rk3", "rk1")[(i // 2 + j * 2) % 5], "Slate")
+                if cap:
+                    box("턱 풀", s - .15, e, y1 - .8, y1, q[0] - .1, q[1] + .1, ("moss", "mossL", "mossD")[(i + j) % 3], "Grass")
+            for j, (u, v, f, dy) in enumerate(() if w > 90 else LEDGE[(i * 2 + k) % 5]):
                 if (i + k) % 3 == 1:
                     u, v = 1 - v, 1 - u
                 s = max(0, tread * (i - f * .8))
@@ -256,7 +291,37 @@ def ledges(P, S, G):
                 box("턱 바위", s, e, lo - 2, y1 - (.8 if cap else 0), *q, ("rk1", "rk2", "rk0", "rk3", "rk1")[(i * 2 + j) % 5], "Slate")
                 if cap:
                     box("턱 풀", s - .15, e, y1 - .8, y1, q[0] - .1, q[1] + .1, ("moss", "mossL", "mossD")[(i + j) % 3], "Grass")
+        def room(side, s, e, d0, d1, top):
+            """어깨 바위가 앉을 자리면 그 밑 땅 높이. 물·구멍·터·다른 오름·길 위에는 안 놓는다"""
+            v = wide[0] - (d0 + d1) / 2 if side == 0 else wide[1] + (d0 + d1) / 2
+            got = []
+            for t in (s, (s + e) / 2, e):
+                p = {"E": a + t, "W": b - t}.get(way, v)
+                q = {"S": c + t, "N": d - t}.get(way, v)
+                h, kind = G.Land.surface(G.X(p), G.Z(q))
+                if kind != "땅" or any(math.dist((G.X(p), G.Z(q)), o[:2]) < w_ / 2 + (d1 - d0) / 2 + 7 for _, w_, pts in G.Land.PATHS for o in pts):
+                    return None
+                got.append(h)
+            return min(got) if min(got) < top - .8 else None
+
         for side in (0, 1):
+            done = 0
+            for i in range(0, n, 2):
+                w1, f1, w2, f2, o = SHOULDER[(i // 2 * 3 + k * 2 + side) % 7]
+                s, e = max(-4, tread * i + o), min(run + 6, tread * (i + 3.3) + o)
+                for d0, d1, f in ((-2, w1, f1), (w1 - 1.5, w1 + w2, f2)):
+                    y = lo + (hi - lo) * (min(n, i + 1.6) / n) * f + (i % 3 - 1) * .23 + .1 * side
+                    g = room(side, s, e, d0, d1, y)
+                    if g is None:
+                        break
+                    done += 1
+                    q = (wide[0] - d1, wide[0] - d0) if side == 0 else (wide[1] + d0, wide[1] + d1)
+                    cap = (i + k + side + (d0 > 0)) % 4 != 1
+                    box("옆 바위", s, e, g - 3, y - (.9 if cap else 0), *q, ("rk0", "rk3", "rk2", "rk1")[(i // 2 + k + side) % 4], "Slate")
+                    if cap:
+                        box("옆 풀", s - .2, e + .2, y - .9, y, q[0] - .2, q[1] + .2, ("moss", "mossL", "mossD", "moss")[(i // 2 + k) % 4], "Grass")
+            if done > n / 4:
+                continue
             for m, (u, l, up) in enumerate(FLANK):
                 s = run * (u + .07 * side)
                 e = min(run + 2, s + l * min(1, run / 40) + 4)
@@ -289,6 +354,25 @@ def terrace(P, G):
     SB.stairs(P)
 
 
+
+def raised(G, g, trails, only=0):
+    """올린 높이로 구운 땅. 걸어 다닐 산자락 위로는 벼랑 바위가 안 나오고, 디딤 위로 겹치는 풀 자락은 뺀다"""
+    e, was, jump, T = MB.C / MB.N.F, MB.grids, MB.N.Sheet.JUMP, SimpleNamespace(**vars(G))
+    keep = np.zeros(g[3].shape, bool)
+    for w, a, b in trails:
+        h = w / 2 + 12
+        keep[max(0, int((min(a[0], b[0]) - h - MB.M.X0) // e)):int((max(a[0], b[0]) + h - MB.M.X0) // e) + 1, max(0, int((min(a[1], b[1]) - h - MB.M.Z0) // e)):int((max(a[1], b[1]) + h - MB.M.Z0) // e) + 1] = True
+    side = g[3] | np.logical_or.reduce([np.roll(g[3], d, (0, 1)) for d in ((2, 0), (-2, 0), (0, 2), (0, -2), (1, 0), (-1, 0), (0, 1), (0, -1))])
+    T.tall, T.keep, T.only = True, keep | side, only                                         # 길 옆 10 까지는 높은 벼랑 바위가 안 나온다
+    MB.grids, MB.N.Sheet.JUMP = lambda: g, 9.0
+    try:
+        S = Green(T)
+    finally:
+        MB.grids, MB.N.Sheet.JUMP = was, jump
+    S.lips = [b for b in S.lips if not keep[min(keep.shape[0] - 1, int(((b[0] + b[1]) / 2 - MB.M.X0) // e)), min(keep.shape[1] - 1, int(((b[4] + b[5]) / 2 - MB.M.Z0) // e))]]
+    return S
+
+
 def main(name):
     out, top, dress, tone = LOOK[name]
     B.C.update(tone)
@@ -300,16 +384,30 @@ def main(name):
     MB.Same.AT = (0, 0)
     P = B.Parts()
     S = Green(G)
-    P.zone, P.group = "땅", "땅"
-    S.build(P)
-    MB.rocks(P, S)
+    P.zone, P.group, S1 = "땅", "땅", None
+    if name in BL.TABLE:                                                                     # 덩이마다 높낮이: 땅만 올려서 다시 굽고, 놓을 것은 예전 높이로 놓은 뒤 같이 올린다
+        g = MB.grids()
+        g1, dcell, trails, box = BL.lift(name, g, G.Land.X0, G.Land.Z0, MB.C, MB.N.F, G.D["at"], np.isin(g[2], [MB.KIND.index(q) for q in ("물", "터", "구덩이")]))
+        S1 = raised(G, g1, trails)
+    (S1 or S).build(P)
+    first = len(P.rows)
+    if not S1:
+        MB.rocks(P, S)
     MB.shore(P, S)
+    first = first if not S1 else len(P.rows)
+    if S1:
+        MB.rocks(P, S)
     MB.water(P, S)
     ledges(P, S, G)
     terrace(P, G)
     views, spots, doors, bad = [], [], P.__dict__.setdefault("doors", []), []
     if os.path.exists(os.path.join(HERE, dress + ".py")) and "땅만" not in sys.argv:
         bad += __import__(dress).build(P, S, G, views, spots) or []
+    if S1:
+        bad += BL.carry(P, first, S, S1, dcell, G.Land.X0, G.Land.Z0, MB.C, box, spots, views, doors, lanes=G.Land.PATHS)
+        S = S1
+        P.zone, P.group = "땅", "땅"
+        print("덧댄 디딤돌", BL.ease(P, name, G.D["at"]))
     B.unflicker(P.rows, rounds=12)
     folder = os.path.join(HERE, out)
     os.makedirs(folder, exist_ok=True)

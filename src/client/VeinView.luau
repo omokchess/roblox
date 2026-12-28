@@ -9,7 +9,7 @@ local RunService = game:GetService("RunService")
 
 local VeinView = {}
 
-local HEART = Vector3.new(1950, -20, -2182) -- 뿌리 매듭(tools/wood_dress.py pulse, 대륙 좌표)
+local HEART = Vector3.new(1950, 70, -2182) -- 뿌리 매듭(tools/wood_dress.py pulse, 대륙 좌표)
 local DARK, LIT = Color3.fromRGB(26, 70, 56), Color3.fromRGB(62, 142, 106)
 local BEAT, REACH = 2.6, 520 -- 한 박자(초), 이만큼 가까울 때만
 
