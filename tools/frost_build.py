@@ -462,7 +462,7 @@ def doors(G):
     """금이 간 벽 · 비밀벽: 연 사람에게만 땅속으로 꺼진다(DoorService). 열쇠·의뢰를 걸려면 손잡이에 Locked 를 붙이면 된다"""
     P = G.P
     P.zone = "여는 벽"                                                                          # "문" 구역은 geo_studio 의 문 단계가 비운다
-    P.model("금 간 벽", ["OwnDoor"], DoorId="설원 금 간 벽", Rise=-36)
+    P.model("금 간 벽", ["OwnDoor"], DoorId="설원 금간벽", Rise=-36)
     x, z, y = -1824, -2006, 184                                                                 # 바위 네 덩이가 막고 섰고, 꺾인 금 사이로 안쪽 빛이 옅게 샌다
     for i, (a, b, c, d, f) in enumerate(((-18, -3, 0, 31, .0), (-3.6, 18, 0, 17, .7), (-4.4, 9, 16, 31, 1.3), (8, 18, 16, 31, .3))):
         P.box("금 간 바위", x + a, x + b, y + c - (1 if c == 0 else 0), y + d, z - 3 - f, z + 4, ("fb2", "fb4", "fb0", "fb1")[i], "Slate")
@@ -476,12 +476,12 @@ def doors(G):
             P.put("금 속", (w * .34, (b - a) * l * 1.1, .3), (*at, z - 4.36), "fseam", "Neon", (0, 0, math.degrees(t)), hit=False)
     P.rows[n][9] = dict(light=[130, 206, 255, 26, .8])
     P.model("금 간 벽 손잡이")
-    P.put("손잡이", (1, 1, 1), (-1824, y + 4, z - 5.4), "fdark", "SmoothPlastic", t=1.0, hit=False, tags=["DoorLever"], attr=dict(DoorId="설원 금 간 벽", Text="벽을 부순다"))
-    P.model("비밀벽", ["OwnDoor"], DoorId="설원 비밀벽", Rise=-22)
+    P.put("손잡이", (1, 1, 1), (-1824, y + 4, z - 5.4), "fdark", "SmoothPlastic", t=1.0, hit=False, tags=["DoorLever"], attr=dict(DoorId="설원 금간벽", Text="벽을 부순다"))
+    P.model("비밀벽", ["OwnDoor"], DoorId="설원 숨은벽", Rise=-22)
     for i, (a, b, c, d, f) in enumerate(((0, 15, 0, 11, .6), (14.6, 28, 0, 8.4, 1.4), (0, 10.6, 10.6, 21, 1.2), (10.2, 28, 8, 21, .2))):
         P.box("바위벽", -391 - f, -385.4, 249 + c, 250 + d, -2610 + a, -2610 + b, ("fa0", "fa2", "fa1", "fa4")[i], "Slate")
     P.model("비밀벽 손잡이")
-    P.put("손잡이", (1, 1, 1), (-394, 254, -2596), "fdark", "SmoothPlastic", t=1.0, hit=False, tags=["DoorLever"], attr=dict(DoorId="설원 비밀벽", Text="벽을 밀어 본다"))
+    P.put("손잡이", (1, 1, 1), (-394, 254, -2596), "fdark", "SmoothPlastic", t=1.0, hit=False, tags=["DoorLever"], attr=dict(DoorId="설원 숨은벽", Text="벽을 밀어 본다"))
 
 
 def outside(P):
