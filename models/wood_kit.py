@@ -32,72 +32,110 @@ def cube(g, m, M, w, d, h, t=1.0):
     C.loft(g, m, M, [[V((x * w / 2 * k, y * d / 2 * k, z)) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for z, k in ((0, 1), (h, t))])
 
 
-def sq(g, m, pts, ws, n=2, bark=2, seed=0, flat=.86, moss=0, vein=0):
-    """네모 가지·뿌리: 귀 깎인 네모 단면을 점 따라 잇고 네 옆에 껍질 띠를 덧댄다. ws = 점마다 폭"""
-    P = C.curve([V(p) for p in pts], n)
-    N, rnd, F = len(P), random.Random(seed * 13 + 5), []
+def strand(g, m, P, R, seed=0.0, seg=8, flat=1.0, moss=()):
+    """줄기 한 가닥: 이미 이은 점 P 를 따라 골이 팬 각진 관. R = 점마다 반지름, moss = 위로 이끼가 앉은 점 구간"""
+    N, up, F = len(P), None, []
     for i, p in enumerate(P):
         d = (P[min(i + 1, N - 1)] - P[max(i - 1, 0)]).normalized()
-        s = d.cross(V((0, 0, 1)))
-        s = V((1, 0, 0)) if s.length < .25 else s.normalized()
-        t = i / n
-        k = min(int(t), len(ws) - 2)
-        F.append((p, s, s.cross(d).normalized(), ws[k] + (ws[k + 1] - ws[k]) * (t - k)))
-    c = .2
-    ring = ((-1 + c, -1), (1 - c, -1), (1, -1 + c), (1, 1 - c), (1 - c, 1), (-1 + c, 1), (-1, 1 - c), (-1, -1 + c))
-    C.loft(g, m, I4, [[p + s * (a * w / 2) + u * (b * w / 2 * flat) for a, b in ring] for p, s, u, w in F])
-    for side in range(4):
-        for j in range(bark):
-            o, b = (j + .5) / bark * 2 - 1, .8 / bark
-            tone = ("MsA", "MsB")[j % 2] if moss and side == 0 and rnd.random() < moss else BK[(side * 2 + j + seed) % 5]
-            i0 = rnd.randrange(0, 2)
-            while i0 < N - 1:
-                i1 = min(N - 1, i0 + rnd.randrange(2, 5))
-                rows = []
-                for p, s, u, w in F[i0:i1 + 1]:
-                    nrm, tan, h = ((u, s, flat), (s, u, 1), (-u, s, flat), (-s, u, 1))[side]
-                    tw = w / 2 * (1 if side in (0, 2) else flat)
-                    e = w * rnd.uniform(.035, .07)
-                    q = p + nrm * (w / 2 * h - .02 * w) + tan * (o * tw * .8)
-                    rows.append([q - tan * tw * b, q + tan * tw * b, q + tan * tw * b * .86 + nrm * e, q - tan * tw * b * .86 + nrm * e])
-                C.loft(g, tone, I4, rows)
-                i0 = i1 + rnd.randrange(0, 2)
-            if vein and j == 0 and side in (0, 1, 3):
-                rows = []
-                for i, (p, s, u, w) in enumerate(F):
-                    nrm, tan, h = ((u, s, flat), (s, u, 1), (-u, s, flat), (-s, u, 1))[side]
-                    q = p + nrm * (w / 2 * h - .01 * w) + tan * (w * .16 * math.sin(i * 1.1 + side))
-                    e, f = w * .035, w * .075
-                    rows.append([q - tan * e, q + tan * e, q + tan * e * .6 + nrm * f, q - tan * e * .6 + nrm * f])
-                C.loft(g, "Vein", I4, rows)
+        up = d.orthogonal().normalized() if up is None else (up - d * up.dot(d)).normalized()
+        F.append((p, up, d.cross(up)))
+    ring = lambda i, k, js: [F[i][0] + (F[i][1] * math.cos(2 * PI * j / seg) + F[i][2] * math.sin(2 * PI * j / seg) * flat) * R[i] * k * (1 + (-.13 if j % 2 else .07) + .06 * math.sin(j * 2.4 + i * .6 + seed)) for j in js]      # noqa: E731
+    C.loft(g, m, I4, [ring(i, 1, range(seg)) for i in range(N)])
+    for i0, i1 in moss:
+        i1 = min(i1, N - 1)
+        if i1 - i0 > 1:
+            C.loft(g, ("MsA", "MsB")[i0 % 2], I4, [ring(i, .5 if i in (i0, i1) else 1.07, range(seg)) for i in range(i0, i1 + 1)])
+
+
+def sq(g, m, pts, ws, n=2, bark=2, seed=0, flat=.86, moss=0, vein=0):
+    """가지·뿌리 하나 = 서로 감기며 뻗는 줄기 여러 가닥(2026-12-28 사용자: "줄기 여러개를 그어서"). ws = 점마다 폭. 굵을수록 가닥이 많다"""
+    P = C.curve([V(p) for p in pts], n)
+    N, rnd, up = len(P), random.Random(seed * 13 + 5), V((0, 0, 1))
+    w = []
+    for i in range(N):
+        k = min(int(i / n), len(ws) - 2)
+        w.append(ws[k] + (ws[k + 1] - ws[k]) * (i / n - k))
+    big = max(ws)
+    K, rho, off = (6, .46, .56) if big > 17 else (5, .5, .5) if big > 9 else (4, .54, .46) if big > 5 else (3, .6, .4) if big > 2.4 else (1, 1, 0)
+    turn = rnd.choice((-1, 1)) * rnd.uniform(.2, .34)
+    F = []
+    for i, p in enumerate(P):
+        d = (P[min(i + 1, N - 1)] - P[max(i - 1, 0)]).normalized()
+        u = up - d * up.dot(d)
+        up = d.orthogonal().normalized() if u.length < .05 else u.normalized()
+        F.append((up, d.cross(up)))
+    at = lambda i, a, k: P[i] + (F[i][0] * math.cos(a) * flat + F[i][1] * math.sin(a)) * w[i] / 2 * k                  # noqa: E731
+    for j in range(K):
+        a, r = 2 * PI * j / K + rnd.uniform(-.2, .2), rho * rnd.uniform(.86, 1.14)
+        Q = [at(i, a + turn * i / n * 2 + .16 * math.sin(i * .9 + j * 2), off * (1 + .1 * math.sin(i * 1.3 + j))) for i in range(N)]
+        ms = [(q, q + rnd.randrange(3, 6)) for q in (rnd.randrange(0, max(1, N - 2)),)] if moss and rnd.random() < moss * .75 and big > 5 else ()
+        strand(g, m if m not in BK else BK[(BK.index(m) + j * 2 + seed) % 5], Q, [w[i] / 2 * r for i in range(N)], j + seed, 8 if big > 5 else 6, 1, ms)
+        if vein and j % 2 == 0:
+            strand(g, "Vein", [at(i, a + PI / K + turn * i / n * 2, .9) for i in range(N)], [w[i] * .05 for i in range(N)], j, 5)
+
+
+SLOTS = [(x / 5 * 2 - 1, -1) for x in range(5)] + [(1, x / 5 * 2 - 1) for x in range(5)] + [(1 - x / 5 * 2, 1) for x in range(5)] + [(-1, 1 - x / 5 * 2) for x in range(5)]      # 네모 둘레의 스무 자리(90도 돌려도 같다): 토막끼리 가닥이 이어진다
 
 
 def bark(g, z0, z1, r0, r1, seed, cols=9, moss=.06, c=.16, core="BkD"):
-    """네모 큰 줄기 한 토막(r = 반 폭): 귀 깎인 네모 속 + 네 면의 갈라진 껍질 판"""
+    """큰 줄기 한 토막(r = 반 폭): 어두운 속 + 둘레를 타고 오르는 스무 가닥. 토막 끝에서는 늘 같은 자리에 선다"""
     rnd = random.Random(seed)
-    R = lambda z: r0 + (r1 - r0) * (z - z0) / (z1 - z0)                                               # noqa: E731
+    big = r0 > 25
+    H = z1 - z0
+    n = max(5, round(H / (r0 * .3)))
+    q = .84
     ring = ((-1 + c, -1), (1 - c, -1), (1, -1 + c), (1, 1 - c), (1 - c, 1), (-1 + c, 1), (-1, 1 - c), (-1, -1 + c))
-    C.loft(g, core, I4, [[V((x * R(z), y * R(z), z)) for x, y in ring] for z in (z0, z1)])
-    for f in range(8):                                                                                # 네 면과 네 귀
-        big, a = f % 2 == 0, PI / 4 * f
-        half = lambda z: R(z) * ((1 - c) if big else c * .7)                                         # noqa: E731,B023
-        dist = lambda z: R(z) if big else R(z) * (1 - c / 2) * math.sqrt(2)                          # noqa: E731,B023
-        n = cols if big else 2
-        cut = sorted([0, 1] + [(i + rnd.uniform(-.28, .28)) / n for i in range(1, n)])
-        for u0, u1 in zip(cut, cut[1:]):
-            z = z0 + rnd.uniform(-.04, .1) * (z1 - z0)
-            while z < z1 - 2:
-                e = min(z1 + rnd.uniform(-1, 1), z + (z1 - z0) * rnd.uniform(.16, .42))
-                t = R(z) * rnd.choice((.03, .05, .05, .075, .1))
-                tone = ("MsA", "MsB")[rnd.randrange(2)] if rnd.random() < moss else BK[rnd.randrange(5)]
-                rows = []
-                for q, k, o in ((z + .5, .9, .3), (z + 2.2, .97, 1), (e - 2.6, .95, .92), (e - .4, .84, .25)):
-                    h, d = half(q), dist(q)
-                    x0, x1 = (-1 + 2 * u0) * h, (-1 + 2 * u1) * h
-                    m, w = (x0 + x1) / 2, (x1 - x0) / 2 * k * .97
-                    rows.append([V((d - .4, m - w, q)), V((d - .4, m + w, q)), V((d + t * o, m + w * .84, q)), V((d + t * o, m - w * .84, q))])
-                C.loft(g, tone, RZ(a), [[p for p in r] for r in rows])
-                z = e
+    C.loft(g, core, I4, [[V((x * r * q, y * r * q, z)) for x, y in ring] for z, r in ((z0, r0), (z1, r1))])
+    to = [(j + 1) % 20 for j in range(20)]
+    for j in range(seed % 5, 20, 7):                                                                 # 몇 가닥은 이웃을 넘어가 엇갈린다
+        to[j], to[(j + 1) % 20] = to[(j + 1) % 20], to[j]
+    for j in range(20):
+        (ax, ay), (bx, by) = SLOTS[j], SLOTS[to[j]]
+        far = (to[j] - j) % 20
+        sway, fat, ph = rnd.uniform(-.05, .05), rnd.uniform(.82, 1.26), rnd.uniform(0, 6)
+        P, R = [], []
+        for i in range(n + 1):
+            t = i / n
+            k, mid = t * t * (3 - 2 * t), math.sin(PI * t)
+            r = r0 + (r1 - r0) * t
+            x, y = ax + (bx - ax) * k, ay + (by - ay) * k
+            s = 1 / max(abs(x), abs(y)) if max(abs(x), abs(y)) < 1 else 1                                  # 모서리를 가로지르지 않고 돌아간다
+            corner = 1 - .1 * max(0, min(abs(x * s), abs(y * s)) - .55) / .45
+            lift = .86 + (.05 if far == 2 else -.03 if far == 0 else 0) * mid + .025 * mid * math.sin(t * 7 + ph)
+            u = V((-y * s, x * s, 0)) * sway * mid * math.sin(t * 5 + ph)
+            P.append(V((x * s * r * lift * corner, y * s * r * lift * corner, z0 + H * t)) + u * r)
+            R.append(r * .205 * (1 + (fat - 1) * mid) * (1 + .06 * mid * math.sin(t * 9 + ph)))
+        ms = [(a, a + rnd.randrange(3, 6)) for a in (rnd.randrange(1, n - 1),)] if rnd.random() < moss * 1.6 else ()
+        strand(g, BK[(j * 2 + seed + j // 5) % 5], P, R, j + seed, 8 if big else 6, 1, ms)
+    for i in range(6 if big else 0):                                                                    # 겉을 감고 오르는 가는 가닥
+        a, d, f = rnd.uniform(0, 2 * PI), rnd.choice((-1, 1)) * rnd.uniform(.5, 1.1), rnd.uniform(.03, .065)
+        P = []
+        for k in range(n + 1):
+            t = k / n
+            q = a + d * t + .1 * math.sin(t * 8 + i)
+            r = (r0 + (r1 - r0) * t) * (1.0 if .08 < t < .92 else .84) / max(abs(math.cos(q)), abs(math.sin(q))) * (1 - .12 * min(abs(math.cos(q)), abs(math.sin(q))))
+            P.append(V((r * math.cos(q), r * math.sin(q), z0 + H * t)))
+        strand(g, BK[(i + seed + 1) % 5], P, [r0 * f] * (n + 1), i, 6)
+
+
+def clump(g, tones, c, w, d, h, seed, fine=2, tufts=0):
+    """잎 덩이: 잎 끝이 들쭉날쭉 처진 잎 치마를 네 겹 포갠 둥근 지붕(침엽수와 같은 말씨). tones = (밝은 윗잎, 어두운 밑잎). fine 2 = 잎 끝이 촘촘"""
+    rnd = random.Random(seed * 131 + 7)
+    c = V(c)
+    for k, (r, z, top, up, m) in enumerate(((1, -.1, .4, .16, 1), (.95, .04, .42, .3, 0), (.72, .2, .22, .42, 0), (.42, .36, .03, .54, 0))):
+        n = max(5, round((11 if fine > 1 else 8) * (1, .95, .8, .62)[k]))
+        turn, ox, oy = seed * 1.3 + k * .9, rnd.uniform(-.07, .07) * (k > 0), rnd.uniform(-.07, .07) * (k > 0)
+        tip = [rnd.uniform(.84, 1.16) for _ in range(n)]
+        dip = [rnd.uniform(.1, .24) for _ in range(n)]
+        def ring(q, zz, jag=0, lift=0):                                                                 # noqa: ANN001,ANN202
+            out = []
+            for j in range(n * 2):                                                                      # noqa: B023
+                a, t = PI * j / n + turn, j % 2 == 0                                                    # noqa: B023
+                e = q * (1 if not jag else tip[j // 2] if t else (.74, .66, .6, .56)[k])                                   # noqa: B023
+                out.append(c + V(((math.cos(a) * e + ox) * w / 2, (math.sin(a) * e + oy) * d / 2, (zz + lift - (dip[j // 2] if jag and t else 0)) * h)))      # noqa: B023
+            return out
+        under = [ring(r * .3, -.42)] if m else [ring(r * .62, z + .02)]
+        C.loft(g, tones[m], I4, [*under, ring(r, z, 1), *([ring((r + top) / 2 * 1.06, (z + up) / 2 + .06)] if k < 2 else []), ring(top * .8, up)])
 
 
 def shelf_fungus(g, M, r, m="Cap"):
@@ -115,7 +153,7 @@ def gi_base(seed):
             a = i * 30 + rnd.uniform(-7, 7) + seed * 11
             l, h, w = rnd.uniform(94, 142), rnd.uniform(46, 96), rnd.uniform(19, 31)
             b = 50 / max(abs(math.cos(math.radians(a))), abs(math.sin(math.radians(a))))
-            sq(g, BK[i % 5], [po(b * .55, a, h * 1.12), po(b * .95, a, h * .72), po(b + (l - 50) * .34, a + 2, h * .3), po(b + (l - 50) * .7, a + 5, h * .1), po(b + l - 50, a + 9, -7)], [w * .9, w, w * .92, w * .74, w * .4], 2, 3, i + seed, .95, .5)
+            sq(g, BK[i % 5], [po(b * .72, a, min(168, h * 1.9)), po(b * .84, a, h * 1.25), po(b * .97, a, h * .72), po(b + (l - 50) * .34, a + 2, h * .3), po(b + (l - 50) * .7, a + 5, h * .1), po(b + l - 50, a + 9, -7)], [w * .5, w * .8, w, w * .92, w * .74, w * .4], 2, 3, i + seed, .95, .5)
         for k, (a, z, r) in enumerate(((20, 74, 9), (24, 92, 6), (200, 60, 8), (110, 110, 7), (290, 84, 9))):
             shelf_fungus(g, RZ(math.radians(a)) @ AT(0, -52, z), r)
     return f
@@ -138,9 +176,9 @@ def gi_mid(seed):
 
 def pads(g, seed, rows):
     """잎 덩이 여럿: (x, y, z, 폭, 깊이, 두께)"""
-    T = [("LfA", "LfC", "LfB"), ("LfC", "LfA", "LfB"), ("LfB", "LfC", "LfA"), ("LfA", "LfL", "LfC")]
+    T = [("LfA", "LfB"), ("LfC", "LfB"), ("LfA", "LfC"), ("LfL", "LfC")]
     for i, (x, y, z, w, d, h) in enumerate(rows):
-        Q.pad(g, T[(i + seed) % 4], V((x, y, z)), w, d, h, (i * 90 + seed * 17) % 360 + (i * 7 % 13) - 6, seed * 10 + i, 7)
+        clump(g, T[(i + seed) % 4], (x, y, z), w * 1.12, d * 1.12, h * 1.5, seed * 10 + i, 2, 22)
 
 
 def gi_branch(l, seed):
@@ -201,14 +239,13 @@ def fa_seg(seed, hole=()):
                     for j in range(4):
                         u = a + (b - a) * (i + .5) / n
                         cube(g, ("Pith", "PithD", "PithD", "BkC")[(i * 3 + j + k) % 4], M @ AT(u, (j - 1.5) * side * .235, R0 - 13.6 - (i + j) % 3 * .5), (b - a) / n - .4, side * .226, 1.6)
-                for j in range(5):                                                                    # 겉: 껍질 판
-                    x = a + rnd.uniform(-2, 2)
-                    while x < b - 3:
-                        e = min(b + rnd.uniform(-1.5, 1.5), x + rnd.uniform(18, 48))
-                        t = rnd.choice((2, 3, 3, 4.4, 5.6)) * (.45 if k == 0 else 1)
-                        tone = ("MsA", "MsB")[rnd.randrange(2)] if rnd.random() < (.5, .34, .1, .04, 0, .04, .1, .34)[k] else BK[rnd.randrange(5)]
-                        cube(g, tone, M @ AT((x + e) / 2, (j - 2) * side * .196, R0 - 1), e - x - .5, side * .19, t, .93)
-                        x = e
+                for j in range(5):                                                                    # 겉: 길게 누운 가닥(토막 끝에서는 늘 같은 자리)
+                    N, ph, fat = max(4, round((b - a) / 13)), rnd.uniform(0, 6), rnd.uniform(.85, 1.2)
+                    cut = [a > -L / 2, b < L / 2]
+                    P = [M @ V((a + (b - a) * i / N, ((j - 2) * .2 + .05 * math.sin(PI * i / N) * math.sin(i * .8 + ph)) * side, R0 - (4.5 if k == 0 else 2.5))) for i in range(N + 1)]
+                    R = [side * .125 * (1 + (fat - 1) * math.sin(PI * i / N)) * (.3 if cut[0] and i == 0 or cut[1] and i == N else 1) for i in range(N + 1)]
+                    q = rnd.randrange(0, N - 2)
+                    strand(g, BK[(j * 2 + k + seed) % 5], P, R, j + k, 8, 1, [(q, q + rnd.randrange(3, 6))] if rnd.random() < (.7, .5, .2, .05, 0, .05, .2, .5)[k] else ())
         for i in range(2):                                                                            # 옆구리에서 꺾인 가지
             a = (68, -74)[i]
             M = AT((-44, 38)[i], 0, R0) @ RX(math.radians(a))
@@ -225,7 +262,7 @@ def fa_root(g):
         M = AT(0, 0, R0) @ RX(PI / 4 * k)
         cube(g, "BkD", M @ AT(16, 0, R0 - 13), 62, side - .5, 15)
         for j in range(4):
-            cube(g, BK[(k * 3 + j) % 5], M @ AT(12 + j % 2 * 4, (j - 1.5) * side * .24, R0), 58 - j * 3, side * .23, 4 + (j + k) % 3 * 1.6, .94)
+            strand(g, BK[(k * 3 + j) % 5], [M @ V((-16 + i * 12, ((j - 1.5) * .25 + .03 * math.sin(i + j * 2 + k)) * side, R0 - 2)) for i in range(6)], [side * q for q in (.13, .15, .16, .15, .15, .11)], j + k)
             cube(g, ("Pith", "PithD")[(j + k) % 2], M @ AT(16, (j - 1.5) * side * .235, R0 - 13.6), 62, side * .22, 1.6)
     for i in range(15):
         a = i * 24 + (i * 7 % 5) * 3
@@ -255,7 +292,8 @@ def fa_end(g):
         for j in range(5):
             l = (34, 92, 58, 118, 22, 70, 46, 104)[(k * 3 + j * 5) % 8] * (1.25 if k in (3, 4, 5) else .8)
             w = side * .2
-            C.loft(g, BK[(k + j * 2) % 5], I4, [[M @ V((x, (j - 2) * side * .2 + y * w / 2 * q, R0 - 7 + z * 7 * q)) for y, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for x, q in ((-8, 1), (l * .62, 1), (l * .9, .8), (l, (.62, .3, .5, .2)[(k + j) % 4]))])
+            q = (.5, .22, .36, .15)[(k + j) % 4]
+            strand(g, BK[(k + j * 2) % 5], [M @ V((l * t - 8 * (1 - t), (j - 2) * side * .2 + 3 * math.sin(t * 4 + j + k), R0 - 5 - 3 * t)) for t in (0, .25, .5, .75, .92, 1)], [w * .62 * r for r in (1, 1.05, 1, .85, .6, q)], j + k)
             if j % 2:
                 C.loft(g, "Pith", I4, [[M @ V((x, (j - 2) * side * .2 + y * w * .36 * q, R0 - 15 + z * 2 * q)) for y, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for x, q in ((-8, 1), (l * .4, .9), (l * .8, .1))])
 

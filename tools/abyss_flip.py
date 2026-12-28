@@ -1,136 +1,116 @@
 # -*- coding: utf-8 -*-
-"""abyss_flip.py — 심연 전경(2026-12-28): 스튜디오의 진짜 대륙을 그대로 위아래로 뒤집어 관측실 창밖에 매단다 → Surface.심연
-사용자: "대륙 전체를 뒤집어서 역전시켜놓은 듯한 형태" · "대륙화 시킨 다음에 뒤집어서 색감 어둡게 한 다음에 하자". x · z 는 그대로, 높이만 y → TOP - y.
-창에서 보이는 것만 만든다: 작아서 안 보이는 것(ANG 보다 작게 보임)과 앞에 가린 것은 뺀다. 먼 땅은 밑판(CELL)이 받친다.
-  python tools/abyss_flip.py        대륙을 고친 뒤 다시 돌리면 새 모습으로 바뀐다(1분쯤). 어둠 상자 · 고리 신전은 mire_abyss.py(늪지대3/심연)"""
+"""abyss_flip.py — 심연 전경(2026-12-28 2판): 뒤집힌 대륙을 매단다 → Surface.심연. 어느 쪽에서 봐도 온전하다(1판은 창 세 곳에서 보이는 조각만 있어 "세계가 아예 깨져" 보였다).
+사용자: "건물들 내부 구현 안 하고 들어가지도 못하게 해서 최대한 최적화" · "아래로 파인 지형들 고려해서" · "심연쪽 탑은 완성된 멀쩡한 탑으로". x · z 는 그대로, 높이만 y → TOP - y.
+  땅 · 집 부품 · 나무 = 구운 메시 타일(abyss_bake.py → models/abyss_kit.py)   큰 구조물 = 틀을 통째로 반 바퀴 돌려 매단 것, 집이면 속을 채운다   탑 = models/sanc_whole_kit.py
+
+대륙을 고친 뒤 다시 하는 순서(3분쯤):
+  python tools/continent_scan.py all · python tools/abyss_scan.py · python tools/abyss_bake.py · blender -b -P models/abyss_kit.py
+  python tools/import_fbx.py models/AbyssLand_1.fbx … _6.fbx · python tools/kalodor_kit.py AbyssLand · python tools/abyss_flip.py
+어둠 상자 · 둘레 바다 · 고리 신전은 mire_abyss.py(늪지대3/심연). 땅 위에 있을 때는 RegionAtmosphere 가 통째로 꺼 둔다."""
+import json
+import os
 import sys
 
 import mire_abyss as A
+from abyss_scan import HEAD
 from studio_run import Studio
 
-CODE = """
-local TOP, EYE, ANG, CELL, SOUTH = %f, { Vector3.new(712, %f, 2146), Vector3.new(625, %f, 2146), Vector3.new(799, %f, 2146) }, .006, 80, 2150
-local roots = { workspace.Schneereich }
-for _, c in workspace.Surface:GetChildren() do if c.Name ~= "심연" then table.insert(roots, c) end end
+CODE = HEAD + """
+local TOP, TOWER = %f, Vector3.new(%f, 13, %f)
+local AT = game:GetService("HttpService"):JSONDecode([==[%s]==])
+local kit = game.ServerStorage.RomanKit
 local old = workspace.Surface:FindFirstChild("심연") if old then old:Destroy() end
 local top = Instance.new("Folder") top.Name = "심연"
-local last = os.clock()
-local function rest() if os.clock() - last > .2 then task.wait() last = os.clock() end end
-local V = Color3.fromRGB(58, 44, 92)
-local function dark(c, neon)
-	local h, s, v = c:ToHSV()
-	if neon then return Color3.fromHSV(.74, .55, math.clamp(v, .5, .95)) end                      -- 등불 · 용암 · 수정은 모두 보랏빛으로
-	return Color3.fromHSV(h, s * .85, v * .8):Lerp(V, .3)
-end
-local n, m = 0, nil
-local function put(p)
-	if n %% 4000 == 0 then m = Instance.new("Model") m.Name, m.ModelStreamingMode, m.Parent = "대륙", Enum.ModelStreamingMode.Persistent, top end
+local n = 0
+local function group(name) local m = Instance.new("Model") m.Name, m.ModelStreamingMode, m.Parent = name, Enum.ModelStreamingMode.Persistent, top return m end
+local function put(p, m)
 	n += 1
 	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow, p.Locked = true, false, false, false, false, true
 	p.Parent = m
 end
-local P = RaycastParams.new() P.FilterType, P.FilterDescendantsInstances, P.IgnoreWater = Enum.RaycastFilterType.Include, roots, true
--- 1. 창에서 한눈에 들어오는 크기인 것
-local cand = {}
-for _, root in roots do
-	for _, p in root:QueryDescendants("BasePart") do
-		local s, c = p.Size, p.Position
-		if p.Transparency < .9 and c.Z < SOUTH and c.Y + s.Y / 2 > .5 and p.Name ~= "밑바위" then
-			local big = math.max(s.X, s.Y, s.Z)
-			local mid = s.X + s.Y + s.Z - big - math.min(s.X, s.Y, s.Z)
-			if mid / math.max(60, (c - EYE[1]).Magnitude - big / 2) > ANG then table.insert(cand, p) end
+local V = Color3.fromRGB(58, 44, 92)
+local function dark(c, k)
+	local g = (c.R + c.G + c.B) / 3
+	return Color3.new(g, g, g):Lerp(c, .8):Lerp(Color3.new(), 1 - .74 * k):Lerp(V, .3)
+end
+-- 1. 땅
+local m = group("땅")
+for name, at in AT do
+	for _, p in kit[name]:GetChildren() do
+		if p:IsA("MeshPart") then
+			local q = p:Clone()
+			q.CFrame = CFrame.new(at[1], TOP, at[2]) * p.CFrame
+			q.DoubleSided = false
+			q.RenderFidelity = Enum.RenderFidelity.Precise                                  -- 멀리서 뭉개면 층진 벼랑이 찢어져 보인다
+			put(q, m)
 		end
 	end
 end
--- 2. 앞에 가려 한 점도 안 보이는 것은 뺀다
-local AT = { Vector3.new(0, 0, 0) }
-for _, x in { -.9, .9 } do for _, y in { -.9, .9 } do for _, z in { -.9, .9 } do table.insert(AT, Vector3.new(x, y, z)) end end end
-for _, a in { Vector3.xAxis, Vector3.yAxis, Vector3.zAxis } do table.insert(AT, a * .98) table.insert(AT, a * -.98) end
-local function seen(p)
-	if not p.CanQuery then return true end
-	local h, cf = p.Size / 2, p.CFrame
-	for _, a in AT do
-		local w = cf * (h * a)
-		if w.Y > 0 then
-			for _, e in EYE do
-				local r = workspace:Raycast(e, (w - e) * 1.02, P)
-				if not r or r.Instance == p or (r.Position - e).Magnitude > (w - e).Magnitude - 2 then return true end
+local land = n
+-- 2. 큰 구조물: 틀째로 뒤집는다(조각마다 돌리면 어긋난다)
+local OUT = { "^V_Tw_", "^Chunk_Tower", "^Ring_", "^Swirl", "^V_Vine", "^V_Tuft", "^V_Ceil", "^V_Pulse", "^V_Rail", "^V_Stage", "^V_Cage", "^V_Aby", "^V_Whole", "^U_", "^D_", "^K_", "^V_Tub", "^Y_Den", "^Y_House", "^Y_Scale", "^Y_Vault", "^V_Globe", "^O_Hearth", "^V_Win", "^V_Frame" }
+local HOUSE = { "^Basilica", "^Building_", "^Casino_Under", "^Figuren", "^Granary", "^Insula", "^Observatory$", "^Palace_Main", "^Palatium", "^Shop_Row", "^Shrine_Tower", "^Sn3_[BCEGHIPST][lonam]", "^Taberna", "^Temple_", "^Thermae", "^O_Ruin_Temple", "^O_Greenhouse", "^Watchtower", "^V_Tower", "^Edge_Tower", "^Tower_Bell" }
+local function any(list, s) for _, w in list do if s:find(w) then return true end end end
+m = group("구조물")
+local done, homes = {}, 0
+for _, root in roots do for _, p in root:QueryDescendants("MeshPart") do
+	local k, s = p.Parent, p.Size
+	local a = math.max(s.X, s.Y, s.Z)
+	if k:IsA("Model") and not done[k] and p.Transparency < .5 and a >= 20 and s.X + s.Y + s.Z - a - math.min(s.X, s.Y, s.Z) >= 14 and p.Position.Y > -230 and not tree(k.Name) and not any(OUT, k.Name) and not any(HOUSE, k.Name) or (k:IsA("Model") and not done[k] and any(HOUSE, k.Name)) then
+		done[k] = true
+		if seen(p) or any(HOUSE, k.Name) then
+			local box, size = k:GetBoundingBox()
+			local ax = box.RightVector * Vector3.new(1, 0, 1)
+			ax = if ax.Magnitude > .1 then ax.Unit else Vector3.xAxis
+			local flip = CFrame.new(box.X, TOP - box.Y, box.Z) * CFrame.fromAxisAngle(ax, math.pi) * box.Rotation
+			for _, q in k:GetDescendants() do
+				if q:IsA("MeshPart") and q.Transparency < .9 and math.max(q.Size.X, q.Size.Y, q.Size.Z) >= 8 and (not any(HOUSE, k.Name) or seen(q)) then
+					local c = q:Clone()
+					c:ClearAllChildren()
+					for _, t in c:GetTags() do c:RemoveTag(t) end
+					for t in c:GetAttributes() do c:SetAttribute(t, nil) end
+					c.CFrame = flip * box:ToObjectSpace(q.CFrame)
+					c.Color = if q.Material == Enum.Material.Neon then Color3.fromRGB(150, 84, 226) else dark(q.Color, .75)
+					put(c, m)
+				end
+			end
+			if any(HOUSE, k.Name) then                                                           -- 속을 채운 덩이: 문으로 들여다보여도 어둡고, 들어갈 수 없다
+				local c = Instance.new("Part")
+				c.Name, c.Size, c.Color, c.Material = "속", Vector3.new(size.X * .6, size.Y * .55, size.Z * .6), Color3.fromRGB(20, 15, 34), Enum.Material.SmoothPlastic
+				c.CFrame = flip * CFrame.new(0, -size.Y * .2, 0)
+				put(c, m)
+				homes += 1
 			end
 		end
 	end
-	return false
-end
-local flipM = CFrame.Angles(math.pi, 0, 0)
-for _, p in cand do
 	rest()
-	if seen(p) then
-		local q
-		local x, y, z, a, b, c, d, e, f, g, h, i = p.CFrame:GetComponents()
-		if p:IsA("MeshPart") then
-			q = p:Clone()
-			for _, k in q:GetChildren() do k:Destroy() end
-			for _, t in q:GetTags() do q:RemoveTag(t) end
-			for k in q:GetAttributes() do q:SetAttribute(k, nil) end
-			q.CFrame = CFrame.new(x, TOP - y, z) * flipM * p.CFrame.Rotation                          -- 메시는 거울상이 안 되니 반 바퀴 뒤집는다
-		else
-			q = Instance.new("Part")
-			q.Shape, q.Size, q.Material, q.Transparency = p.Shape, p.Size, p.Material, p.Transparency
-			q.TopSurface, q.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-			q.CFrame = CFrame.new(x, TOP - y, z, a, -b, c, -d, e, -f, g, -h, i)
-		end
-		q.Name, q.Color, q.MaterialVariant = "심연 " .. p.Name, dark(p.Color, p.Material == Enum.Material.Neon), p.MaterialVariant
-		put(q)
-	end
-end
-local parts = n
--- 3. 먼 땅의 밑판: 작은 땅 조각을 뺀 구멍으로 바다가 비치지 않게
-local function ground(x, z)
-	local at = Vector3.new(x, 1100, z)
-	for _ = 1, 16 do
-		local r = workspace:Raycast(at, Vector3.new(0, -1600, 0), P)
-		if not r then return end
-		if r.Normal.Y > .7 and r.Instance.Size.X > 12 and r.Instance.Size.Z > 12 and r.Position.Y < 140 then return r.Position.Y, r.Instance end
-		at = r.Position - Vector3.new(0, .3, 0)
-	end
-end
-for z = -5000, SOUTH - CELL, CELL do
-	local run
-	local function flush()
-		if run then
-			local q = Instance.new("Part")
-			q.Size = Vector3.new(run.b - run.a, 24, CELL)
-			q.CFrame = CFrame.new((run.a + run.b) / 2, TOP - run.y + 12, z + CELL / 2)
-			q.Name, q.Color, q.Material = "심연 밑판", run.c, Enum.Material.Slate
-			put(q)
-			run = nil
+end end
+local build = n - land
+-- 3. 완성된 탑
+m = group("탑")
+for _, k in kit:GetChildren() do
+	if k.Name:find("^V_Whole") then
+		for _, p in k:GetChildren() do
+			if p:IsA("MeshPart") then
+				local q = p:Clone()
+				q.CFrame = CFrame.new(TOWER.X, TOP - TOWER.Y, TOWER.Z) * CFrame.Angles(math.pi, 0, 0) * p.CFrame
+				q.Color = if p.Name:find("Blue") then Color3.fromRGB(176, 130, 255) else dark(p.Color, 1.12)
+				if p.Name:find("Blue") then q.Material = Enum.Material.Neon end
+				q.RenderFidelity = Enum.RenderFidelity.Precise
+				put(q, m)
+			end
 		end
 	end
-	for x = -4000, 4000 - CELL, CELL do
-		rest()
-		local lo, who, hit, deep = 1e9, nil, 0, false
-		for _, d in { { .1, .1 }, { .9, .1 }, { .5, .5 }, { .1, .9 }, { .9, .9 } } do
-			local y, i = ground(x + CELL * d[1], z + CELL * d[2])
-			if y and y < -20 then y = 6 deep = true end                                             -- 협곡 · 구덩이: 속이 안 보이는 어두운 바닥으로
-			if y and y > 1 then hit += 1 if y < lo then lo, who = y, i end end
-		end
-		if hit == 5 then
-			local y, c = math.floor(lo / 4) * 4 - 1.5, dark(who.Color)
-			if deep then c = c:Lerp(Color3.new(0, 0, 0), .5) end
-			if run and run.y == y and run.c == c then run.b = x + CELL else flush() run = { a = x, b = x + CELL, y = y, c = c } end
-		else
-			flush()
-		end
-	end
-	flush()
 end
 top.Parent = workspace.Surface
-return string.format("볼 만한 것 %%d → 보이는 것 %%d · 밑판 %%d", #cand, parts, n - parts)
+return string.format("땅 메시 %%d · 구조물 %%d(집 %%d) · 탑 %%d", land, build, homes, n - land - build)
 """
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    st, eye = Studio(), A.TOP + 2288
+    d = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "models", "AbyssLand.json"), encoding="utf-8"))
+    st = Studio()
     try:
-        print(st.run(CODE % (A.TOP, eye, eye, eye)))
+        print(st.run(CODE % (A.TOP, A.TOWER[0], A.TOWER[1], json.dumps({k: v["at"] for k, v in d.items() if k != "_skin"}))))
     finally:
         st.close()

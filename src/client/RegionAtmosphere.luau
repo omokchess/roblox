@@ -546,6 +546,7 @@ function RegionAtmosphere.Start()
 	params.IgnoreWater = false
 	local groundY = 0
 	local lastRay = 0
+	local abyss: Instance? = nil -- 뒤집힌 대륙(tools/abyss_flip.py): 깊이 내려갔을 때만 이 화면에 둔다. 땅 위에서는 그릴 까닭이 없다
 	RunService.RenderStepped:Connect(function()
 		local camera = workspace.CurrentCamera
 		if not camera then
@@ -566,6 +567,14 @@ function RegionAtmosphere.Start()
 			local character = Players.LocalPlayer.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local at = if root then root.Position else pos
+			local surface = workspace:FindFirstChild("Surface")
+			abyss = abyss or (surface and surface:FindFirstChild("심연"))
+			if abyss then
+				local home = if pos.Y < -900 then surface else nil
+				if abyss.Parent ~= home then
+					abyss.Parent = home
+				end
+			end
 			local name = override or RegionAtmosphere.RegionAt(at.X, at.Z, at.Y)
 			local indoors = Players.LocalPlayer:GetAttribute("Indoors") ~= nil
 			local b = if override or indoors then 0 else RegionAtmosphere.StormAt(at.X, at.Z)

@@ -75,6 +75,21 @@ local function setup(holder: Model)
 	local sealed = holder:GetAttribute("StartTop") == true
 	local bottomCF = if sealed then root.CFrame - travel else root.CFrame
 	local topCF = bottomCF + travel
+	-- 오르내리는 길에 벽이 칸을 조금 물고 있으면 끼었다가 끝에서 튄다: 칸과 그 벽만 서로 지나가게 한다(플레이어는 그대로 부딪힌다)
+	for _, p in parts do
+		local met: { [BasePart]: boolean } = {}
+		for d = 0, 1, math.min(1, 4 / travel.Magnitude) do
+			local shift = bottomCF.Position + travel * d - root.Position
+			for _, wall in workspace:GetPartBoundsInBox(p.CFrame + shift, p.Size) do
+				if p.CanCollide and wall.CanCollide and wall.Anchored and not met[wall] and not wall:IsDescendantOf(cab) then
+					met[wall] = true
+					local pass = Instance.new("NoCollisionConstraint")
+					pass.Part0, pass.Part1 = p, wall
+					pass.Parent = p
+				end
+			end
+		end
+	end
 	holder:SetAttribute("Bottom", bottomCF.Position) -- 사슬을 돌리는 화면(ChainLiftView)이 칸이 간 거리를 잰다
 
 	local function newPrompt(parent: Instance): ProximityPrompt

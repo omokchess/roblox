@@ -11,6 +11,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mine_kit as A  # noqa: E402
 import mire_top_kit as Q  # noqa: E402
+import wood_kit as W  # noqa: E402  (줄기 가닥·잎 덩이: 나무 말씨를 한곳에서)
 from mine_kit import AT, C, PI, RX, RY, RZ, V, plank, slab  # noqa: E402
 from kalodor_street import limb  # noqa: E402
 
@@ -19,7 +20,7 @@ A.SKIN.update({
     "PkA": ((236, 178, 196), "Grass"), "PkB": ((246, 206, 216), "Grass"), "PkC": ((214, 146, 172), "Grass"), "WhA": ((240, 236, 226), "Grass"), "WhB": ((224, 222, 206), "Grass"),
     "FlRed": ((206, 74, 70), "SmoothPlastic"), "FlPink": ((238, 158, 186), "SmoothPlastic"), "FlWhite": ((246, 244, 236), "SmoothPlastic"), "FlYel": ((240, 204, 92), "SmoothPlastic"), "FlVio": ((152, 124, 204), "SmoothPlastic"), "FlCore": ((232, 176, 64), "SmoothPlastic"),
     "Stem": ((84, 122, 58), "Grass"), "StemD": ((66, 100, 50), "Grass"), "Pam": ((206, 190, 132), "Grass"), "PamD": ((168, 162, 100), "Grass"), "Cut": ((146, 160, 96), "SmoothPlastic"),
-    "BkA": ((92, 70, 56), "Wood"), "BkB": ((74, 57, 47), "Wood"), "Post": ((138, 90, 69), "Wood"), "PostD": ((94, 64, 51), "Wood"), "PostL": ((166, 124, 90), "Wood"), "Tile": ((85, 88, 79), "Slate"), "TileD": ((66, 69, 63), "Slate"),
+    "BkA": ((92, 70, 56), "Wood"), "BkB": ((74, 57, 47), "Wood"), "BkC": ((106, 82, 64), "Wood"), "BkD": ((62, 48, 40), "Wood"), "MsA": ((86, 116, 56), "Grass"), "MsB": ((66, 94, 48), "Grass"), "Post": ((138, 90, 69), "Wood"), "PostD": ((94, 64, 51), "Wood"), "PostL": ((166, 124, 90), "Wood"), "Tile": ((85, 88, 79), "Slate"), "TileD": ((66, 69, 63), "Slate"),
     "Pl": ((226, 220, 203), "SmoothPlastic"), "StA": ((193, 190, 176), "Limestone"), "StB": ((169, 165, 151), "Limestone"), "Teal": ((78, 111, 99), "SmoothPlastic"), "Och": ((186, 142, 78), "SmoothPlastic"), "Br": ((186, 150, 84), "Metal"), "Fe": ((70, 70, 74), "Metal"),
     "Red": ((168, 60, 52), "SmoothPlastic"), "Ln": ((214, 204, 178), "Fabric"), "LnD": ((184, 172, 146), "Fabric"), "Gls": ((150, 190, 186), "Glass"), "Glow": ((255, 206, 132), "Neon"), "Paper": ((236, 228, 206), "SmoothPlastic"), "Rp": ((168, 146, 106), "Fabric"),
 })
@@ -36,12 +37,21 @@ def lathe(g, m, M, rows, n=10):
 
 
 # ================================================================ 꽃나무
+def wind(g, m, pts, rs, seg=8, ridge=0, seed=0, n=3, *_):
+    """감겨 뻗는 가닥 여럿(rs = 반지름)"""
+    W.sq(g, m, pts, [r * 2 for r in rs], n, 2, int(seed * 10), 1)
+
+
+def puff(g, t, c, w, d, h, yaw, seed, *_):
+    W.clump(g, (t[0], t[-1]) if t[0] != t[-1] else (t[0], t[1]), c, w * 1.12, d * 1.12, h * 1.5, seed, 2 if w > 16 else 1)
+
+
 def blossom(g):
     """활 언덕의 큰 꽃나무(높이 약 128): 평원 어디서나 보이는 표지. 바람에 동쪽으로 살짝 쏠렸다"""
     T = [V((0, 0, -8)), V((0, 0, 0)), V((-1, .6, 14)), V((-3, 1.5, 32)), V((-7, 1, 50)), V((-10, -1, 66))]
-    limb(g, "BkA", T, [12, 11.4, 8.4, 7, 5.8, 4.4], 18, .07, .6, 5, .12)
+    wind(g, "BkA", T, [12, 11.4, 8.4, 7, 5.8, 4.4], 18, .07, .6, 5, .12)
     for i, (a, l, h, t) in enumerate(((14, 30, 11, 3.6), (66, 25, 9, 3), (118, 28, 12, 3.4), (170, 23, 8, 2.8), (221, 31, 12, 3.6), (272, 24, 9, 3), (322, 27, 11, 3.2))):
-        limb(g, ("BkA", "BkB")[i % 2], [po(4, a, h + 8), po(8, a + 2, h), po(l * .55, a + 6, h * .34), po(l * .86, a + 12, 1), po(l * 1.05, a + 15, -7)], [t * .6, t, t * .9, t * .6, t * .35], 9, .07, i, 4)
+        wind(g, ("BkA", "BkB")[i % 2], [po(4, a, h + 8), po(8, a + 2, h), po(l * .55, a + 6, h * .34), po(l * .86, a + 12, 1), po(l * 1.05, a + 15, -7)], [t * .6, t, t * .9, t * .6, t * .35], 9, .07, i, 4)
     arms = [(40, 150, 40, 26, 4.4), (46, 20, 46, 30, 4.6), (52, 250, 40, 30, 4.2), (56, 320, 36, 34, 4), (60, 90, 36, 36, 4), (64, 190, 28, 36, 3.6)]
     n = 0
     tones = [("PkA", "PkB", "PkC"), ("PkB", "PkA", "PkC"), ("PkC", "PkA", "PkB")]
@@ -49,13 +59,13 @@ def blossom(g):
         u = z / 66
         s = V((-10 * u * u, 1.2 * math.sin(u * 3), z))
         mid, tip = s + po(l * .5, a - 4, up * .3), s + po(l, a + 4, up)
-        limb(g, "BkA", [s - V((0, 0, 4)), s + po(l * .2, a - 6, up * .06), mid, tip], [t, t * .85, t * .6, t * .3], 10, .06, k, 4)
+        wind(g, "BkA", [s - V((0, 0, 4)), s + po(l * .2, a - 6, up * .06), mid, tip], [t, t * .85, t * .6, t * .3], 10, .06, k, 4)
         for w, o, dz in ((36, 0, 3), (27, 60, 9), (24, -64, -3), (20, 176, 8)):
             c = tip + (po(w * .46, a + o, dz) if o else V((0, 0, dz)))
-            Q.pad(g, tones[n % 3], c, w, w * .86, w * .36, a + n * 31, n + 60, 6)
+            puff(g, tones[n % 3], c, w, w * .86, w * .36, a + n * 31, n + 60, 6)
             n += 1
     for x, y, z, w in ((-11, -1, 84, 44), (-2, 10, 96, 32), (-20, -8, 98, 30), (-9, 0, 110, 28), (-12, 2, 119, 18)):
-        Q.pad(g, tones[n % 3], V((x, y, z)), w, w * .88, w * .38, n * 37, n + 60, 6)
+        puff(g, tones[n % 3], V((x, y, z)), w, w * .88, w * .38, n * 37, n + 60, 6)
         n += 1
 
 
@@ -65,18 +75,18 @@ def bloom(kind, seed):
 
     def f(g):
         rnd = random.Random(seed)
-        limb(g, "BkA", [V((0, 0, -5)), V((0, 0, 0)), V((.5, .3, 5)), V((-.4, .8, 11)), V((.3, .2, 16))], [2.1, 1.9, 1.35, 1.15, .7], 9, .07, seed, 3, .2)
+        wind(g, "BkA", [V((0, 0, -5)), V((0, 0, 0)), V((.5, .3, 5)), V((-.4, .8, 11)), V((.3, .2, 16))], [2.1, 1.9, 1.35, 1.15, .7], 9, .07, seed, 3, .2)
         for i in range(5):
-            limb(g, "BkB", [po(.4, i * 72, 2.4), po(1.6, i * 72 + 4, .8), po(3.4, i * 72 + 10, -.4), po(4, i * 72 + 12, -5)], [.4, .6, .5, .3], 6, .06, i, 2)
+            wind(g, "BkB", [po(.4, i * 72, 2.4), po(1.6, i * 72 + 4, .8), po(3.4, i * 72 + 10, -.4), po(4, i * 72 + 12, -5)], [.4, .6, .5, .3], 6, .06, i, 2)
         for i in range(4):
             a, l, z = i * 92 + seed * 31, rnd.uniform(7, 9.4), 8 + i * 2.1
             s = V((0, .5, z))
             tip = s + po(l, a, l * .62)
-            limb(g, "BkA", [s - V((0, 0, .8)), s + po(l * .5, a, l * .2), tip], [.8, .62, .34], 7, .06, i, 3)
-            Q.pad(g, t[i % 3:] + t[:i % 3], tip + V((0, 0, 1.4)), 10.5, 9.6, 5, a, seed * 7 + i, 5)
-            Q.pad(g, t[(i + 1) % 3:] + t[:(i + 1) % 3], tip + po(4.4, a + 80, 3), 7.4, 7, 4, a + 40, seed * 7 + i + 20, 3)
-        Q.pad(g, t, V((.3, .2, 20)), 13, 12, 6, seed * 20, seed + 90, 6)
-        Q.pad(g, t[1:] + t[:1], V((-1.4, .8, 24.4)), 8, 8, 4.4, seed * 33, seed + 95, 4)
+            wind(g, "BkA", [s - V((0, 0, .8)), s + po(l * .5, a, l * .2), tip], [.8, .62, .34], 7, .06, i, 3)
+            puff(g, t[i % 3:] + t[:i % 3], tip + V((0, 0, 1.4)), 10.5, 9.6, 5, a, seed * 7 + i, 5)
+            puff(g, t[(i + 1) % 3:] + t[:(i + 1) % 3], tip + po(4.4, a + 80, 3), 7.4, 7, 4, a + 40, seed * 7 + i + 20, 3)
+        puff(g, t, V((.3, .2, 20)), 13, 12, 6, seed * 20, seed + 90, 6)
+        puff(g, t[1:] + t[:1], V((-1.4, .8, 24.4)), 8, 8, 4.4, seed * 33, seed + 95, 4)
     return f
 
 

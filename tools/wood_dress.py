@@ -39,12 +39,12 @@ LANDS = """
  G##uKuGv .  .  #uGG  Guv.vHul  .tr.    y.t. y.t.ytl.t.yt
  v##GuGuH .uG. .#Gvu  uHuG.uGt  y.t.    .t .t.yr.t.y.tyt.
  uGuHuvGu .vuHvu.uHu  Gvu.GuH
- GuHv.uvG .    vG  uGuHuGuvG
- uGuGvHuv .    uG  GvGuv.Gu
- vHu    u .    Gu  uGu   . t
- GuG    v .    uH  Gvu .    .  .t.y.t.y. t.yt.y.tl.y.ty
- uHv    u .Gvu.vG      .t.y.t          t.  .t.yt.r.t.y
- Gu     v .uvGuGu      .y.tl.y.ty.t    y.t .y.t.yt.t.yty
+ GuHv.uvG uG   vG  uGuHuGuvG
+ uGuGvHuv KuvG uG  GvGuv.Gu
+ vHuGuvKu uGvH Gu  uGu   . t
+ GuGvHuGv .uKv uH  Gvu .    .  .t.y.t.y. t.yt.y.tl.y.ty
+ uHvGuKuu .Gvu.vG      .t.y.t          t.  .t.yt.r.t.y
+ GuuvGu v .uvGuGu      .y.tl.y.ty.t    y.t .y.t.yt.t.yty
  vGuHvu.v .Guv.uGuHvGuG.Gu.uKvu.t.y    .yt .t.ytl.y.t.y
 .uGv         Guv.uGuKvHu.uGuHvGuKt.yty.t.t ..yt.y.tyt.yt
 .   v.uGuv.v            uGvKuHuGvuGuHuKuG   uGuOuGvKuGuH
@@ -306,7 +306,6 @@ def plant(P, S, G, kit):
     X, Z = G.X, G.Z
     at = lambda p, q: S.at(X(p), Z(q))                                                           # noqa: E731
     busy = [(u - w / 2 - 6, u + w / 2 + 6, v - d / 2 - 6, v + d / 2 + 6) for _, u, v, w, d, _ in G.D["fights"]] + [G.D["rest"], (1390, 2690, 1166, 1344), (1230, 1710, 2470, 2910), (1000, 1400, 50, 310)]
-    busy += [(p - 74, p + 74, q - 74, q + 74) for p, q, *_ in wood_town.TREES.values()] + [(700, 790, 1300, 1370), (370, 410, 1280, 1520), (190, 410, 1270, 1320)]
 
     def free(p, q, r, flat):
         h = [at(p + a * r, q + b * r) for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7))]
@@ -322,6 +321,8 @@ def plant(P, S, G, kit):
                 p, q = 50 * i + 25 + dp + JIT[n % 9][0] * 16, 50 * j + 25 + dq + JIT[n % 9][1] * 16
                 tree = name in THIN
                 P.group = "나무" if tree else "풀숲"
+                if wood_town.busy(p, q, 12 if tree else 3) or (tree and s > 1.2 and math.dist((p, q), wood_town.W.AT) < 250):    # 세계수 발치는 낮은 것만
+                    continue
                 if not free(p, q, 12 if tree else 9 if name == "바위" else 5, .9) or any(math.dist((p, q), t[:2]) < (34 if tree and s > 1 and t[2] > 1 else 9) for t in big):
                     continue
                 if name == "바위":
@@ -364,7 +365,7 @@ def build(P, S, G, views, spots):
         for r in rows:
             kit(*r)
     P.put("등빛", (.3, .3, .3), (X(305), 66, Z(398)), "amber", "SmoothPlastic", t=1.0, hit=False, light=[*WARM, 40, 1])
-    for n, p, q, y, yaw in (("서문", 40, 1790, None, -90), ("하이우드 밑", 470, 1500, None, 180), ("하이우드 위", 334, 1470, 150, 180), ("휴식처", 326, 420, None, 0), ("맥동", 1200, 352, None, 0), ("빈터", 1500, 1396, None, -90), ("솔르헨 도서관", 1520, 2440, None, 180), ("동쪽 포구", 2810, 2200, None, 90)):
+    for n, p, q, y, yaw in (("서문", 40, 1790, None, -90), ("하이우드", 474, 1604, None, 180), ("휴식처", 326, 420, None, 0), ("맥동", 1200, 352, None, 0), ("빈터", 1500, 1396, None, -90), ("솔르헨 도서관", 1520, 2440, None, 180), ("동쪽 포구", 2810, 2200, None, 90)):
         spots.append(dict(zone="숲", name=n, tag="TeleportSpot", at=[X(p), (S.at(X(p), Z(q)) if y is None else y) + 3.2, Z(q)], yaw=yaw, attributes=dict(SpotName=n, Region="숲")))
     for i, v in enumerate(VIEWS):
         p, q, r, s, ty, *y = v
@@ -374,6 +375,6 @@ def build(P, S, G, views, spots):
     return bad
 
 
-VIEWS = [(80, 1780, 480, 1500, 120), (470, 1600, 470, 1300, 160), (394, 1520, 390, 1350, 60), (330, 1475, 300, 1420, 158, 150), (366, 1392, 640, 1330, 190, 150), (560, 1336, 648, 1450, 220, 195), (648, 1390, 648, 1720, 262, 195), (580, 1760, 540, 2060, 240, 255), (540, 2040, 338, 1860, 190, 225), (800, 1350, 722, 1340, 90),
+VIEWS = [(30, 1800, 470, 1900, 300), (250, 1668, 470, 1720, 60), (474, 1596, 470, 1900, 200), (560, 1700, 420, 1540, 40), (420, 1650, 146, 1630, 40), (700, 1650, 806, 1550, 40), (240, 1700, 122, 1792, 34), (780, 1980, 470, 1880, 160), (474, 1610, 424, 1722, 34),
          (1400, 1256, 1700, 1256, 60), (1600, 1270, 1760, 1250, 20, 7.6), (1900, 1250, 2100, 1262, 40, 7.6), (2125, 1420, 2121, 1255, 40), (2330, 1250, 1700, 1250, 150, 144), (1200, 356, 1200, 180, 14), (1110, 107, 1240, 150, -10, 10), (1290, 236, 1150, 170, -24, -38), (1100, 1600, 1240, 1860, 40), (480, 900, 480, 700, 60),
          (420, 420, 305, 372, 62), (2380, 640, 2380, 380, 90), (2160, 1480, 1700, 1500, 40), (2500, 2220, 2240, 2200, 40), (1320, 2140, 1300, 2000, 20), (1550, 2420, 1520, 2560, 60), (1000, 640, 1250, 520, 30)]

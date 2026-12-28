@@ -352,6 +352,8 @@ def walls(P, L):
                     if land and TOP - fl < 14:                                               # 모랫골 끝: 골이 얕아 벽이 없다
                         continue
                     y1 += (nth * .5698) % 1.0
+                    if not land:                                                             # 대륙에 붙은 뒤로 바깥 벼랑은 땅에 묻혔다: 땅 위로 솟은 테두리 돌벽을 없앤다(2026-12-28 사용자)
+                        y1 = min(y1, TOP - .6 - (nth * .618) % .5)
                     if any(a - 5 < (g[0] + g[1]) / 2 < b + 5 and c - 5 < (g[2] + g[3]) / 2 < e + 5 for a, b, c, e in roofs):   # 지하 유적 안벽: 천장 밑에서 멈춘다
                         y1 = min(y1, TOP - 22)
                     if ((land_[:, 0] < g[1]) & (land_[:, 1] > g[0]) & (land_[:, 2] < g[3]) & (land_[:, 3] > g[2])).any():   # 지상 돌다리 어귀는 트인다

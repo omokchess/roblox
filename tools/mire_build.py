@@ -96,7 +96,7 @@ def grids():
 class Mire(N.Sheet):
     """늪 땅: 길은 표에 적은 높이 그대로(물·낮은 땅 위로는 둑이 된다)"""
 
-    INSET = .04
+    INSET, ZERO = .04, 0.0
     FLAT = ("섬", "구덩이", "터")                                                              # 높이를 뭉개지 않고 표에 적은 그대로 두는 땅
 
     def __init__(self, m, h, k, road, val, heaps=()):
@@ -105,7 +105,7 @@ class Mire(N.Sheet):
         self.kind = k.repeat(N.F, 0).repeat(N.F, 1)
         self.kind[road] = KIND.index("길")
         flat = np.isin(k, [KIND.index(q) for q in self.FLAT])
-        super().__init__(m, h, heaps, flat=flat, zero=0.0, road=None)
+        super().__init__(m, h, heaps, flat=flat, zero=self.ZERO, road=None)
         y, r = self.y, road & self.m
         y[r] = np.round(near[r] / .7) * .7
         for _ in range(2):                                                                   # 길 높이를 한 번 고른다(꺾이는 데)

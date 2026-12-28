@@ -1,81 +1,53 @@
 # -*- coding: utf-8 -*-
-"""wood_town.py — 하이우드(2026-12-28): 큰 나무 다섯에 매달린 마을. wood_dress.py 가 부른다: build(P, G, kit). 틀 = models/wood_kit.py
-
-높이 살수록 귀하다고 믿는 마을이라 집마다 높이가 다르다: 여관 150 → 대장간 175 → 잡화·약방 195 → 길드 225 → 금고 255. 흔들다리 다섯이 고리로 잇는다.
-오르는 길 둘: 여관 나무를 감아 오르는 「뿌리 길」(걷기)과 장터 나무의 「두레 승강기」. 집은 줄기에 등을 대고 서서 앞마루가 마을 한가운데를 본다."""
+"""wood_town.py — 하이우드(2026-12-28 3판): 세계수 발치의 마을. wood_dress.py 가 부른다: build(P, G, kit, S). 틀 = models/wood_kit.py · world_kit.py
+사용자: "커다란 나무 여러개에 집을 짓지 말고, 그냥 바닥에다 집을 짓되, 세계수 짱 커다란걸 하나 숲에 박아놓자 그냥."
+세계수(높이 900, 손 표 = world_tree.py)가 남쪽에 서고 그 앞이 마당이다. 서문 길은 아치처럼 솟은 두 뿌리 밑을 지난다. 기능 건물 여섯은 모두 땅에 선다."""
+import json
 import math
-import random
+import os
 
 import canyon_town as T
 import geo_build as B
 import geo_shops as SH
 import mire_deep as DP
 import mire_town as MT
+import world_tree as W
 from geo_props import FIRE
 
 B.C.update({"wd0": (134, 106, 76), "wd1": (114, 88, 63), "wd2": (152, 122, 87), "wdD": (86, 66, 50), "wdL": (174, 141, 101), "bk0": (98, 76, 58), "bk1": (80, 61, 47), "rp0": (186, 160, 112), "rp1": (150, 126, 88),
             "hrG": (74, 98, 58), "hrG1": (62, 84, 50), "hrG2": (88, 112, 66), "hrR": (142, 76, 52), "hrR1": (122, 64, 45), "hrR2": (160, 90, 60), "hrY": (166, 124, 66), "hrY1": (144, 106, 57), "hrB": (74, 88, 92), "hrB1": (62, 74, 79), "brass": (186, 148, 80)})
 W0, WP = "Wood", "WoodPlanks"
+T_WARM = (255, 198, 122)
 YAW = {"N": 0, "S": 180, "E": -90, "W": 90}
 BROWN = ("wd0", "wd1", "wd2", "wd1")
 
-# 큰 나무: 이름 → (p, q, 반 폭, 꼭대기, 땅, 줄기 씨앗, 마루 높이)
-TREES = {"여관": (300, 1390, 42, 500, 20, 0, 150), "장터": (640, 1310, 45, 560, 20, 1, 195), "대장": (310, 1800, 40, 460, 20, 1, 175), "왕관": (650, 1740, 52, 660, 20, 0, 255), "길드": (540, 2120, 42, 520, 20, 1, 225)}
-# 나무마다 옆 가지: (땅에서 높이, 어느 쪽(도: 0 = 남, 90 = 동), 틀, 배율). 마루·다리·계단을 비켜 손으로 골랐다
-LIMBS = {
-    "여관": [(236, 250, "A", .9), (262, 20, "B", 1), (300, 130, "A", .85), (330, 320, "B", 1), (118, 285, "C", .9)],
-    "장터": [(284, 60, "A", 1), (312, 200, "A", .95), (350, 300, "B", 1.1), (376, 120, "B", 1.1), (120, 150, "B", .8), (92, 200, "C", 1)],
-    "대장": [(250, 280, "A", .95), (278, 170, "B", 1.1), (300, 30, "A", .85), (110, 250, "B", .9), (128, 330, "C", 1)],
-    "왕관": [(350, 80, "A", 1.15), (376, 210, "A", 1.1), (420, 320, "A", 1), (446, 140, "B", 1.2), (170, 70, "B", 1), (130, 130, "C", 1.2), (196, 330, "C", 1)],
-    "길드": [(306, 90, "A", 1), (332, 230, "A", .9), (368, 340, "B", 1.1), (140, 100, "B", .9), (110, 220, "B", .8), (164, 300, "C", 1)],
-}
-CROWN = [(10, 118, 96), (72, 106, 118), (128, 126, 88), (190, 112, 112), (246, 120, 92), (305, 104, 124)]            # wood_kit.gi_top 의 가지 끝
+
+def curve(pts, n=4):
+    """뿌리 틀(models/wood_kit.py 의 sq)과 같은 캣멀롬 곡선"""
+    p, out = [pts[0], *pts, pts[-1]], []
+    for i in range(1, len(p) - 2):
+        for k in range(n):
+            t = k / n
+            out.append(tuple(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(*p[i - 1:i + 3])))
+    return out + [pts[-1]]
 
 
-def half(n, y=None):
-    """줄기 반 폭(껍질 포함)"""
-    _, _, r, H, g, _, d = TREES[n]
-    return r * (1.06 - .2 * ((d if y is None else y) - g) / (H - g))
+def world(P, G, kit):
+    """세계수: 틀 열넷을 한자리에 놓고, 줄기와 뿌리에 부딪힘을 맞춘다(아치 뿌리는 땅에 닿은 끝에서 걸어 오를 수 있다)"""
+    p, q = W.AT
+    P.zone, P.group = "하이우드", "세계수"
+    for n in [k for k in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "models", "WorldKit.json"), encoding="utf-8")) if k[0] == "V"]:
+        kit(n, p, q, 0, 1, y=W.G0)
+    for (a, r), (b, _) in zip(W.TRUNK, W.TRUNK[1:]):
+        for yaw in (0, 45):
+            P.put("막이", (r * 1.72, b - a, r * 1.72), (G.X(p), W.G0 + (a + b) / 2, G.Z(q)), "bk0", W0, (0, yaw, 0), t=1.0)
+    for n in range(len(W.ROOTS)):
+        rows = curve([r[:4] for r in W.root(n)])
+        for (x0, z0, h0, w0), (x1, z1, h1, w1) in zip(rows[2:], rows[3:]):
+            L, w = math.dist((x0, z0, h0), (x1, z1, h1)), (w0 + w1) / 2 * .8
+            P.put("막이", (w, w, L + w * .2), (G.X(p) + (x0 + x1) / 2, W.G0 + (h0 + h1) / 2, G.Z(q) + (z0 + z1) / 2), "bk0", W0, (math.degrees(math.asin((h0 - h1) / L)), math.degrees(math.atan2(x1 - x0, z1 - z0)), 0), t=1.0)
 
 
-def giant(P, G, kit, n):
-    """큰 나무 하나: 밑동 + 줄기 토막 + 우듬지 + 잎 지붕"""
-    p, q, r, H, g, seed, deck = TREES[n]
-    P.zone, P.group = "하이우드", n + " 나무"
-    s = r / 50
-    kit("V_Gi_Base_" + "AB"[seed], p, q, 0, s, y=g)
-    P.box("막이", G.X(p - r * 1.06), G.X(p + r * 1.06), g - 6, g + 176 * s, G.Z(q - r * 1.06), G.Z(q + r * 1.06), "bk0", W0, t=1.0)
-    rnd = random.Random(seed + 1 + 40)                                                            # gi_base 와 같은 차례로 뽑아 뿌리마다 부딪힘을 맞춘다
-    for i in range(12):
-        a = math.radians(i * 30 + rnd.uniform(-7, 7) + (seed + 1) * 11)
-        l, h, w = rnd.uniform(94, 142), rnd.uniform(46, 96), rnd.uniform(19, 31)
-        b = 50 / max(abs(math.cos(a)), abs(math.sin(a)))
-        pts = [(b * .95, h * .72, w), (b + (l - 50) * .34, h * .3, w * .92), (b + (l - 50) * .7, h * .1, w * .74), (b + l - 50, -5, w * .5)]
-        for (u0, z0, w0), (u1, z1, w1) in zip(pts, pts[1:]):
-            th = (w0 + w1) / 2 * s * .84
-            L = math.hypot(u1 - u0, z1 - z0) * s
-            u, z = (u0 + u1) / 2 * s, (z0 + z1) / 2 * s
-            P.put("막이", (th, th, L), (G.X(p) - u * math.cos(a), g + z, G.Z(q) + u * math.sin(a)), "bk0", W0, (math.degrees(math.atan2(z0 - z1, u1 - u0)), math.degrees(math.atan2(-math.cos(a), math.sin(a))), 0), t=1.0)
-    y, st = g + 176 * s, s * .8
-    top = H - 250 * st
-    m = max(1, math.ceil((top - y) / (116 * s * .92)))
-    for i in range(m):
-        k = s * (.965 - .165 * (i + .5) / m)
-        kit("V_Gi_Mid_" + "ABC"[(i + seed) % 3], p, q, 90 * ((i * 2 + seed) % 4), k, y=y + (top - y) * i / m - 1)
-        P.box("막이", G.X(p - 51 * k), G.X(p + 51 * k), y + (top - y) * i / m, y + (top - y) * (i + 1) / m, G.Z(q - 51 * k), G.Z(q + 51 * k), "bk0", W0, t=1.0)
-    kit("V_Gi_Top", p, q, 0, st, y=top - 2)
-    for i, (a, l, h) in enumerate(CROWN):
-        a = math.radians(a + 8)
-        kit("V_Crown_" + "BBBBCB"[i], p - l * st * math.cos(a), q + l * st * math.sin(a), i * 60, st * (1.15, 1, 1.2, 1.05, 1.5, 1.1)[i], y=top + (44 + h) * st)
-    kit("V_Crown_A", p, q, seed * 90, st * 1.12, y=top + 196 * st)
-    kit("V_Crown_B", p + 12, q - 8, 45, st * .9, y=top + 238 * st)
-    for h, a, k, big in LIMBS[n]:
-        t = math.radians(a)
-        d = half(n, g + h) - 4
-        kit("V_Gi_Branch_" + k, p + d * math.sin(t), q + d * math.cos(t), a + 180, big * s, y=g + h)
-
-
-# ================================================================ 마루 · 다리 · 계단
 def rail(P, ax, f, a, b, y):
     """밧줄 난간(설계도 → 이미 세계 좌표). 기둥은 손으로 깎은 통나무, 위아래 두 줄"""
     n = max(1, round((b - a) / 9))
@@ -88,218 +60,32 @@ def rail(P, ax, f, a, b, y):
     box("막이", a, b, .25, y, y + 5, "wd0", W0, t=1.0)
 
 
-def deck(P, G, n, out, extra=(), gaps=()):
-    """나무를 두른 널마루. out = (서, 동, 북, 남) 으로 줄기 가운데에서 뻗은 거리, extra = 덧댄 네모, gaps = 난간을 비울 자리(설계도 네모)"""
-    p, q, *_, y = TREES[n]
-    P.group = n + " 마루"
-    h = half(n) - 1.5
-    w, e, no, so = p - out[0], p + out[1], q - out[2], q + out[3]
-    R = [(w, e, no, q - h), (w, e, q + h, so), (w, p - h, q - h, q + h), (p + h, e, q - h, q + h), *extra]
-    X, Z = G.X, G.Z
-    for k, (a, b, c, d) in enumerate(R):
-        v, i = c, 0
-        while v < d - .05:                                                                         # 널: 동서로 길게, 이음매 어긋나게
-            t = min((3.4, 4.2, 3.0, 3.8)[(i + k) % 4], d - v)
-            L, u = b - a, a
-            for s in ((.37, .74, 1), (.55, 1), (.28, .66, 1))[(i + k) % 3] if L > 26 else (1,):
-                P.box("마루 널", X(u) + .05, X(a + L * s) - .05, y - .9, y - (i * 7 + k) % 4 * .03, Z(v) + .05, Z(v + t) - .05, BROWN[(i * 3 + int(s * 10)) % 4], WP)
-                u = a + L * s
-            v, i = v + t, i + 1
-        m = max(1, round((b - a) / 15))
-        for i in range(m + 1):
-            u = a + 1.2 + (b - a - 2.4) * i / m
-            P.box("마루 장선", X(u) - .8, X(u) + .8, y - 2.6, y - .9, Z(c) + .3, Z(d) - .3, "wdD", W0)
-    for i, (a, b, c, d) in enumerate(((w, e, no, no + 2), (w, e, so - 2, so), (w, w + 2, no + 2, so - 2), (e - 2, e, no + 2, so - 2))):
-        P.box("마루 도리", X(a), X(b), y - 3.9, y - 2.5, Z(c), Z(d), "wd1", W0)
-    for dx, dz, reach in ((-1, 0, out[0]), (1, 0, out[1]), (0, -1, out[2]), (0, 1, out[3])):       # 줄기에서 뻗친 버팀대
-        for s in (-.62, 0, .62):
-            L = (reach - h) * 1.25
-            a = math.atan2(reach - h - 2, L)
-            cx, cz = X(p) + dx * (h + (reach - h) / 2 - 1) + dz * s * h, Z(q) + dz * (h + (reach - h) / 2 - 1) + dx * s * h
-            P.put("마루 버팀", (2.2, math.hypot(reach - h, L), 2.2), (cx, y - 3 - L / 2, cz), ("bk0", "bk1")[int(s != 0)], W0, (math.degrees(a) * dz, 0, -math.degrees(a) * dx), hit=False)
-    ins = lambda b, u, v: b[0] < u < b[1] and b[2] < v < b[3]                                    # noqa: E731
-    for a, b, c, d in R[:4] + list(extra):
-        for ax, f, s, u0, u1 in (("p", c, -1, a, b), ("p", d, 1, a, b), ("q", a, -1, c, d), ("q", b, 1, c, d)):
-            run = None
-            k = u0
-            while k < u1 + 1.01:                                                                 # 끝이 반듯한 수가 아니어도 마지막 토막을 닫는다
-                at = (min(k + .5, u1 - .1), f + s * 1.2) if ax == "p" else (f + s * 1.2, min(k + .5, u1 - .1))
-                on = k < u1 - .01 and not any(ins(o, *at) for o in R) and not any(ins(o, *at) for o in gaps) and not (abs(at[0] - p) < h + 2 and abs(at[1] - q) < h + 2)
-                if on and run is None:
-                    run = k
-                if not on and run is not None:
-                    if k - run > 2:
-                        rail(P, ax, (Z if ax == "p" else X)(f - s * .8), (X if ax == "p" else Z)(run + .3), (X if ax == "p" else Z)(min(k, u1) - .3), y)
-                    run = None
-                k += 1
-
-
-def bridge(P, G, name, a, b, w=11.0, sag=.045):
-    """흔들다리: a, b = (p, q, 높이)"""
-    P.group = name
-    A, Q = (G.X(a[0]), a[2], G.Z(a[1])), (G.X(b[0]), b[2], G.Z(b[1]))
-    L = math.dist(A, Q)
-    yaw = math.atan2(Q[0] - A[0], Q[2] - A[2])
-    sx, sz = math.cos(yaw), -math.sin(yaw)
-
-    def at(t, o=0.0, h=0.0):
-        return (A[0] + (Q[0] - A[0]) * t + sx * o, A[1] + (Q[1] - A[1]) * t - L * sag * 4 * t * (1 - t) + h, A[2] + (Q[2] - A[2]) * t + sz * o)
-
-    def bar(nm, s, e, wide, tall, c, m, **k):
-        l = math.dist(s, e)
-        P.put(nm, (wide, tall, l + .15), tuple((u + v) / 2 for u, v in zip(s, e)), c, m, (-math.degrees(math.asin((e[1] - s[1]) / l)), math.degrees(yaw), 0), **k)
-    n = round(L / 2.7)
-    for i in range(n):
-        s, e = at(i / n), at((i + 1) / n)
-        bar("다리 널", tuple(v - (.45 if j == 1 else 0) for j, v in enumerate(s)), tuple(v - (.45 if j == 1 else 0) for j, v in enumerate(e)), w - (.2, .9, .5)[i % 3], .8, BROWN[i * 3 % 4], WP)
-    m = max(4, round(L / 14))
-    for i in range(m):
-        t0, t1 = i / m, (i + 1) / m
-        for o in (-w / 2, w / 2):
-            for h, k, c in ((-.9, .55, "rp1"), (4, .5, "rp0"), (2.2, .3, "rp1")):
-                bar("다리 밧줄", at(t0, o, h), at(t1, o, h), k, k, c, "Fabric", hit=False)
-            bar("막이", at(t0, o, 2.4), at(t1, o, 2.4), .3, 5.6, "wd0", W0, t=1.0)
-            if i:
-                x, y, z = at(t0, o)
-                P.box("다리 세로줄", x - .16, x + .16, y - .9, y + 4.2, z - .16, z + .16, "rp0", "Fabric", hit=False)
-    for t, c in ((0, a), (1, b)):
-        for o in (-w / 2 - .6, w / 2 + .6):
-            x, y, z = at(t, o)
-            P.kit("V_Rope_Post", x, c[2], z)
-            P.kits[-1] += [False, name]
-            P.box("막이", x - 1.2, x + 1.2, c[2], c[2] + 11, z - 1.2, z + 1.2, "wd0", W0, t=1.0)
-        x, y, z = at(t, 0)
-    for t in (.33, .67) if L > 200 else (.5,):                                                    # 다리 밑에 매단 등
-        x, y, z = at(t, 0, -1)
-        P.kit("V_Hang_Lamp", x, y, z)
-        P.kits[-1] += [False, name]
-        P.put("등빛", (.3, .3, .3), (x, y - 7.6, z), "amber", "SmoothPlastic", t=1.0, hit=False, light=[255, 198, 122, 44, 1])
-
-
-def climb(P, G, S):
-    """뿌리 길: 여관 나무를 감아 오르는 널계단(폭 12)"""
-    P.group = "뿌리 길"
-    X, Z = G.X, G.Z
-    p, q, *_ = TREES["여관"]
-    path = [("N", 388, 1502, 1308, 20, 79), ("W", 1302, 382, 218, 79, 133), ("S", 212, 1308, 1360, 133, 150)]          # (쪽, 고정 자리, 어디서, 어디까지, 낮은 곳, 높은 곳)
-    seq = 0
-    for d, f, a, b, lo, hi in path:
-        n = round((hi - lo) / 1.18)
-        s = 1 if b > a else -1
-        L = abs(b - a) - (0 if d == "S" else 0)
-        for i in range(n):
-            u0, u1 = a + s * L * i / n, a + s * L * (i + 1) / n
-            y = lo + (hi - lo) * (i + 1) / n
-            c0, c1 = sorted((u0 - s * .5, u1 + s * .3))
-            seq += 1
-            for k, (e, g) in enumerate(((-6, -.6), (-.6, 6)) if seq % 2 else ((-6, 1.4), (1.4, 6))):
-                r = (X(f + e), X(f + g), y - 1.1, y - .03 * ((seq + k) % 3), Z(c0), Z(c1)) if d in "NS" else (X(c0), X(c1), y - 1.1, y - .03 * ((seq + k) % 3), Z(f + e), Z(f + g))
-                P.box("계단 널", *r, BROWN[(seq * 3 + k) % 4], WP)
-        for e in (-5.2, 5.2):                                                                      # 계단 옆 귀틀과 난간
-            A, E = ((f + e, a), (f + e, b)) if d in "NS" else ((a, f + e), (b, f + e))
-            l = math.hypot(L, hi - lo)
-            yaw = 0 if d in "NS" else 90
-            pitch = math.degrees(math.atan2(hi - lo, L)) * (-1 if s > 0 else 1)
-            mid = (X((A[0] + E[0]) / 2), (lo + hi) / 2, Z((A[1] + E[1]) / 2))
-            for h, k, c, m, hit in ((-1.6, 1.2, "wdD", W0, True), (4.2, .5, "rp0", "Fabric", False), (2.6, .34, "rp1", "Fabric", False)):
-                P.put("계단 귀틀" if hit else "난간 밧줄", (k, k, l), (mid[0], mid[1] + h, mid[2]), c, m, (pitch, yaw, 0), hit=hit)
-            P.put("막이", (.4, 5, l), (mid[0], mid[1] + 2.8, mid[2]), "wd0", W0, (pitch, yaw, 0), t=1.0)
-            for i in range(int(L // 11) + 1):
-                u = a + s * (L - 1) * i / (L // 11) + s * .5
-                y = lo + (hi - lo) * abs(u - a) / L
-                x, z = (X(f + e), Z(u)) if d in "NS" else (X(u), Z(f + e))
-                P.box("난간 기둥", x - .45, x + .45, y - 1.4, y + 5, z - .45, z + .45, "wd1", W0)
-        for i in range(1, int(L // 26) + 1):                                                       # 받침: 땅까지 내린 기둥, 높은 데는 줄기로 뻗은 들보
-            u = a + s * L * i / (L // 26 + .3)
-            y = lo + (hi - lo) * abs(u - a) / L - 2
-            for e in (-4.6, 4.6):
-                x, z = (X(f + e), Z(u)) if d in "NS" else (X(u), Z(f + e))
-                g = S.at(x, z)
-                P.box("계단 기둥", x - 1.1, x + 1.1, g - 2, y, z - 1.1, z + 1.1, ("bk0", "bk1")[(i + (e > 0)) % 2], W0)
-            x0, x1 = sorted((f, p + (half("여관") if f > p else -half("여관")))) if d in "NS" else (u - 1.2, u + 1.2)
-            z0, z1 = (u - 1.2, u + 1.2) if d in "NS" else sorted((f, q - half("여관")))
-            P.box("계단 들보", X(x0), X(x1), y - 2.6, y - .4, Z(z0), Z(z1), "wdD", W0, hit=False)
-    for i, (a, b, c, d, y) in enumerate(((382, 394, 1290, 1302, 79), (206, 218, 1290, 1302, 133), (206, 236, 1360, 1378, 150))):                           # 모퉁이 참
-        if i < 2:
-            a, b, c, d = a - .2, b + .2, c + 5.8, d + 6.2
-        for k in range(3):
-            w = (b - a) / 3
-            P.box("계단참", X(a + w * k) + .05, X(a + w * (k + 1)) - .05, y - 1.3, y - .02 - .03 * k, Z(c), Z(d), BROWN[k + 1], WP)
-        if i < 2:
-            for x in (a + 1.4, b - 1.4):
-                P.box("계단 기둥", X(x) - 1.2, X(x) + 1.2, S.at(X(x), Z((c + d) / 2)) - 2, y - 1.2, Z((c + d) / 2) - 1.2, Z((c + d) / 2) + 1.2, "bk0", W0)
-    for y, e, w in ((79, 393.6, (382, 394)), (133, 206.4, (206, 218))):
-        rail(P, "q", X(e), Z(1296), Z(1308), y)
-        rail(P, "p", Z(1296.4), X(w[0]), X(w[1]), y)
-    x, z = X(206.8), Z(1369)
-    rail(P, "q", x, Z(1360), Z(1378), 150)
-    rail(P, "p", Z(1377.4), X(207), X(232), 150)
-    for u, v, y in ((400, 1498, 20), (376, 1498, 20)):
-        P.kit("V_Bough_Lamp", X(u), y, Z(v), 0, 1.15)
-        P.kits[-1] += [False, "뿌리 길"]
-        P.put("등빛", (.3, .3, .3), (X(u), y + 8, Z(v) - 2.6), "amber", "SmoothPlastic", t=1.0, hit=False, light=[255, 198, 122, 40, 1.1])
-
-
-def lift(P, G):
-    """두레 승강기: 장터 나무 동쪽. 큰 두레박이 도르래에 매달려 오르내린다(움직임 = MastLiftService)"""
-    cx, cz, X, Z = G.X(722), G.Z(1340), 0.0, 0.0                                                  # 뿌리 사이 빈 골. 여는 쪽(-z) = 동쪽
-    P.push(cx, 0, cz, YAW["E"])
-    lo, hi = 20.2, 195.0
-    P.group = "두레 틀"
-    for s in (-1, 1):                                                                             # 땅에서 솟은 두 기둥과 머리 들보
-        x = X + s * 12.6
-        for i in range(8):
-            a, b = lo - 3 + (hi + 47 - lo) * i / 8, lo - 3 + (hi + 47 - lo) * (i + 1) / 8
-            P.box("두레 기둥", x - 1.5 + i % 2 * .1, x + 1.5 - i % 2 * .1, a, b, Z + 11.4 + i % 2 * .08, Z + 14.4 - i % 2 * .08, ("bk0", "bk1")[i % 2], W0)
-            if i:
-                P.box("기둥 밧줄 감개", x - 1.8, x + 1.8, a - 1.2, a + 1.4, Z + 11.1, Z + 14.7, "rp1", "Fabric", hit=False)
-        P.box("기둥 밑돌", x - 3, x + 3, lo - 4, lo + 1.6, Z + 10.9, Z + 15.9, "rk1", "Slate")
-        P.box("두레 버팀", x - 1, x + 1, hi + 28, hi + 30, Z - 2, Z + 13, "wdD", W0, hit=False)
-    for i, y in enumerate((70, 122, 172)):                                                         # 줄기에 묶은 들보
-        for s in (-1, 1):
-            P.box("두레 들보", X + s * 12.6 - 1, X + s * 12.6 + 1, y + s, y + 2 + s, Z + 14, Z + 82 - half("장터", y) + 3, "wdD", W0, hit=False)
-        P.box("두레 가로대", X - 14, X + 14, y - .4, y + 1.4, Z + 12, Z + 13.8, "wd1", W0, hit=False)
-    P.box("두레 머리", X - 15, X + 15, hi + 44, hi + 46.6, Z + 11.6, Z + 14.2, "wd1", W0)
-    for z in (-3.6, 3.6):
-        P.box("두레 머리", X - 3, X + 16, hi + 40, hi + 42.4, Z + z - .9, Z + z + .9, "wdD", W0)
-    for s in (-1, 1):
-        P.box("머리 도리", X + s * 13.6 - 1, X + s * 13.6 + 1, hi + 42.2, hi + 44.4, Z - 6, Z + 14, "wd1", W0) if s > 0 else P.box("머리 도리", X - 3.4, X - 1.4, hi + 42.2, hi + 44.4, Z - 6, Z + 14, "wd1", W0)
-    P.kit("V_Pulley", X + 5.4, hi + 34, Z, 0, .44)
-    P.kits[-1] += [False, "두레 틀"]
-    P.box("바퀴 달대", X + 4.8, X + 6, hi + 34, hi + 41, Z - 3.6, Z - 3, "wdD", W0, hit=False)
-    P.box("바퀴 달대", X + 4.8, X + 6, hi + 34, hi + 41, Z + 3, Z + 3.6, "wdD", W0, hit=False)
-    P.box("두레줄", X - .35, X + .35, lo + 25, hi + 34, Z - .35, Z + .35, "rp0", "Fabric", hit=False)
-    P.box("두레줄", X + 11.2, X + 11.8, lo + 3, hi + 34, Z - .35, Z + .35, "rp0", "Fabric", hit=False)
-    P.box("줄 매는 돌", X + 10.9, X + 15, lo - 2, lo + 3.4, Z - 2.2, Z + 2.2, "rk2", "Slate")
-    for i, (a, b, c, d) in enumerate(((-13, -2, -21, -11.4), (-1.6, 10, -20, -11.4), (-8, 4, -29, -21.4))):          # 아래 타는 곳
-        P.box("디딤 돌", X + a, X + b, lo - 2, lo + .5 + .04 * i, Z + c, Z + d, ("rk1", "rk2", "rk0")[i], "Slate")
-    P.model("두레 승강기", ["SnowMastLift"], Rise=round(hi - lo - .8, 2), Speed=22, Title="두레 승강기", Persistent=True)
-    P.put("Call_Bottom", (1, 1, 1), (X - 11, lo + 4, Z - 14), "wd0", t=1, hit=False)
-    P.put("Call_Top", (1, 1, 1), (X - 11, hi + 4, Z - 14), "wd0", t=1, hit=False)
-    P.model("두레 승강기/Sn3_MastLift")
-    g = "두레 승강기/Sn3_MastLift"
-    P.kit("V_Tub", X, lo, Z)
-    P.kits[-1] += [False, g]
-    for a, b, c, d, e, f in ((-10, 10, -.3, .8, -10, 10), (-10, -9, .8, 6, -10, 10), (9, 10, .8, 6, -10, 10), (-10, 10, .8, 6, 9, 10)):
-        P.box("막이", X + a, X + b, lo + c, lo + d, Z + e, Z + f, "wd0", W0, t=1.0)
-    P.put("칸등", (.5, .5, .5), (X, lo + 9, Z), "amber", "SmoothPlastic", t=1.0, hit=False, light=[255, 198, 122, 30, 1.2])
-    P.pop()
-    x0, x1, z0, z1 = cx - 10.45, cx + 10.45, cz - 10.45, cz + 10.45                                    # 두레박이 지나는 기둥 속에 걸리는 것이 없어야 한다
-    rows = [r for r in P.rows if r[8] and not r[0].endswith(g)]
-    a, b, _ = B.world_boxes(rows)
-    bad = (a[:, 0] < x1) & (b[:, 0] > x0) & (a[:, 2] < z1) & (b[:, 2] > z0) & (b[:, 1] > lo + .1) & (a[:, 1] < hi + 25)
-    return ["두레박이 걸린다 %s %s %.0f" % (r[0], r[1], lo_) for r, k, lo_ in zip(rows, bad, a[:, 1]) if k]
-
-
 # ================================================================ 집
 DROP = ("집_마루", "마루 도리", "말뚝", "난간", "난간 기둥", "집_디딤")
 
 
 def shell(P, *a, **k):
-    """늪 마을의 널벽 집(mire_town.shell)을 마루 위에: 말뚝·앞마루는 빼고 지붕을 높고 가파르게"""
+    """늪 마을의 널벽 집(mire_town.shell)을 땅에: 말뚝·앞마루는 빼고 막돌 굽 위에 앉힌다. 지붕은 높고 가파르게"""
     n = len(P.rows)
     top = MT.shell(P, *a, **k)
     P.rows[n:] = [r for r in P.rows[n:] if r[1] not in DROP]
+    _, _, w, d = a[:4]
+    u = -w - 1.6
+    for i in range(99):                                                                           # 굽돌: 크기가 다른 막돌을 앞뒤로 두른다
+        if u > w + 1.4:
+            break
+        e = min(w + 1.8, u + (7, 5.2, 8.6, 6)[i % 4])
+        for z in (-d - 1.7 - i % 2 * .5, d - 1.6):
+            P.box("굽돌", u + .06, e - .06, -3, .15 - i % 3 * .12, z, z + 3.4 + i % 2 * .4, ("rk1", "rk0", "rk2", "rk3")[(i + int(z > 0)) % 4], "Slate")
+        u = e
+    for x in (-w - 1.7, w - 1.5):
+        for i in range(4):
+            z = -d + 1.7 + (2 * d - 3.4) * i / 4
+            P.box("굽돌", x, x + 3.2 + i % 2 * .3, -3, .1 - i % 2 * .1, z + .05, z + (2 * d - 3.4) / 4 - .05, ("rk2", "rk3", "rk0", "rk1")[i], "Slate")
+    for o in a[5]:                                                                                # 문 앞 넓은 디딤돌
+        if o[4] == "door":
+            P.box("디딤 돌", o[0] - 6, o[0] + 5.4, -3, .55, -d - 6.4, -d - 1.6, "rk2", "Slate")
+            P.box("디딤 돌", o[0] - 4, o[0] + 7, -3, .3, -d - 11, -d - 6, "rk1", "Slate")
     return top
 
 
@@ -425,40 +211,45 @@ def guild(P):
     mark(P, "Guild", -W + 2, 0, -D - 17.6, 0, .95, (1.6, 30))
 
 
-# (집, 나무, 앞이 보는 쪽, 반 깊이)
-HOUSES = [(inn, "여관", "S", 20), (store, "장터", "S", 18), (herb, "장터", "W", 18), (smithy, "대장", "E", 20), (bank, "왕관", "W", 20), (guild, "길드", "N", 21)]
-STEP = {"N": (0, -1), "S": (0, 1), "E": (1, 0), "W": (-1, 0)}
+# (집, 이름, 앞이 보는 쪽, 가운데 p, q)
+HOUSES = [(guild, "숲 길드", "S", 405, 1528), (inn, "여관", "S", 562, 1532), (smithy, "대장간", "S", 146, 1626), (herb, "약방", "N", 122, 1792), (bank, "금고", "N", 424, 1722), (store, "잡화점", "S", 806, 1562)]
+# 등: 길가의 가지등 (p, q, 돌림) · 아치 뿌리에 매단 등 (p, q, 불 높이)
+LAMPS = [(72, 1768, 0), (212, 1700, 0), (268, 1640, 180), (372, 1628, 180), (520, 1688, 0), (604, 1636, 180), (716, 1666, 0), (742, 1610, 180), (868, 1660, 0), (462, 1590, 90), (500, 1470, 90)]
+HANG = [(330, 1622, 30), (300, 1664, 34), (640, 1640, 30), (664, 1684, 34)]
+
+
+# 마당 둘레 (틀, p, q, 돌림, 배율)
+YARD = [("Log_A", 520, 1606, 20, 1.3), ("Log_A", 366, 1662, 80, 1.2), ("Bush_A", 352, 1590, 0, 1.1), ("Bush_B", 610, 1600, 40, 1.1), ("V_Fern_A", 536, 1670, 0, 1.5), ("V_Fern_A", 392, 1694, 60, 1.4), ("V_Fern_B", 384, 1592, 30, 1.5), ("V_Flower_W", 520, 1584, 0, 1.2),
+        ("V_Flower_W", 446, 1586, 50, 1.2), ("V_Flower_B", 580, 1614, 0, 1.2), ("V_Tuft_C", 548, 1618, 10, 1.4), ("V_Tuft_A", 414, 1606, 0, 1.5), ("V_Tuft_B", 560, 1694, 70, 1.4), ("Y_Toadstools", 512, 1712, 20, 1.2), ("Y_Toadstools", 356, 1730, 100, 1.4), ("Y_Toadstools", 596, 1740, 60, 1.5),
+        ("Y_Fungi", 548, 1758, 0, 1.4), ("V_Fern_A", 576, 1722, 120, 1.8), ("V_Fern_A", 332, 1760, 200, 1.8), ("V_Fern_B", 300, 1712, 10, 1.6), ("Bush_A", 224, 1660, 70, 1.1), ("V_Tuft_C", 196, 1666, 0, 1.4), ("V_Flower_W", 246, 1690, 30, 1.2), ("Bush_B", 700, 1690, 0, 1.2),
+        ("V_Fern_A", 736, 1648, 40, 1.5), ("V_Tuft_B", 690, 1626, 20, 1.4), ("V_Flower_B", 756, 1596, 0, 1.2), ("Log_A", 700, 1590, 130, 1.1), ("Oak_B", 640, 1580, 0, .9), ("Birch_A", 340, 1500, 40, 1), ("Birch_A", 622, 1500, 90, .9), ("Oak_A", 316, 1560, 10, .9), ("Birch_A", 90, 1660, 0, .9), ("Oak_B", 206, 1812, 0, .9), ("Birch_A", 880, 1530, 0, 1)]
+
+
+def busy(p, q, r=0):
+    """마을 · 세계수 자리인가(나무와 풀을 비켜 심는다)"""
+    if any(abs(p - x) < 46 + r and abs(q - z) < 42 + r for *_, x, z in HOUSES) or math.dist((p, q), W.AT) < 135 + r or (340 < p < 610 and 1584 < q < 1716):
+        return True
+    return any(h < 34 and math.dist((p, q), (W.AT[0] + x, W.AT[1] + z)) < w * .6 + r for n in range(len(W.ROOTS)) for x, z, h, w in curve([t[:4] for t in W.root(n)]))
 
 
 def build(P, G, kit, S):
-    P.zone = "하이우드"
-    for n in TREES:
-        giant(P, G, kit, n)
-    h = {n: half(n) for n in TREES}
-    deck(P, G, "여관", (68, 68, 68, h["여관"] + 62), gaps=[(230, 236, 1358, 1380), (366, 372, 1383.5, 1396.5), (268, 282, 1490, 1500)])
-    deck(P, G, "장터", (h["장터"] + 58, 70, 70, h["장터"] + 58), extra=[(710, 752, 1312, 1329.4), (732.6, 752, 1329.4, 1352)], gaps=[(530, 540, 1328, 1344), (640, 656, 1408, 1420), (729, 733, 1330, 1350)])
-    deck(P, G, "대장", (64, h["대장"] + 62, 64, 64), gaps=[(268, 282, 1730, 1738), (330, 346, 1862, 1870)])
-    deck(P, G, "왕관", (h["왕관"] + 62, 78, 78, 78), gaps=[(640, 656, 1656, 1664), (632, 648, 1816, 1824)])
-    deck(P, G, "길드", (68, 68, h["길드"] + 64, 66), gaps=[(480, 496, 2006, 2020), (582, 598, 2006, 2020)])
-    y = {n: TREES[n][6] for n in TREES}
-    e = {"여관": h["여관"] + 62, "장터": h["장터"] + 58, "대장": h["대장"] + 62, "왕관": h["왕관"] + 62, "길드": h["길드"] + 64}
-    bridge(P, G, "다리 여관-장터", (368, 1390, y["여관"]), (640 - e["장터"], 1336, y["장터"]))
-    bridge(P, G, "다리 여관-대장", (275, 1390 + e["여관"], y["여관"]), (275, 1736, y["대장"]))
-    bridge(P, G, "다리 장터-왕관", (648, 1310 + e["장터"], y["장터"]), (648, 1662, y["왕관"]))
-    bridge(P, G, "다리 대장-길드", (338, 1864, y["대장"]), (488, 2120 - e["길드"], y["길드"]))
-    bridge(P, G, "다리 길드-왕관", (590, 2120 - e["길드"], y["길드"]), (640, 1818, y["왕관"]))
-    climb(P, G, S)
-    P.group = "두레 틀"
-    for i, (u, v) in enumerate(((749, 1315), (749, 1349))):                                      # 두레 마루를 받치는 긴 기둥
-        for k in range(7):
-            P.box("두레 기둥", G.X(u) - 1.6 + k % 2 * .1, G.X(u) + 1.6 - k % 2 * .1, 16 + k * 25, min(191.4, 41 + k * 25), G.Z(v) - 1.6 + k % 2 * .1, G.Z(v) + 1.6 - k % 2 * .1, ("bk0", "bk1")[(k + i) % 2], W0)
-    jam = lift(P, G)
-    for f, n, face, d in HOUSES:
-        P.group = f.__name__ + "_" + n
-        P.group = {"inn": "여관", "store": "잡화점", "herb": "약방", "smithy": "대장간", "bank": "금고", "guild": "숲 길드"}[f.__name__]
-        dx, dz = STEP[face]
-        r = h[n] + d + .8
-        P.push(G.X(TREES[n][0] + dx * r), TREES[n][6], G.Z(TREES[n][1] + dz * r), YAW[face])
+    world(P, G, kit)
+    P.zone, P.group = "하이우드", "마당"
+    for i, (p, q, w, d) in enumerate(((452, 1640, 26, 20), (478, 1652, 22, 24), (430, 1654, 20, 16), (500, 1636, 18, 18), (458, 1666, 30, 14), (484, 1626, 24, 12), (438, 1628, 16, 14), (508, 1660, 14, 20), (470, 1684, 20, 12))):      # 넓은 막돌을 깐 마당
+        P.box("마당 돌", G.X(p - w / 2), G.X(p + w / 2), W.G0 - 2, W.G0 + .34 + i % 4 * .05, G.Z(q - d / 2), G.Z(q + d / 2), ("rk1", "rk2", "rk0", "rk2", "rk3")[i % 5], "Slate")
+    for p, q, yaw in LAMPS:
+        kit("V_Bough_Lamp", p, q, yaw, 1.15)
+        P.put("등빛", (.3, .3, .3), (G.X(p), W.G0 + 9, G.Z(q)), "amber", "SmoothPlastic", t=1.0, hit=False, light=[*T_WARM, 40, 1.1])
+    for p, q, h in HANG:
+        kit("V_Hang_Lamp", p, q, p % 90, 1.2, y=W.G0 + h)
+        P.box("등 줄", G.X(p) - .14, G.X(p) + .14, W.G0 + h, W.G0 + 58, G.Z(q) - .14, G.Z(q) + .14, "rp1", "Fabric", hit=False)
+        P.put("등빛", (.3, .3, .3), (G.X(p), W.G0 + h - 9, G.Z(q)), "amber", "SmoothPlastic", t=1.0, hit=False, light=[*T_WARM, 46, 1.1])
+    P.group = "마당 풀"
+    for r in YARD:
+        kit(*r, -.2)
+    for f, n, face, p, q in HOUSES:
+        P.group = n
+        P.push(G.X(p), W.G0 + .3, G.Z(q), YAW[face])
         f(P)
         P.pop()
-    return jam
+    return []

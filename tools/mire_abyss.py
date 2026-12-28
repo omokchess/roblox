@@ -2,14 +2,15 @@
 """mire_abyss.py — 심연 관측실 창밖의 바탕(2026-12-28 다시): 뒤집힌 바다 · 어둠 상자 · 뒤집힌 탑 끝의 고리 신전. mire_deep 이 부른다: build(P, seg).
 
 매달린 대륙 자체는 진짜 대륙을 뒤집은 것 = tools/abyss_flip.py(Surface.심연). 세계관: 윗세계와 상하대칭, 최심부 가운데에 고리 꼴 개방형 신전.
-좌표 = 대륙 좌표. TOP = 뒤집힌 바다 높이(진짜 바다 0 이 여기로 온다). 탑 끝(높이 760)이 창 눈높이(-2288)에 걸리게 잡은 값이다."""
+좌표 = 대륙 좌표. TOP = 뒤집힌 바다 높이(진짜 바다 0 이 여기로 온다). 탑 끝(높이 845)이 창 눈높이(-2288)에 걸리게 잡은 값이다."""
 import continent
 import geo_build as B
 
 B.C.update({"aSa": (120, 110, 150), "aSaL": (160, 150, 196), "aSnL": (186, 180, 220), "aGlow": (190, 150, 255)})
 TOP, SOUTH = -1540.0, 2150
+HOLE = (-1560, 860, 2150, 2800)                                               # 수렁에서 관측실로 가는 굴 자리(대륙 좌표): 뒤집힌 땅과 바다를 비운다
 OX, OZ = (-v for v in continent.OFF["늪지대"])                              # 배치표는 옛 늪 좌표
-TOWER = (-152, -600, 760)                                                    # 탑의성역3 의 탑: 자리와 높이
+TOWER = (-152, -600, 845)                                                    # 뒤집힌 탑: 자리와 높이(뾰족지붕 끝 833 바로 밑에 신전)
 SP, NE, BANDS = "SmoothPlastic", "Neon", 24                                  # 어둠은 네온(빛을 안 받아 모서리가 안 보인다), 위에서 아래로 잘게 이어지는 색
 VOID = [tuple(round(a + (b - a) * (i / (BANDS - 1)) ** 1.3) for a, b in zip((16, 12, 30), (44, 26, 84))) for i in range(BANDS)]
 B.C.update({"aVoid%d" % i: c for i, c in enumerate(VOID)})
@@ -46,11 +47,15 @@ def build(P, seg):
     lump(P, "심연으로 떨어지는 빛", x, z, 16, 16, h + 134, 2400, "aGlow", "Neon", t=.62)
     # 바깥 어둠: 하늘과 바다 밑이 비치지 않게 막은 큰 상자. 위는 뒤집힌 바다, 아래로 갈수록 보랏빛
     P.model("어둠", Persistent=True)
-    X0, X1, Z0, low = -7400, 7800, -8000, 2420
-    slab(P, "뒤집힌 바다", X0, X1, Z0, SOUTH, -16, 0, "aVoid0", NE)
-    slab(P, "어둠", X0, X1, Z0, SOUTH, low, low + 20, "aVoid%d" % (BANDS - 1), NE)
+    X0, X1, Z0, Z1, low = -7400, 7800, -8000, 8000, 2420
+    cx, cz = 4000, 5000                                                      # 대륙 네모 안의 바다는 구운 땅(abyss_bake.py)에 들어 있다: 파인 지형 자리가 뚫려야 해서
+    for x0, x1, z0, z1 in ((X0, X1, Z0, -cz), (X0, X1, cz, Z1), (X0, -cx, -cz, cz), (cx, X1, -cz, cz)):
+        slab(P, "뒤집힌 바다", x0, x1, z0, z1, -16, 0, "aVoid0", NE)
+    slab(P, "어둠 천장", X0, X1, Z0, HOLE[2], -262, -250, "aVoid0", NE)      # 파인 지형 바닥보다 높은 뚜껑: 위에서 새는 빛을 막는다
+    slab(P, "어둠", X0, X1, Z0, Z1, low, low + 20, "aVoid%d" % (BANDS - 1), NE)
     for i in range(BANDS):
         a, b, c = low * i / BANDS, low * (i + 1) / BANDS, "aVoid%d" % i
-        slab(P, "어둠", X0, X1, Z0 - 20, Z0, a, b, c, NE)
+        for z in (Z0 - 20, Z1):
+            slab(P, "어둠", X0, X1, z, z + 20, a, b, c, NE)
         for q in (X0, X1 - 20):
-            slab(P, "어둠", q, q + 20, Z0, SOUTH, a, b, c, NE)
+            slab(P, "어둠", q, q + 20, Z0, Z1, a, b, c, NE)

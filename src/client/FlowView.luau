@@ -26,6 +26,7 @@ local FALL: { [string]: Look } = {
 	["골 끝"] = { Image = LAVA_FALL, Tile = Vector2.new(16, 26), Speed = 2.4, Fade = 0, Color = CRUST, Reach = 420 },
 	["벽 용암"] = { Image = LAVA_FALL, Tile = Vector2.new(5, 9), Speed = 0.7, Fade = 0, Color = CRUST, Reach = 200 },
 	["물켜"] = { Image = WATER_FALL, Tile = Vector2.new(7, 13), Speed = 4.2, Fade = 0.1, Color = FOAM, Reach = 260 },
+	["강 폭포"] = { Image = WATER_FALL, Tile = Vector2.new(9, 13), Speed = 4.2, Fade = 0.1, Color = FOAM, Reach = 320 },
 	["솟는 물"] = { Image = WATER_FALL, Tile = Vector2.new(5, 12), Speed = 6, Fade = 0, Color = FOAM, Reach = 300 },
 }
 local TOP: { [string]: Look } = {
@@ -33,6 +34,7 @@ local TOP: { [string]: Look } = {
 	["용암 실개울"] = { Image = LAVA_TOP, Tile = Vector2.new(14, 14), Speed = 1.1, Fade = 0, Color = CRUST, Reach = 260 },
 	["물목"] = { Image = LAVA_TOP, Tile = Vector2.new(24, 24), Speed = 1.4, Fade = 0, Color = CRUST, Reach = 300 },
 	["넘친 물"] = { Image = WATER_TOP, Tile = Vector2.new(9, 9), Speed = 1.4, Fade = 0.25, Color = FOAM, Reach = 200 },
+	["강물"] = { Image = WATER_TOP, Tile = Vector2.new(26, 26), Speed = 0.9, Fade = 0.5, Color = FOAM, Reach = 420 },
 	["온천물"] = { Image = WATER_TOP, Tile = Vector2.new(15, 15), Speed = 0.45, Fade = 0.45, Color = FOAM, Reach = 260 },
 }
 -- 흐르는 쪽(x, z): 분화구에서 폭포로 → 폭포 골 북쪽으로 → 호수에서 물목(동남)으로 → 바다로. { x0, x1, z0, z1, 높이 아래, 위, 가는 쪽 }
@@ -320,7 +322,7 @@ local function buildKit(model: Model, kit: Kit)
 end
 
 function FlowView.Start()
-	local top = workspace:WaitForChild("Surface"):WaitForChild("지열지대")
+	local surface = workspace:WaitForChild("Surface")
 	folder = Instance.new("Folder")
 	folder.Name = "FlowView"
 	folder.Parent = workspace
@@ -334,6 +336,8 @@ function FlowView.Start()
 					addFall(d, { Image = LAVA_FALL, Tile = Vector2.new(9, 18), Speed = 1.8, Fade = 0, Color = CRUST, Reach = 300 })
 				elseif fall then
 					addFall(d, fall)
+				elseif d.Name == "강물" then
+					addTop(d, flat, Vector2.new(d:GetAttribute("FlowX") or 0, d:GetAttribute("FlowZ") or 1))
 				elseif flat then
 					addTop(d, flat, if d.Name == "용암" or d.Name == "물목" then courseAt(d.Position) elseif d.Name == "용암 실개울" then Vector2.new(0, 1) else function()
 						return drainWay(d, if d.Name == "넘친 물" then "물켜" else "넘친 물", d.Name == "넘친 물")
@@ -371,11 +375,16 @@ function FlowView.Start()
 			base:Destroy()
 		end
 	end
-	for _, d in top:GetDescendants() do
-		add(d)
+	for _, name in { "지열지대", "이음땅" } do -- 이음땅 = 대륙의 강(2026-12-28)
+		task.spawn(function()
+			local top = surface:WaitForChild(name)
+			for _, d in top:GetDescendants() do
+				add(d)
+			end
+			top.DescendantAdded:Connect(add)
+			top.DescendantRemoving:Connect(drop)
+		end)
 	end
-	top.DescendantAdded:Connect(add)
-	top.DescendantRemoving:Connect(drop)
 
 	local near: { Moving } = {}
 	local look = 0

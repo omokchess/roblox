@@ -30,3 +30,5 @@ tools/plain_out/
 tools/wood_out/
 tools/snow_out/
 tools/land_out/
+tools/abyss_out/
+tools/scan_*.npy

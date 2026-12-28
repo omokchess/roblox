@@ -21,6 +21,7 @@ from studio_run import Studio, quote  # noqa: E402
 
 OUT = os.environ.get("GEO_DATA") or os.path.join(HERE, "geo_out")
 STEP = 2500
+WOODY = ("광산2", "탑의성역3", "평원2", "숲3", "설원4", "이음땅")
 
 HEAD = """local HS, SS = game:GetService("HttpService"), game:GetService("ServerStorage")
 local top = workspace.Surface:FindFirstChild("@TOP@") or Instance.new("Folder")
@@ -201,13 +202,18 @@ def main():
             n = st.run(KITS % js([k for k in kits if k[0] in zones])).strip()
             st.run(SPOTS % js([s for s in spots if s["zone"] in zones]))
             st.run(MODELS % js([m for m in load("models.json") if m[0] in zones]))
-            if os.environ.get("GEO_TOP") in ("광산2", "탑의성역3", "평원2", "숲3", "설원4", "이음땅"):                                              # 기본 나무 무늬는 어두운 데서 핏빛이 된다: 무늬 없이 결만 있는 갈래(mine_wood)
+            if os.environ.get("GEO_TOP") in WOODY:                                              # 기본 나무 무늬는 어두운 데서 핏빛이 된다: 무늬 없이 결만 있는 갈래(mine_wood)
                 st.run(HEAD + MINE_WOOD + "for _, n in HS:JSONDecode(%s) do wood(zone(n)) end" % js(zones))
             if load("carve.json"):                                                           # 땅 밑 지형(사막 협곡): 그 자리 바닷물·모래 지형을 파낸다
                 st.run(HEAD + "for _, b in HS:JSONDecode(%s) do workspace.Terrain:FillBlock(CFrame.new((b[1] + b[2]) / 2, -18, (b[3] + b[4]) / 2) + OFF, Vector3.new(b[2] - b[1], 44, b[4] - b[3]), Enum.Material.Air) end" % js(load("carve.json")))
             doors = st.run(DOORS % js(load("doors.json"))).strip()
             print("문", doors, "지음", zones, "부품", len(rows), "틀", n)
             print(st.run(HEAD + "local o = {} for _, z in top:GetChildren() do local n = 0 for _, d in z:GetDescendants() do n += d:IsA('BasePart') and 1 or 0 end table.insert(o, z.Name .. ' ' .. n) end return table.concat(o, ' · ')"))
+        elif cmd == "kits":                                                                    # 이름이 앞머리로 시작하는 틀만 더 놓는다(지우지 않는다 — 빠진 것을 채울 때)
+            kits = [k for k in load("kits.json") if k[1].startswith(tuple(rest))]
+            print(OUT, "틀", *(st.run(KITS % js(kits[i:i + STEP])).strip() for i in range(0, len(kits), STEP)))
+            if os.environ.get("GEO_TOP") in WOODY:
+                st.run(HEAD + MINE_WOOD + "wood(top)")
         elif cmd in ("shots", "play"):
             import base64
             import math

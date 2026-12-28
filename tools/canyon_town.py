@@ -84,29 +84,12 @@ def jars(P, *rows):
         P.pop()
 
 
-FROND = [(0, 1.0), (38, .86), (71, 1.06), (112, .92), (146, 1.0), (183, .84), (221, 1.08), (254, .9), (289, 1.0), (327, .94)]
-
-
 def palm(P, h, lean, turn, big=1.0):
-    """대추야자: 휘어 오르는 네모 줄기 일곱 마디 + 잎 열 장(세 마디씩 처진다) + 열매 송이"""
+    """대추야자: 블렌더 틀(models/tree_kit.py) + 줄기 부딪힘"""
+    k = h / 23
+    P.kit("Palm_B" if lean > 6 else "Palm_A", 0, 0, 0, turn, round(k, 3))
     P.push(0, 0, 0, turn)
-    y, x, n = -1.0, 0.0, 7
-    for i in range(n):
-        a = lean * (1.5 - i * .22)
-        w, s = (1.9 - i * .13) * big, (h + 1) / n
-        P.put("야자 줄기", (w, s + .5, w * .96), (x + math.sin(math.radians(a)) * s / 2, y + s / 2, 0), ("trunk", "trunkD")[i % 2], "Wood", (0, i * 13, -a))
-        x, y = x + math.sin(math.radians(a)) * s, y + math.cos(math.radians(a)) * s
-    P.put("야자 속", (2.4 * big, 1.5, 2.4 * big), (x, y + .3, 0), "trunkD", "Wood", (0, 20, 0), hit=False)
-    for i, (deg, k) in enumerate(FROND):
-        P.push(x, y + .7, 0, deg)
-        up, r, q = (34, 24, 42)[i % 3], 0.0, 0.0
-        for j, (l, fall, w) in enumerate(((3.6, 0, 1.5), (3.8, 38, 2.0), (3.4, 74, 1.3))):
-            l, e = l * k * big, math.radians(up - fall)
-            P.put("야자 잎", (w * big, .2, l + .5), (0, q + math.sin(e) * l / 2, -(r + math.cos(e) * l / 2)), ("palm", "palmD", "palmL")[(i + j) % 3], "Fabric", (math.degrees(e), 0, 0), hit=False)
-            r, q = r + math.cos(e) * l, q + math.sin(e) * l
-        P.pop()
-    for a, b in ((1.1, .5), (-.7, 1.0), (.1, -1.2)):
-        P.put("대추 송이", (.9, 1.7, .9), (x + a * big, y - 1.0, b * big), "date", "Fabric", (0, 25, 8), hit=False)
+    P.box("막이", -1.1 * k, 1.1 * k, -1, h * .5, -1.1 * k, 1.1 * k, "trunk", "Wood", t=1.0)
     P.pop()
 
 

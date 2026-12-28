@@ -6,11 +6,13 @@
   GEO_DATA=tools/land_out GEO_TOP=이음땅 python tools/geo_studio.py push [구역 …]
 
 땅 엔진 = green_build(층층 판·벼랑 바위·바위 턱). 넓어서 칸을 20 으로 키웠다. 좌표는 대륙 좌표.
-지역이 이미 선 자리(continent_edge.json, 20 칸 높이표)는 한 칸만 파고들어 밑으로 들어가고, 지역 가장자리보다 높아지지 않는다."""
+지역이 이미 선 자리(continent_scan.py 가 잰 표)는 한 칸만 파고들어 밑으로 들어간다. 지역 가장자리 높이에서 시작해 멀어지며 제 높이로 풀리고(raster),
+색과 재질도 지역 빛에서 이음 땅 빛으로 번진다(blend). 강은 땅을 다 붙인 뒤에 긋는다(carve)."""
 import json
 import math
 import os
 import sys
+import warnings
 from types import SimpleNamespace
 
 import numpy as np
@@ -18,6 +20,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import canyon_build as CB  # noqa: E402
+import continent_scan as CS  # noqa: E402
 import geo_build as B  # noqa: E402
 import green_build as GB  # noqa: E402
 import land_plan as L  # noqa: E402
@@ -27,6 +30,12 @@ import plain_dress as PD  # noqa: E402
 CELL, E, X0, Z0, NX, NZ = 20, 10, -4000, -5000, 400, 500
 MB.C = CELL
 WARP = [(60, 0), (100, 20), (40, -20), (80, 40), (140, 0), (60, -40), (40, 20), (100, -20), (80, 60), (60, 20), (120, -20), (40, 0), (80, -40), (100, 40)]   # (띠 폭, 밀기): 표의 곧은 변을 들쭉날쭉하게
+SLAB = [   # 판 나누기: 240 네모 하나를 넓은 네모 여덟로(잔칸 = 10). 손으로 짠 넷을 돌려 쓴다 — "작고 촘촘한 바위 대신 넓은 바위"
+    [(0, 10, 0, 8), (10, 24, 0, 6), (10, 17, 6, 15), (17, 24, 6, 14), (0, 10, 8, 17), (10, 17, 15, 24), (17, 24, 14, 24), (0, 10, 17, 24)],
+    [(0, 7, 0, 11), (7, 16, 0, 9), (16, 24, 0, 12), (7, 16, 9, 18), (0, 7, 11, 24), (16, 24, 12, 20), (7, 16, 18, 24), (16, 24, 20, 24)],
+    [(0, 13, 0, 7), (13, 24, 0, 9), (0, 6, 7, 16), (6, 13, 7, 16), (13, 24, 9, 17), (0, 13, 16, 24), (13, 24, 17, 24)],
+    [(0, 8, 0, 10), (8, 18, 0, 8), (18, 24, 0, 13), (8, 18, 8, 17), (0, 8, 10, 18), (18, 24, 13, 24), (0, 8, 18, 24), (8, 18, 17, 24)],
+]
 PEAK = [   # 돌산 본보기: 아래부터 (x0, x1, z0, z1, 높이 비) — 반폭의 배수
     [(-1, .94, -.9, 1, .15), (-.84, .72, -.8, .84, .33), (-.66, .6, -.5, .72, .52), (-.5, .34, -.42, .44, .71), (-.36, .16, -.3, .2, .87), (-.24, .02, -.24, .06, 1)],
     [(-.9, 1, -1, .86, .2), (-.6, .9, -.86, .6, .4), (-.44, .74, -.6, .5, .58), (-.1, .66, -.56, .22, .8), (.12, .5, -.44, .02, 1), (-.8, -.4, .1, .62, .3)],
@@ -52,7 +61,47 @@ TONE = {   # 구역마다 (색, 재질 바꾸기)
 }
 TONE["눈녹이"] = TONE["초원"]
 TONE["펄"][0].update({k: v for k, v in TONE["갯벌"][0].items() if k not in TONE["펄"][0]})
+TONE.update({   # 지역 가장자리에서 배어 나오는 빛(continent_scan 으로 잰 값)
+    "성역": ({"gr0": (152, 149, 137), "gr1": (160, 158, 145), "gr2": (168, 165, 152), "gr3": (176, 173, 159), "gr4": (184, 180, 166), "gr5": (146, 143, 132), "wild": (140, 148, 116), "rk0": (150, 147, 136), "rk1": (162, 158, 147), "rk2": (174, 170, 158), "rk3": (138, 135, 126), "rkW": (118, 116, 109), "moss": (140, 150, 116), "mossD": (128, 140, 104), "mossL": (152, 160, 126)}, {"Grass": "Limestone"}),
+    "화산": ({"gr0": (82, 77, 76), "gr1": (88, 83, 82), "gr2": (94, 88, 86), "gr3": (102, 95, 92), "gr4": (112, 104, 99), "gr5": (76, 70, 69), "wild": (92, 78, 72), "rk0": (62, 58, 60), "rk1": (72, 67, 68), "rk2": (82, 76, 76), "rk3": (54, 51, 53), "rkW": (46, 44, 46), "moss": (92, 87, 84), "mossD": (82, 77, 75), "mossL": (104, 97, 93)}, {"Grass": "Basalt", "Slate": "Basalt", "Ground": "Basalt"}),
+    "늪": ({"gr0": (78, 90, 50), "gr1": (86, 100, 54), "gr2": (92, 106, 57), "gr3": (100, 112, 62), "gr4": (108, 120, 68), "gr5": (70, 80, 46), "wild": (96, 100, 58), "rk0": (84, 84, 76), "rk1": (98, 97, 88), "rk2": (112, 110, 99), "rk3": (72, 73, 68), "rkW": (58, 60, 54), "moss": (82, 98, 54), "mossD": (66, 80, 46), "mossL": (100, 116, 66)}, {}),
+    "광산": ({"gr0": (110, 102, 84), "gr1": (118, 110, 92), "gr2": (126, 117, 98), "gr3": (134, 123, 103), "gr4": (142, 130, 108), "gr5": (102, 95, 79), "wild": (122, 122, 88), "rk0": (112, 104, 88), "rk1": (124, 115, 97), "rk2": (136, 126, 106), "rk3": (100, 93, 79), "rkW": (84, 79, 68), "moss": (122, 118, 88), "mossD": (110, 107, 80), "mossL": (134, 128, 96)}, {"Grass": "Sand"}),
+})
 AREAS = list(TONE)
+OWN = {2: "초원", 3: "성역", 4: "숲", 5: "모래", 6: "화산", 7: "늪", 8: "광산", 9: "눈"}          # continent_scan 의 지역 번호 → 빛
+KEYS = sorted({k for t, _ in TONE.values() for k in t} | set(GB.LOOK["평원"][3]))
+PAL = {n: np.array([{**GB.LOOK["평원"][3], **t}.get(k, (120, 110, 90)) for k in KEYS], float) for n, (t, _) in TONE.items()}
+CROSS = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+
+def blend(a, r, own):
+    """빛 섞임 W[구역, x, z]: 지역 자리는 제 빛으로 못박고 둘레로 번지게 풀어 둔다. 색은 이 비율로 섞고 재질은 이 비율로 갈아 놓는다"""
+    W = np.stack([a == i for i in range(len(AREAS))]).astype(float)
+    pin = np.zeros_like(r)
+    for k, n in OWN.items():
+        q = r & (own == k)
+        W[:, q], pin = 0, pin | q
+        W[AREAS.index(n), q] = 1
+    keep = W[:, pin]
+    for _ in range(110):
+        W = (W * 2 + sum(np.roll(W, d, (1, 2)) for d in CROSS)) / 6
+        W[:, pin] = keep
+    return W / W.sum(0)
+
+
+def spread(v, on, n):
+    """on 자리의 값 v 를 둘레 n 칸까지 물결처럼 퍼뜨린다 → (값, 거리 칸)"""
+    v, seen, far = np.where(on, v, 0.0), on.copy(), np.where(on, 0, 99)
+    for k in range(1, n + 1):
+        c = sum(np.roll(seen, d, (0, 1)) for d in CROSS)
+        s = sum(np.roll(v * seen, d, (0, 1)) for d in CROSS)
+        new = (c > 0) & ~seen
+        v[new], far[new] = (s / np.maximum(c, 1))[new], k
+        seen |= new
+        s = sum(np.roll(v * seen, d, (0, 1)) for d in CROSS) + v
+        c = sum(np.roll(seen, d, (0, 1)) for d in CROSS) + 1
+        v = np.where(seen & ~on, s / c, v)
+    return v, far
 
 
 def near(a, n=1, all_=False):
@@ -73,6 +122,27 @@ def shift(n):
     return out
 
 
+def carve(xs, zs, land, y):
+    """강을 긋는다: 물 높이 표(-1 = 물 없음)를 돌려주고 y 를 판다. 물가는 한 칸에 5 씩만 솟아 골짜기가 눕는다"""
+    lv, wob = np.full(land.shape, -1.0), lambda v: 9 * math.sin(v / 47) + 6 * math.sin(v / 19)  # noqa: E731
+    for _, pts in L.RIVERS:
+        run = 0
+        for (x0, z0, w0, a), (x1, z1, w1, _) in zip(pts, pts[1:]):
+            n = int(math.dist((x0, z0), (x1, z1)) // 8) + 1
+            for k in range(n + 1):
+                x, z, w = x0 + (x1 - x0) * k / n, z0 + (z1 - z0) * k / n, w0 + (w1 - w0) * k / n + wob(run + k * 8)
+                q = (abs(xs[:, None] - x) < w / 2) & (abs(zs[None, :] - z) < w / 2) & land
+                lv[q] = np.where(lv[q] < 0, a, np.minimum(lv[q], a))
+            run += n * 8
+    bank, far = spread(lv, lv > 0, 9)
+    q = (far > 0) & (far < 90) & land
+    y[q] = np.minimum(y, bank + 1 + 5 * far)[q]
+    q = (far == 1) & land
+    y[q] = np.maximum(y, bank + 1)[q]
+    y[lv > 0] = lv[lv > 0] - 4
+    return lv
+
+
 def raster():
     """칸마다: 땅인가 m, 높이 y, 구역 a, 지역 자리 r"""
     xs, zs = X0 + (np.arange(NX) + .5) * CELL, Z0 + (np.arange(NZ) + .5) * CELL
@@ -82,7 +152,12 @@ def raster():
     for b in L.LAND:
         m |= R(b)
     # 지역 자리: 높이표에 뭐라도 있는 칸 + 그 안에 갇힌 빈칸
-    edge = np.array(json.load(open(os.path.join(HERE, "continent_edge.json"))), float)
+    sc = CS.load("region")
+    hi = np.where((sc["y"] > 3) & (sc["y"] < 700), np.minimum(sc["y"], 130), np.nan).reshape(NX, 2, NZ, 2).transpose(0, 2, 1, 3).reshape(NX, NZ, 4)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        edge = np.nan_to_num(np.nanmedian(hi, 2), nan=-99.0)
+    own = (sc["r"] % 16)[::2, ::2] * (edge > -90)
     r = near(near(edge > -90, 2), 2, True) | (edge > -90)
     free, sea = ~r, np.zeros_like(r)
     sea[0, :] = sea[:, 0] = True
@@ -93,7 +168,7 @@ def raster():
         sea = s
     r = ~sea
     river = np.zeros_like(m)
-    for _, w, pts in L.RIVERS:
+    for w, pts in L.GULLY:
         for p, q in zip(pts, pts[1:]):
             k = int(math.dist(p, q) // 8) + 1
             for t in range(k + 1):
@@ -123,16 +198,28 @@ def raster():
                 a0, a1 = -a1, -a0
             q = R((x + a0 * s, x + a1 * s, z + b0 * s, z + b1 * s))
             y[q] = np.maximum(y[q], round(lo + (hi - lo) * f))
-    # 지역 가장자리: 멀어지며 한 칸에 4 씩만 높아질 수 있다
+    y += np.where(y < 60, 3.4 * np.sin(px / 171 + np.sin(pz / 260) * 1.7) * np.cos(pz / 143), 0)      # 판판한 들도 조금씩 오르내린다
+    # 지역 가장자리 높이에서 시작해 멀어지며 제 높이로 풀린다: 높이 차가 클수록 멀리까지
     low = np.where((edge > 3) & r, edge, 999.0)
     for _ in range(2):
-        low = np.minimum.reduce([np.roll(low, d, (0, 1)) for d in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))])
-    cap, seen = np.where(near(r, 1), low, 999.0), near(r, 1)
-    y[r & m] = np.minimum(y, low - 1)[r & m]
-    for k in range(6):
-        y[seen & m & ~r] = np.minimum(y, np.maximum(cap + 8 * ((k + 1) // 2), 4))[seen & m & ~r]
-        nxt = np.minimum.reduce([np.roll(cap, d, (0, 1)) for d in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))])
-        cap, seen = nxt, near(seen)
+        low = np.minimum.reduce([np.roll(low, d, (0, 1)) for d in [(0, 0)] + CROSS])
+    rim = r & ~near(r, 1, True) & (edge > 3)
+    he, far = spread(edge, rim, 16)
+    for _ in range(3):
+        he = np.where(far < 90, sum(np.where(np.roll(far, d, (0, 1)) < 90, np.roll(he, d, (0, 1)), he) for d in CROSS + [(0, 0)]) / 5, he)
+    t = np.clip(far / np.clip(abs(he - y) / 4.2, 2, 13), 0, 1)
+    t = t * t * (3 - 2 * t)
+    q = (far < 90) & m & ~r
+    y[q] = (he * (1 - t) + y * t)[q]
+    gap, near_, wide = r & m & (edge <= 3) & (far < 90), [np.roll(edge, d, (0, 1)) for d in CROSS], r & (edge > 3)
+    even = wide & (np.max(near_, 0) - edge < 5) & (edge - np.min(near_, 0) < 5)
+    y[r & m] = np.minimum(np.where(gap, he + 2, y), np.where(gap, he - .5, np.where(even, edge - 1.2, low - 1)))[r & m]        # 지역 땅이 없는 틈은 가장자리 높이로 채우고, 겹치는 칸은 그 밑으로 들어간다
+    y = np.where(m, np.maximum(y, 4), y)
+    ridge = np.zeros_like(r)
+    for x0, x1, z0, z1, v in L.RIDGE:
+        q = (x0 < xs[:, None]) & (xs[:, None] < x1) & (z0 < zs[None, :]) & (zs[None, :] < z1)
+        y[q], ridge[q] = np.maximum(np.where(ridge | ~r, y, 0), v)[q], True
+    r, m = r & ~ridge, m | ridge
     y = np.round(y / 2) * 2
     y[r & m] -= 1
     for n, w, pts in L.ROADS:                                                                # 문턱: 길 끝을 지역 밑으로 한 발(60) 더 밀어 넣어 틈을 메운다
@@ -141,7 +228,8 @@ def raster():
             dx, dz, h = (x - s) / l, (z - t) / l, w / 2 + 10
             q = (abs(xs[:, None] - x - dx * 30) < abs(dx) * 30 + abs(dz) * h) & (abs(zs[None, :] - z - dz * 30) < abs(dz) * 30 + abs(dx) * h) & r
             m[q], y[q] = True, u - 1
-    ups, decks, paths = [], [], []
+    ups, decks, paths, lane = [], [], [], np.zeros_like(m)
+    riv = carve(xs, zs, m & ~r, y)
     for n, w, pts, steep in [(*g, s) for s in (0, 1) for g in L.ROADS]:                       # 길 둘레는 길 높이, 오름 밑은 낮은 쪽 높이
         for (o, _, _), (x, z, u), (s, t, v), (c, *_) in zip([(None,) * 3] + pts, pts, pts[1:], pts[2:] + [(None,) * 3]):
             if u != v and any(p is not None and (p == g) != (x == s) for p, g in ((o, x), (c, s))):
@@ -151,14 +239,16 @@ def raster():
             h = w / 2 + (10 if u == v else 6)
             b = (min(x, s) - h, max(x, s) + h, min(z, t) - h, max(z, t) + h) if u == v else (min(x, s), max(x, s), z - h, z + h) if z == t else (x - h, x + h, min(z, t), max(z, t))
             q = (xs[:, None] > b[0]) & (xs[:, None] < b[1]) & (zs[None, :] > b[2]) & (zs[None, :] < b[3])
-            y[q & ~r] = min(u, v)
+            y[q & ~r & (riv < 0)] = min(u, v)
+            lane |= q
             m |= q & ~r & ~river
             if abs(u - v) > 4:
                 assert x == s or z == t, (n, x, z)
                 c = [round(g / E) * E for g in b]
                 way = ("E" if (s > x) == (v > u) else "W") if z == t else ("S" if (t > z) == (v > u) else "N")
                 ups.append((n, c[0] - X0, c[1] - X0, c[2] - Z0, c[3] - Z0, way, min(u, v), max(u, v)))
-    M = lambda x, z: m[int((x - X0) // CELL), int((z - Z0) // CELL)]                          # noqa: E731
+    dry = m & (riv < 0)
+    M = lambda x, z: dry[int((x - X0) // CELL), int((z - Z0) // CELL)]                          # noqa: E731
     for n, w, pts in L.ROADS:
         for (x, z, u), (s, t, v) in zip(pts, pts[1:]):
             if abs(u - v) > 4:                                                               # 4 까지는 길 판이 .7 씩 이어 오른다
@@ -170,7 +260,7 @@ def raster():
                 on = M(p, q)
                 if on:
                     run.append((p, q, u + (v - u) * i / k))
-                elif river[int((p - X0) // CELL), int((q - Z0) // CELL)] and not r[int((p - X0) // CELL), int((q - Z0) // CELL)]:
+                elif (river | (riv >= 0))[int((p - X0) // CELL), int((q - Z0) // CELL)] and not r[int((p - X0) // CELL), int((q - Z0) // CELL)]:
                     wet.append((p, q))
                 if not on and run or i == k and run:
                     if len(run) > 1:
@@ -181,7 +271,7 @@ def raster():
                 h = w / 2 + 1.6
                 c = (a_[0] - 12, b_[0] + 12, z - h, z + h) if z == t else (x - h, x + h, a_[1] - 12, b_[1] + 12)
                 decks.append((n, c[0] - X0, c[1] - X0, c[2] - Z0, c[3] - Z0, u))
-    return SimpleNamespace(m=m, y=y, a=a, r=r, river=river, ups=ups, decks=decks, paths=paths, xs=xs, zs=zs)
+    return SimpleNamespace(m=m, y=y, a=a, r=r, riv=riv, lane=lane, ridge=ridge, W=blend(a, r, own), river=river, ups=ups, decks=decks, paths=paths, xs=xs, zs=zs)
 
 
 def steep(G):
@@ -193,14 +283,14 @@ def steep(G):
 def draw(G):
     from PIL import Image, ImageDraw, ImageFont
     k = 4
-    edge = np.array(json.load(open(os.path.join(HERE, "continent_edge.json"))), float)
+    sc = CS.load("region")
     im = np.zeros((NX, NZ, 3))
     im[:] = (52, 92, 116)
-    for i, n in enumerate(AREAS):
-        c = np.array(TONE[n][0]["gr2"], float)
-        q = G.m & (G.a == i)
-        im[q] = c * (.62 + np.clip(G.y[q], 0, 60)[:, None] / 60 * .5)
-    im[G.r] = np.clip(110 + edge[G.r][:, None] * .5, 90, 160)
+    im[G.m] = np.tensordot(PAL_GR, G.W, (0, 0)).transpose(1, 2, 0)[G.m]
+    im[G.riv > 0] = (70, 150, 190)
+    y, own = np.where(G.m, G.y, 0), sc["y"][::2, ::2] > 3
+    im[own], y[own] = sc["c"][::2, ::2][own], np.minimum(sc["y"][::2, ::2][own], 200)
+    im *= np.clip(1 + (y - np.roll(y, 1, 0)) * .02 + (y - np.roll(y, 1, 1)) * .02, .5, 1.4)[..., None]
     pic = Image.fromarray(np.clip(im, 0, 255).astype(np.uint8).transpose(1, 0, 2)).resize((NX * k, NZ * k), 0)
     d = ImageDraw.Draw(pic)
     F = ImageFont.truetype("C:/Windows/Fonts/malgunbd.ttf", 22)
@@ -251,6 +341,81 @@ CLUMP = {
 WOOD = ("Snow_", "Birch", "Pine", "Oak", "Giant", "Y_Cyp", "Y_Dead")
 
 
+class Land(GB.Green):
+    """이음 땅: 빛이 바뀌는 데서는 판을 잘게 갈라 색이 번지게 한다"""
+    FLAT = ("물", "섬")                                                                      # 강바닥과 길 둘레만 표 높이 그대로, 나머지는 넓은 판의 가운데 높이
+
+    def build(self, P):
+        w = self.G.W_.repeat(2, 1).repeat(2, 2)
+        c = np.tensordot(PAL_GR, w, (0, 0))                                                  # 풀빛 [rgb, x, z]
+        key, old = np.zeros(self.y.shape, int), self.kind
+        for I in range(0, key.shape[0], 24):                                                 # 땅 엔진과 같은 판 나누기(canyon_sand.TILE): 판마다 한 빛
+            for J in range(0, key.shape[1], 24):
+                t, flip = MB.N.TURN[(I // 24 * 3 + J // 24 * 5) % len(MB.N.TURN)]
+                for a, b, e, d in MB.N.TILE[t]:
+                    if flip & 1:
+                        a, b = 24 - b, 24 - a
+                    if flip & 2:
+                        e, d = 24 - d, 24 - e
+                    q = (slice(I + a, I + b), slice(J + e, J + d))
+                    if c[(slice(None), *q)].size:
+                        v = (c[(slice(None), *q)].mean((1, 2)) // 12).astype(int)
+                        key[q] = v[0] * 1600 + v[1] * 40 + v[2] + 1
+        self.kind = old + 8 * key
+        super().build(P)
+        self.kind = old
+
+    def skin(self, kind, y, n):
+        return super().skin(kind % 8, y, n)
+
+
+PAL_GR = np.array([PAL[n][KEYS.index("gr2")] for n in AREAS])
+
+
+def way(x, z):
+    """그 자리 물이 가는 쪽"""
+    d, u, v = min((math.dist((x, z), ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)) - math.dist(p[:2], q[:2]) / 2, q[0] - p[0], q[1] - p[1]) for _, pts in L.RIVERS for p, q in zip(pts, pts[1:]))
+    n = math.hypot(u, v)
+    return round(u / n, 2), round(v / n, 2)
+
+
+def flow(P, S, G):
+    """강물: 높이마다 물 한 장, 낮아지는 데는 떨어지는 물과 여울 바위"""
+    P.zone, P.group = "강", "강물"
+    lv, e = G.riv, CELL
+    for a, b, c, d, v, _ in B.rects(lv.T, (lv > 0).T.astype(int), (lv > 0).T):
+        P.box("강물", X0 + a * e, X0 + b * e, v - .7, v, Z0 + c * e, Z0 + d * e, (84, 140, 150), "Glass", t=.34, hit=False, attr=dict(zip(("FlowX", "FlowZ"), way(X0 + (a + b) / 2 * e, Z0 + (c + d) / 2 * e))))
+    n = 0
+    for ax in (0, 1):
+        A = lv if ax == 0 else lv.T
+        for s in (1, -1):
+            nb = np.roll(A, -s, 0)
+            q = (A > 0) & (nb > 0) & (A - nb > 1.5)
+            for i in range(A.shape[0]):
+                j = 0
+                while j < A.shape[1]:
+                    if not q[i, j]:
+                        j += 1
+                        continue
+                    k = j
+                    while k < A.shape[1] and q[i, k] and A[i, k] == A[i, j] and nb[i, k] == nb[i, j]:
+                        k += 1
+                    f, hi, lo = (i + (s > 0)) * e, A[i, j], nb[i, j]
+                    W = lambda u0, u1, v0, v1: (X0 + min(u0, u1), X0 + max(u0, u1), Z0 + v0, Z0 + v1) if ax == 0 else (X0 + v0, X0 + v1, Z0 + min(u0, u1), Z0 + max(u0, u1))      # noqa: E731,B023
+                    x = W(f, f + s * 1.2, j * e, k * e)
+                    P.box("강 폭포", x[0], x[1], lo - .6, hi - .1, x[2], x[3], (150, 196, 204), "Glass", t=.3, hit=False)
+                    u = j * e
+                    while u < k * e - 4:                                                     # 여울 바위: 폭포 밑과 턱에 듬성듬성
+                        n += 1
+                        l, o, up = ((9, 7, .9), (14, 12, -.8), (7, 5, 1.6), (12, 9, .2))[n % 4]
+                        if n % 3:
+                            x = W(f - s * 2, f + s * o, u + 1, min(u + l, k * e))
+                            P.box("여울 바위", x[0], x[1], lo - 4.4, (hi if n % 2 else lo) + up, x[2], x[3], ("rk0", "rk1", "rk3", "rk2")[n % 4], "Slate")
+                        u += l + 3
+                    j = k
+    print("  강 물 %d장 · 여울 %d" % (sum(r[1] == "강물" for r in P.rows), sum(r[1] == "강 폭포" for r in P.rows)))
+
+
 def dress(P, S, G, bad):
     import canyon_town as T
     e = lambda x, z: (int((x - X0) // E), int((z - Z0) // E))                                # noqa: E731
@@ -266,7 +431,7 @@ def dress(P, S, G, bad):
         if not S.m[q].all() or fat_r[q].any() or np.ptp(S.y[q]) > flat or (S.kind[q] == 5 if road else S.kind[i:i + 1, j:j + 1] == 5).any() or any(b[0] - r < x < b[1] + r and b[2] - r < z < b[3] + r for b in ups):
             return None
         return S.at(x, z)
-    fat_r = G.r.repeat(2, 0).repeat(2, 1)
+    fat_r = (G.r | near(G.riv > 0)).repeat(2, 0).repeat(2, 1)
 
     def put(n, x, y, z, yaw, s):
         if n[0] == "Z":
@@ -333,11 +498,10 @@ def dress(P, S, G, bad):
 
 def main():
     G = raster()
-    i4 = AREAS.index("눈녹이")
     B.C.update(GB.LOOK["평원"][3])
-    for n, (c, _) in TONE.items():
-        c = {**GB.LOOK["평원"][3], **c}
-        B.C.update({"%s@%s" % (k, n): v for k, v in {**c, "mudD": c["dirtD"], "mud": c["dirt"]}.items()})
+    B.C.update({"mudD": B.C["dirtD"], "mud": B.C["dirt"]})
+    TINT = np.stack([PAL[n] for n in AREAS]).transpose(1, 0, 2)                              # [색 이름, 구역, rgb]
+    G.W_ = G.W
     P = B.Parts()
     raw = P.put
 
@@ -347,11 +511,15 @@ def main():
         if len(P.frames) == 1:
             x, z = at[0], at[2]
             i, j = min(NX - 1, max(0, int((x - X0) // CELL))), min(NZ - 1, max(0, int((z - Z0) // CELL)))
-            n = AREAS[G.a[i, j]]
-            if G.a[i, j] == i4 and (i // 4 * 3 + j // 3 * 5 + (i + j) // 7) % 5 < (3 if z < -1900 else 1):
-                n = "눈"                                                                      # 녹다 만 눈: 북쪽일수록 많다
-            if "%s@%s" % (color, n) in B.C:
-                color, mat = "%s@%s" % (color, n), TONE[n][1].get(mat, mat)
+            if color in KEYS:
+                w = G.W_[:, i, j]
+                c = w @ TINT[KEYS.index(color)]
+                h = ((int(x // 36) * 7 + int(z // 36) * 11 + int(x // 90) * 5) % 23 + .5) / 23
+                stone = w[AREAS.index("성역")] > .22 and mat == "Grass"                          # 희끗한 풀은 형광으로 뜬다: 성역 가는 흙은 돌로
+                k = min(len(AREAS) - 1, int(np.searchsorted(np.cumsum(w), h)))
+                mat = "Limestone" if stone else TONE[AREAS[k]][1].get(mat, mat)
+                c = c + (TINT[KEYS.index(color)][k] - c) * (.75 if AREAS[k] == "눈" or w[AREAS.index("눈")] > .1 else .3)      # 눈은 섞인 색(민트)이 아니라 녹다 만 조각으로 번진다
+                color = tuple(int(round(min(255, max(0, v)))) for v in c)
         for ax in (0, 2):                                                                    # 로블록스 부품은 한 변 2,048 까지: 넘으면 나눈다
             if size[ax] > 2000:
                 for s in (-.25, .25):
@@ -375,14 +543,15 @@ def main():
         for x, z, y in land.steps(pts, 3):
             q = (slice(round((x - w / 2 - X0) / E), round((x + w / 2 - X0) / E)), slice(round((z - w / 2 - Z0) / E), round((z + w / 2 - Z0) / E)))
             road[q], val[q] = True, y
-    MB.grids = lambda: (G.m, G.y, np.zeros((NX, NZ), int), road, val)
-    GB.Green.SAME = .4
+    MB.grids = lambda: (G.m, G.y, np.where(G.riv > 0, 1, np.where(near(G.lane, 1) | G.r | G.ridge, 2, 0)), road, val)
+    GB.Green.SAME, Land.ZERO, MB.N.STEP, MB.N.TILE, MB.N.OFF = .8, 2.0, 4.0, SLAB, (0, .3, 0, .5, 0, .2, .3, 0, .5, 0, .4)      # 넓은 들이라 층 하나를 4 로(잔 단이 온 들에 깔리지 않게)
     wide = lambda table, k: [(round(l * k), [(p * k, q * k, *r) for p, q, *r in row]) for l, row in table]              # 넓은 들이라 벼랑 바위도 넓은 것으로  # noqa: E731
     GB.BACK, GB.FRONT, GB.STEPS, MB.LIPS = wide(GB.BACK, 1.8), wide(GB.FRONT, 1.7), wide(GB.STEPS, 1.8), wide(MB.LIPS, 1.7)
-    S = GB.Green(G)
+    S = Land(G)
     print("층 %d" % len(S.edges), flush=True)
     P.zone, P.group, bad = "땅", "땅", ["가파름 %s" % (v,) for v in steep(G)]
     S.build(P)
+    flow(P, S, G)
     fat = lambda a: a.repeat(n, 0).repeat(n, 1)                                              # noqa: E731
     k = len(P.rows)
     MB.shore(P, SimpleNamespace(m=S.m | fat(G.r), y=np.where(S.m, S.y, 14.0)))                # 지역이 선 자리도 뭍으로 보고 물가를 두른 뒤, 지역 쪽 것과 밑바위는 뺀다
