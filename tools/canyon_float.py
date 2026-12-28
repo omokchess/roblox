@@ -10,15 +10,16 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import continent  # noqa: E402
 from geo_float import touch  # noqa: E402
 from studio_run import Studio  # noqa: E402
 
-KITS = """local o = {}
+KITS = """local o, OFF = {}, Vector3.new(@DX@, 0, @DZ@)
 for _, m in workspace.Surface["%s"]:GetDescendants() do
 	if m:IsA("Model") and m.Name:match("^%%u%%l*_") then
 		for _, p in m:GetDescendants() do
 			if p:IsA("BasePart") and p.Transparency < 0.95 then
-				table.insert(o, table.concat({ m.Name, tostring(m:GetPivot().Position), p.Size.X, p.Size.Y, p.Size.Z, p.CFrame:GetComponents() }, "|"))
+				table.insert(o, table.concat({ m.Name, tostring(m:GetPivot().Position), p.Size.X, p.Size.Y, p.Size.Z, (p.CFrame - OFF):GetComponents() }, "|"))
 			end
 		end
 	end
@@ -27,10 +28,11 @@ return #o .. "\\n" .. table.concat(o, "\\n", math.min(#o + 1, %d), math.min(#o, 
 
 
 def kits(place):
-    st, out, a = Studio(), [], 1
+    (dx, dz), (st, out, a) = continent.of(place), (Studio(), [], 1)
+    code = KITS.replace("@DX@", str(dx)).replace("@DZ@", str(dz))
     try:
         while True:
-            n, *rows = st.run(KITS % (place, a, a + 249)).strip().split("\n")
+            n, *rows = st.run(code % (place, a, a + 249)).strip().split("\n")
             out += [r.split("|") for r in rows if r.count("|") == 16]
             a += 250
             if a > int(n):

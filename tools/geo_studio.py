@@ -16,6 +16,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import continent  # noqa: E402
 from studio_run import Studio, quote  # noqa: E402
 
 OUT = os.environ.get("GEO_DATA") or os.path.join(HERE, "geo_out")
@@ -30,6 +31,8 @@ local function group(z, n) local f = zone(z) for w in n:gmatch("[^/]+") do local
 
 DIM = float(os.environ.get("GEO_DIM", .4 if os.environ.get("GEO_TOP") == "사막협곡" else 1))   # 불빛 세기 배율(2026-12-26 사용자 "사막 조명이 많이 세")
 HEAD += "local DIM = %s\n" % DIM
+DX, DZ = continent.of(os.environ.get("GEO_TOP", "지열지대"))                                    # 표는 옛(섬) 좌표, 스튜디오는 대륙 좌표(2026-12-28)
+HEAD += "local OFF = Vector3.new(%d, 0, %d)\n" % (DX, DZ)
 PARTS = HEAD + """local V, C = Vector3.new, Color3.fromRGB
 local data, cache = HS:JSONDecode(%s), {}
 for _, r in data do
@@ -40,7 +43,7 @@ for _, r in data do
 		cache[r[1]] = g
 	end
 	local p = Instance.new("Part")
-	p.Name, p.Anchored, p.Size, p.CFrame = r[2], true, V(r[6][1], r[6][2], r[6][3]), CFrame.new(table.unpack(r[7]))
+	p.Name, p.Anchored, p.Size, p.CFrame = r[2], true, V(r[6][1], r[6][2], r[6][3]), CFrame.new(table.unpack(r[7])) + OFF
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	p.Shape, p.Material, p.Color = Enum.PartType[r[3]], Enum.Material[r[4]], C(r[5][1], r[5][2], r[5][3])
 	if DIM < 1 and r[4] == "Neon" then p.Color = p.Color:Lerp(C(70, 34, 14), 0.45) end
@@ -97,7 +100,7 @@ for _, k in HS:JSONDecode(%s) do
 			elseif d:IsA("BasePart") and d.Material == Enum.Material.Neon then d.Color = d.Color:Lerp(Color3.fromRGB(70, 34, 14), 0.45) end
 		end
 	end
-	m:PivotTo(if k[8] then CFrame.new(table.unpack(k[8])) else CFrame.new(k[3], k[4], k[5]) * CFrame.Angles(0, math.rad(k[6]), 0))        -- k[8] = 기울여 놓는 틀의 자리 열둘, k[9] = 넣을 무리(mire_deep.mesh)
+	m:PivotTo((if k[8] then CFrame.new(table.unpack(k[8])) else CFrame.new(k[3], k[4], k[5]) * CFrame.Angles(0, math.rad(k[6]), 0)) + OFF)        -- k[8] = 기울여 놓는 틀의 자리 열둘, k[9] = 넣을 무리(mire_deep.mesh)
 	local o = m:FindFirstChild("Origin")
 	if o then o:Destroy() end
 	m.Parent = group(k[1], k[9] or ({ U_Lift_Cab = "사슬 승강기/Sn3_MastLift" })[k[2]] or "건물")          -- 승강기 칸은 바닥과 함께 움직인다
@@ -108,7 +111,7 @@ return n"""
 SPOTS = HEAD + """for _, s in HS:JSONDecode(%s) do
 	local p = Instance.new("Part")
 	p.Name, p.Anchored, p.Size = s.name, true, Vector3.new(2, 2, 2)
-	p.CFrame = CFrame.new(s.at[1], s.at[2], s.at[3]) * CFrame.Angles(0, math.rad(s.yaw), 0)
+	p.CFrame = CFrame.new(s.at[1], s.at[2], s.at[3]) * CFrame.Angles(0, math.rad(s.yaw), 0) + OFF
 	p.Transparency, p.CanCollide, p.CanTouch, p.CanQuery = 1, false, false, false
 	p:AddTag(s.tag)
 	for k, v in s.attributes do p:SetAttribute(k, v) end
@@ -118,7 +121,15 @@ end"""
 MODELS = HEAD + """for _, m in HS:JSONDecode(%s) do
 	local g = group(m[1], m[2])
 	if m[4].Persistent then g.ModelStreamingMode = Enum.ModelStreamingMode.Persistent end        -- 멀리서 보는 풍경(심연)은 흘려 받지 않고 늘 둔다
-	for k, v in m[4] do g:SetAttribute(k, if type(v) == "table" then Vector3.new(v[1], v[2], v[3]) else v) end
+	for k, v in m[4] do
+		if k == "ChainPath" then
+			local p = HS:JSONDecode(v)
+			p.x += OFF.X p.pin[2] += OFF.Z p.axis[2] += OFF.Z
+			for _, s in p.segs do s[3] += OFF.Z if s[1] == "l" then s[5] += OFF.Z end end
+			v = HS:JSONEncode(p)
+		end
+		g:SetAttribute(k, if type(v) == "table" then Vector3.new(v[1], v[2], v[3]) + (if k:match("^P%%d$") then OFF else Vector3.zero) else v)
+	end
 	for _, t in m[3] do g:AddTag(t) end
 end"""
 
@@ -128,10 +139,10 @@ for _, d in HS:JSONDecode(%s) do
 	local p = Instance.new("Part")
 	p.Name, p.Anchored, p.Transparency, p.CastShadow, p.CanTouch = "Door", true, 1, false, false
 	p.Size = Vector3.new(d[6], d[7], math.max(0.8, d[8]))
-	p.CFrame = CFrame.new(d[2], d[3] + d[7] / 2, d[4]) * CFrame.Angles(0, math.rad(d[5]), 0)
+	p.CFrame = CFrame.new(d[2], d[3] + d[7] / 2, d[4]) * CFrame.Angles(0, math.rad(d[5]), 0) + OFF
 	local r = d[9]
 	p:SetAttribute("Label", d[1])
-	p:SetAttribute("RoomCF", CFrame.new(r[1], r[2], r[3]) * CFrame.Angles(0, math.rad(r[7]), 0))
+	p:SetAttribute("RoomCF", CFrame.new(r[1], r[2], r[3]) * CFrame.Angles(0, math.rad(r[7]), 0) + OFF)
 	p:SetAttribute("RoomSize", Vector3.new(r[4], r[5], r[6]))
 	p:AddTag("BuildingDoor")
 	p.Parent = zone("문")
@@ -190,10 +201,10 @@ def main():
             n = st.run(KITS % js([k for k in kits if k[0] in zones])).strip()
             st.run(SPOTS % js([s for s in spots if s["zone"] in zones]))
             st.run(MODELS % js([m for m in load("models.json") if m[0] in zones]))
-            if os.environ.get("GEO_TOP") in ("광산2", "탑의성역3", "평원2", "숲3", "설원4"):                                              # 기본 나무 무늬는 어두운 데서 핏빛이 된다: 무늬 없이 결만 있는 갈래(mine_wood)
+            if os.environ.get("GEO_TOP") in ("광산2", "탑의성역3", "평원2", "숲3", "설원4", "이음땅"):                                              # 기본 나무 무늬는 어두운 데서 핏빛이 된다: 무늬 없이 결만 있는 갈래(mine_wood)
                 st.run(HEAD + MINE_WOOD + "for _, n in HS:JSONDecode(%s) do wood(zone(n)) end" % js(zones))
             if load("carve.json"):                                                           # 땅 밑 지형(사막 협곡): 그 자리 바닷물·모래 지형을 파낸다
-                st.run(HEAD + "for _, b in HS:JSONDecode(%s) do workspace.Terrain:FillBlock(CFrame.new((b[1] + b[2]) / 2, -18, (b[3] + b[4]) / 2), Vector3.new(b[2] - b[1], 44, b[4] - b[3]), Enum.Material.Air) end" % js(load("carve.json")))
+                st.run(HEAD + "for _, b in HS:JSONDecode(%s) do workspace.Terrain:FillBlock(CFrame.new((b[1] + b[2]) / 2, -18, (b[3] + b[4]) / 2) + OFF, Vector3.new(b[2] - b[1], 44, b[4] - b[3]), Enum.Material.Air) end" % js(load("carve.json")))
             doors = st.run(DOORS % js(load("doors.json"))).strip()
             print("문", doors, "지음", zones, "부품", len(rows), "틀", n)
             print(st.run(HEAD + "local o = {} for _, z in top:GetChildren() do local n = 0 for _, d in z:GetDescendants() do n += d:IsA('BasePart') and 1 or 0 end table.insert(o, z.Name .. ' ' .. n) end return table.concat(o, ' · ')"))
@@ -210,6 +221,7 @@ def main():
             for i, (name, x, z, y, tx, tz, ty, who) in enumerate(load("views.json"), 1):
                 if want and i not in want:
                     continue
+                x, z, tx, tz = x + DX, z + DZ, tx + DX, tz + DZ
                 d = math.hypot(tx - x, tz - z)
                 back, up = (12.5, 7) if who else (0, 4.5)
                 cam = [x - (tx - x) / d * back, y + up, z - (tz - z) / d * back]

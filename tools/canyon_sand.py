@@ -101,6 +101,7 @@ ROCK = ("mesa", "cy3", "mesaL", "cy2", "mesa", "cyT", "cy3")
 class Sheet:
     """모래 한 장. mask·val = 칸(nx, nz)마다 덮나·높이, flat = 이 높이 그대로(집터·길 끝), heaps = 위 함수들. top = 이보다 위는 top 으로 맞춘다. road = 길(잔칸): 층 대신 .7 씩 낮은 단으로 이어 걸어 오른다"""
 
+    SAME = .01                                                                               # 아래 판 높이가 이만큼 안에서 같으면 한 줄로 잇는다
     INSET = .14                                                                              # 돌 겹 끝을 겹마다 들이는 폭(늪은 .04: 넓으면 겹마다 벌어져 세로 틈이 보인다)
 
     def __init__(self, mask, val, heaps, flat=None, lock=None, top=None, zero=10.0, road=None):
@@ -171,7 +172,7 @@ class Sheet:
                         i += 1
                         continue
                     a = i
-                    while i + 1 < len(on) and on[i + 1] and abs(Y[i + 1, k] - Y[a, k]) < .01 and abs(Y[i + 1, j] - Y[a, j]) < .8:
+                    while i + 1 < len(on) and on[i + 1] and abs(Y[i + 1, k] - Y[a, k]) < self.SAME and abs(Y[i + 1, j] - Y[a, j]) < .8:
                         i += 1
                     i += 1
                     hi, lo = Y[a:i, j].min(), Y[a, k]

@@ -16,7 +16,7 @@ st = Studio()
 SMALL = want == ["지하"]
 L = "local L=workspace.Surface['광산2']['승강기']['" + ("지하 승강기" if SMALL else "큰 승강기") + "'] local r=L.Cab.LiftRoot local me=game.Players:GetPlayers()[1].Character.HumanoidRootPart "
 STATE = L + "local g={} for _,m in L:GetChildren() do if m.Name:find('^Gate_') and not m:FindFirstChildWhichIsA('BasePart').CanCollide then g[#g+1]=m.Name end end return string.format('칸 %.1f · 사람 %.1f(칸 가운데서 %.1f) · 열린 문 %s · 덮개 %s', r.Position.Y - @H@, me.Position.Y-3, (Vector3.new(me.Position.X,0,me.Position.Z)-Vector3.new(r.Position.X,0,r.Position.Z)).Magnitude, table.concat(g,','), tostring(L:FindFirstChild('Hatch') and L.Hatch:FindFirstChildWhichIsA('BasePart').CanCollide))"
-cu, cv = B.W(538), B.Z(320)
+cu, cv = B.W(538) - 1952, B.Z(320) - 600                                                  # 대륙 자리(tools/continent.py)
 
 
 def shot(name, cam, at):
@@ -87,7 +87,7 @@ def main():
         press("B6")
         time.sleep(2)
         print("안 이어진 B6 를 눌러 봄", state(), flush=True)
-        st.run("game.Players:GetPlayers()[1].Character:PivotTo(CFrame.new(%f,%f,%f))" % (B.W(518), B.FL["B6"] + 4, cv - 6), "Server")
+        st.run("game.Players:GetPlayers()[1].Character:PivotTo(CFrame.new(%f,%f,%f))" % (B.W(518) - 1952, B.FL["B6"] + 4, cv - 6), "Server")
         time.sleep(3)
         st.run("local p=workspace.Surface['광산2']['승강기']['큰 승강기'].Call_B6.ProximityPrompt p:InputHoldBegin() task.wait(.6) p:InputHoldEnd()", "Client")
         time.sleep((y - B.FL["B6"]) / 50 + 3)

@@ -801,10 +801,10 @@ local GridBattle = fakeRequire(Shared.GridBattle)
 local BattleClient = fakeRequire(client.BattleClient)
 local BattleArena = fakeRequire(Shared.BattleArena)
 
--- 지역 안개(RegionAtmosphere): 섬 한가운데는 그 지역, 먼 바다는 바다
+-- 지역 안개(RegionAtmosphere): 지역 한가운데는 그 지역, 먼 바다는 바다(2026-12-28 대륙 좌표)
 do
 	local RegionAtmosphere = fakeRequire(client.RegionAtmosphere)
-	for _, case in { { 2360, 1080, "늪지대" }, { 6000, 0, "바다" }, { -4000, -2620, "설원" }, { -1260, -2880, "화산" }, { 300, 600, "평원" }, { -1500, 500, "숲" }, { 2700, -800, "사막" }, { 400, -1500, "탑의성역" }, { -2660, -1280, "바다" }, { 2955, -2840, "광산" } } do
+	for _, case in { { -800, 2280, "늪지대" }, { 6000, 0, "바다" }, { -1680, -2384, "설원" }, { 1592, 3212, "화산" }, { -2560, -972, "평원" }, { 2652, -1992, "숲" }, { -2552, 416, "사막" }, { -152, -632, "탑의성역" }, { -3700, -4700, "바다" }, { 1003, -3440, "광산" } } do
 		local got = RegionAtmosphere.RegionAt(case[1], case[2])
 		assert(got == case[3], string.format("지역 (%d,%d) = %s, 기대 %s", case[1], case[2], got, case[3]))
 		assert(RegionAtmosphere.MOOD[got], "지역 분위기 없음 " .. got)

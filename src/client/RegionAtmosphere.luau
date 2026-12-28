@@ -6,7 +6,7 @@
 	예전 스튜디오 전용 LocalScript(StarterPlayerScripts.BiomeAtmosphere)는 섬을 옮기기 전 자리표라 지금 섬과 어긋나 있었고,
 	색 조금만 바꿔 지역 차이가 거의 안 보였다. 이것으로 바꾼다(옛것은 꺼 둔다 — tools/RegionAtmosphere_Setup.luau).
 
-	  지역 판정  섬 중심·반지름(2026-09-29 높이 지도로 잼). 가장 가까운(반지름 - 거리가 큰) 지역, 어디에도 안 들면 바다
+	  지역 판정  shared/Continent 의 지역 네모(2026-12-28 대륙 합치기). 이어 주는 땅은 가까운 지역, 멀면 바다
 	  바꾸는 것  Lighting 밝기·주변광 / Atmosphere 안개(짙기·색·먼 빛깔·연무·눈부심) / 색보정 / 번짐 / 햇살(SunRays)
 	  입자       카메라 둘레 상자(공중)와 발밑 땅 상자(땅 안개)에 지역마다 다른 입자 — 꽃가루·반딧불·늪 안개·모래바람·
 	             재·불똥·수증기·눈·포자·금빛 먼지. 텍스처는 로블록스 내장(smoke·sparkles)만 쓴다(올릴 자산 없음)
@@ -17,6 +17,8 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+
+local Continent = require(game:GetService("ReplicatedStorage").Shared.Continent)
 
 local DIFFUSE = Lighting.EnvironmentDiffuseScale
 
@@ -30,31 +32,17 @@ local SNOW_CRYSTAL = "rbxassetid://8163218169"
 local SNOW_CLUMP = "rbxassetid://320426443"
 local SNOW_STREAK = "rbxassetid://341774729"
 
--- { 이름, 중심 x, 중심 z, 반지름 } — 섬 모양이 길면 점을 둘로
-local REGIONS: { { any } } = {
-	{ "평원", 400, 570, 900 }, -- 2판(2026-12-28, tools/green_plan.py) 네 모서리까지
-	{ "숲", -1975, 1555, 2000 }, -- 2판 네 모서리까지
-	{ "늪지대", 2330, 1510, 1400 }, -- 3판(2026-12-27, tools/mire_build.py) 네 모서리까지
-	{ "사막", 2690, -600, 1400 }, -- 협곡(2026-12-26, tools/canyon_build.py) 네 모서리까지
-	{ "탑의성역", 400, -1467, 960 },
-	{ "화산", -1260, -2890, 1200 }, -- 섬 네 모서리까지
-	{ "화산", -1480, -4250, 1400 }, -- 큰산(2026-12-27, tools/geo_peak.py)
-	{ "광산", 2955, -2840, 1050 }, -- 새 광산 섬(2026-12-27, tools/mine_build.py)
-	-- 설원 땅은 아래 SNOW_BOX 상자로 판정(옛 원 둘은 섬을 옮기기 전 자리라 마을이 '바다'로 잡혔다)
-	-- 설원 안쪽 방(공중 방 모음)
-	{ "설원", -7600, -2470, 400 },
-}
-
 --[[
 	설원 눈보라(2026-12-07 사용자 "설원 전역에 눈보라가 강하게 치는 느낌을 줘. 마을쪽에는 잔잔하게 내리는 눈 효과를 주고.
 	마을쪽으로 갈수록 서서히 바뀌게 해줘" + "시야가 많이 가려지는 것도 연출해줘").
-	설원 필드 4판 격자(x -5520..-2620, z -4460..-2270)에 바닷가 100 을 더한 상자 안이면 설원. 마을 광장(-4933, -3818)에서
+	설원 네모(Continent) 안이면 설원. 마을 광장(-4933, -3818)에서
 	CALM_R 안은 잔잔한 눈(b = 0), STORM_R 밖은 눈보라(b = 1), 그 사이는 smoothstep 으로 섞는다.
 	b 가 안개·빛(STORM 쪽으로)과 입자(Calm 은 1 - b, Storm 은 b 배)를 함께 움직인다. 건물 안(Indoors)은 b = 0·입자 없음.
 ]]
-local SNOW_BOX = { -5620, -2520, -4560, -2170 } -- x0, x1, z0, z1
 local TOWN_X, TOWN_Z = -4933, -3818
 local CALM_R, STORM_R = 280, 760
+local STORM_OUT = 260 -- 설원 네모 밖으로 이만큼 가면 눈보라가 그친다
+local SEA_GAP = 520 -- 어느 지역에서든 이보다 멀면 바다
 
 export type Particle = {
 	Where: "Air" | "Ground" | "Wind" | "Far", -- Wind = 카메라 바람 위쪽(+X) 작은 상자: 눈보라가 카메라를 뚫고 지나가게, Far = 멀리 네 판(FAR)
@@ -277,20 +265,19 @@ local FAR = {
 }
 
 RegionAtmosphere.MOOD = MOOD
-RegionAtmosphere.REGIONS = REGIONS
 RegionAtmosphere.STORM = STORM
 RegionAtmosphere.STORM_CLOUDS = STORM_CLOUDS
 RegionAtmosphere.STORM_DOF = STORM_DOF
 RegionAtmosphere.FAR = FAR
 
-local function inSnow(x: number, z: number): boolean
-	return x >= SNOW_BOX[1] and x <= SNOW_BOX[2] and z >= SNOW_BOX[3] and z <= SNOW_BOX[4]
-end
-
--- 이 자리의 눈보라 세기 0(마을·설원 밖) ~ 1(마을에서 STORM_R 밖)
-function RegionAtmosphere.StormAt(x: number, z: number): number
-	if not inSnow(x, z) then
+-- 이 자리의 눈보라 세기 0(마을·설원 밖) ~ 1(마을에서 STORM_R 밖). 대륙 좌표를 받아 옛 좌표로 바꿔 잰다. 설원을 벗어나면 STORM_OUT 에 걸쳐 잦아든다
+function RegionAtmosphere.StormAt(wx: number, wz: number): number
+	local name, x, z, gap = Continent.Locate(wx, wz)
+	if name ~= "설원" then
 		return 0
+	end
+	if gap > 0 then
+		return math.clamp(1 - gap / STORM_OUT, 0, 1)
 	end
 	local t = math.clamp((math.sqrt((x - TOWN_X) ^ 2 + (z - TOWN_Z) ^ 2) - CALM_R) / (STORM_R - CALM_R), 0, 1)
 	return t * t * (3 - 2 * t)
@@ -354,8 +341,15 @@ local function inGeoUnder(x: number, y: number, z: number): boolean
 	return false
 end
 
--- 이 자리의 지역 이름(바다 = 어디에도 안 듦). y 를 주면 지열지대 지하도 가린다
-function RegionAtmosphere.RegionAt(x: number, z: number, y: number?): string
+-- 이 자리(대륙 좌표)의 지역 이름(바다 = 어디에도 안 듦). y 를 주면 지하도 가린다. 아래 네모들은 모두 옛(섬) 좌표
+function RegionAtmosphere.RegionAt(wx: number, wz: number, y: number?): string
+	local region, x, z, gap = Continent.Locate(wx, wz)
+	if gap > 0 then -- 이어 주는 땅은 가까운 지역 분위기를 따른다. 땅속 방은 지역 네모 안에만 있다(수렁 미로만 밖으로 나간다)
+		if y and y < -900 then
+			return if y < -1900 then "심연가" else "늪지하"
+		end
+		return if gap > SEA_GAP then "바다" else region
+	end
 	if y and y < -20 and x > 1380 and x < 4040 and z > 860 and z < 1580 then -- 수렁(tools/mire_deep.py)
 		return if y < -1900 then "심연가" else "늪지하"
 	end
@@ -377,17 +371,7 @@ function RegionAtmosphere.RegionAt(x: number, z: number, y: number?): string
 	if y and inZenithUnder(x, y, z) then
 		return "사막지하"
 	end
-	if inSnow(x, z) then
-		return "설원"
-	end
-	local best, bestW = "바다", 0
-	for _, r in REGIONS do
-		local w = r[4] - math.sqrt((x - r[2]) ^ 2 + (z - r[3]) ^ 2)
-		if w > bestW then
-			best, bestW = r[1], w
-		end
-	end
-	return best
+	return region
 end
 
 local function range(v: { number }): NumberRange

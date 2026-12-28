@@ -5,6 +5,7 @@ import json
 import sys
 import time
 
+import continent
 import green_plan as GP
 from studio_run import Studio
 
@@ -37,16 +38,27 @@ for i = 2, #w do
 		if d.Magnitude < 5 then break end
 		h:Move(d.Unit) rs.RenderStepped:Wait()
 		if d.Magnitude < best - 1 then best, still = d.Magnitude, os.clock() end
-		if still > 0 and os.clock() - still > 2.5 or os.clock() - t > 25 then
+		if still > 0 and os.clock() - still > 2.5 or os.clock() - t > 90 then
 			return string.format("X %%d번째로 가다 막힘 %%s (남은 %%.0f)", i, tostring(r.Position), d.Magnitude)
 		end
 	end
-	if math.abs(r.Position.Y - w[i][2]) > 7 then return string.format("X %%d번째 높이 다름 %%s (바라던 %%.0f)", i, tostring(r.Position), w[i][2]) end
+	if type(w[i][2]) == "number" and math.abs(r.Position.Y - w[i][2]) > 7 then return string.format("X %%d번째 높이 다름 %%s (바라던 %%.0f)", i, tostring(r.Position), w[i][2]) end
 end
 return "O " .. tostring(r.Position)"""
 
 name, only = sys.argv[1], sys.argv[2:]
-ax, az = {"평원": GP.PLAIN, "숲": GP.WOOD, "설원": GP.SNOW}[name]["at"]
+if name == "이음땅":                                                                          # 이어 주는 땅: 길 표 그대로, 지역에 닿는 끝은 40 더 들어가 본다
+    import land_build
+    R, ax, az = land_build.raster().r, 0, 0
+
+    def reach(a, b):
+        l = ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** .5
+        p = (a[0] + (a[0] - b[0]) / l * 40, a[1] + (a[1] - b[1]) / l * 40, a[2] + 1)
+        return [p] if R[int((p[0] + 4000) // 20), int((p[1] + 5000) // 20)] else []
+    WALKS[name] = [(n, reach(p[0], p[1]) + [(x, z, y + 1) for x, z, y in p] + [(x, z, None) for x, z, _ in reach(p[-1], p[-2])]) for n, _, p in land_build.L.ROADS]
+else:
+    ax, az = {"평원": GP.PLAIN, "숲": GP.WOOD, "설원": GP.SNOW}[name]["at"]
+    ax, az = ax + continent.OFF[name][0], az + continent.OFF[name][1]                         # 대륙 자리
 st, bad = Studio(), 0
 try:
     st.play()
