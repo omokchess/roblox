@@ -6,6 +6,7 @@ import json
 import math
 import os
 
+import region_rooms as RR
 import canyon_town as T
 import geo_build as B
 import geo_shops as SH
@@ -112,13 +113,7 @@ def inn(P):
     W, D, H = 24, 20, 15
     top = shell(P, "여관", "Inn", W, D, H, [(-6, 8, .5, 11, "door"), (8, 7, 4.6, 10.2, "win"), (18, 5, 4.6, 10.2, "win"), (-17, 6, 4.6, 10.2, "win")], (((-6, 6, 4.6, 10.2, "win"),), ((4, 6, 4.6, 10.2, "win"),)),
                 ("wd2", "wd0", "wdL", "wd0"), ("hrR", "hrR1", "hrR2", "hrR", "wdD"), 50, 4.2, porch=2, back=1, band=("wdD", "greenC"), beams=(-16, -8, 0, 8, 16))
-    P.kit("F_Counter", 11, 1.1, 9, 0, 1.15)
-    SH.shelf(P, 2, 21, D - 2.4, "Shelf_Pantry", "Shelf_Inn", "Shelf_Inn")
-    MT.furn(P, ("Fireplace", -18.6, 6, -90), ("Hearth_Seats", -9.8, 6, 110), ("Table_Round", 12, -8, 0, .95), ("Table_Round", 3, -1, 0, .85), ("Cask_Row", -5, 17.6, 0, .9), ("Food_Hang", 6, 5, 0, .9, H - 1.8), ("Key_Board", 22.4, 8, 90, .8, 1.8), ("Tapestry", 22, -10, 90, 1, 3), ("Sconce", -22, -3, -90, .9, 7.4), ("Sconce", 22, 0, 90, .9, 7.4),
-            ("Mat", -6, -15.4, 0, 1.2), ("Broom_Corner", -21, 16, -90, .9), ("Sill_Candle", 8, -17.7, 0, 1, 4.8), ("Sill_Herbs", 18, -17.7, 0, .9, 4.8), ("Wall_Pegs", -13, 18.7, 0, .7, 3), ("Wait_Bench", 0, -17.2, 180, .8))
-    P.box("난로불", -17.4, -16.4, 2.2, 2.5, 5.2, 6.8, "lavaH", "Neon", hit=False, light=FIRE + [32, 1.5], fire=[4, 6])
-    T.mats(P, (12, -8, 13, 10, "greenC", "linen"), (-11, 5, 10, 8, "red0", "herbY", 90))
-    MT.lamps(P, H, (12, -7), (3, -2), (10, 11), (-9, 5))
+    RR.room(P, "숲 여관")
     lamp(P, -11.4, -D - 2.6)
     arm(P, 13, H + 6, 0, -D - 9)
     mark(P, "Inn", 13, H + 6, -D - 7.6, 0, .78)
@@ -129,12 +124,7 @@ def store(P):
     W, D, H = 20, 18, 14
     top = shell(P, "잡화점", "Store", W, D, H, [(8, 8, .5, 11, "door"), (-4, 6, 4.6, 10.2, "Show_Store"), (-13, 6, 4.6, 10.2, "win")], (((-4, 6, 4.6, 10.2, "win"),), ((2, 6, 4.6, 10.2, "win"),)),
                 ("wdL", "wd2", "wd0", "wd2"), ("hrY", "hrY1", "hrY", "wd1", "hrY1"), 46, 4.2, porch=2, back=1, band=("wdD", "ochreD"), beams=(-13, -4, 5, 13))
-    P.kit("F_Counter", -9.6, 1.1, 5, 0, 1.1)
-    SH.shelf(P, -17.6, 8.4, D - 2.4, "Shelf_Goods", "Shelf_Ware", "Shelf_Store")
-    MT.furn(P, ("Stall_Goods", 7, 3, 0), ("Stall_Food", -9, -6, -90), ("Grain_Barrels", -2, -14.4, 180), ("Shelf_Cloth", -18, 5.6, -90, .9), ("Cargo_Pile", 13.8, 12.6, 0, .95), ("Chest", 16.4, -13, 90, .9), ("Sacks", 15.8, -6, 90, .8), ("Tool_Barrel", 16.4, 4), ("Food_Hang", -4, 3, 0, 1, H - 2.1), ("Wall_Shelf", -18, -11, -90, 1, 2),
-            ("Sconce", 18, 9, 90, .9, 7), ("Sconce", -18, 0, -90, .9, 7), ("Sconce", 2, -16, 180, .9, 7.2), ("Mat", 8, -13.4, 0, 1.1), ("Broom_Corner", -17, -14.4, 180, .9))
-    T.mats(P, (6, -6, 8, 6, "herbY", "red0", 90))
-    MT.lamps(P, H, (8, -8), (-8, -9), (6, 9), (-10, 9))
+    RR.room(P, "숲 잡화점")
     lamp(P, 2.6, -D - 2.6)
     arm(P, -13, H + 6, 0, -D - 9)
     mark(P, "Store", -13, H + 6, -D - 7.4, 20, .8)
@@ -144,12 +134,7 @@ def herb(P):
     W, D, H = 20, 18, 14
     top = shell(P, "약방", "Herb", W, D, H, [(-6, 8, .5, 11, "door"), (5, 6, 4.6, 10.2, "Show_Herb"), (14, 5, 4.6, 10.2, "win")], (((4, 6, 4.6, 10.2, "win"),), ((0, 6, 4.6, 10.2, "win"),)),
                 ("wd0", "wd2", "wd1", "wdL"), ("hrG", "hrG2", "hrG1", "hrG", "hrG2"), 54, 4.2, porch=2, back=1, band=("wdD", "herbG"), beams=(-12, -4, 4, 12))
-    P.kit("F_Counter", 9, 1.1, 4, 0, 1.1)
-    SH.shelf(P, -8, 17.6, D - 2.4, "Shelf_Herb", "Herb_Cabinet", "Shelf_Goods")
-    MT.furn(P, ("Still", -13.6, 13, 0), ("Alchemy_Table", -15.6, 2, -90), ("Scroll_Rack", 18, 7, 90, .85), ("Herb_Bench", -5, 2, 0), ("Herb_Rack", -6, -5, 0, 1, H - 2.1), ("Herb_Rack", 10, -4, 0, 1, H - 2.1), ("Herb_Bundles", -9, 9, 0, 1, H - 2.1), ("Herb_Bundles", 3, 8, 0, 1, H - 2.1), ("Foot_Tub", 15, -12.6, 0, .9), ("Wall_Shelf", 18, -8, 90, .9, 2.2),
-            ("Sconce", 0, -15.9, 180, .9, 7.2), ("Sconce", -18, 8, -90, .9, 7.2), ("Sconce", 18, 12, 90, .9, 7.2), ("Mat", -6, -13.2, 0, 1.1), ("Broom_Corner", -17, -14, 180, .9), ("Sill_Herbs", 14, -15.7, 0, .9, 4.8))
-    T.mats(P, (-5, -7, 9, 7, "herbG", "linen", 90))
-    MT.lamps(P, H, (-4, -8), (9, -8), (-10, 8), (10, 9))
+    RR.room(P, "숲 약방")
     lamp(P, -11.4, -D - 2.6)
     mark(P, "Herb", 15, 0, -D - 5.6, 0, .75, (4, 7))
 
@@ -158,11 +143,7 @@ def smithy(P):
     W, D, H = 23, 20, 14
     top = shell(P, "대장간", "Smithy", W, D, H, [(12, 8, .5, 11, "door"), (-2, 6, 4.6, 10.2, "Show_Smith"), (-12, 6, 4.6, 10.2, "Show_Iron")], (((-3, 6, 4.6, 10.2, "win"),), ()),
                 ("wd1", "wdD", "wd0", "wd1"), ("wdD", "hrB1", "wdD", "hrB", "hrB1"), 44, 4.2, porch=2, back=1, cross=True, band=("rk3", "rust"), beams=(-15, -5, 5, 15))
-    P.box("화덕 바닥 돌", -22, -4, 1.0, 1.5, 0, 18, "rk1", "Slate")
-    MT.furn(P, ("Forge", -13, 9.4, 0, 1.2, 1.4), ("Anvil", -2, 0, -20, 1.2), ("Grindstone", -18.6, -7, -90, 1.1), ("Weapon_Rack", 21, 6, 90), ("Weapon_Rack", 21, -4, 90), ("Armor_Stand", 19.6, 14, 90), ("Smith_Bench", 4, 15.6, 0), ("Coal_Bin", -19, 0, -90), ("Tool_Barrel", 12, 16.4), ("Quench_Tub", -5, 5, 0, 1), ("Blade_Stand", -6, -16.4, 180, .9),
-            ("Shelf_Smith", 13, 17.4, 0, .9), ("Sconce", -21, -3, -90, 1, 7.2), ("Sconce", 21, 1, 90, 1, 7.2), ("Sconce", 4, -18, 180, .9, 7.4), ("Mat", 12, -15.4))
-    P.box("화덕숯", -14, -13, 5.0, 5.3, 6, 7, "lava", "Neon", hit=False, light=FIRE + [40, 2.2], fire=[7, 8])
-    MT.lamps(P, H, (10, -8), (-4, -6), (9, 9))
+    RR.room(P, "숲 대장간")
     lamp(P, 17.6, -D - 2.6)
     mark(P, "Smith", -W - 5.4, 0, 6, 0, .92, (4, 40))
     P.box("굴뚝 김", -W - 6.4, -W - 4.4, 44, 45, 5, 7, "rk3", "Slate", t=1.0, hit=False, steam=1.3)
@@ -176,15 +157,8 @@ def bank(P):
         for a, b, c, d in ((-W - .9, W + .9, -D - .95, -D - .5), (-W - .9, W + .9, D + .5, D + .95), (-W - .95, -W - .5, -D - .5, D + .5), (W + .5, W + .95, -D - .5, D + .5)):
             for p, q in ((a, -5.2), (5.2, b)) if c == -D - .95 else ((a, b),):
                 P.box("쇠 띠", p, q, y, y + 1.2, c, d, "iron2", "Metal", hit=False)
-    P.box("안_카운터", -17.8, 12, 1, 4.4, 0, 2.8, "wdD", W0)
-    P.box("안_카운터 판", -17.8, 12.6, 4.1, 4.6, -.6, 3.2, "wdL", WP, hit=False)
-    for x in range(-17, 12, 4):
-        P.box("안_쇠살", x - .25, x + .25, 4.4, 10, 1.2, 1.7, "iron2", "Metal")
-    P.box("안_쇠살대", -17.8, 12, 10, 10.7, .9, 2, "iron2", "Metal")
+    RR.room(P, "숲 금고")
     P.box("금고방 벽", -18, 18, 1, H - 1, 13, 18, "bk1", W0)
-    MT.furn(P, ("Vault_Door", 0, 13, 0, 1.15), ("Desk", -9, 11, 0), ("Strongbox", 14.6, 11.4), ("Strongbox", -14.9, 11.4), ("Rug", 0, -9, 90, 1.1), ("Shelf_Ledger", 18, -8, 90, .95), ("Scroll_Rack", -18, -8, -90), ("Coin_Table", -9.4, -8, -90), ("Wait_Bench", 9.2, -16.9, 180), ("Chest", -13.2, -16.6, 180, .95), ("Sconce", 18, 0, 90, 1, 7.6), ("Sconce", -18, -2, -90, 1, 7.6),
-            ("Sconce", -9, 12.9, 0, 1, 8.4), ("Sconce", 9, 12.9, 0, 1, 8.4), ("Mat", 0, -15.4, 0, 1.2), ("Books_Desk", -6, 1.3, 180, 1, 4.6))
-    MT.lamps(P, H, (-9, -9), (9, -9), (-7, 7), (10, 7))
     lamp(P, -6.6, -D - 2.6, 11.4)
     lamp(P, 6.6, -D - 2.6, 11.4)
     mark(P, "Bank", 14, 0, -D - 6.4, 0, .64, (5, 14))
@@ -194,18 +168,10 @@ def guild(P):
     W, D, H = 28, 21, 17
     top = shell(P, "숲 길드", "Inn", W, D, H, [(0, 8, .5, 11, "door"), (-12, 7, 4.6, 11.2, "win"), (12, 7, 4.6, 11.2, "win"), (21, 5, 4.6, 11.2, "win"), (-21, 5, 4.6, 11.2, "win")], (((0, 7, 4.6, 11.2, "win"),), ((0, 7, 4.6, 11.2, "win"),)),
                 ("wd0", "wd1", "wd2", "wd0"), ("hrG1", "hrG", "hrG1", "wdD", "hrG"), 48, 4.4, porch=2, back=1, band=("wdD", "greenC"), beams=(-20, -10, 0, 10, 20))
-    P.kit("F_Counter", -13, 1.1, 11, 0, 1.2)
-    SH.shelf(P, -24, -4, D - 2.4, "Shelf_Ledger", "Shelf_Goods", "Shelf_Ledger")
+    RR.room(P, "숲 길드")
     P.box("임무판", 4, 20, 4, 13, D - 2.5, D - 2, "wdD", WP, hit=False)
     for i, (x, y, w, h, t) in enumerate(((6.4, 10.6, 2.4, 3, 3), (9.8, 10.2, 3, 3.4, -4), (13.4, 10.8, 2.2, 2.6, 2), (17, 10.3, 3.2, 3.6, -2), (7, 6.4, 3, 3.4, -5), (11.2, 6.2, 2.4, 2.8, 4), (14.6, 6.6, 2.6, 3.2, 1), (18, 6.2, 2, 2.6, -6))):
         P.put("임무 쪽지", (w, h, .12), (x, y, D - 2.6), ("linen", "pale2", "linenD")[i % 3], "Fabric", (0, 0, t), hit=False)
-    P.box("그루터기 상", 5, 19, 1.1, 4.1, -6, 6, "bk0", W0)                                          # 통나무를 켠 큰 상과 나이테
-    for i, r in enumerate((6.2, 4.8, 3.2, 1.6)):
-        P.box("나이테", 12 - r * 1.1, 12 + r * 1.1, 4.1, 4.16 + i * .04, -r * .9, r * .9, ("wdL", "wd0", "wdL", "wd1")[i], W0, hit=False)
-    MT.furn(P, ("Weapon_Rack", -26, -8, -90), ("Weapon_Rack", -26, 6, -90), ("Armor_Stand", -24, -16, -90), ("Desk", 22, 13, 90), ("Scroll_Rack", 26, 6, 90), ("Wall_Map", 26, -9, 90, 1.1, 3), ("Chest", 22, -17, 180), ("Wait_Bench", -12, -17.8, 180), ("Table_Round", -13, -6, 0, .9), ("Mat", 0, -16.4, 0, 1.3), ("Sconce", 26, -15, 90, 1, 8), ("Sconce", -26, 14, -90, 1, 8),
-            ("Sconce", -6, -19, 180, 1, 8), ("Sconce", 6, -19, 180, 1, 8))
-    T.mats(P, (-13, -6, 12, 9, "greenC", "linen", 90))
-    MT.lamps(P, H, (12, 0), (-13, -5), (-13, 8), (20, 11), (0, -11))
     lamp(P, -6.4, -D - 2.6)
     lamp(P, 6.4, -D - 2.6)
     mark(P, "Guild", -W + 2, 0, -D - 17.6, 0, .95, (1.6, 30))

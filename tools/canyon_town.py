@@ -7,6 +7,7 @@
 흙벽 집: 밑이 두꺼운 벽 · 납작 지붕과 난간벽 · 삐죽 나온 들보 끝 · 나무 살창 · 천 차양. 조각상·뼈 없음, 바닥 잔해 없음, 걷는 길 폭 10 넘게."""
 import math
 
+import region_rooms as RR
 import geo_build as B
 import geo_shops as S
 from geo_props import FIRE, street
@@ -251,16 +252,7 @@ def inn(P):
     jars(P, ("Z_Jar_Big", 19.6, 14.5, 40, .9, H), ("Z_Lantern_Floor", 4.6, -15.6, 20, 1, H), ("Z_Jars_Row", 13, 16.4, 0, .9, H))
     awning(P, -7, 7, -20.4, 13.4, 9, ("indigo", "linen", "indigo", "linen"), 2.2)
     # 방: 오른쪽 뒤 카운터, 왼쪽 앞은 낮은 상과 방석, 벽난로
-    P.kit("F_Counter", 15.6, 1.1, 9.4, 0, 1.1)
-    S.shelf(P, 4.8, 21.4, 17.6, "Shelf_Inn", "Shelf_Pantry")
-    mats(P, (-12, -8.4, 14, 11, "madder", "ochre"), (13.4, -9.4, 11, 9, "indigo", "linen"), (0, 4, 8, 6, "ochre", "madder", 90))
-    flip(P, ("Table_Round", 12, -8.4, 0, .95), ("Table_Round", -13.4, -9.4, 0, .9), ("Fireplace", 16.6, 14.6, 0, 1.0), ("Hearth_Seats", 14.6, 5.4, 160, 1.0), ("Cask_Row", 5.2, 17.6, 0, .9), ("Food_Hang", -18, 5, 0, .9, 13), ("Pan_Rail", -11.4, 9.6, 0, .9, 13),
-         ("Tapestry", 22, -1, 90, 1.0, 3), ("Tapestry", -22, -10, -90, .9, 3.4), ("Sconce", 22, 12, 90, .9, 7.4), ("Sconce", -22, -2.6, -90, .9, 7.4), ("Sconce", 7.6, -18, 180, .9, 7.4), ("Key_Board", -22, 15, -90, .8, 1.8), ("Wall_Pegs", 9.4, 18, 0, .7, 2.6),
-         ("Broom_Corner", -21, -17, 180, .9), ("Mat", 0, -15.4, 0, 1.2), ("Sacks", -2.2, 16, 0, .8), ("Sill_Bottles", -13, -17.7, 0, 1, 4.8), ("Sill_Candle", 14, -17.7, 0, 1, 4.8), ("Sill_Herbs", 21.7, 6, -90, 1, 4.8))
-    cushion(P, (-16.6, -8.6, "indigo", 12), (-12.4, -13, "ochre", -8), (-8, -9.4, "teal", 30), (-11, -4.4, "linen", 5), (17.6, -9.6, "ochre", 14), (13.2, -13.6, "madder", -20), (9.6, -8, "linen", 8))
-    P.box("난로불", -17.4, -15.8, 2.2, 2.5, 12.6, 13.6, "lavaH", "Neon", hit=False, light=FIRE + [32, 1.5], fire=[4, 6])
-    for x, z in ((-11, -6), (12, -6), (3, 8), (-12, 11)):
-        lamp(P, x, 8, z, 14.15)
+    RR.room(P, "사막 여관")
     S.sign(P, "Inn", 7.6, -20.6, 9.6)
     jars(P, ("Z_Jar_Stand", -15, -23.4, 0, .9), ("Z_Jar_Big", 20, -23.6, 200, .9))
 
@@ -278,13 +270,7 @@ def smithy(P):
     jars(P, ("Z_Jar_Big", 20.6, -23.4, 160, .9))
     P.kit("O_Iron_Bars", -26, 0, 4)
     P.box("막이", -27.6, -24.4, 0, 3, -3, 11, "stone", "SmoothPlastic", t=1.0)
-    flip(P, ("Forge", 14.4, 8.6, 0, 1.2), ("Anvil", 5, -2, 0, 1.2), ("Grindstone", 18.8, -6, 90, 1.1), ("Weapon_Rack", -20.9, -10, -90, 1.0), ("Armor_Stand", -20, -2.6, -90, 1.0), ("Armor_Stand", -20, 8.6, -90, 1.0), ("Smith_Bench", -5.4, 4, 90, 1.0),
-         ("Coal_Bin", 19, 0, 90, 1.0), ("Tool_Barrel", 4.6, 16.4, 0, 1.0), ("Tool_Wall", -.8, 18, 0, 1.0, 1.4), ("Blade_Stand", 8.2, -16.4, 180, .9), ("Chest", 19.2, -15.6, 90, .9), ("Weapon_Rack", -14.6, 17.6, 0, 1.0), ("Shelf_Smith", -5.6, 17.6, 0, .9),
-         ("Sconce", -21, 12.6, -90, 1, 7.2), ("Sconce", 21, -11, 90, 1, 7.2), ("Sconce", -6.4, -18, 180, .9, 7.4), ("Floor_Ash", 12, .6, 0, 1.2), ("Mat", -12, -15.4, 0, 1.0), ("Wall_Pegs", -10, 17.9, 0, .6, 5), ("Broom_Corner", -20.6, 16, -90, .9))
-    P.box("화덕숯", -14.9, -13.9, 4.6, 4.9, 5.2, 6.2, "lava", "Neon", hit=False, light=FIRE + [40, 2.2], fire=[7, 8])
-    mats(P, (13.6, -6, 9, 6, "adoR", "ochre", 90))
-    for x, z in ((12, -4), (-2, -9), (6, 11)):
-        lamp(P, x, 8, z, 13.2)
+    RR.room(P, "사막 대장간")
     S.sign(P, "Smith", 18.8, -20.6, 9.5)
 
 
@@ -297,15 +283,7 @@ def herb(P):
         P.box("화분", x - 1.4, x + 1.4, H + 1.8, H + 3.1, -18.1, -16.6, ("adoR", "adoD", "madder", "adoR", "adoD")[i], "Concrete", hit=False)
         P.put("푸성귀", (2.6, 1.8, 1.9), (x, H + 3.7, -17.3), ("palm", "palmL", "herb", "palmD", "palmL")[i], "Fabric", (0, i * 33, 0), hit=False)
     awning(P, -11, 2, -18.4, 12.8, 8, ("teal", "linen", "teal", "linen"), 2.0)
-    P.kit("F_Counter", 9.8, 1.1, 3.6, 0, 1.1)
-    S.shelf(P, -8.6, 17.6, 15.6, "Shelf_Goods", "Herb_Cabinet", "Shelf_Herb")
-    flip(P, ("Still", 13.4, 13.4, 0, 1.0), ("Alchemy_Table", -16.1, -10.6, -90, 1.0), ("Scroll_Rack", 17.9, 6.6, 90, .85), ("Herb_Bench", 9.6, -1.6, 0, 1.0), ("Herb_Rack", -8, -3, 0, 1.0, 11.9), ("Herb_Rack", 10, -5, 0, 1.0, 11.9), ("Herb_Bundles", -8, 10, 0, 1.0, 11.9),
-         ("Herb_Bundles", 2, 6.4, 0, 1.0, 11.9), ("Foot_Tub", 15.6, -13, 0, .9), ("Wall_Shelf", 17.9, -8.6, 90, .9, 2.2), ("Sconce", 0, -15.9, 180, .9, 7.2), ("Sconce", -17.9, 6, -90, .9, 7.2), ("Sconce", 17.9, 11.4, 90, .9, 7.2), ("Mat", 5, -13.2, 0, 1.1),
-         ("Broom_Corner", -17, 13.4, -90, .9), ("Sill_Herbs", -14, -15.7, 0, .9, 4.8), ("Sill_Herbs", 17.7, 0, -90, 1, 4.8), ("Sill_Bottles", -17.7, -2, 90, 1, 4.8), ("Wall_Map", 6, 15.9, 0, .8, 4.6))
-    mats(P, (-3.6, -5, 10, 8, "teal", "linen", 90))
-    cushion(P, (-15.4, -6.2, "ochre", 14), (-15.8, -9.6, "linen", 40))
-    for x, z in ((-4, -2), (9, -9), (8, 9), (-12, 9)):
-        lamp(P, x, 7.6, z, 12.15)
+    RR.room(P, "사막 약방")
     S.sign(P, "Herb", 1.6, -18.6, 9)
     jars(P, ("Z_Jars_Row", 11, -21.6, 0, .8))
     street(P, "O_Pot_Urn", -15.4, 0, -21.6)
@@ -318,14 +296,7 @@ def store(P):
               (-14, -7, 0, 7, 14), [(-17, 2.0), (-9, 2.7), (-1.6, 2.1), (14.6, 2.6)], [("W", -16, 16, 1.4), ("E", -16, 16, 1.4), ("S", -18, 18, 1.6), ("N", -18, -11, 1.8), ("N", 12, 18, 1.8)])
     P.kit("O_Store_Load", 0, H, 0, 180, .92)
     awning(P, -19, 2, -18.4, 13, 12, ("ochre", "linen", "ochre", "madder", "ochre", "linen", "ochre"), 2.2)
-    P.kit("F_Counter", -9.8, 1.1, 5, 0, 1.1)
-    S.shelf(P, -17.6, 8.6, 15.6, "Shelf_Ware", "Shelf_Goods", "Shelf_Store")
-    flip(P, ("Stall_Food", -8, 1.4, 90, 1.0), ("Stall_Goods", 7, -5, 0, 1.0), ("Grain_Barrels", -1.4, -14.4, 180, 1.0), ("Shelf_Cloth", -17.9, 5.6, -90, .9), ("Cargo_Pile", -14.2, 12.9, 0, .95), ("Chest", 16.6, -13.6, 90, .9), ("Sacks", 15.8, -8.6, 90, .8),
-         ("Tool_Barrel", 16.4, 7.4, 0, 1.0), ("Tapestry", 17.9, 11.4, 90, .8, 3.2), ("Food_Hang", -8, 4.6, 0, 1.0, 11.9), ("Wall_Shelf", -17.9, -10.4, -90, 1.0, 1.8), ("Sconce", 17.9, -8.6, 90, .9, 7), ("Sconce", -17.9, .8, -90, .9, 7), ("Sconce", -13, -15.9, 180, .9, 7.2),
-         ("Mat", -8, -13.4, 0, 1.1), ("Broom_Corner", -17.2, -14.4, 180, .9), ("Sill_Candle", 13, -15.7, 0, 1, 4.8), ("Sill_Herbs", 17.7, 2, -90, 1, 4.8), ("Wall_Pegs", -1.5, -16.2, 180, .6, 4.6))
-    mats(P, (8, -6, 8, 6, "ochre", "madder", 90))
-    for x, z in ((8, -5), (-7, -9), (-6, 10), (10, 9)):
-        lamp(P, x, 7.6, z, 12.15)
+    RR.room(P, "사막 잡화점")
     S.sign(P, "Store", 13.6, -18.6, 9)
 
 
@@ -340,21 +311,8 @@ def bank(P):
     P.box("윗덩이", -8, 8, H + 18.4, H + 22, -8, 8, "mesaL", "Sandstone")
     P.box("윗덩이 띠", -8.6, 8.6, H + 22, H + 23, -8.6, 8.6, "bronzeD", "Metal")
     P.kit("O_Bank_Emblem", 0, 13.2, -20.7)
-    P.box("안_카운터", -12, 17.6, 1, 4.4, 0, 2.8, "adoD", "Sandstone")
-    P.box("안_카운터 판", -12.6, 17.7, 4.1, 4.6, -.6, 3.2, "flagL", "Slate", hit=False)
-    for x in (-9.4, -3.5, 2.4, 8.3, 14.2):
-        P.box("안_카운터 칸", x - 2.2, x + 2.2, 1.95, 3.85, -.16, 0, "bronzeD", "Metal", hit=False)
-        P.put("안_카운터 징", (.8, .8, .3), (x, 2.9, -.24), "bronze", "Metal", (0, 0, 45), hit=False)
-    for x in range(-11, 18, 4):
-        P.box("안_쇠살", x - .25, x + .25, 4.4, 10, 1.2, 1.7, "iron", "Metal")
-    P.box("안_쇠살대", -12, 17.6, 10, 10.7, .9, 2, "bronzeD", "Metal")
+    RR.room(P, "사막 금고")
     P.box("금고방 벽", -18, 18, 1, 17, 13, 18, "mesa", "Sandstone")
-    flip(P, ("Vault_Door", 0, 13, 0, 1.15), ("Desk", -9, 11.4, 0, 1.0), ("Desk", 9, 11.4, 0, 1.0), ("Strongbox", -14.9, 11.5, 0, 1.0), ("Strongbox", 14.9, 11.5, 0, 1.0), ("Rug", 0, -9, 90, 1.1), ("Shelf_Ledger", 17.9, -8, 90, .95), ("Scroll_Rack", -17.9, -8, -90, 1.0),
-         ("Coin_Table", -9.4, -8, 90, 1.0), ("Wait_Bench", 9.2, -16.9, 180, 1.0), ("Chest", -13.2, -16.6, 180, .95), ("Rope_Posts", 5.4, -5.4, 0, 1.0), ("Sconce", 17.9, -2, 90, 1, 7.6), ("Sconce", -17.9, -2.2, -90, 1, 7.6), ("Sconce", -9, 12.9, 0, 1, 8.4), ("Sconce", 9, 12.9, 0, 1, 8.4),
-         ("Tapestry", -14.4, 12.9, 0, 1.0, 5), ("Tapestry", 14.4, 12.9, 0, 1.0, 5), ("Mat", 0, -15.4, 0, 1.2), ("Books_Desk", -6, 1.3, 180, 1.0, 4.6), ("Wall_Map", 17.9, 7, 90, 1, 2.4))
-    for x, z in ((-9, -8), (9, -8), (-8, 7), (10, 7)):
-        lamp(P, x, 9.6, z, 13)
-        P.box("안_등줄", x - .06, x + .06, 13, 17, z - .06, z + .06, "iron", "Metal", hit=False)
     for s in (-1, 1):
         street(P, "O_Brazier_Stand", s * 8.6, 0, -26)
 

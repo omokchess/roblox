@@ -7,8 +7,8 @@
 import math
 
 import geo_build as B
+import pit_rooms as PR
 import sanc_build as SB
-from mire_town import furn
 
 LI, SL = "Limestone", "Slate"
 RIM, T1, T2, T3, BT = 22, -20, -60, -100, -140
@@ -39,55 +39,37 @@ RAILS = [("q", 156, 516, 573, T1), ("q", 532, 734, 573, T1), ("p", 575, 690, 737
          ("p", 691, 712.8, 714.4, T1), ("q", 714, 735, 712.6, T1), ("p", 945.6, 963, 629.4, T2), ("p", 577, 598, 544.4, T3), ("q", 518, 530, 600.8, T1),
          ("p", 497, 1043, 157, RIM), ("q", 158, 577, 497, RIM), ("q", 623, 812, 497, RIM), ("q", 158, 477, 1043, RIM), ("q", 523, 812, 1043, RIM), ("p", 498, 737, 813, RIM), ("p", 783, 1042, 813, RIM), ("p", 392, 498, 577, RIM), ("p", 392, 498, 623, RIM), ("p", 1042, 1148, 477, RIM), ("p", 1042, 1148, 523, RIM),
          ("p", 632, 737, 827, RIM), ("p", 632, 783, 873, RIM), ("q", 814, 872, 783, RIM), ("q", 814, 826, 737, RIM)]
-GATES = [("Gate_Hall", 508, 600, 90, T1), ("Gate_Hall", 1032, 500, -90, T1), ("Gate_Hall", 760, 802, 180, T1), ("Gate_Palace", 770, 424, 0, BT)]
-PALACE_WALL = [("p", 427, 578, 740, BT), ("p", 427, 800, 962, BT)]
+GATES = [("Gate", 508, 600, 90, T1, 1.3), ("Gate", 1032, 500, -90, T1, 1.3), ("Gate", 760, 801, 180, T1, 1.3), ("GateP", 770, 424, 0, BT, 1)]
+PALACE_WALL = [("p", 427, 577, 743, BT), ("p", 427, 797, 963, BT)]
 TREE = (770, 497, 1.85)
 LIFT = (588.6, 504)                                                                                                # 두레 승강기 가운데. 남쪽으로 연다
-PALACE = [("Palace_Main", 770, 300, 180), ("Pavilion_Nugak", 650, 374, -90, 1, 0), ("Tower_Bell", 890, 372, 90), ("Sundial", 836, 356, 180),
-          *(("Corridor", p, 262, 180) for p in (604, 624, 644, 664, 684, 704, 836, 856, 876, 896, 916, 936)), ("Pavilion_Jeongja", 770, 206, 180),
-          *(("V_Stone_Lamp", p, q, 0) for p, q in ((746, 352), (794, 352), (746, 398), (794, 398), (708, 290), (836, 290), (586, 420), (586, 340), (586, 270), (584, 214), (954, 340), (954, 250), (720, 214), (820, 214)))]
-HOUSE = ("V_Lattice_S", -8.5, 6.4, 8.3, (-14, 14, 1.4, 20, -9, 9))
-HALL = ("V_Lattice_M", -13.2, 5.8, 11.6, (-20, 20, 3.4, 30, -13.6, 13.6))
-# 기능 건물: (이름, 틀, p, q, 보는 쪽, 표지, 표지 자리, 바닥 높이, 문)
-SHOPS = [
-    ("주막", "Building_HouseLM", 514, 706, "E", "Inn", 548, 666, 1.8, ("V_Lattice_S", -7.6, 6.4, 8.3, (-14, 17, 1.4, 20, -27, 8))),
-    ("약방", "Building_House", 640, 786, "N", "Herb", 670, 768, 1.8, HOUSE),
-    ("잡화 저자", "Shop_Row5", 1020, 620, "W", "Store", 998, 582, 1.1, None),
-    ("대장간", "Building_House", 790, 715, "N", "Smith", 760, 694, 1.8, HOUSE),
-    ("전장", "Granary", 890, 718, "N", "Bank", 862, 694, 2.7, ("V_Lattice_S", -6.6, 6.0, 8.3, (-12.6, 12.6, 2.3, 19, -7.6, 7.6))),
-    ("척수관", "Building_Hall", 700, 621, "N", "Spine", 660, 592, 3.9, HALL),
-    ("플레인 지부", "Building_Hall", 1008, 250, "W", "Guild", 978, 292, 3.9, HALL),
-]
+PALACE = [("V_Stone_Lamp", p, q, 0) for p, q in ((752, 372), (788, 372), (746, 398), (794, 398), (586, 420), (586, 340), (586, 270), (584, 214), (954, 340), (954, 250), (720, 214), (820, 214))]
+# 기능 건물: (이름, 틀(pit_town.SIZE), p, q, 보는 쪽). 역할은 건물에 붙은 큰 물건이 말한다: 술독·약탕기·부채·가마와 모루·엽전·당파·등대와 깃발
+SHOPS = [("주막", "Inn", 520, 712, "E"), ("약방", "Herb", 640, 787, "N"), ("잡화 저자", "Store", 1018, 620, "W"), ("대장간", "Smith", 784, 715, "N"), ("전장", "Bank", 892, 715, "N"), ("척수관", "Spine", 700, 626, "N"), ("플레인 지부", "Guild", 1017, 250, "W"), ("궁 정전", "Palace", 770, 294, "S")]
 # 마당 물건: (틀, p, q[, 돌림, 배율, 더한 높이]) — 층마다
 YARD = [
-    # 저자: 가장 말끔한 층
-    ("Pavilion_Jeongja", 538, 184, 180), ("V_Board", 800, 772, 0), ("Yard_Jangdok", 506, 742, 90), ("Yard_Jangdok", 506, 754, 90), ("Pyeongsang", 546, 744, 0), ("Pyeongsang", 556, 752, 90), ("Soban", 546, 744, 0, 1, 1.32), ("Prop_Well", 526, 776, 0),
-    ("Stall_Baskets", 852, 786, 0), ("Stall_Crates", 866, 787, 0), ("Stall_Baskets", 880, 786, 0), ("Stall_Crates", 1024, 660, 90), ("V_Rack", 600, 790, 0), ("V_Rack", 600, 798, 0), ("V_Rack", 548, 462, 0), ("V_Rack", 548, 474, 0), ("V_Rack", 548, 486, 0), ("V_Rack", 524, 468, 0), ("V_Rack", 524, 480, 0),
-    ("Pyeongsang", 1022, 740, 90), ("Pyeongsang", 1022, 752, 90), ("Soban", 1022, 740, 0, 1, 1.32),
-    # 장인 골목
-    *(("Corridor", p, 723, 0) for p in (736, 756, 830, 850, 928, 948)), ("Suldok", 824, 727, 0), ("Suldok", 830, 728, 40), ("Suldok", 836, 727, 80), ("Stall_Crates", 848, 727, 0), ("Stall_Baskets", 856, 727, 0), ("Stall_Crates", 924, 727, 0), ("Stall_Crates", 932, 727, 0), ("Stall_Baskets", 950, 727, 0), ("V_Rack", 736, 727, 0), ("Stall_Crates", 752, 727, 0),
-    ("Yard_Well", 936, 676, 0), ("Pyeongsang", 846, 676, 0), ("Pyeongsang", 857, 676, 0), ("Soban", 846, 676, 0, 1, 1.32), ("V_Rack", 690, 666, 0), ("V_Rack", 710, 666, 0), ("V_Rack", 730, 666, 0),
-    # 안뜰
-    ("Pyeongsang", 976, 204, 90), ("Prop_Well", 1028, 300, 0),
-    # 척수관: 창살과 검은 돌
-    ("V_Cage", 588, 634, 180), ("V_Cage", 601, 636, 180), ("V_Cage", 614, 635, 180), ("V_Cage", 627, 636, 180), ("V_Cage", 750, 634, 180), ("V_Cage", 763, 636, 180), ("V_Vat", 640, 640, 0), ("V_Vat", 648, 638, 60, .85), ("V_Vat", 738, 640, 30), ("V_Rack", 794, 578, 0), ("V_Rack", 794, 590, 0),
-    ("Wall_GateTile", 812, 606, 90), ("Wall_Segment", 812, 586, 90), ("Wall_Segment", 812, 578, 90), ("Wall_Segment", 812, 626, 90), ("Wall_Segment", 812, 639, 90), ("V_Board", 834, 628, 90), ("V_Cage", 900, 580, 0), ("V_Cage", 914, 582, 0), ("V_Cage", 928, 580, 0), ("V_Vat", 944, 582, 0), ("V_Vat", 952, 590, 90, .8),
+    # 주막 마당: 장독과 평상 · 약방 옆: 약초 말리는 시렁 · 잡화 옆: 짐
+    ("Yard_Jangdok", 507, 746, 90), ("Yard_Jangdok", 507, 758, 90), ("Pyeongsang", 548, 744, 0), ("Pyeongsang", 558, 752, 90), ("Soban", 548, 744, 0, 1, 1.32), ("Prop_Well", 526, 780, 0), ("V_Rack", 604, 786, 0), ("V_Rack", 604, 796, 0), ("Stall_Crates", 1024, 662, 90), ("Stall_Baskets", 1024, 672, 90),
+    # 척수관: 창살 우리와 통
+    ("V_Cage", 588, 634, 180), ("V_Cage", 601, 636, 180), ("V_Cage", 614, 635, 180), ("V_Cage", 627, 636, 180), ("V_Cage", 750, 634, 180), ("V_Cage", 763, 636, 180), ("V_Vat", 644, 640, 0), ("V_Vat", 652, 638, 60, .85), ("V_Vat", 740, 641, 30),
+    # 빈 층 끝: 꽃나무
+    *(("V_Blossom", p, q, t, k) for p, q, t, k in ((538, 184, 40, .62), (540, 452, 150, .5), (878, 790, 90, .58), (984, 790, 10, .5), (1012, 712, 200, .5), (890, 380, 70, .72), (770, 204, 120, .6), (650, 300, 20, .5), (950, 606, 100, .5), (984, 380, 60, .45))),
 ]
 LAMPS = [(560, 566), (560, 634), (540, 640), (560, 330), (560, 440), (744, 760), (776, 760), (700, 750), (900, 750), (980, 470), (980, 530), (984, 600), (984, 700), (560, 720), (560, 230),                    # 저자
-         (600, 700), (724, 690), (764, 706), (816, 706), (862, 668), (940, 690), (976, 320), (976, 230), (1010, 200),                                                                                      # 장인 골목 · 안뜰
-         (600, 580), (660, 604), (740, 604), (780, 580), (830, 616), (880, 600), (950, 612), (620, 600),                                                                                                   # 척수관
+         (600, 700), (724, 690), (752, 690), (840, 700), (862, 668), (940, 690), (976, 320), (976, 230), (1010, 200),                                                                                      # 장인 골목 · 안뜰
+         (600, 580), (660, 604), (740, 604), (780, 580), (850, 618), (880, 600), (950, 612), (620, 600),                                                                                                   # 척수관
          (720, 446), (820, 446), (724, 534), (816, 534), (604, 470), (936, 470), (936, 540), (716, 540), (640, 446), (900, 446), (604, 534)]                                                                 # 궁 앞마당
 # 깔판: (네모, 높이, 무늬, 색 벌)
 CLEAN, WORN, DARK = ("pv1", "pv2", "pv0", "pv1", "pv3", "pv2"), ("pv3", "st3", "pv2", "pv3", "st4", "st3"), ("st4", "dk0", "st4", "dk1", "st3", "dk0")
 FLOOR = [((500, 575, 160, 735), T1, "큰", CLEAN), ((500, 1040, 735, 810), T1, "큰", CLEAN), ((965, 1040, 440, 735), T1, "큰", CLEAN), (YARD0, T1, "잔", CLEAN), ((965, 1040, 160, 440), T2, "큰", CLEAN), ((575, 965, 650, 735), T2, "잔", WORN), ((575, 965, 565, 650), T3, "잔", DARK), ((575, 965, 160, 565), BT, "큰", CLEAN)]
 # 잔디 마당
-LAWN = [(503, 556, 204, 436), (584, 626, 744, 766), (806, 960, 742, 764), (1000, 1036, 676, 730), (1000, 1036, 772, 806), (970, 1000, 742, 766), (503, 538, 638, 686), (542, 570, 770, 806), (1006, 1036, 526, 590), (1002, 1036, 166, 206), (984, 1014, 300, 430),
+LAWN = [(503, 556, 204, 436), (584, 614, 744, 766), (806, 960, 742, 764), (1000, 1036, 676, 730), (1000, 1036, 772, 806), (970, 1000, 742, 766), (503, 538, 638, 676), (542, 570, 770, 806), (1006, 1036, 526, 590), (1002, 1036, 166, 206), (984, 1014, 300, 430),
         (592, 716, 172, 250), (824, 948, 172, 250), (716, 758, 172, 230), (782, 824, 172, 230), (842, 946, 282, 344), (842, 872, 390, 418), (910, 946, 390, 418), (592, 712, 282, 318), (733, 807, 462, 532), (640, 706, 456, 524), (834, 920, 456, 524)]
 # 꽃 그림(plain_dress.KEYS): 왼쪽 위, 칸, 줄
 BLOOM = [
     (504, 206, 9.6, ["AP.BQ", "BBCCA", "CADDB", "YAABQ", "DDCAA", "AABBC", "PCCAB", "BADDA", "ACQCB", "BBAAC", "AACBB", "CYDDA"]), (504, 326, 9.6, ["ABBCQ", "PAADD", "CCBBA", "DAAPC", "AACCB", "QDDAY", "BBCCA", "AAPBB", "CCAAD", "ADDBB"]),
-    (585, 745, 10, ["AABB", "PCAQ"]), (807, 744, 10, ["AACCBBDDAABBCCA", "Q..BB.PAA..CC.P"]), (1002, 680, 10, ["ABC", "PCA", "BAD", "CQB", "AAC"]), (1002, 774, 10, ["AQB", "CCA", "BPD"]), (971, 744, 10, ["ABC", "PDA"]),
-    (504, 639, 9.6, ["ABP", "CCA", "DAB", "QBC", "AAD"]), (543, 771, 9, ["ABC", "PCA", "DDB", "AQC"]), (1007, 527, 9.6, ["AAB", "PCC", "BDA", "CQB", "AAD", "DBC"]),
+    (585, 745, 10, ["AAB", "PCA"]), (807, 744, 10, ["AACCBBDDAABBCCA", "Q..BB.PAA..CC.P"]), (1002, 680, 10, ["ABC", "PCA", "BAD", "CQB", "AAC"]), (1002, 774, 10, ["AQB", "CCA", "BPD"]), (971, 744, 10, ["ABC", "PDA"]),
+    (504, 639, 9.6, ["ABP", "CCA", "DAB", "QBC"]), (543, 771, 9, ["ABC", "PCA", "DDB", "AQC"]), (1007, 527, 9.6, ["AAB", "PCC", "BDA", "CQB", "AAD", "DBC"]),
     (1003, 167, 10, ["AAB", "PCQ", "BBA", "CDC"]), (985, 302, 9.6, ["AAP", "CCD", "BBQ", "DAA", "YCC", "ABB", "CAP", "DDB", "AAQ", "BBC", "CCD", "AAB", "PBA"]),
     # 갇힌 꽃밭(궁 뒤뜰): 온 나라의 꽃을 여기 모아 가뒀다
     (596, 176, 9.4, ["PACABDAQ.CAB.", "AACCABBAADDCA", "CBBAPDDCCAABC", "DAABBCCDAYBBA", "ACQDDAABBCCDD", "BBCCAADDCCAAB", "A.CBBA.CDDA.C", "CAABDDCAABBCA"]),
@@ -244,17 +226,6 @@ def pond(P, X, Z):
     P.box("못 다리", X(699), X(703), y - .5, y + .95, Z(367), Z(381), "pv1", LI)
 
 
-def smith_yard(P, X, Z):
-    P.push(X(790), T2, Z(715), YAW["N"])
-    for w, y0, y1, c in ((7, 0, 9, "st3"), (6, 9, 16, "st2"), (5, 16, 23, "st3"), (4.2, 23, 29, "st2"), (5.2, 29, 30.4, "st1")):
-        P.box("굴뚝", 7 - w / 2, 7 + w / 2, y0 - .5, y1, 12.6 - w / 2, 12.6 + w / 2, c, LI)
-    P.box("굴뚝 구멍", 5.8, 8.2, 30.3, 30.5, 11.4, 13.8, "bedD", SL, steam=1.2)
-    furn(P, ("Forge", 7, 5.6, 0, .92, 1.8), ("Anvil", 1.4, .6, 20, 1.0, 1.8), ("Quench_Tub", 11, 1.4, 0, .9, 1.8), ("Tool_Wall", -6, 7.6, 0, .95, 3), ("Smith_Bench", -6, 5.6, 0, .9, 1.8), ("Weapon_Rack", -11.8, .4, -90, .95, 1.8), ("Coal_Bin", 11.4, -4.6, 90, .9, 1.8),
-         ("Grindstone", -10, -13.5, 0, 1, 0), ("Sacks", -13.4, -12, 30, .8, 0))
-    P.box("화덕숯", 6.4, 7.6, 5.1, 5.4, 3.4, 4.4, "lava", "Neon", hit=False, light=[255, 160, 90, 26, 1.4])
-    P.pop()
-
-
 def vault(P, G, kit):
     """표본고: 방 다섯(plain_under)을 궁 뒤뜰 서쪽 벽 속으로 옮기고 굴로 잇는다"""
     import plain_under as U
@@ -331,47 +302,34 @@ def build(P, S, G, kit0, views, spots):
         rail(P, X, Z, *v, i)
     P.zone = "절화"
     P.group = "문"
-    for n, p, q, yaw, y in GATES:
-        kit(n, p, q, yaw, y=y)
+    for n, p, q, yaw, y, k in GATES:
+        PR.gate(P, n, X(p), y, Z(q), yaw, k)
     P.group = "담"
     for ax, f, a, b, y in PALACE_WALL:
-        n = math.ceil((b - a) / 19.7 - .1)
+        n = round((b - a) / 20)
         for i in range(n):
-            kit("Wall_Segment", a + 10 + (b - a - 20) * i / (n - 1), f, 0, y=y)
+            P.kit("V_Pit_Wall", X(a + (b - a) * (i + .5) / n), y, Z(f), 0, (b - a) / n / 20)
+            P.kits[-1] += [False, "담"]
+        P.box("막이", X(a), X(b), y, y + 11, Z(f - 1.3), Z(f + 1.3), "st3", "SmoothPlastic", t=1.0)
     P.group = "궁"
     for r in PALACE:
         kit(*r[:5], y=BT)
-        if r[0] == "V_Stone_Lamp":
-            P.put("등빛", (.3, .3, .3), (X(r[1]), BT + 7, Z(r[2])), "amber", "SmoothPlastic", t=1.0, hit=False, light=[*WARM, 24, .6])
-    P.push(X(770), BT, Z(300), 180)
-    P.kit("V_Lattice_L", 0, 6.9, -18.5)
-    P.kits[-1] += [False, "궁"]
-    P.pop()
+        P.put("등빛", (.3, .3, .3), (X(r[1]), BT + 7, Z(r[2])), "amber", "SmoothPlastic", t=1.0, hit=False, light=[*WARM, 24, .6])
     pond(P, X, Z)
     P.group = "큰 꽃나무"
     p, q, s = TREE
     P.kit("V_Blossom", X(p), BT, Z(q), 200, s)
     P.kits[-1] += [False, P.group]
     P.box("막이", X(p) - 15, X(p) + 15, BT, BT + 50, Z(q) - 15, Z(q) + 15, "st3", "SmoothPlastic", t=1.0)
-    for name, model, p, q, face, sign, sp, sq, fl, door in SHOPS:
+    for name, key, p, q, face in SHOPS:
         P.group = name
-        y = lev(p, q)
-        kit(model, p, q, YAW[face], y=y)
-        kit("V_Sign_" + sign, sp, sq, YAW[face], y=y)
-        if door:
-            leaf, z, w, h, room = door
-            P.push(X(p), y, Z(q), YAW[face])
-            P.kit(leaf, 0, fl, z)
-            P.kits[-1] += [False, name]
-            R, o = P.frames[-1]
-            w3 = lambda *v: [round(float(k), 3) for k in R @ v + o]                             # noqa: E731,B023
-            P.doors.append([name, *w3(0, fl, z), YAW[face], w, h, 1.6, [*w3(*((room[i] + room[i + 1]) / 2 for i in (0, 2, 4))), *(room[i + 1] - room[i] for i in (0, 2, 4)), YAW[face]]])
-            P.pop()
-    P.group = "대장간"
-    smith_yard(P, X, Z)
+        PR.house(P, name, key, X(p), lev(p, q), Z(q), YAW[face])
     P.group = "마당"
     for r in YARD:
         kit(*r)
+        if r[0] == "V_Blossom":
+            y = lev(r[1], r[2])
+            P.box("막이", X(r[1]) - 8 * r[4], X(r[1]) + 8 * r[4], y, y + 30, Z(r[2]) - 8 * r[4], Z(r[2]) + 8 * r[4], "st3", "SmoothPlastic", t=1.0)
     for p, q in LAMPS:
         kit("V_Stone_Lamp", p, q)
         P.put("등빛", (.3, .3, .3), (X(p), lev(p, q) + 7, Z(q)), "amber", "SmoothPlastic", t=1.0, hit=False, light=[*WARM, 24, .5 if lev(p, q) == T1 else .75])
@@ -433,16 +391,17 @@ def draw():
     d.ellipse(R(TREE[0] - r, TREE[0] + r, TREE[1] - r, TREE[1] + r), outline=(226, 120, 164), width=6)
     d.ellipse(R(TREE[0] - 14, TREE[0] + 14, TREE[1] - 14, TREE[1] + 14), fill=(226, 140, 176))
     d.rectangle(R(LIFT[0] - 10, LIFT[0] + 10, LIFT[1] - 10, LIFT[1] + 10), fill=(90, 130, 190))
-    SZ = {"Building_HouseLM": (17, 30, 11), "Building_House": (17, 13, 12), "Shop_Row5": (26, 11, 10), "Granary": (15, 11, 11), "Building_Hall": (24, 22, 18), "Palace_Main": (46, 43, 32), "Pavilion_Nugak": (28, 23, 23)}
-    for n, m, p, q, f in [s[:5] for s in SHOPS] + [("궁 정전", "Palace_Main", 770, 300, "S"), ("누각", "Pavilion_Nugak", 650, 374, "E")]:
-        w, fr, bk = SZ[m]
+    import pit_town as T
+    for n, m, p, q, f in SHOPS:
+        w, bk = T.SIZE[m]["W"] + 4, T.SIZE[m]["D"] + 4
+        fr = bk + 6
         b = {"N": (p - w, p + w, q - fr, q + bk), "S": (p - w, p + w, q - bk, q + fr), "E": (p - bk, p + fr, q - w, q + w), "W": (p - fr, p + bk, q - w, q + w)}[f]
         d.rectangle(R(*b), fill=(150, 66, 54), outline=(60, 24, 20), width=3)
         g = R(*b)
         d.text(((g[0] + g[2]) / 2, (g[1] + g[3]) / 2), n, font=F(20), fill=(255, 240, 224), anchor="mm")
     d.rectangle(R(464, 575, 194, 206), fill=(80, 70, 80))
     d.text((R(380, 0, 200, 0)[0], R(380, 0, 200, 0)[1]), "◀ 표본고(땅속 방 다섯)", font=F(22), fill=(40, 30, 40), anchor="lm")
-    for t, p, q in (("꽃나무", 770, 520), ("승강기", 625, 504), ("서문", 512, 562), ("동문", 1018, 462), ("남문", 800, 822), ("정자", 538, 184), ("궁문", 770, 440)):
+    for t, p, q in (("꽃나무", 770, 520), ("승강기", 625, 504), ("서문", 512, 562), ("동문", 1018, 462), ("남문", 800, 822), ("궁문", 770, 440)):
         d.text((R(p, 0, q, 0)[0], R(p, 0, q, 0)[1]), t, font=F(20), fill=(40, 30, 40), anchor="mm")
     x = int(860 * K) + 20
     d.rectangle([x - 20, 0, im.width, im.height], fill=(246, 243, 236))

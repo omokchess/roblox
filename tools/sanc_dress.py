@@ -6,6 +6,7 @@ import math
 
 import numpy as np
 
+import region_rooms as RR
 import geo_build as B
 import geo_shops as SH
 import mine_town as TOWN
@@ -155,11 +156,7 @@ def inn(P):
     mark(P, "Kettle", 0, top + .7, -19, 1.5)
     tiers(P, 18, 27, 8, 17, t, t + 8, 3)
     P.box("굴뚝 구멍", 20, 25, t + 9.6, t + 10.7, 10, 15, "stK", SL, steam=1)
-    SH.shelf(P, -31, -8, D - 2.4, "Shelf_Inn", "Shelf_Pantry", "Shelf_Inn")
-    furn(P, ("Counter", -25, 10, 0, 1.1), ("Counter", -13, 10, 0, 1), ("Cask_Row", 0, 21.4), ("Fireplace", 32, 4, 90, 1.25), ("Hearth_Seats", 22, 4, -100), ("Table_Long", -18, -8, 0, 1), ("Table_Long", 14, -12, 0, 1), ("Table_Round", -28, -2, 0, .9), ("Table_Round", 5, 4, 0, .95), ("Bed", 13, 17.6, 0, 1), ("Bed", 22, 17.6, 0, 1), ("Wardrobe", 30, 20, 0, .9),
-         ("Key_Board", -32, 12, -90, .8, 1.8), ("Pack_Heap", -28, -18.6, -40), ("Wait_Bench", 26, -20, 180), ("Wall_Pegs", 9, -22, 180, 1.0), ("Tapestry", -32, -12, -90, 1, 2.4), ("Tapestry", 6, 22, 0, .9, 2.6), ("Sconce", -8, -22, 180, .9, 7.6), ("Sconce", 8, -22, 180, .9, 7.6), ("Sconce", 32, -16, 90, .9, 7.6), ("Sconce", -5.4, 22, 0, .9, 7.6), ("Rug", 0, -15, 90, 1.2), ("Mat", 0, -19, 0, 1.2), ("Sill_Candle", -14, -21.8, 0, 1, 5), ("Sill_Herbs", 14, -21.8, 0, 1, 5), ("Floor_Wear_A", -2, 0, 0, 1.1))
-    P.box("난로불", 29.4, 30.4, 2.4, 2.7, 3, 5, "lavaH", "Neon", hit=False, light=[255, 170, 96, 34, 1.5], fire=[4, 6])
-    lights(P, H, (-20, -6), (0, -8), (18, -8), (-19, 13), (7, 11), (20, 14))
+    RR.room(P, "순례 여관")
 
 
 def store(P):
@@ -168,10 +165,7 @@ def store(P):
     tiers(P, -17, 17, -8, 20, top, top + 9, 5, (-9, 9), ((-1, 6), (1, 6)))
     mark(P, "Pack", 0, top + .7, -15, 1.6)
     street(P, "O_Stall_Ware", 13, -.25, -D - 10.6)
-    SH.shelf(P, -19, 19, D - 2.4, "Shelf_Goods", "Shelf_Ware", "Shelf_Store", "Shelf_Cloth")
-    furn(P, ("Counter", -9, 11, 0, 1.15), ("Counter", 4.4, 11, 0, 1.1), ("Stall_Goods", 9, -4), ("Stall_Food", -10, -2), ("Shelf_Cloth", 19, 8, 90, .9), ("Shelf_Store", -19, 7, -90, .9), ("Grain_Barrels", 13, -18, 180), ("Cargo_Pile", 14, 5, 90, .9), ("Pack_Heap", -16, -18, 30), ("Tool_Barrel", 1.4, -19.6), ("Beam_Scale", 13, 12.4, 0, .9), ("Broom_Corner", 17.6, 20.6, 90, .8),
-         ("Sconce", 1, -22, 180, .9, 7.4), ("Sconce", 19, -12, 90, .9, 7.4), ("Sconce", -19, -8, -90, .9, 7.4), ("Rug", -8, -11, 90, .8), ("Mat", -8, -19, 0, 1.1), ("Sill_Bottles", 14, -21.8, 0, 1, 5), ("Floor_Wear_B", -2, 4, 0, 1))
-    lights(P, H, (-9, -9), (9, -9), (-10, 15), (9, 15), (0, 3))
+    RR.room(P, "성역 잡화점")
 
 
 def herb(P):
@@ -179,11 +173,7 @@ def herb(P):
     top = house(P, "약방", "Herb", W, D, H, [(0, 8, .5, 11, "door"), (-13, 6, 4.8, 10.4, "Show_Herb"), (13, 6, 4.8, 10.4, "win")], (((-4, 6, 4.8, 10.4, "win"),), ((2, 6, 4.8, 10.4, "win"),)), (-19, -7, 7, 19), 6, (-15, -5, 5, 15))
     tiers(P, -13, 13, -4, 18, top, top + 11, 7, (-6, 6), ((-1, 8), (1, 8)))
     mark(P, "Flask", 0, top + .7, -13, 1.6)
-    P.kit("F_Counter", 9, 1.1, 6, 0, 1.15)
-    SH.shelf(P, -19.6, 6, D - 2.4, "Herb_Cabinet", "Shelf_Herb", "Herb_Cabinet")
-    furn(P, ("Still", -14.6, 4, 40), ("Alchemy_Table", -17, -10, -90), ("Herb_Bench", 3, -4), ("Shelf_Herb", 20, 12, 90, .9), ("Shelf_Herb", 14, 19.6, 0, .9), ("Scroll_Rack", 20, -7, 90, .85), ("Foot_Tub", 15, -15, 0, .9), ("Table_Round", 11, -9, 0, .85), ("Herb_Rack", -4, 4, 0, 1, H - 2.1), ("Herb_Rack", 8, -4, 0, 1, H - 2.1), ("Wall_Map", 7, 20, 0, .7, 3),
-         ("Sconce", -6.6, -20, 180, .9, 7.4), ("Sconce", 20, -2.4, 90, .9, 7.4), ("Sconce", -20, 10, -90, .9, 7.4), ("Rug", 0, -11, 90, .9), ("Mat", 0, -17, 0, 1.1), ("Sill_Herbs", 13, -19.8, 0, 1, 5), ("Basin", -17.6, 13, 0, .7))
-    lights(P, H, (-9, -9), (9, -9), (-9, 11), (10, 12))
+    RR.room(P, "성역 약방")
 
 
 def bank(P):
@@ -198,10 +188,7 @@ def bank(P):
             P.box("쇠살 구멍 살", x - 2.1 + i * 1.3, x - 1.7 + i * 1.3, top + 3, top + 9, -13, -12.4, "ir", "Metal", hit=False)
         P.box("쇠살 구멍", x - 2.6, x + 2.6, top + 2.8, top + 9.2, -12.75, -12.2, "stK", SL, hit=False)
     P.box("금고방 벽", -24, 24, 1, H - 1, 15, 20, "st3", LI)
-    furn(P, ("Vault_Door", 0, 15, 0, 1.15), ("Counter", -14, 0, 0, 1.25), ("Counter", 14, 0, 0, 1.25), ("Desk", -14, 9.4, 0), ("Desk", 14, 9.4, 0), ("Strongbox", -21, 12.4), ("Strongbox", 21, 12.4), ("Shelf_Ledger", -24, -9, -90, .95), ("Shelf_Ledger", 24, -9, 90, .95), ("Books_Desk", -12, 1, 180, 1, 4.6), ("Rope_Posts", -9.6, -6.4), ("Rope_Posts", 9.6, -6.4), ("Coin_Table", 19, -15.4, 90, .9),
-         ("Wait_Bench", -21, -17.6, 180), ("Rug", 0, -9, 90, 1.2), ("Mat", 0, -17.4, 0, 1.2), ("Sconce", -8.6, 14.9, 0, 1, 8.4), ("Sconce", 8.6, 14.9, 0, 1, 8.4), ("Sconce", -24, 3, -90, 1, 8.4), ("Sconce", 24, 3, 90, 1, 8.4))
-    P.box("안_카운터 문", -6.2, 6.2, 1.1, 4.4, -.6, .2, "wd", "Wood")
-    lights(P, H, (-13, -11), (13, -11), (-14, 7), (14, 7), (0, 5))
+    RR.room(P, "성역 금고")
 
 
 def smithy(P):
@@ -212,10 +199,7 @@ def smithy(P):
     t = tiers(P, -18.6, -9.4, 7, 16, t, t + 14, 14)
     P.box("굴뚝 구멍", -17, -11, t - 1, t + .2, 8.6, 14.4, "stK", SL, steam=1.6)
     mark(P, "Anvil", 10, top + .7, -12, 1.8)
-    furn(P, ("Forge", -14, 16.6, 0, 1.3), ("Anvil", -4, 5, 20, 1.3), ("Quench_Tub", -13, 5, 8), ("Grindstone", 22, 14, 90, 1.1), ("Coal_Bin", -22.6, 7, -90), ("Smith_Bench", 6, 19.6, 0, 1.1), ("Tool_Wall", 17, 22.4, 0, 1.1, 1.6), ("Tool_Barrel", 13.4, 19), ("Weapon_Rack", 25, 2, 90, 1), ("Weapon_Rack", 25, -9, 90, 1), ("Armor_Stand", 21.4, -18, 200), ("Blade_Stand", -20.6, -10, -90), ("Counter", 6, -4, 0, 1.15),
-         ("Shelf_Smith", -25, -3, -90, .9), ("Sacks", -22.6, 18, -90, .8), ("Sconce", 6.2, -22, 180, .9, 7.6), ("Sconce", 25, 9, 90, 1, 7.6), ("Sconce", -25, -13, -90, 1, 7.6), ("Sconce", 1, 22, 0, 1, 7.6), ("Floor_Ash", -12, 9, 0, 1.3), ("Mat", 12, -19, 0, 1.1), ("Floor_Wear_A", 10, 6, 0, 1))
-    P.box("화덕숯", -14.6, -13.4, 4.8, 5.1, 13.2, 14.4, "lava", "Neon", hit=False, light=[255, 160, 90, 42, 2.0], fire=[7, 8])
-    lights(P, H, (12, -10), (-10, -10), (10, 10), (-6, 0))
+    RR.room(P, "성역 대장간")
 
 
 def chapel(P):
@@ -229,15 +213,8 @@ def chapel(P):
     P.box("단", -10, 10, 2.2, 3.4, 13, 22, "st0", LI)
     P.kit("V_Mark_Chapel", 0, 3.4, 18, 0, .62)
     P.box("막이", -5, 5, 3.4, 13, 15.6, 20.6, "ir", "SmoothPlastic", t=1.0)
-    for z in (-12, -5, 2):
-        for x in (-17, 17):
-            P.kit("V_SBench", x - 5, 1.1, z, 0, 1.05)
-            P.kit("V_SBench", x + 5, 1.1, z, 0, 1.05)
-            P.box("막이", x - 10, x + 10, 1.1, 3.6, z - 1.6, z + 1.6, "ir", "SmoothPlastic", t=1.0)
-    furn(P, ("Oil_Lamp", -12, 11.4, 0, 1.25, 2.2), ("Oil_Lamp", 12, 11.4, 0, 1.25, 2.2), ("Tapestry", -20, 22, 0, 1.4, 4), ("Tapestry", 20, 22, 0, 1.4, 4), ("Tapestry", -34, -4, -90, 1.2, 4), ("Tapestry", 34, -4, 90, 1.2, 4), ("Scroll_Rack", -29, 21.4, 0, 1), ("Scroll_Rack", 29, 21.4, 0, 1), ("Desk", 28, 13, 0), ("Chest", -30, 14, -90, .9), ("Pack_Heap", -30, -18, 30), ("Wait_Bench", 30, -20, 180),
-         ("Rug", 0, -4, 90, 1.5), ("Rug", 0, 6, 90, 1.1), ("Mat", 0, -19, 0, 1.2), ("Sconce", -8.6, -22, 180, 1, 9), ("Sconce", 8.6, -22, 180, 1, 9), ("Sconce", -34, 9, -90, 1, 9), ("Sconce", 34, 9, 90, 1, 9), ("Sconce", -11, 22, 0, 1, 9.6), ("Sconce", 11, 22, 0, 1, 9.6))
+    RR.room(P, "순례단 교당")
     TOWN.glow(P, 0, 12, 9, 34, 1.4, WARM)
-    lights(P, H, (-18, -8), (18, -8), (0, -12), (-22, 12), (22, 12))
 
 
 def record(P):
@@ -253,11 +230,7 @@ def record(P):
     P.kit("V_Mark_Record", 0, 4.6, 1, 0, .48)
     P.box("막이", -3, 3, 4.2, 15, -2, 4, "ir", "SmoothPlastic", t=1.0)
     TOWN.glow(P, 0, 15, -3, 24, 1.0, (140, 206, 255))
-    SH.shelf(P, -32, -12, D - 2.4, "Shelf_Ledger", "Shelf_Ledger", "Shelf_Ledger")
-    SH.shelf(P, 12, 32, D - 2.4, "Shelf_Ledger", "Shelf_Ledger", "Shelf_Goods")
-    furn(P, ("Counter", -24, 13, 0, 1.2), ("Counter", 24, 13, 0, 1.2), ("Counter", 0, 17, 0, 1.25), ("Books_Desk", -22, 14, 180, 1, 4.6), ("Books_Desk", 2, 18, 180, 1, 4.6), ("Wall_Map", 0, 22, 0, 1.5, 4.6), ("Chart_Table", -21, -6, 0, 1.1), ("Chart_Table", 21, -6, 0, 1.1), ("Notice", -34, 7, -90, .95), ("Notice", 34, 7, 90, .95), ("Wait_Bench", -20, -20, 180), ("Wait_Bench", 20, -20, 180), ("Pack_Heap", -31, -18, 30), ("Pack_Heap", 31, -18, -30), ("Weapon_Rack", 34, -14, 90, .9),
-         ("Tapestry", -9.4, 22, 0, 1, 4), ("Tapestry", 9.4, 22, 0, 1, 4), ("Sconce", -8, -22, 180, 1, 8.6), ("Sconce", 8, -22, 180, 1, 8.6), ("Sconce", -34, -12, -90, 1, 8.6), ("Rug", 0, -14, 90, 1.2), ("Mat", 0, -19, 0, 1.2), ("Floor_Wear_A", -13, 4, 0, 1), ("Floor_Wear_B", 13, 4, 0, 1))
-    lights(P, H, (-20, -10), (20, -10), (-22, 9), (22, 9), (0, -14), (0, 12))
+    RR.room(P, "등반 기록소")
 
 
 HOUSES = {"순례 여관": inn, "잡화점": store, "약방": herb, "금고": bank, "대장간": smithy, "순례단 교당": chapel, "등반 기록소": record}

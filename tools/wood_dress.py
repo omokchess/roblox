@@ -4,6 +4,7 @@
 전부 손으로 적은 자리 표. 좌표 = 설계도 (p, q). 틀 = ServerStorage.WoodKit(V_*, models/wood_kit.py) · ForestKit(나무) · GreenKit(풀)."""
 import math
 
+import fallen_tree as F
 import geo_build as B
 import wood_cave
 import wood_town
@@ -126,7 +127,7 @@ def ramp(P, G, ax, f, a, b, lo, hi, w=14.0, tone=("wd0", "wd1", "wd2", "bk0"), f
 
 
 # ================================================================ 쓰러진 나무
-LOG = dict(q=1255, y=-6, root=1530, segs=[("A", 1653, 0), ("Hole", 1809, 0), ("B", 1965, 180), ("Gate", 2121, 180), ("Top", 2277, 0), ("A", 2433, 180)], end=2511)
+LOG = dict(q=1255, y=-6, segs=[("A", 1653, 0), ("Hole", 1809, 0), ("B", 1965, 180), ("Gate", 2121, 180), ("Top", 2277, 0), ("A", 2433, 180)], end=2511)
 OPEN = {"Hole": (7,), "Gate": (3, 5), "Top": (0,)}
 # 몸통 속 칸막이: 무너진 속살 덩이가 길을 꺾는다 (어디서, 어디까지, 북쪽 끝, 남쪽 끝, 높이) — 몸통 가운데에서 잰 거리
 INNER = [(1604, 1622, -40, 4, 34), (1622, 1630, -44, -6, 22), (1676, 1692, -6, 42, 40), (1692, 1704, 6, 46, 26), (1748, 1764, -46, 2, 38), (1740, 1748, -44, -10, 20), (1850, 1868, -8, 14, 30), (1868, 1876, -4, 40, 18),
@@ -136,15 +137,19 @@ INNER = [(1604, 1622, -40, 4, 34), (1622, 1630, -44, -6, 22), (1676, 1692, -6, 4
 def fallen(P, S, G, kit):
     X, Z, q0, y0 = G.X, G.Z, LOG["q"], LOG["y"]
     P.zone, P.group = "쓰러진 나무", "몸통"
-    kit("V_Fa_Root", LOG["root"], q0, 180, y=y0)
-    kit("V_Fa_End", LOG["end"] + 2, q0, 180, y=y0)
+    for n in ("Trunk_A", "Trunk_B", "Trunk_C", "Trunk_D", "Soil", "Limb_A", "Limb_B", "Limb_C", "Crown", "Green"):
+        kit("V_Fw_" + n, *F.AT, 0, y=y0)
+    for rows in F.LIMBS + F.CROWN:                                                               # 가지의 부딪힘
+        for (p0, v0, h0, w0), (p1, v1, h1, w1) in zip(rows, rows[1:]):
+            d, w = math.dist((p0, v0, h0), (p1, v1, h1)), (w0 + w1) / 2 * .8
+            P.put("막이", (w, w, d + w * .2), (X((p0 + p1) / 2), y0 + (h0 + h1) / 2, Z(q0 + (v0 + v1) / 2)), "bk0", W0, (math.degrees(math.asin((h0 - h1) / d)), math.degrees(math.atan2(p1 - p0, v1 - v0)), 0), t=1.0)
     side = 2 * 75 * math.tan(math.pi / 8)
 
     def shell(p0, p1, k):
         t = math.radians(45 * k)
         P.put("막이", (p1 - p0, 14, side - .6), (X((p0 + p1) / 2), y0 + 75 + math.cos(t) * 68.4, Z(q0) - math.sin(t) * 68.4), "bk0", W0, (-45 * k, 0, 0), t=1.0)
     for name, c, yaw in LOG["segs"]:
-        kit("V_Fa_Seg_" + name, c, q0, yaw, y=y0)
+        kit("V_Fw_In_" + name, c, q0, yaw, y=y0)
         for k in range(8):
             real = k if yaw == 0 else -k % 8                                                   # 반 바퀴 돌리면 남북이 바뀐다
             if k in OPEN.get(name, ()):
@@ -305,13 +310,14 @@ def plant(P, S, G, kit):
     P.zone = "숲"
     X, Z = G.X, G.Z
     at = lambda p, q: S.at(X(p), Z(q))                                                           # noqa: E731
-    busy = [(u - w / 2 - 6, u + w / 2 + 6, v - d / 2 - 6, v + d / 2 + 6) for _, u, v, w, d, _ in G.D["fights"]] + [G.D["rest"], (1390, 2690, 1166, 1344), (1230, 1710, 2470, 2910), (1000, 1400, 50, 310)]
+    busy = [(u - w / 2 - 6, u + w / 2 + 6, v - d / 2 - 6, v + d / 2 + 6) for _, u, v, w, d, _ in G.D["fights"]] + [G.D["rest"], (1390, 2690, 1166, 1344), (1380, 1530, 1050, 1470), (1970, 2070, 1450, 1570), (2620, 2800, 1030, 1300), (2390, 2490, 1000, 1166), (1230, 1710, 2470, 2910), (1000, 1400, 50, 310)]
 
     def free(p, q, r, flat):
         h = [at(p + a * r, q + b * r) for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7))]
         if None in h or max(h) - min(h) > flat or any(G.ins(s[1:5], p, q) for s in G.D["ups"]) or any(b[0] - r < p < b[1] + r and b[2] - r < q < b[3] + r for b in G.D["rock"]) or any(G.ins(b, p, q) for b in busy):
             return False
         return not any(S.kind[int((X(p + a * r) - G.Land.X0) // 5), int((Z(q + b * r) - G.Land.Z0) // 5)] in (1, 4, 5) for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)))
+    way = lambda p, q, r: any(S.kind[int((X(p + a * r) - G.Land.X0) // 5), int((Z(q + b * r) - G.Land.Z0) // 5)] in (1, 4, 5) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7)))        # noqa: E731
     big = []
     for j, row in enumerate(LANDS):
         for i, k in enumerate(row):
@@ -324,6 +330,8 @@ def plant(P, S, G, kit):
                 if wood_town.busy(p, q, 12 if tree else 3) or (tree and s > 1.2 and math.dist((p, q), wood_town.W.AT) < 250):    # 세계수 발치는 낮은 것만
                     continue
                 if not free(p, q, 12 if tree else 9 if name == "바위" else 5, .9) or any(math.dist((p, q), t[:2]) < (34 if tree and s > 1 and t[2] > 1 else 9) for t in big):
+                    continue
+                if name == "Giant_A" and (way(p, q, 13 * s) or way(p, q, 20)):                      # 밑동이 굵다: 길에서 그만큼 떨어뜨린다
                     continue
                 if name == "바위":
                     g = at(p, q)

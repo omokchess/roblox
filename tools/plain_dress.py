@@ -2,7 +2,7 @@
 """plain_dress.py — 평원 2판의 꾸밈(2026-12-28): 절화 성벽·궁·기능 건물 일곱·갇힌 꽃밭·빈 들·꽃 웅덩이·활 언덕 꽃나무. green_build.py 가 부른다: build(P, S, G, views, spots).
 
 전부 손으로 적은 자리 표. 좌표 = 설계도 (p, q). 틀 = ServerStorage.JeolhwaKit(기와집·담·문) · GreenKit(V_*, models/green_kit.py) · ForestKit(나무).
-집 안 물건은 tools/Jeolhwa_Interiors.luau 가 지은 뒤에 놓는다(집마다 표가 따로 있다)."""
+절화 집과 그 안은 plain_pit.py → pit_rooms.py · region_rooms.py."""
 import math
 from types import SimpleNamespace
 

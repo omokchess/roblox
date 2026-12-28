@@ -1,12 +1,9 @@
 # -*- coding: utf-8 -*-
-"""abyss_bake.py — 뒤집힌 대륙을 큰 메시 몇십 장으로 굽는다(2026-12-28). 사용자: "심연쪽은 건물들 내부 구현 안 하고 들어가지도 못하게 해서 최대한 최적화 하면서 · 아래로 파인 지형들 고려해서"
-읽는 것 = scan_all.npy(10 칸 땅) + abyss_out/things.json(집 부품 · 나무). 내는 것 = abyss_out/land.npz(심연 좌표의 네모·세모, 빛깔별 · 2,000 칸 타일별) → models/abyss_kit.py → AbyssLand.fbx
-땅은 높이 4 씩 끊은 계단 판이라 바다보다 낮은 데(사막 협곡 · 절화 · 화산 구덩이 · 수렁 자리)는 뒤집힌 바다 위로 파인 채 그대로 나온다. 집은 지붕까지 속이 찬 덩이다(못 들어간다).
-  python tools/abyss_bake.py"""
-import json
-import math
+"""abyss_bake.py — 뒤집힌 대륙을 굽는다(2026-12-29 3판). 사용자: "위쪽 맵 복사가 제대로 안됐어. 완벽하게 똑같이 복사하고, 건물 안에 인테리어만 안 하는거야."
+2판(10 칸 격자로 뭉갠 계단 땅)을 버리고, abyss_scan.py 가 읽은 부품을 제 모양·제 빛깔·제 재질 그대로 높이만 뒤집어 굽는다. 빛깔은 꼭짓점에 칠해 재질 하나·타일 하나에 메시 몇 장이면 된다.
+안 보이는 면(다른 부품에 덮인 면 · 밑면)은 버린다. 바다는 continent_scan(scan_all.npy)이 바다라고 한 칸만 → 사막 협곡·절화처럼 바다보다 낮은 데는 그대로 파여 보인다.
+  python tools/abyss_bake.py     → abyss_out/land.npz → models/abyss_kit.py"""
 import os
-import random
 
 import numpy as np
 
@@ -15,199 +12,216 @@ import mire_abyss as A
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "abyss_out")
-STEP, K, TILE = 5, 11, 180                                                   # 높이 눈금 · 땅 빛깔 수 · 타일(칸). 메시 하나가 2,048 을 넘으면 가져올 때 통째로 줄어들어 이음새가 벌어진다
-HOLE = A.HOLE                                                                # 수렁에서 관측실로 가는 굴이 지나는 자리: 땅도 바다도 비운다
+TILE = 1700                                                                  # 부품이 200 까지 삐져나와도 메시 하나가 2,048 을 안 넘게(넘으면 가져올 때 줄어든다)
 V = np.array((58, 44, 92.))
-MAT = {80: "Grass", 81: "Sand", 83: "Snow", 85: "Ground", 84: "Ground", 57: "Sandstone", 51: "Limestone", 49: "Basalt", 32: "Wood", 33: "Wood"}
+HOLE = A.HOLE                                                                # 수렁에서 관측실로 가는 굴이 지나는 자리
 
 
-def dark(c):
-    """윗세계 빛깔 → 심연 빛깔: 어둡고 보랏빛이 돈다"""
-    c = np.asarray(c, float)
-    g = c.mean(-1, keepdims=True)
-    return (g + (c - g) * .8) * .74 * .7 + V * .3
+def shade(c):
+    """윗세계 빛깔 그대로, 살짝만 어둡게"""
+    return np.clip(np.asarray(c, float) * .82 * .93 + V * .07, 0, 255)
 
 
-def smooth(a, n):
-    """3x3 에서 가장 많은 값(점박이를 지운다)"""
-    q = np.stack([(a == k) for k in range(n)]).astype(np.uint8)
-    p = np.pad(q, ((0, 0), (1, 1), (1, 1)))
-    s = sum(p[:, 1 + i:p.shape[1] - 1 + i, 1 + j:p.shape[2] - 1 + j] for i in (-1, 0, 1) for j in (-1, 0, 1)) + q
-    return s.argmax(0)
+def shapes():
+    """모양마다 면 목록(넷째 점 = 셋째 점이면 세모). 1x1x1 상자 기준"""
+    h = .5
+    P = {}
+    q = []
+    for ax in range(3):
+        for s in (-h, h):
+            f = []
+            for u, w in ((-h, -h), (h, -h), (h, h), (-h, h)):
+                v = [0, 0, 0]
+                v[ax], v[(ax + 1) % 3], v[(ax + 2) % 3] = s, u, w
+                f.append(v)
+            q.append(f)
+    P[0] = q
+    n = 12
+    c = [(np.cos(2 * np.pi * i / n) * h, np.sin(2 * np.pi * i / n) * h) for i in range(n)]
+    P[1] = [[(-h, *c[i]), (-h, *c[i - 1]), (h, *c[i - 1]), (h, *c[i])] for i in range(n)] + [[(s, *c[0]), (s, *c[i]), (s, *c[i + 1]), (s, *c[min(i + 2, n - 1)])] for s in (-h, h) for i in range(1, n - 1, 2)]
+    m, k = 10, 5
+    b = lambda i, j: (np.cos(2 * np.pi * i / m) * np.sin(np.pi * j / k) * h, np.cos(np.pi * j / k) * h, np.sin(2 * np.pi * i / m) * np.sin(np.pi * j / k) * h)      # noqa: E731
+    P[2] = [[b(i, j), b(i + 1, j), b(i + 1, j + 1), b(i, j + 1)] for i in range(m) for j in range(k)]
+    a, d = (-h, -h, -h), (h, -h, -h)
+    e, f, g, i = (-h, -h, h), (h, -h, h), (-h, h, h), (h, h, h)
+    P[3] = [[e, f, i, g], [a, d, i, g], [a, e, g, g], [d, f, i, i], [a, d, f, e]]
+    t = (h, h, -h)                                                           # 모서리 쐐기: 꼭대기 하나
+    P[4] = [[a, d, t, t], [d, f, t, t], [f, e, t, t], [e, a, t, t], [a, d, f, e]]
+    return {k: np.array(v, float) for k, v in P.items()}
 
 
-def kmeans(x, k):
-    rnd = np.random.default_rng(3)
-    u, n = np.unique((x // 6).astype(int), axis=0, return_counts=True)
-    u, n = u * 6. + 3, n ** .6                                               # 드문 빛깔(용암 재 · 이끼)도 살아남게
-    c = u[rnd.choice(len(u), k, replace=False, p=n / n.sum())]
-    for _ in range(40):
-        a = ((u[:, None] - c[None]) ** 2).sum(-1).argmin(1)
-        c = np.array([np.average(u[a == i], axis=0, weights=n[a == i]) if (a == i).any() else c[i] for i in range(k)])
-    return c
+def rot(ax, th):
+    c, s = np.cos(th), np.sin(th)
+    x, y, z = ax.T
+    k = 1 - c
+    return np.stack([c + x * x * k, x * y * k - z * s, x * z * k + y * s, y * x * k + z * s, c + y * y * k, y * z * k - x * s, z * x * k - y * s, z * y * k + x * s, c + z * z * k], -1).reshape(-1, 3, 3)
 
 
-class Mesh:
-    def __init__(self):
-        self.f = {}                                                          # (타일 x, 타일 z, 빛깔) → 면(넷 · 셋째 점까지) 목록
+def covered(pts, own, P, S, R, ok, cell=24):
+    """점마다: 저 말고 다른 덩이 속에 들었나. ok = 가릴 수 있는 덩이(상자)"""
+    e = (np.abs(R) * S[:, None]).sum(-1) / 2
+    lo, hi = np.floor((P - e)[:, [0, 2]] / cell).astype(int), np.floor((P + e)[:, [0, 2]] / cell).astype(int)
+    W = 1 << 14
+    n = (hi - lo + 1).prod(1) * ok
+    big = np.repeat(np.arange(len(P)), n)
+    k = np.arange(len(big)) - np.repeat(np.concatenate([[0], np.cumsum(n)[:-1]]), n)
+    nz = (hi - lo + 1)[big, 1]
+    key = (lo[big, 0] + k // nz + 4096) * W + lo[big, 1] + k % nz + 4096
+    o = np.argsort(key, kind="stable")
+    key, big = key[o], big[o]
+    out = np.zeros(len(pts), bool)
+    q = (np.floor(pts[:, 0] / cell).astype(int) + 4096) * W + np.floor(pts[:, 2] / cell).astype(int) + 4096
+    a, b = np.searchsorted(key, q), np.searchsorted(key, q, "right")
+    top, bot = P[:, 1] + e[:, 1], P[:, 1] - e[:, 1]
+    for i in range(0, len(pts), 200000):
+        sl = np.arange(i, min(len(pts), i + 200000))
+        m = b[sl] - a[sl]
+        ip = np.repeat(sl, m)
+        j = big[np.repeat(a[sl], m) + np.arange(len(ip)) - np.repeat(np.concatenate([[0], np.cumsum(m)[:-1]]), m)]
+        g = (own[ip] != j) & (pts[ip, 1] < top[j]) & (pts[ip, 1] > bot[j])
+        ip, j = ip[g], j[g]
+        d = np.einsum("nij,ni->nj", R[j], pts[ip] - P[j])
+        out[ip[(np.abs(d) <= S[j] / 2 + .02).all(1)]] = True
+    return out
 
-    def add(self, x, z, col, *pts):
-        """pts = 진짜 세계에서 바깥에서 볼 때 반시계. 여기서 뒤집으면 저절로 거울상이 되니 차례도 뒤집는다"""
-        q = [(a, A.TOP - b, c) for a, b, c in pts][::-1]
-        self.f.setdefault((int((x + 4000) // (TILE * 10)), int((z + 5000) // (TILE * 10)), col), []).append(q)
+
+def join(Q, n, col, mat, tile, q=14, snap=.3):
+    """한 평면에 나란한 네모(같은 재질 · 비슷한 빛깔)를 이어 붙인다. 돌려주는 값 = 남는 줄과 새 네모·빛깔. 겹친 채 이어진 것도 붙인다(겹친 면은 겉모습이 같다)"""
+    ax = np.abs(n).argmax(1)
+    ok = (np.abs(n).max(1) > .9999)
+    sg = np.sign(n[np.arange(len(n)), ax]).astype(int)
+    lo, hi = Q.min(1), Q.max(1)
+    e = (hi - lo) / 2
+    c = (hi + lo) / 2                                                         # 축에 나란한 네모인가: 네 점이 다 상자 귀퉁이
+    ok &= (np.abs(np.abs(Q - c[:, None]) - e[:, None]) < .02).all((1, 2))
+    i0 = np.flatnonzero(ok)
+    U, W = np.array((1, 2, 0)), np.array((2, 0, 1))
+    r = np.arange(len(i0))
+    A, a = ax[i0], sg[i0]
+    pl = lo[i0, A]
+    b = np.stack([lo[i0][r, U[A]], hi[i0][r, U[A]], lo[i0][r, W[A]], hi[i0][r, W[A]]], 1)
+    cc, ar = col[i0].copy(), ((b[:, 1] - b[:, 0]) * (b[:, 3] - b[:, 2]))
+    kc = np.round(col[i0] / q).astype(int)
+    k = np.stack([A, a, mat[i0], tile[i0, 0], tile[i0, 1], kc[:, 0], kc[:, 1], kc[:, 2], np.round(pl / snap).astype(int)], 1)
+    k = np.unique(k, axis=0, return_inverse=True)[1].ravel()
+    live = i0
+    n0 = len(live)
+    for step in range(12):
+        m0 = len(k)
+        for u, w in ((0, 2), (2, 0)):                                         # w 폭이 같은 것끼리 u 로 잇는다
+            g = np.stack([k, np.round(b[:, w] * 10).astype(int), np.round(b[:, w + 1] * 10).astype(int)], 1)
+            g = np.unique(g, axis=0, return_inverse=True)[1].ravel()
+            o = np.lexsort((b[:, u], g))
+            b, k, g, cc, ar, pl, A, a, live = b[o], k[o], g[o], cc[o], ar[o], pl[o], A[o], a[o], live[o]
+            end = np.maximum.accumulate(b[:, u + 1] + g * 1e5) - g * 1e5      # 무리 안에서 지금까지의 끝
+            new = np.ones(len(b), bool)
+            new[1:] = (g[1:] != g[:-1]) | (b[1:, u] > end[:-1] + .11)
+            s0 = np.flatnonzero(new)
+            b2 = b[s0].copy()
+            b2[:, u + 1] = np.maximum.reduceat(b[:, u + 1], s0)
+            sa = np.add.reduceat(ar, s0)
+            cc = np.add.reduceat(cc * ar[:, None], s0) / sa[:, None]
+            pl = np.where(a[s0] > 0, np.maximum.reduceat(pl, s0), np.minimum.reduceat(pl, s0))
+            b, k, A, a, live, ar = b2, k[s0], A[s0], a[s0], live[s0], (b2[:, 1] - b2[:, 0]) * (b2[:, 3] - b2[:, 2])
+        if len(k) > m0 * .995:
+            break
+    r = np.arange(len(live))
+    V4 = np.zeros((len(live), 4, 3))
+    for j, (u, w) in enumerate(((0, 2), (1, 2), (1, 3), (0, 3))):
+        V4[r, j, A], V4[r, j, U[A]], V4[r, j, W[A]] = pl, b[:, u], b[:, w]
+    V4[a < 0] = V4[a < 0][:, ::-1]
+    rest = np.flatnonzero(~ok)
+    print("나란한 네모 %d → %d · 그 밖 %d" % (n0, len(live), len(rest)))
+    return np.concatenate([rest, live]), np.concatenate([Q[rest], V4]), np.concatenate([col[rest], cc])
 
 
-def land(m, h, col, deep):
-    """h = 눈금 높이(바다 = 0), col = 빛깔 번호, deep = 옆면 빛깔"""
-    NX, NZ = h.shape
-    x0, z0 = C.X0, C.Z0
-    key = h * 64 + col
-    done = np.zeros(h.shape, bool)
-    done[col < 0] = True
-    for i in range(NX):
-        ti = (i // TILE + 1) * TILE
+def sea():
+    """바다: 바다 칸을 큰 네모로 묶는다(타일 안에서만)"""
+    y = C.load("all")["y"]
+    wet = (y < -230)
+    n = TILE // 10
+    F = []
+    done = ~wet
+    X, Z = C.X0 + 10 * np.arange(C.NX) + 5, C.Z0 + 10 * np.arange(C.NZ) + 5
+    done |= ((X > HOLE[0]) & (X < HOLE[1]))[:, None] & ((Z > HOLE[2]) & (Z < HOLE[3]))[None]
+    for i in range(C.NX):
         for j in np.flatnonzero(~done[i]):
             if done[i, j]:
                 continue
-            k, e, f = key[i, j], j + 1, i + 1
-            tj = min(NZ, (j // TILE + 1) * TILE)
-            while e < tj and key[i, e] == k and not done[i, e]:
+            e, f = j + 1, i + 1
+            while e < C.NZ and e % n and not done[i, e]:
                 e += 1
-            while f < min(NX, ti) and (key[f, j:e] == k).all() and not done[f, j:e].any():
+            while f < C.NX and f % n and not done[f, j:e].any():
                 f += 1
             done[i:f, j:e] = True
-            y, xa, xb, za, zb = h[i, j] * STEP, x0 + i * 10, x0 + f * 10, z0 + j * 10, z0 + e * 10
-            m.add(xa, za, col[i, j], (xa, y, za), (xa, y, zb), (xb, y, zb), (xb, y, za))
-    for ax in (0, 1):                                                        # 옆면: 같은 높이 짝이 이어지는 만큼 한 장
-        H, S = (h, col) if ax == 0 else (h.T, col.T)
-        for i in range(H.shape[0] - 1):
-            a, b, ca, cb = H[i], H[i + 1], S[i], S[i + 1]
-            j = 0
-            idx = np.flatnonzero((a != b) & (ca >= 0) & (cb >= 0))
-            last = -1
-            for j in idx:
-                if j < last:
-                    continue
-                e = j + 1
-                up = a[j] > b[j]
-                c = deep[(ca if up else cb)[j]]
-                while e < len(a) and e % TILE and a[e] == a[j] and b[e] == b[j] and ca[e] >= 0 and cb[e] >= 0 and deep[(ca if up else cb)[e]] == c:
-                    e += 1
-                last = e
-                lo, hi, p = min(a[j], b[j]) * STEP, max(a[j], b[j]) * STEP, (i + 1) * 10
-                q0, q1 = j * 10, e * 10
-                P = [(p, lo, q0), (p, hi, q0), (p, hi, q1), (p, lo, q1)]     # +축 쪽을 보는 면
-                if not up:
-                    P.reverse()
-                if ax == 0:
-                    m.add(x0 + p - 5, z0 + q0, c, *((x0 + u, y, z0 + w) for u, y, w in P))
-                else:
-                    m.add(x0 + q0, z0 + p - 5, c, *((x0 + w, y, z0 + u) for u, y, w in P[::-1]))
-
-
-def boxes(m, rows, pick):
-    for r in rows:
-        v = [float(q) for q in r.split()]
-        s, neon, p, R = np.array(v[:3]) / 2, v[6], np.array(v[7:10]), np.array(v[10:]).reshape(3, 3)
-        if inside(p[0], p[2]):
-            continue
-        c = "Lava" if neon else pick(v[3:6])
-        for ax in range(3):
-            for sg in (-1, 1):
-                n = R[:, ax] * sg
-                if n[1] < -.8:                                               # 밑면은 안 보인다
-                    continue
-                u, w = R[:, (ax + 1) % 3] * s[(ax + 1) % 3], R[:, (ax + 2) % 3] * s[(ax + 2) % 3]
-                o = p + n * s[ax]
-                q = [o - u - w, o + u - w, o + u + w, o - u + w]
-                m.add(p[0], p[2], c, *(q if sg > 0 else q[::-1]))
-
-
-def cone(m, at, c, r0, y0, r1, y1, n, rnd, lean=(0, 0)):
-    a0 = rnd.random() * 6
-    ring = [(math.cos(a0 + i * 2 * math.pi / n), math.sin(a0 + i * 2 * math.pi / n), 1 + rnd.uniform(-.2, .2)) for i in range(n)]
-    lo = [(at[0] + x * r0 * k, y0 - r0 * .12 * (k - 1) * 4, at[2] + z * r0 * k) for x, z, k in ring]
-    hi = [(at[0] + lean[0] + x * r1 * k, y1, at[2] + lean[1] + z * r1 * k) for x, z, k in ring]
-    for i in range(n):
-        j = (i + 1) % n
-        if r1 < .3:
-            m.add(at[0], at[2], c, lo[j], lo[i], (at[0] + lean[0], y1, at[2] + lean[1]))
-        else:
-            m.add(at[0], at[2], c, lo[j], lo[i], hi[i], hi[j])
-    return hi
-
-
-def trees(m, rows, pick):
-    """나무는 가까이 갈 일이 없으니 세모 몇십 개짜리 모양만: 바늘잎 = 층진 치마 넷, 넓은잎 = 겹친 잎덩이 셋, 야자 = 늘어진 잎 여덟, 마른 나무 = 가지"""
-    for i, r in enumerate(rows):
-        n, *v = r.split()
-        x, y, z, sx, sy, sz, *rgb = map(float, v)
-        if inside(x, z):
-            continue
-        rnd, c, d, R = random.Random(i), pick(rgb), pick([q * .72 for q in rgb]), (sx + sz) / 4
-        at = (x, y, z)
-        cone(m, at, "Trunk", sy * .045, y - 2, sy * .02, y + sy * .75, 5, rnd)
-        if "Pine" in n:
-            for k in range(4):
-                cone(m, at, (d, c)[k % 2], R * (1 - k * .2), y + sy * (.16 + k * .2), 0, y + sy * (.5 + k * .167), 7, rnd)
-        elif "Palm" in n:
-            for k in range(8):
-                a = k * math.pi / 4 + rnd.random() * .3
-                u, w, p = math.cos(a), math.sin(a), [(R * .1, 1.0), (R * .55, 1.04), (R, .78)]
-                for (r0, h0), (r1, h1) in zip(p, p[1:]):
-                    q = [(x + u * r0 - w * 1.2, y + sy * h0, z + w * r0 + u * 1.2), (x + u * r0 + w * 1.2, y + sy * h0, z + w * r0 - u * 1.2), (x + u * r1, y + sy * h1, z + w * r1)]
-                    m.add(x, z, c, *q)
-        elif "Dead" in n:
-            for k in range(5):
-                a, h0 = k * 2.4, y + sy * (.35 + k * .1)
-                cone(m, (x, 0, z), "Trunk", sy * .02, h0, 0, h0 + sy * .3, 4, rnd, (math.cos(a) * R * .8, math.sin(a) * R * .8))
-        else:
-            for k, (rr, y0, y1, o) in enumerate(((.95, .34, .74, 0), (.62, .55, .98, .3), (.55, .48, .86, .45))):
-                a = rnd.random() * 6
-                p = (x + math.cos(a) * R * o, 0, z + math.sin(a) * R * o)
-                ym = y + sy * (y0 + (y1 - y0) * .55)
-                cone(m, p, d, R * rr * .55, y + sy * y0, R * rr, ym, 7, rnd)
-                cone(m, p, c, R * rr, ym, 0, y + sy * y1, 7, rnd)
-
-
-def inside(x, z):
-    return HOLE[0] < x < HOLE[1] and HOLE[2] < z < HOLE[3]
+            x0, x1, z0, z1 = C.X0 + i * 10, C.X0 + f * 10, C.Z0 + j * 10, C.Z0 + e * 10
+            F.append([(x0, 0, z0), (x0, 0, z1), (x1, 0, z1), (x1, 0, z0)])
+    return np.array(F, float)
 
 
 def main():
-    a, d = C.load("all"), json.load(open(os.path.join(OUT, "things.json"), encoding="utf-8"))
-    y = a["y"].copy()
-    wet = y < -230                                                           # 바다 · 승강기 구멍
-    y[wet] = 0
-    p = np.pad(y, 1, mode="edge")                                            # 3x3 가운뎃값: 잔돌은 지우고 벼랑 모서리는 남긴다
-    y = np.where(wet, 0, np.sort(np.stack([p[1 + i:p.shape[0] - 1 + i, 1 + j:p.shape[1] - 1 + j] for i in (-1, 0, 1) for j in (-1, 0, 1)]), 0)[4])
-    h = np.floor(y / STEP).astype(int)
-    h[(h == 0) & ~wet] = 1                                                   # 물가 땅은 바다 위로
-    x = dark(a["c"][~wet])
-    cen = kmeans(x, K)
-    lab = np.full(h.shape, K)
-    lab[~wet] = np.concatenate([((q[:, None] - cen[None]) ** 2).sum(-1).argmin(1) for q in np.array_split(x, 40)])
-    lab = np.where(wet, K, smooth(smooth(lab, K + 1), K + 1))
-    X, Z = np.meshgrid(C.X0 + 10 * np.arange(C.NX) + 5, C.Z0 + 10 * np.arange(C.NZ) + 5, indexing="ij")
-    lab[(X > HOLE[0]) & (X < HOLE[1]) & (Z > HOLE[2]) & (Z < HOLE[3])] = -1
-    deep = [int((((cen * [1, 1, 1] - c * .74) ** 2).sum(-1) + np.where(np.arange(K) == i, 0, 60)).argmin()) for i, c in enumerate(cen)] + [K]
-    name = lambda c: c if isinstance(c, str) else "Sea" if c == K else "Land" + chr(65 + c)                    # noqa: E731
-    pick = lambda rgb: int(((cen - dark(rgb)) ** 2).sum(-1).argmin())                                          # noqa: E731
-    m = Mesh()
-    land(m, h, lab, deep)
-    n0 = sum(len(q) - 2 for v in m.f.values() for q in v)
-    boxes(m, d["parts"], pick)
-    n1 = sum(len(q) - 2 for v in m.f.values() for q in v)
-    trees(m, d["trees"], pick)
-    n2 = sum(len(q) - 2 for v in m.f.values() for q in v)
-    print("세모: 땅 %d · 집 %d · 나무 %d" % (n0, n1 - n0, n2 - n1), "· 메시", len(m.f))
-    skin = {}
-    for i, c in enumerate(cen):
-        ms = np.unique(a["m"][lab == i], return_counts=True)
-        skin[name(i)] = ([int(round(v)) for v in c], MAT.get(int(ms[0][ms[1].argmax()]), "Slate") if len(ms[0]) else "Slate")
-    skin["Sea"] = (list(A.VOID[0]), "Neon")
-    skin["Trunk"], skin["Lava"] = ([50, 42, 58], "Wood"), ([150, 84, 226], "Neon")
-    json.dump(dict(size=TILE * 10, skin=skin, tiles=[[tx, tz, name(c), [[[round(float(v), 2) for v in p] for p in q] for q in f]] for (tx, tz, c), f in m.f.items()]), open(os.path.join(OUT, "land.json"), "w"), separators=(",", ":"))
+    d = np.load(os.path.join(OUT, "parts.npz"))
+    a, mats = d["a"], [str(m) for m in d["mats"]]
+    S, P, R = a["s"].astype(float), a["p"].astype(float), rot(a["ax"].astype(float), a["th"].astype(float))
+    solid = (a["k"] == 0)
+    hole = (P[:, 0] > HOLE[0]) & (P[:, 0] < HOLE[1]) & (P[:, 2] > HOLE[2]) & (P[:, 2] < HOLE[3])
+    live = (a["hid"] == 0) & ~hole
+    T, quads, own, nor = shapes(), [], [], []
+    for k, f in T.items():
+        i = np.flatnonzero(live & (a["k"] == k))
+        if not len(i):
+            continue
+        v = np.einsum("nij,nfqj->nfqi", R[i], f[None] * S[i][:, None, None]) + P[i][:, None, None]
+        quads.append(v.reshape(-1, 4, 3))
+        own.append(np.repeat(i, len(f)))
+    Q, own = np.concatenate(quads), np.concatenate(own)
+    mid = Q.mean(1)
+    n = np.cross(Q[:, 1] - Q[:, 0], Q[:, 2] - Q[:, 0])
+    area = np.linalg.norm(n, axis=1)
+    n /= np.maximum(area, 1e-9)[:, None]
+    fl = ((mid - P[own]) * n).sum(1) < 0                                     # 바깥을 보게
+    Q[fl] = Q[fl][:, ::-1]
+    n[fl] *= -1
+    side = np.abs(n[:, 1]) < .5
+    keep = (n[:, 1] > -.8) & (area > 4) & ~(side & (np.ptp(Q[..., 1], axis=1) < .45))     # 한 점도 안 되는 면은 안 싣는다(.6 넘는 턱을 빼면 그 틈으로 허공이 밝은 줄로 샌다)
+    side = side[keep]                                     # 밑면은 뒤집힌 세계에서 위를 봐서 안 보인다
+    Q, own, n = Q[keep], own[keep], n[keep]
+    c0 = len(Q)
+    mid = Q.mean(1)
+    pts = np.concatenate([mid[:, None], mid[:, None] + (Q - mid[:, None]) * .9, mid[:, None] + (Q - mid[:, None]) * .45], 1) + n[:, None, :] * np.where(side, .5, .12)[:, None, None]         # 옆면은 이웃과 벌린 실틈(.1~.4) 너머까지 본다
+    hide = covered(pts.reshape(-1, 3), np.repeat(own, 9), P, S, R, solid).reshape(-1, 9).all(1)
+    Q, own = Q[~hide], own[~hide]
+    print("부품 %d(보임 %d) · 면 %d → %d" % (len(a), live.sum(), c0, len(Q)))
+    n = n[~hide]
+    col, mat, at = shade(a["c"][own]), a["m"][own].astype(int), P[own]
+    tile = np.floor((at[:, [0, 2]] - (C.X0, C.Z0)) / TILE).astype(int)
+    i, Q, col = join(Q, n, col, mat, tile)
+    mat = mat[i]
+    for _ in range(8):                                                       # 큰 면은 쪼갠다: 타일마다 나눠 담게
+        e = np.stack([np.linalg.norm(Q[:, 1] - Q[:, 0], axis=1), np.linalg.norm(Q[:, 2] - Q[:, 1], axis=1), np.linalg.norm(Q[:, 3] - Q[:, 0], axis=1), np.linalg.norm(Q[:, 3] - Q[:, 2], axis=1)], 1)
+        a_, b_ = np.maximum(e[:, 0], e[:, 3]) > 300, np.maximum(e[:, 1], e[:, 2]) > 300
+        b_ &= ~a_
+        if not (a_ | b_).any():
+            break
+        A4, B4 = Q[a_], Q[b_]
+        m1, m2 = (A4[:, 0] + A4[:, 1]) / 2, (A4[:, 3] + A4[:, 2]) / 2
+        m3, m4 = (B4[:, 1] + B4[:, 2]) / 2, (B4[:, 0] + B4[:, 3]) / 2
+        k = ~(a_ | b_)
+        Q = np.concatenate([Q[k], np.stack([A4[:, 0], m1, m2, A4[:, 3]], 1), np.stack([m1, A4[:, 1], A4[:, 2], m2], 1), np.stack([B4[:, 0], B4[:, 1], m3, m4], 1), np.stack([m4, m3, B4[:, 2], B4[:, 3]], 1)])
+        col, mat = (np.concatenate([v[k], v[a_], v[a_], v[b_], v[b_]]) for v in (col, mat))
+    at = Q.mean(1)
+    W = sea()
+    Q = np.concatenate([Q, W])
+    col = np.concatenate([col, np.tile(np.array(A.VOID[0], float), (len(W), 1))])
+    mats.append("Sea")
+    mat = np.concatenate([mat, np.full(len(W), len(mats) - 1)])
+    at = np.concatenate([at, W.mean(1)])
+    Q[..., 1] = A.TOP - Q[..., 1]                                            # 거울상 → 도는 차례도 뒤집는다
+    Q = Q[:, ::-1]
+    tri = (np.abs(Q[:, 0] - Q[:, 1]).sum(1) < 1e-6)                          # 뒤집은 뒤 앞 두 점이 같으면 세모
+    tile = np.floor((at[:, [0, 2]] - (C.X0, C.Z0)) / TILE).astype(int)
+    np.savez(os.path.join(OUT, "land.npz"), q=Q.astype("f4"), c=np.round(col).astype("u1"), m=mat.astype("u1"), t=tile.astype("i2"), tri=tri, mats=np.array(mats), tile=TILE)
+    print("세모 %d · 바다 %d · 메시(타일 x 재질) %d" % (2 * len(Q) - tri.sum(), len(W), len({(*t, m) for t, m in zip(map(tuple, tile), mat)})))
 
 
 if __name__ == "__main__":

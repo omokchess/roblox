@@ -219,85 +219,6 @@ def crown(k):
     return lambda g: pads(g, "ABC".index(k) * 3 + 1, R)
 
 
-# ================================================================ 쓰러진 나무(축 = x, 토막 길이 156, 폭 150, 밑 = 0)
-def fa_seg(seed, hole=()):
-    """누운 몸통 한 토막: 여덟 널판으로 두른 빈 통. 겉은 껍질 판, 속은 나이테 결. hole = 빠진 널판(틈)"""
-    def f(g):
-        rnd = random.Random(seed)
-        L, R0 = 156, 75
-        side = 2 * R0 * math.tan(PI / 8)
-        for k in range(8):
-            M = AT(0, 0, R0) @ RX(PI / 4 * k)                                                          # k = 0 이 위
-            spans = [(-L / 2, L / 2)]
-            if k in hole:
-                spans = [(-L / 2, -L * .2), (L * .26, L / 2)]
-            for a, b in spans:
-                m = (a + b) / 2
-                cube(g, "BkD", M @ AT(m, 0, R0 - 13), b - a, side - 1, 12.2)
-                n = max(1, round((b - a) / 26))
-                for i in range(n):                                                                    # 속: 결 따라 긴 널
-                    for j in range(4):
-                        u = a + (b - a) * (i + .5) / n
-                        cube(g, ("Pith", "PithD", "PithD", "BkC")[(i * 3 + j + k) % 4], M @ AT(u, (j - 1.5) * side * .235, R0 - 13.6 - (i + j) % 3 * .5), (b - a) / n - .4, side * .226, 1.6)
-                for j in range(5):                                                                    # 겉: 길게 누운 가닥(토막 끝에서는 늘 같은 자리)
-                    N, ph, fat = max(4, round((b - a) / 13)), rnd.uniform(0, 6), rnd.uniform(.85, 1.2)
-                    cut = [a > -L / 2, b < L / 2]
-                    P = [M @ V((a + (b - a) * i / N, ((j - 2) * .2 + .05 * math.sin(PI * i / N) * math.sin(i * .8 + ph)) * side, R0 - (4.5 if k == 0 else 2.5))) for i in range(N + 1)]
-                    R = [side * .125 * (1 + (fat - 1) * math.sin(PI * i / N)) * (.3 if cut[0] and i == 0 or cut[1] and i == N else 1) for i in range(N + 1)]
-                    q = rnd.randrange(0, N - 2)
-                    strand(g, BK[(j * 2 + k + seed) % 5], P, R, j + k, 8, 1, [(q, q + rnd.randrange(3, 6))] if rnd.random() < (.7, .5, .2, .05, 0, .05, .2, .5)[k] else ())
-        for i in range(2):                                                                            # 옆구리에서 꺾인 가지
-            a = (68, -74)[i]
-            M = AT((-44, 38)[i], 0, R0) @ RX(math.radians(a))
-            p = [M @ V((0, 0, 60)), M @ V((4, 0, 84)), M @ V((14, 3, 104 + 14 * i))]
-            sq(g, "BkB", p, [24, 19, 13], 2, 2, seed + i)
-    return f
-
-
-def fa_root(g):
-    """뽑힌 밑동(축 = x, 입은 -x 쪽): 가운데가 뚫려 있고 뿌리가 부채처럼 섰다"""
-    R0 = 75
-    side = 2 * R0 * math.tan(PI / 8)
-    for k in range(8):
-        M = AT(0, 0, R0) @ RX(PI / 4 * k)
-        cube(g, "BkD", M @ AT(16, 0, R0 - 13), 62, side - .5, 15)
-        for j in range(4):
-            strand(g, BK[(k * 3 + j) % 5], [M @ V((-16 + i * 12, ((j - 1.5) * .25 + .03 * math.sin(i + j * 2 + k)) * side, R0 - 2)) for i in range(6)], [side * q for q in (.13, .15, .16, .15, .15, .11)], j + k)
-            cube(g, ("Pith", "PithD")[(j + k) % 2], M @ AT(16, (j - 1.5) * side * .235, R0 - 13.6), 62, side * .22, 1.6)
-    for i in range(15):
-        a = i * 24 + (i * 7 % 5) * 3
-        if 156 < a < 204:                                                                             # 땅 쪽은 짧게
-            l = 40
-        else:
-            l = (92, 128, 104, 146, 88, 120, 110)[i % 7]
-        d = V((0, math.sin(math.radians(a)), math.cos(math.radians(a))))
-        c, w = V((0, 0, R0)), (25, 19, 28, 21)[i % 4]
-        e = c + d * (58 + l) + V((-34 - i % 3 * 12, 0, 0))
-        e.z = max(e.z, -6)
-        sq(g, BK[i % 5], [c + d * 60 + V((26, 0, 0)), c + d * 76 + V((-2, 0, 0)), c + d * (66 + l * .5) + V((-24, 0, 0)), e], [w, w, w * .72, w * .3], 3, 3, i, 1, .2)
-        for s in (-1, 1):
-            t = d.cross(V((1, 0, 0))) * s
-            b = c + d * (66 + l * .42) + V((-22, 0, 0))
-            q = b + d * l * .3 + t * l * .3 + V((-16, 0, 0))
-            q.z = max(q.z, -5)
-            sq(g, BK[(i + 1) % 5], [b, b.lerp(q, .5) + V((-3, 0, 0)), q], [w * .5, w * .36, w * .16], 2, 1, i + s, 1)
-
-
-def fa_end(g):
-    """부러진 끝(+x 로 갈라짐)"""
-    R0 = 75
-    side = 2 * R0 * math.tan(PI / 8)
-    for k in range(8):
-        M = AT(0, 0, R0) @ RX(PI / 4 * k)
-        for j in range(5):
-            l = (34, 92, 58, 118, 22, 70, 46, 104)[(k * 3 + j * 5) % 8] * (1.25 if k in (3, 4, 5) else .8)
-            w = side * .2
-            q = (.5, .22, .36, .15)[(k + j) % 4]
-            strand(g, BK[(k + j * 2) % 5], [M @ V((l * t - 8 * (1 - t), (j - 2) * side * .2 + 3 * math.sin(t * 4 + j + k), R0 - 5 - 3 * t)) for t in (0, .25, .5, .75, .92, 1)], [w * .62 * r for r in (1, 1.05, 1, .85, .6, q)], j + k)
-            if j % 2:
-                C.loft(g, "Pith", I4, [[M @ V((x, (j - 2) * side * .2 + y * w * .36 * q, R0 - 15 + z * 2 * q)) for y, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for x, q in ((-8, 1), (l * .4, .9), (l * .8, .1))])
-
-
 # ================================================================ 뿌리
 def root_over(seed, l, w, h, vein=0):
     """언덕을 넘어가는 큰 뿌리(축 = x, 양 끝은 땅속)"""
@@ -654,7 +575,7 @@ def gal_rail(g):
 
 
 KIT = dict(Gi_Base_A=gi_base(1), Gi_Base_B=gi_base(2), Gi_Mid_A=gi_mid(3), Gi_Mid_B=gi_mid(4), Gi_Mid_C=gi_mid(5), Gi_Top=gi_top, Gi_Branch_A=gi_branch(150, 1), Gi_Branch_B=gi_branch(110, 2), Gi_Branch_C=gi_branch(80, 3), Crown_A=crown("A"), Crown_B=crown("B"), Crown_C=crown("C"),
-           Fa_Seg_A=fa_seg(1), Fa_Seg_B=fa_seg(2), Fa_Seg_Hole=fa_seg(3, (7,)), Fa_Seg_Gate=fa_seg(4, (3, 5)), Fa_Seg_Top=fa_seg(5, (0,)), Fa_Root=fa_root, Fa_End=fa_end, Root_A=root_over(1, 120, 20, 26), Root_B=root_over(2, 90, 14, 16), Root_C=root_over(3, 60, 10, 10), Root_V=root_over(4, 110, 16, 16, 1), Root_Dive=root_dive(0), Root_Dive_V=root_dive(1), Pulse_Heart=heart, Ceil_Root_A=ceil_root(1), Ceil_Root_B=ceil_root(2),
+           Root_A=root_over(1, 120, 20, 26), Root_B=root_over(2, 90, 14, 16), Root_C=root_over(3, 60, 10, 10), Root_V=root_over(4, 110, 16, 16, 1), Root_Dive=root_dive(0), Root_Dive_V=root_dive(1), Pulse_Heart=heart, Ceil_Root_A=ceil_root(1), Ceil_Root_B=ceil_root(2),
            Fern_A=fern(11, 1), Fern_B=fern(8, 2, 3.6), Vine_A=vine(22, 1), Vine_B=vine(13, 2), Shroom=shroom, Bough_Lamp=w_lamp, Hang_Lamp=w_hang, Rope_Post=rope_post, Tub=tub, Pulley=pulley,
            Mk_Inn=mk_inn, Mk_Bank=mk_bank, Mk_Herb=mk_herb, Mk_Store=mk_store, Mk_Smith=mk_smith, Mk_Guild=mk_guild,
            Case_High=case(14, 40, 11, 1), Case_Mid=case(14, 22, 6, 2), Case_Low=case(11, 7.4, 2, 3), Case_Tall=case(12, 58, 16, 4), Books_A=books(1), Books_B=books(4, 11), Read_Desk=read_desk, Ladder=ladder, Globe=globe, Gal_Rail=gal_rail)

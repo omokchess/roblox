@@ -59,7 +59,8 @@ local o = marker.Position
 local groups = {}
 for _, p in imp:GetDescendants() do
 	if p:IsA("BasePart") and p ~= marker then
-		local pre, key = p.Name:match("^([^_]+)_([%%a]+)")
+		local pre, key = p.Name:match("^([^_]+)_([%%a]+%%d*)")
+		key = SKIN[key] and key or key:match("%%a+")        -- 재질 이름에 숫자가 든 것(Rug1)
 		local name = assert(D.prefix[pre], "모르는 앞머리 " .. p.Name)
 		groups[name] = groups[name] or {}
 		table.insert(groups[name], { p, key })
@@ -172,7 +173,7 @@ return "문 " .. seen .. "곳, 막힌 곳 " .. #out .. "\\n" .. table.concat(out
 """
 
 
-OWN = ("PeakKit", "LiftKit", "MineKit", "MineKit2", "MineKit3", "SancKit", "SancTower", "GreenKit", "WoodKit", "TreeKit", "SancWhole", "AbyssLand", "WorldKit")      # 앞머리 V01… · 빛깔을 스스로 적은 새 틀 파일
+OWN = ("PeakKit", "LiftKit", "MineKit", "MineKit2", "MineKit3", "SancKit", "SancTower", "GreenKit", "WoodKit", "TreeKit", "SancWhole", "AbyssLand", "WorldKit", "FallenKit", "PitKit", "RoomKit", "FallenFlip", "WorldFlip")      # 앞머리 V01… · 빛깔을 스스로 적은 새 틀 파일
 
 
 def main():
