@@ -10,6 +10,8 @@
 	  바꾸는 것  Lighting 밝기·주변광 / Atmosphere 안개(짙기·색·먼 빛깔·연무·눈부심) / 색보정 / 번짐 / 햇살(SunRays)
 	  입자       카메라 둘레 상자(공중)와 발밑 땅 상자(땅 안개)에 지역마다 다른 입자 — 꽃가루·반딧불·늪 안개·모래바람·
 	             재·불똥·수증기·눈·포자·금빛 먼지. 텍스처는 로블록스 내장(smoke·sparkles)만 쓴다(올릴 자산 없음)
+	2026-12-29 사용자 "시야를 가리는 필터 … 평원이면 평원색, 사막이면 사막색": 먼 곳(1500 안팎, 진짜 땅이 먼 풍경으로 바뀌는 자리)이 지역 색 안개에 묻힌다.
+	Haze 가 2 를 넘어야 하늘 밑동까지 물들어 먼 산이 구름을 오려 낸 자국으로 보이지 않는다. Offset 은 0(올리면 먼 윤곽이 도로 드러난다).
 	지역이 바뀌면 2.5초에 걸쳐 섞는다. 전투 중(하늘 전장)도 발밑 지역을 따른다.
 ]]
 
@@ -86,7 +88,7 @@ local MOOD: { [string]: Mood } = {
 	-- 들판·마을: 맑고 따뜻한 옅은 연무, 꽃가루
 	["평원"] = {
 		Brightness = 2.9, Ambient = RGB(120, 128, 118), Outdoor = RGB(152, 160, 146),
-		Density = 0.22, Offset = 0.12, Fog = RGB(206, 214, 202), Decay = RGB(126, 140, 128), Haze = 0.9, Glare = 0.35,
+		Density = 0.38, Offset = 0, Fog = RGB(230, 226, 160), Decay = RGB(178, 182, 120), Haze = 2.3, Glare = 0.35,
 		Tint = RGB(255, 250, 240), Saturation = 0.12, Contrast = 0.12, Bloom = 0.8, Rays = 0.12, RaySpread = 0.8,
 		Particles = {
 			{ Where = "Air", Texture = SPARK, Color = RGB(255, 246, 210), Size = { 0.18, 0.12 }, Alpha = { 0.35, 0.6 }, Life = { 6, 10 }, Rate = 10, Speed = { 0.3, 1.2 }, Accel = Vector3.new(0.6, 0.05, 0.3), Spread = 180, Light = 0.3 },
@@ -95,7 +97,7 @@ local MOOD: { [string]: Mood } = {
 	-- 숲: 푸른 안개가 짙고 햇살이 나무 사이로, 떠다니는 빛 알갱이·땅 안개
 	["숲"] = {
 		Brightness = 2.4, Ambient = RGB(60, 74, 56), Outdoor = RGB(106, 124, 98),
-		Density = 0.32, Offset = 0.02, Fog = RGB(146, 176, 142), Decay = RGB(58, 80, 58), Haze = 2.4, Glare = 0.1,
+		Density = 0.38, Offset = 0, Fog = RGB(136, 166, 116), Decay = RGB(74, 100, 64), Haze = 2.5, Glare = 0.1,
 		Tint = RGB(234, 252, 230), Saturation = 0.05, Contrast = 0.18, Bloom = 1.0, Rays = 0.28, RaySpread = 0.55,
 		Particles = {
 			{ Where = "Air", Texture = SPARK, Color = RGB(200, 255, 150), Size = { 0.22, 0.1 }, Alpha = { 0.2, 0.8 }, Life = { 5, 9 }, Rate = 14, Speed = { 0.2, 0.8 }, Accel = Vector3.new(0, 0.15, 0), Spread = 180, Light = 1 },
@@ -105,7 +107,7 @@ local MOOD: { [string]: Mood } = {
 	-- 늪: 낮게 깔린 누런 안개가 가장 짙다, 반딧불
 	["늪지대"] = {
 		Brightness = 1.9, Ambient = RGB(64, 68, 50), Outdoor = RGB(102, 108, 82),
-		Density = 0.5, Offset = 0, Fog = RGB(170, 170, 128), Decay = RGB(78, 84, 58), Haze = 3.2, Glare = 0.05,
+		Density = 0.52, Offset = 0, Fog = RGB(146, 142, 98), Decay = RGB(82, 84, 54), Haze = 3.4, Glare = 0.05,
 		Tint = RGB(246, 252, 220), Saturation = -0.16, Contrast = 0.1, Bloom = 0.75, Rays = 0.05, RaySpread = 0.8,
 		Particles = {
 			{ Where = "Ground", Texture = SMOKE, Color = RGB(214, 214, 176), Size = { 18, 34 }, Alpha = { 0.95, 0.9 }, Life = { 12, 18 }, Rate = 7, Speed = { 0.3, 0.9 }, Accel = Vector3.new(0.2, 0, 0.2), Spread = 180, Rot = { -6, 6 } },
@@ -115,7 +117,7 @@ local MOOD: { [string]: Mood } = {
 	-- 사막: 뜨거운 연무, 모래바람. 2026-12-26 사용자 "조명이 많이 세 … 약하게 죽이고" → 햇빛·번짐을 낮춤
 	["사막"] = {
 		Brightness = 1.9, Ambient = RGB(112, 100, 88), Outdoor = RGB(150, 136, 118),
-		Density = 0.24, Offset = 0.1, Fog = RGB(228, 206, 172), Decay = RGB(196, 158, 122), Haze = 1.5, Glare = 0.2,
+		Density = 0.4, Offset = 0, Fog = RGB(240, 198, 140), Decay = RGB(208, 152, 96), Haze = 2.4, Glare = 0.2,
 		Tint = RGB(255, 248, 236), Saturation = 0.02, Contrast = 0.12, Bloom = 0.25, Rays = 0.06, RaySpread = 0.8,
 		Particles = {
 			{ Where = "Ground", Texture = SNOW_SOFT, Color = RGB(226, 200, 154), Size = { 6, 15 }, Alpha = { 0.86, 0.96 }, Life = { 4, 7 }, Rate = 12, Speed = { 10, 18 }, Accel = Vector3.new(0, 0.5, 0), Spread = 18, Dir = Enum.NormalId.Left, Rot = { -30, 30 } },
@@ -125,7 +127,7 @@ local MOOD: { [string]: Mood } = {
 	-- 탑의 성역: 금빛으로 빛나는 공기, 위로 오르는 금가루
 	["탑의성역"] = {
 		Brightness = 1.7, Ambient = RGB(96, 92, 80), Outdoor = RGB(134, 128, 112), -- 2026-12-28: 새 성역의 밝은 돌이 하얗게 타지 않게 낮춤
-		Density = 0.28, Offset = 0.05, Fog = RGB(200, 192, 170), Decay = RGB(140, 132, 108), Haze = 1.3, Glare = 0.2,
+		Density = 0.34, Offset = 0, Fog = RGB(240, 210, 158), Decay = RGB(190, 158, 112), Haze = 2.4, Glare = 0.2,
 		Tint = RGB(255, 248, 232), Saturation = 0.06, Contrast = 0.16, Bloom = 0.35, Rays = 0.12, RaySpread = 0.7,
 		Particles = {
 			{ Where = "Air", Texture = SPARK, Color = RGB(255, 222, 140), Size = { 0.25, 0.1 }, Alpha = { 0.2, 1 }, Life = { 6, 10 }, Rate = 16, Speed = { 0.4, 1 }, Accel = Vector3.new(0, 0.4, 0), Spread = 180, Light = 1 },
@@ -134,7 +136,7 @@ local MOOD: { [string]: Mood } = {
 	-- 화산(지열): 붉은 재 안개, 내리는 재와 오르는 불똥
 	["화산"] = {
 		Brightness = 2.7, Ambient = RGB(128, 110, 104), Outdoor = RGB(158, 142, 138),
-		Density = 0.3, Offset = 0.05, Fog = RGB(196, 152, 126), Decay = RGB(104, 60, 46), Haze = 2.6, Glare = 0.4,
+		Density = 0.38, Offset = 0, Fog = RGB(188, 122, 96), Decay = RGB(110, 58, 46), Haze = 2.8, Glare = 0.4,
 		Tint = RGB(255, 236, 220), Saturation = 0.06, Contrast = 0.18, Bloom = 1.1, Rays = 0.14, RaySpread = 0.9,
 		Particles = {
 			{ Where = "Air", Texture = SPARK, Color = RGB(90, 84, 82), Size = { 0.34, 0.24 }, Alpha = { 0.4, 0.8 }, Life = { 6, 9 }, Rate = 26, Speed = { 1, 3 }, Accel = Vector3.new(0.4, -1.2, 0), Spread = 40, Dir = Enum.NormalId.Bottom, Rot = { -60, 60 } },
@@ -198,7 +200,7 @@ local MOOD: { [string]: Mood } = {
 	-- 광산: 먼지 낀 누런 공기
 	["광산"] = {
 		Brightness = 2.4, Ambient = RGB(112, 103, 88), Outdoor = RGB(152, 139, 116),
-		Density = 0.34, Offset = 0.06, Fog = RGB(200, 190, 160), Decay = RGB(108, 96, 72), Haze = 2, Glare = 0.3,
+		Density = 0.38, Offset = 0, Fog = RGB(202, 172, 126), Decay = RGB(130, 104, 70), Haze = 2.4, Glare = 0.3,
 		Tint = RGB(252, 246, 228), Saturation = 0, Contrast = 0.18, Bloom = 0.9, Rays = 0.14, RaySpread = 0.8,
 		Particles = {
 			{ Where = "Air", Texture = SPARK, Color = RGB(214, 196, 150), Size = { 0.14, 0.1 }, Alpha = { 0.4, 0.8 }, Life = { 4, 7 }, Rate = 14, Speed = { 0.3, 1 }, Spread = 180 },
@@ -207,7 +209,7 @@ local MOOD: { [string]: Mood } = {
 	-- 설원(마을 = 잔잔한 눈): 차갑고 푸른 안개, 천천히 내리는 눈. 마을에서 멀어지면 아래 STORM 으로 섞인다
 	["설원"] = {
 		Brightness = 3.0, Ambient = RGB(128, 142, 158), Outdoor = RGB(182, 200, 216),
-		Density = 0.38, Offset = 0.05, Fog = RGB(214, 228, 242), Decay = RGB(146, 166, 196), Haze = 1.9, Glare = 0.6,
+		Density = 0.42, Offset = 0, Fog = RGB(238, 236, 230), Decay = RGB(186, 194, 208), Haze = 2.4, Glare = 0.6,
 		Tint = RGB(236, 246, 255), Saturation = -0.1, Contrast = 0.14, Bloom = 1.25, Rays = 0.18, RaySpread = 0.8,
 		-- 눈 텍스처는 크리에이터 상점 무료 눈 팩에서 찾은 것(2026-12-07 사용자 "재탕하지 말고 새로 효과 찾아서", "눈만 해서 넣어도 돼"):
 		-- SNOW_SOFT 부드러운 눈송이(Snow Effect Emitter Pack), SNOW_CRYSTAL 육각 결정(Snow Maker But Better),
@@ -238,7 +240,7 @@ local MOOD: { [string]: Mood } = {
 	-- 바다: 맑고 멀리 푸른 연무
 	["바다"] = {
 		Brightness = 2.9, Ambient = RGB(116, 128, 132), Outdoor = RGB(150, 166, 172),
-		Density = 0.22, Offset = 0.2, Fog = RGB(192, 214, 224), Decay = RGB(110, 148, 170), Haze = 1.3, Glare = 0.55,
+		Density = 0.32, Offset = 0, Fog = RGB(188, 214, 224), Decay = RGB(120, 162, 186), Haze = 1.8, Glare = 0.55,
 		Tint = RGB(248, 252, 255), Saturation = 0.1, Contrast = 0.12, Bloom = 0.9, Rays = 0.16, RaySpread = 0.9,
 		Particles = {},
 	},
