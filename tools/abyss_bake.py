@@ -220,7 +220,7 @@ def main():
     Q = Q[:, ::-1]
     tri = (np.abs(Q[:, 0] - Q[:, 1]).sum(1) < 1e-6)                          # 뒤집은 뒤 앞 두 점이 같으면 세모
     tile = np.floor((at[:, [0, 2]] - (C.X0, C.Z0)) / TILE).astype(int)
-    np.savez(os.path.join(OUT, "land.npz"), q=Q.astype("f4"), c=np.round(col).astype("u1"), m=mat.astype("u1"), t=tile.astype("i2"), tri=tri, mats=np.array(mats), tile=TILE)
+    np.savez(os.path.join(OUT, "land.npz"), q=Q.astype("f4"), c=np.round(col).astype("u1"), m=mat.astype("u1"), t=tile.astype("i2"), tri=tri, mats=np.array(mats), tile=TILE, top=A.TOP)
     print("세모 %d · 바다 %d · 메시(타일 x 재질) %d" % (2 * len(Q) - tri.sum(), len(W), len({(*t, m) for t, m in zip(map(tuple, tile), mat)})))
 
 

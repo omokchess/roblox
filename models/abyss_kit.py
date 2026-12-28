@@ -14,10 +14,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import kalodor_street as K  # noqa: E402
 
-TOP, CAP, FILE = -1540.0, 19000, 260000
+CAP, FILE = 19000, 260000
 ME, ALL = (int(v) for v in sys.argv[sys.argv.index("--") + 1:][:2])
 d = np.load(os.path.join(HERE, "..", "tools", "abyss_out", "land.npz"))
 q, col, mat, tile, tri, mats, T = d["q"], d["c"], d["m"], d["t"], d["tri"], [str(m) for m in d["mats"]], int(d["tile"])
+TOP = float(d["top"])
 K.L.clear_scene()
 n3 = 2 - tri.astype(int)
 key = tile[:, 0].astype(int) * 100 + tile[:, 1]
