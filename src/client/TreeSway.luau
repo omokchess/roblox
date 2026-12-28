@@ -14,7 +14,7 @@ local TREES = { "^Oak_", "^Giant_", "^Birch_", "^Pine_", "^Palm_", "^Bush_", "^S
 local STILL = { "^Wood", "^Trunk", "^GiantBark", "^GiantDark", "^Bark", "^Origin", "^막이" }
 local REACH = 300 -- 큰 나무는 키만큼 더 멀리
 local WIND = Vector3.new(0.94, 0, 0.34) -- 부는 쪽
-local AXIS = Vector3.yAxis:Cross(WIND).Unit
+local AXIS = Vector3.new(0, 1, 0):Cross(WIND).Unit
 
 type Tree = { Base: CFrame, Tall: number, Phase: number, Near: boolean, Parts: { BasePart }, Home: { CFrame } }
 
