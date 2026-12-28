@@ -23,7 +23,7 @@ WALKS = {"숲": [
     ("서문에서 하이우드", [(20, 1800, 23), (160, 1620, 23), (470, 1556, 23), (720, 1536, 23), (880, 1640, 23), (1100, 1600, 17)]),
     ("포구 길", [(2160, 1420, 9), (2160, 1660, 17), (2300, 1760, 17), (2500, 1800, 17), (2500, 1900, 31), (2500, 2220, 31), (2830, 2220, 31)]),
     ("솔르헨 길", [(1240, 1880, 17), (1500, 1880, 17), (1500, 2140, 17), (1550, 2300, 17), (1550, 2440, 29), (1780, 2470, 29), (1800, 2600, 29), (1800, 2900, 29)]),
-]}
+], "설원": [(n, [(p, q, GP.ground(GP.SNOW, p, q)[0] + 1) for p, q in pts]) for n, _, pts in GP.SNOW["roads"]]}                   # 설원은 길 표 그대로 걷는다
 CODE = """local P = game.Players.LocalPlayer local r, h = P.Character.HumanoidRootPart, P.Character.Humanoid
 for _, g in P.PlayerGui:GetChildren() do if g:IsA("ScreenGui") then g.Enabled = false end end
 local w = game:GetService("HttpService"):JSONDecode(%s)
@@ -46,7 +46,7 @@ end
 return "O " .. tostring(r.Position)"""
 
 name, only = sys.argv[1], sys.argv[2:]
-ax, az = {"평원": GP.PLAIN, "숲": GP.WOOD}[name]["at"]
+ax, az = {"평원": GP.PLAIN, "숲": GP.WOOD, "설원": GP.SNOW}[name]["at"]
 st, bad = Studio(), 0
 try:
     st.play()
