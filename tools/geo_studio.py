@@ -21,7 +21,7 @@ from studio_run import Studio, quote  # noqa: E402
 
 OUT = os.environ.get("GEO_DATA") or os.path.join(HERE, "geo_out")
 STEP = 2500
-WOODY = ("광산2", "탑의성역3", "평원2", "숲3", "설원4", "이음땅")
+WOODY = ("광산2", "탑의성역3", "평원2", "숲3", "설원4", "이음땅", "설원동굴")
 
 HEAD = """local HS, SS = game:GetService("HttpService"), game:GetService("ServerStorage")
 local top = workspace.Surface:FindFirstChild("@TOP@") or Instance.new("Folder")

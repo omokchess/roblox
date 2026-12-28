@@ -161,6 +161,23 @@ local MOOD: { [string]: Mood } = {
 			{ Where = "Air", Texture = SPARK, Color = RGB(150, 232, 204), Size = { 0.2, 0.1 }, Alpha = { 0.3, 0.8 }, Life = { 6, 11 }, Rate = 12, Speed = { 0.2, 0.8 }, Accel = Vector3.new(0, 0.1, 0), Spread = 180, Light = 1 },
 		},
 	},
+	-- 설원 동굴(2026-12-29, tools/frost_build.py): 바깥 눈보라 없이 어둡고 찬 공기. 갱도는 등불이 산 누런 먼지, 깊은 곳은 푸른 얼음 가루
+	["설원갱도"] = {
+		Brightness = 0, Ambient = RGB(128, 122, 118), Outdoor = RGB(128, 122, 118), Diffuse = 0,
+		Density = 0.16, Offset = 0, Fog = RGB(40, 42, 50), Decay = RGB(26, 28, 34), Haze = 0, Glare = 0,
+		Tint = RGB(255, 248, 238), Saturation = 0, Contrast = 0.1, Bloom = 0.8, Rays = 0, RaySpread = 0.5,
+		Particles = {
+			{ Where = "Air", Texture = SPARK, Color = RGB(222, 214, 200), Size = { 0.12, 0.08 }, Alpha = { 0.4, 0.8 }, Life = { 6, 10 }, Rate = 10, Speed = { 0.2, 0.8 }, Accel = Vector3.new(0, -0.06, 0), Spread = 180 },
+		},
+	},
+	["설원얼음"] = {
+		Brightness = 0, Ambient = RGB(116, 128, 146), Outdoor = RGB(116, 128, 146), Diffuse = 0,
+		Density = 0.15, Offset = 0, Fog = RGB(30, 48, 72), Decay = RGB(18, 30, 48), Haze = 0, Glare = 0,
+		Tint = RGB(236, 246, 255), Saturation = 0.04, Contrast = 0.12, Bloom = 1, Rays = 0, RaySpread = 0.5,
+		Particles = {
+			{ Where = "Air", Texture = SPARK, Color = RGB(196, 230, 255), Size = { 0.16, 0.06 }, Alpha = { 0.2, 0.8 }, Life = { 6, 11 }, Rate = 14, Speed = { 0.2, 0.7 }, Accel = Vector3.new(0, -0.12, 0), Spread = 180, Light = 1 },
+		},
+	},
 	-- 심연 바로 위(2026-12-27): 아래에서 올라오는 보랏빛
 	["심연가"] = {
 		Brightness = 1, Ambient = RGB(112, 102, 134), Outdoor = RGB(112, 102, 134), Diffuse = 0,
@@ -343,11 +360,46 @@ local function inGeoUnder(x: number, y: number, z: number): boolean
 	return false
 end
 
+-- 설원 동굴(대륙 좌표 x0, x1, z0, z1, 단계). 방 표 = tools/frost_build.py ROOMS. 벼랑 안쪽이라 이 높이(90~292)에 바깥은 없다
+local FROST = {
+	{ -2600, -1860, -2552, -2374, "설원갱도" },
+	{ -1094, -590, -2810, -2670, "설원갱도" },
+	{ -592, -388, -2958, -2558, "설원갱도" },
+	{ -1906, -1654, -2456, -1994, "설원얼음" }, -- 폭포 내리막 · 검은 공동
+	{ -1666, -586, -2296, -2054, "설원얼음" }, -- 긴 굴
+	{ -596, -394, -2558, -2220, "설원얼음" }, -- 입구1 아래
+	{ -3164, -1744, -2196, -1688, "설원얼음" }, -- 얼음 굴 · 케이브
+	{ -388, 148, -2844, -2424, "설원얼음" }, -- 비밀벽 너머
+}
+-- 비스듬한 갱도 굴 셋(가운데 x, 아래 끝 z): 굴 안(천장 밑)만
+local ADIT = { { -2515, -2546, 180 }, { -1009, -2804, 250 }, { -487, -2952, 250 } }
+local function inFrost(x: number, y: number, z: number): string?
+	if y < 90 or y > 368 then
+		return nil
+	end
+	for _, b in FROST do
+		if y < 292 and x > b[1] and x < b[2] and z > b[3] and z < b[4] then
+			return b[5]
+		end
+	end
+	for _, a in ADIT do
+		local up = a[2] - z
+		if math.abs(x - a[1]) < 8 and up >= 0 and up < a[3] and y > 248 and y < 262 + math.max(0, up - 14) / 2 then
+			return "설원갱도"
+		end
+	end
+	return nil
+end
+
 -- 이 자리(대륙 좌표)의 지역 이름(바다 = 어디에도 안 듦). y 를 주면 지하도 가린다. 아래 네모들은 모두 옛(섬) 좌표
 function RegionAtmosphere.RegionAt(wx: number, wz: number, y: number?): string
 	local region, x, z, gap, lift = Continent.Locate(wx, wz)
 	if y and y < -1100 then -- 이만큼 깊은 곳은 수렁뿐이다. 미로와 관측실은 대륙에서 화산·이어 주는 땅 밑까지 뻗는다
 		return if y < -1900 then "심연가" else "늪지하"
+	end
+	local cave = y and inFrost(wx, y, wz)
+	if cave then
+		return cave
 	end
 	if gap > 0 then -- 이어 주는 땅은 가까운 지역 분위기를 따른다. 땅속 방은 지역 네모 안에만 있다
 		return if gap > SEA_GAP then "바다" else region
@@ -580,7 +632,7 @@ function RegionAtmosphere.Start()
 			end
 			local name = override or RegionAtmosphere.RegionAt(at.X, at.Z, at.Y)
 			local indoors = Players.LocalPlayer:GetAttribute("Indoors") ~= nil
-			local b = if override or indoors then 0 else RegionAtmosphere.StormAt(at.X, at.Z)
+			local b = if override or indoors or name ~= "설원" then 0 else RegionAtmosphere.StormAt(at.X, at.Z)
 			if name ~= current then
 				current, curStorm, curIndoors = name, b, indoors
 				apply(name, b, indoors, slow)

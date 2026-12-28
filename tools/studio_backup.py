@@ -18,7 +18,7 @@ DONE = os.path.join(DIR, "확인.json")
 NAMES = """설원_옛것_20261228 평원숲_옛것_20261228 TerrainBackup 늪_옛것_20261227 Snow_Town2_Backup 화산_옛것_20261223 Jeolhwa_Shrink Jeolhwa_Removed 탑의성역_옛것_20261228
 ZFight_OldKits_20261024 Jeolhwa_v2_backup 사막_옛것_20261226 탑의성역_옛것 Snow_Old ZFight_OldKits Snow_HQ_Backup 광산_옛것_20261227 Snow_Field4_Backup ForestOldKit BeforeBlockWorldGeneratedFlora
 Snow_Rooms_Old Jeolhwa_ClearedFlora Snow_HQ_Backup_1130 Snow_Casino_Backup Snow_Obs_Backup_1130 Snow_CasinoPit_Backup Snow_Casino_Backup_1130 Snow_Obs_Backup Snow_Obs_Backup_1207 Swamp_Swapped
-조각상_옛것_20261223 Ramps_옛것 Snow_SelRuin_Old""".split()                       # 사용자가 만든 것(사용자가만든것_보관 · UserMadeBackup · RBX_ANIMSAVES · Eclipse)과 틀(…Kit)은 그대로 둔다
+조각상_옛것_20261223 Ramps_옛것 Snow_SelRuin_Old 설원지하_옛것_20261229""".split()                       # 사용자가 만든 것(사용자가만든것_보관 · UserMadeBackup · RBX_ANIMSAVES · Eclipse)과 틀(…Kit)은 그대로 둔다
 SIGN = """
 local function sign(root)                        -- 개수 · 종류마다 개수 · 자리와 크기와 빛깔의 합
 	local all, kinds, sum = root:GetDescendants(), {}, 0

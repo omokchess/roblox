@@ -173,7 +173,7 @@ return "문 " .. seen .. "곳, 막힌 곳 " .. #out .. "\\n" .. table.concat(out
 """
 
 
-OWN = ("PeakKit", "LiftKit", "MineKit", "MineKit2", "MineKit3", "SancKit", "SancTower", "GreenKit", "WoodKit", "TreeKit", "SancWhole", "AbyssLand", "FarLand", "WorldKit", "FallenKit", "PitKit", "RoomKit", "FallenFlip", "WorldFlip")      # 앞머리 V01… · 빛깔을 스스로 적은 새 틀 파일
+OWN = ("PeakKit", "LiftKit", "MineKit", "MineKit2", "MineKit3", "SancKit", "SancTower", "GreenKit", "WoodKit", "TreeKit", "SancWhole", "AbyssLand", "FarLand", "WorldKit", "FallenKit", "PitKit", "RoomKit", "FallenFlip", "WorldFlip", "FrostKit")      # 앞머리 V01… · 빛깔을 스스로 적은 새 틀 파일
 
 
 def main():
