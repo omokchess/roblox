@@ -25,7 +25,7 @@ local top = Instance.new("Folder") top.Name = "심연_짓는중" top.Parent = ga
 """
 TOOLS = """
 local n = 0
-local function group(name) local m = Instance.new("Model") m.Name, m.ModelStreamingMode, m.Parent = name, Enum.ModelStreamingMode.Persistent, top return m end
+local function group(name) local m = Instance.new("Model") m.Name, m.ModelStreamingMode, m.Parent = name, Enum.ModelStreamingMode.PersistentPerPlayer, top return m end
 local function put(p, m)
 	n += 1
 	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow, p.Locked = true, false, false, false, false, true

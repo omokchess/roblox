@@ -122,7 +122,7 @@ end"""
 
 MODELS = HEAD + """for _, m in HS:JSONDecode(%s) do
 	local g = group(m[1], m[2])
-	if m[4].Persistent then g.ModelStreamingMode = Enum.ModelStreamingMode.Persistent end        -- 멀리서 보는 풍경(심연)은 흘려 받지 않고 늘 둔다
+	if m[4].Persistent then g.ModelStreamingMode = Enum.ModelStreamingMode.Persistent end        -- 멀리서 보는 풍경은 흘려 받지 않고 늘 둔다. push 뒤에는 far_land.py 표시
 	for k, v in m[4] do
 		if k == "ChainPath" then
 			local p = HS:JSONDecode(v)
