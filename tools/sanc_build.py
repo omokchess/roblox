@@ -123,6 +123,9 @@ def wall(P, ax, a, b, f, d, lo, hi, seed):
     def box(name, s, e, y0, y1, i, o, c, m):
         q = sorted((f - d * i, f + d * o))
         P.box(name, *((X(s) + .06, X(e) - .06, y0 + .05, y1 - .05, Z(q[0]), Z(q[1])) if ax == "p" else (X(q[0]), X(q[1]), y0 + .05, y1 - .05, Z(s) + .06, Z(e) - .06)), c, m)
+    n = max(1, math.ceil((b - a) / 200))                                                     # 뒷판: 뒤가 빈 자리에서 줄눈으로 하늘빛이 새지 않게
+    for k in range(n):
+        box("축대 속", a + (b - a) * k / n - .06, a + (b - a) * (k + 1) / n + .06, lo - 1.4, hi - .5, 3.7 + .05 * (k % 2), -1.4 - .05 * (k % 2), "st4", SL)
     y, i, top = lo - 1.5, 0, hi - 2.4
     while y < top - .3:
         h = COURSE[(i + seed) % 5]

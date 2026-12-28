@@ -359,7 +359,7 @@ function RegionAtmosphere.RegionAt(wx: number, wz: number, y: number?): string
 	if y and inMine(x, y, z) then
 		return if y > 6 then "광산마을" else "광산속" -- 산 속 여덟 층은 지하보다 밝다(등만으로는 큰 방이 안 밝아진다)
 	end
-	if y and y < 29 and y > -4 and x > 430 and x < 710 and z > 650 and z < 850 then -- 절화 표본고(tools/plain_under.py)
+	if y and y < -108 and y > -146 and x > -90 and x < 273 and z > 98 and z < 290 then -- 절화 표본고(tools/plain_pit.py vault)
 		return "광산속"
 	end
 	if y and y < 4 and y > -40 and x > -2326 and x < -2074 and z > 174 and z < 356 then -- 숲 맥동 지하(tools/wood_dress.py pulse)
