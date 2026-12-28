@@ -306,6 +306,8 @@ def main(name):
     folder = os.path.join(HERE, out)
     os.makedirs(folder, exist_ok=True)
     e = S.m[::2, ::2]
+    for h in G.D.get("hole", ()) if G.D.get("under") else ():                                   # 지하 방 자리의 바다 지형도 판다
+        e[h[0] // 10:h[1] // 10, h[2] // 10:h[3] // 10] = True
     f = e.copy()
     for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         f &= np.roll(e, d, (0, 1))

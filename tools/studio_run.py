@@ -68,6 +68,17 @@ class Studio:
         tail = "\nend)() if __r ~= nil then table.insert(__o, tostring(__r)) end local __s = table.concat(__o, '\\n') return utf8.len(__s) and __s or (__s:gsub('[\\128-\\255]', '?'))"  # 한글을 바이트로 자르면 응답이 안 돌아와 멈춘다(2026-12-28)
         return "".join(c.get("text", "") for c in self.tool("execute_luau", code=head + code + tail, datamodel_type=where))
 
+    def play(self, wait=16):
+        """플레이로 들어가 캐릭터가 설 때까지 기다린다. 뜨는 동안 긴 코드를 보내면 응답이 안 돌아오므로 짧게 물어본다"""
+        import time
+        self.tool("start_stop_play", is_start=True)
+        time.sleep(wait)
+        for _ in range(20):
+            if "yes" in self.run("local p = game.Players:GetPlayers()[1] return p and p.Character and 'yes' or 'no'", "Server"):
+                return time.sleep(2)
+            time.sleep(2)
+        raise SystemExit("캐릭터가 안 나온다")
+
     def close(self):
         self.p.stdin.close()
         self.p.terminate()

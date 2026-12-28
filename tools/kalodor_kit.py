@@ -90,6 +90,7 @@ for name, list in groups do
 		p.CollisionFidelity = Enum.CollisionFidelity.Box
 		p.CastShadow = not NOCOLLIDE[e[2]]
 		if e[2] == "HotWater" then p.Transparency = 0.25 end
+		if e[2] == "Vein" then p:AddTag("VeinPulse") end                                    -- 두근거리는 뿌리 빛(src/client/VeinView.luau)
 		if e[2] == "Gls" then p.Transparency = 0.62 p.CastShadow = false end
 		if e[2] == "GlassGreen" and name == "O_Greenhouse" then p.Transparency = 0.5 end
 		p.Name = e[2]

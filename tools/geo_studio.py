@@ -182,7 +182,7 @@ def main():
             print(st.run(KEEP))
         elif cmd == "push":
             rows, kits, spots = load("parts.json"), load("kits.json"), load("spots.json")
-            zones = rest or sorted({r[0].split("/")[0] for r in rows})
+            zones = rest or sorted({r[0].split("/")[0] for r in rows} | {k[0] for k in kits})
             rows = [r for r in rows if r[0].split("/")[0] in zones]
             st.run(HEAD + "for _, n in HS:JSONDecode(%s) do zone(n):ClearAllChildren() end" % js(zones))
             for i in range(0, len(rows), STEP):

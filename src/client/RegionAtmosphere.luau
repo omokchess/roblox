@@ -106,8 +106,8 @@ local MOOD: { [string]: Mood } = {
 	},
 	-- 숲: 푸른 안개가 짙고 햇살이 나무 사이로, 떠다니는 빛 알갱이·땅 안개
 	["숲"] = {
-		Brightness = 2.2, Ambient = RGB(52, 70, 52), Outdoor = RGB(92, 114, 90),
-		Density = 0.38, Offset = 0.02, Fog = RGB(146, 176, 142), Decay = RGB(58, 80, 58), Haze = 2.4, Glare = 0.1,
+		Brightness = 2.4, Ambient = RGB(60, 74, 56), Outdoor = RGB(106, 124, 98),
+		Density = 0.32, Offset = 0.02, Fog = RGB(146, 176, 142), Decay = RGB(58, 80, 58), Haze = 2.4, Glare = 0.1,
 		Tint = RGB(234, 252, 230), Saturation = 0.05, Contrast = 0.18, Bloom = 1.0, Rays = 0.28, RaySpread = 0.55,
 		Particles = {
 			{ Where = "Air", Texture = SPARK, Color = RGB(200, 255, 150), Size = { 0.22, 0.1 }, Alpha = { 0.2, 0.8 }, Life = { 5, 9 }, Rate = 14, Speed = { 0.2, 0.8 }, Accel = Vector3.new(0, 0.15, 0), Spread = 180, Light = 1 },
@@ -367,6 +367,12 @@ function RegionAtmosphere.RegionAt(x: number, z: number, y: number?): string
 	end
 	if y and y < 29 and y > -4 and x > 430 and x < 710 and z > 650 and z < 850 then -- 절화 표본고(tools/plain_under.py)
 		return "광산속"
+	end
+	if y and y < 4 and y > -40 and x > -2326 and x < -2074 and z > 174 and z < 356 then -- 숲 맥동 지하(tools/wood_dress.py pulse)
+		return "늪지하"
+	end
+	if y and y > 20 and y < 136 and x > -2050 and x < -1810 and z > 2592 and z < 2930 then -- 솔르헨 동굴 도서관(tools/wood_cave.py)
+		return "광산마을"
 	end
 	if y and inZenithUnder(x, y, z) then
 		return "사막지하"
