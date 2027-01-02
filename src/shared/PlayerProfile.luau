@@ -25,6 +25,7 @@ local Explored = require(script.Parent.Explored)
 local FieldHealth = require(script.Parent.FieldHealth)
 local HonorDefinitions = require(script.Parent.HonorDefinitions)
 local PartyDefinitions = require(script.Parent.PartyDefinitions)
+local Potions = require(script.Parent.Potions)
 local TowerRewardDefinitions = require(script.Parent.TowerRewardDefinitions)
 
 local PROFILE_VERSION = 3
@@ -118,6 +119,8 @@ export type Slot = {
 	Hp: FieldHealth.Hp,
 	-- 필드 편성(편성 창 FormationUi). 없으면 기본 편성(2027-01-02)
 	Party: { PartyDefinitions.Member }?,
+	-- 남은 포션(Potions)
+	Potions: Potions.Count,
 }
 
 export type Account = {
@@ -160,6 +163,7 @@ function PlayerProfile.NewSlot(name: string, classId: string, raceId: string): S
 		Doors = {},
 		Seen = Explored.EMPTY,
 		Hp = {},
+		Potions = Potions.Clean(nil),
 	}
 end
 
@@ -318,6 +322,7 @@ function PlayerProfile.Sanitize(raw: any): Profile
 				slot.Seen = Explored.Clean(rawSlot.Seen)
 				slot.Hp = FieldHealth.Clean(rawSlot.Hp)
 				slot.Party = sanitizeParty(rawSlot.Party)
+				slot.Potions = Potions.Clean(rawSlot.Potions)
 				table.insert(slots, slot)
 			end
 		end

@@ -1,24 +1,26 @@
 --!strict
 --[[
-	PartyPicker — 직업 표와 자리 판에서 유닛을 누르고, 넣고, 옮기고, 빼는 화면. 탑(TowerUi)과 필드 편성(FormationUi)이 같이 쓴다. 2027-01-02.
+	PartyPicker — 직업 표에서 데려갈 유닛을 넣고 빼는 화면. 탑(TowerUi)과 필드 편성(FormationUi)이 같이 쓴다. 2027-01-02.
+	서는 자리는 여기서 안 정한다(사용자 "어차피 첫 턴에는 자유롭게 배치가 가능하니까"): 처음 설 칸은 HOME 에서 빈 곳.
 	ui = 부른 화면의 상태. 여기서 읽고 고치는 것:
-	  units { {ClassId,X,Y} } 지금 편성   placing 놓을 칸을 고르는 중인 유닛   menu 누른 유닛의 할 일 목록 { ClassId, X, Y, W }   info 정보를 볼 유닛
+	  units { {ClassId,X,Y} } 지금 편성   menu 누른 유닛의 할 일 목록 { ClassId, X, Y, W }   info 정보를 볼 유닛
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
-local BattleGrid = require(Shared.BattleGrid)
 local CharacterDefinitions = require(Shared.CharacterDefinitions)
 local PartyBalance = require(Shared.PartyBalance)
 local PartyDefinitions = require(Shared.PartyDefinitions)
 
 local InkUi = require(script.Parent.InkUi)
 
-local text, button, plate = InkUi.Text, InkUi.Button, InkUi.Plate
-local BONE, MUTED, RED, INK, PLATE, LIT = InkUi.BONE, InkUi.MUTED, InkUi.RED, InkUi.INK, InkUi.PLATE, InkUi.LIT
+local text, plate = InkUi.Text, InkUi.Plate
+local BONE, MUTED, INK, PLATE, LIT = InkUi.BONE, InkUi.MUTED, InkUi.INK, InkUi.PLATE, InkUi.LIT
 local BLACK = Enum.Font.GothamBlack
-local CENTER, RIGHT, TOP = Enum.TextXAlignment.Center, Enum.TextXAlignment.Right, Enum.TextYAlignment.Top
+local CENTER = Enum.TextXAlignment.Center
+-- 새로 넣은 유닛이 처음 설 칸(앞에서부터)
+local HOME = { { 3, 2 }, { 4, 1 }, { 4, 3 }, { 5, 2 } }
 
 local PartyPicker = {}
 
@@ -30,7 +32,7 @@ export type Options = {
 	Redraw: () -> (),
 	Note: ((classId: string) -> (string, Color3?))?, -- 직업 칸 아랫줄(없으면 역할군)
 	Entries: ((classId: string) -> { { any } })?, -- 할 일 목록에 더 넣을 줄 { 글, 할 일 }
-	Side: (x: number, y: number, w: number) -> (), -- 자리 판 오른쪽(놓을 칸을 고르는 동안은 안 부른다)
+	Side: (x: number, y: number, w: number) -> (), -- 아래 오른쪽
 }
 
 local function className(classId: string): string
@@ -44,54 +46,32 @@ function PartyPicker.Take(ui: any, units: { any })
 	end
 end
 
-local function unitAt(ui: any, x: number, y: number): any
-	for _, unit in ui.units do
-		if unit.X == x and unit.Y == y then
-			return unit
+local function add(ui: any, classId: string)
+	for _, cell in HOME do
+		local taken = false
+		for _, unit in ui.units do
+			taken = taken or (unit.X == cell[1] and unit.Y == cell[2])
+		end
+		if not taken then
+			table.insert(ui.units, { ClassId = classId, X = cell[1], Y = cell[2] })
+			return
 		end
 	end
-	return nil
-end
-
--- 고른 유닛을 (x, y) 에 놓는다. 파티에 있으면 옮기고(있던 유닛과 자리를 바꾼다), 없으면 빈칸에 넣거나 거기 있던 유닛과 바꾼다
-local function put(ui: any, classId: string, x: number, y: number)
-	local there, mine = unitAt(ui, x, y), nil
-	for _, unit in ui.units do
-		if unit.ClassId == classId then
-			mine = unit
-		end
-	end
-	if mine then
-		if there then
-			there.X, there.Y = mine.X, mine.Y
-		end
-		mine.X, mine.Y = x, y
-	elseif there then
-		there.ClassId = classId
-	elseif #ui.units < PartyDefinitions.PARTY_SIZE then
-		table.insert(ui.units, { ClassId = classId, X = x, Y = y })
-	end
-	ui.placing = nil
 end
 
 -- 누른 유닛 옆에 뜨는 할 일 목록
 local function unitMenu(ui: any, page: Instance, inParty: boolean, free: boolean, options: Options)
 	local menu = ui.menu
 	local entries = {}
-	local function add(label: string, act: () -> ())
+	local function line(label: string, act: () -> ())
 		table.insert(entries, { label, function()
 			ui.menu = nil
 			act()
 			options.Redraw()
 		end })
 	end
-	if free then
-		add(if inParty then "옮기기" else "배치", function()
-			ui.placing = menu.ClassId
-		end)
-	end
 	if inParty then
-		add("빼기", function()
+		line("빼기", function()
 			for index, unit in ui.units do
 				if unit.ClassId == menu.ClassId then
 					table.remove(ui.units, index)
@@ -99,14 +79,18 @@ local function unitMenu(ui: any, page: Instance, inParty: boolean, free: boolean
 				end
 			end
 		end)
+	elseif free and #ui.units < PartyDefinitions.PARTY_SIZE then
+		line("넣기", function()
+			add(ui, menu.ClassId)
+		end)
 	end
-	add("정보 보기", function()
+	line("정보 보기", function()
 		ui.info = menu.ClassId
 	end)
 	for _, more in if free and options.Entries then options.Entries(menu.ClassId) else {} do
-		add(more[1], more[2])
+		line(more[1], more[2])
 	end
-	add("닫기", function() end)
+	line("닫기", function() end)
 	InkUi.Menu(page, menu.X, menu.Y, menu.W, className(menu.ClassId), entries, entries[#entries][2])
 end
 
@@ -121,7 +105,6 @@ function PartyPicker.Render(ui: any, page: Instance, options: Options)
 	-- 직업(두 줄 × 일곱)
 	local index, cw, ch = 0, (W - 6 * 8) / 7, 66
 	local function open(classId: string, x: number, y: number, w: number)
-		ui.placing = nil
 		ui.menu = { ClassId = classId, X = x, Y = y, W = w }
 		options.Redraw()
 	end
@@ -150,43 +133,22 @@ function PartyPicker.Render(ui: any, page: Instance, options: Options)
 		text(box, note, 4, 36, cw - 8, 18, { TextSize = 13, TextColor3 = color or (if on then InkUi.PAPER_INK else MUTED), TextXAlignment = CENTER })
 	end
 
-	-- 자리: 왼쪽이 뒤, 오른쪽이 적 쪽(전투 화면과 같은 방향)
-	local gy, size, gap = top + 214, 88, 6
-	local gw = BattleGrid.DEFAULT_WIDTH * (size + gap) - gap
-	text(page, "뒤", X, gy, 60, 20, { TextSize = 14, TextColor3 = MUTED })
-	text(page, "앞", X + gw - 60, gy, 60, 20, { TextSize = 14, TextColor3 = MUTED, TextXAlignment = RIGHT })
-	local placing = ui.placing
-	local full = placing ~= nil and not inParty[placing] and #ui.units >= PartyDefinitions.PARTY_SIZE -- 꽉 찼으면 있는 유닛과만 바꾼다
-	for x = 1, BattleGrid.DEFAULT_WIDTH do
-		for y = 1, BattleGrid.DEFAULT_HEIGHT do
-			local unit = unitAt(ui, x, y)
-			local px, py = X + (BattleGrid.DEFAULT_WIDTH - x) * (size + gap), gy + 24 + (y - 1) * (size + gap)
-			local can = placing ~= nil and (unit ~= nil or not full)
-			local cell = button(page, if unit then className(unit.ClassId) else "", px, py, size, size, if can then function()
-				put(ui, placing :: string, x, y)
-				options.Redraw()
-			end elseif unit and not placing then function()
-				open(unit.ClassId, px, py, size)
-			end else nil, { Name = string.format("Cell%d_%d", x, y), TextSize = 14, TextWrapped = true, TextColor3 = BONE, BackgroundColor3 = if unit then LIT else PLATE })
-			if can then
-				local stroke = cell:FindFirstChildOfClass("UIStroke") :: UIStroke
-				stroke.Color, stroke.Transparency = RED, 0
-			end
-		end
+	-- 데려갈 유닛 네 자리
+	local gy, size, gap = top + 214, 133, 8
+	for slot = 1, PartyDefinitions.PARTY_SIZE do
+		local unit = ui.units[slot]
+		local px = X + (slot - 1) * (size + gap)
+		local box = plate(page, px, gy + 24, size, 88, if unit then function()
+			open(unit.ClassId, px, gy + 24, size)
+		end else nil, { Name = "Slot" .. slot, BackgroundColor3 = if unit then LIT else PLATE })
+		text(box, if unit then className(unit.ClassId) else "비어 있음", 4, 24, size - 8, 40, { Font = BLACK, TextSize = 17, TextColor3 = if unit then BONE else MUTED, TextXAlignment = CENTER })
+	end
+	if #ui.units >= PartyDefinitions.PARTY_SIZE then
+		text(page, "다른 유닛을 넣으려면 먼저 한 명을 빼세요.", X, gy + 122, 4 * (size + gap), 22, { TextSize = 14, TextColor3 = MUTED })
 	end
 
-	local sx = X + gw + 24
-	local sw = X + W - sx
-	if placing then
-		text(page, className(placing), sx, gy + 24, sw, 34, { Font = BLACK, TextSize = 24, TextColor3 = BONE })
-		text(page, if full then "파티가 꽉 찼습니다. 바꿀 유닛을 고르세요." else "놓을 칸을 고르세요.", sx, gy + 62, sw, 48, { TextSize = 16, TextWrapped = true, TextYAlignment = TOP })
-		button(page, "그만두기", sx, gy + 118, sw, 44, function()
-			ui.placing = nil
-			options.Redraw()
-		end, { Name = "StopPlacing" })
-	else
-		options.Side(sx, gy, sw)
-	end
+	local sx = X + 4 * (size + gap) + 16
+	options.Side(sx, gy, X + W - sx)
 	if ui.menu then
 		unitMenu(ui, page, inParty[ui.menu.ClassId] == true, canUse[ui.menu.ClassId] == true, options)
 	end

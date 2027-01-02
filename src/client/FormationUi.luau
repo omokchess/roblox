@@ -1,7 +1,7 @@
 --!strict
 --[[
-	FormationUi — 필드 편성 창(L). 들판에서 데려갈 유닛과 서는 자리를 정한다. 2027-01-02.
-	직업 표·자리 판은 탑 편성과 같은 것(PartyPicker). 직업 칸에는 필드에서 이어지는 체력이 보인다.
+	FormationUi — 필드 편성 창(L). 들판에서 데려갈 유닛을 정한다(자리는 첫 턴에). 2027-01-02.
+	직업 표는 탑 편성과 같은 것(PartyPicker). 직업 칸에는 필드에서 이어지는 체력이 보인다.
 	"이대로 정하기"를 눌러야 저장된다(BattleAction SetParty). 그냥 닫으면 그대로.
 	쓰러진 유닛이 있는 동안은 최소 인원 제한이 없다.
 ]]
@@ -87,12 +87,16 @@ function FormationUi.SetOpen(open: boolean)
 	if open and (not state or state.InBattle) then
 		return
 	end
-	ui.placing, ui.menu, ui.info = nil, nil, nil
+	ui.menu, ui.info = nil, nil
 	if open then
 		PartyPicker.Take(ui, state.Party)
 	end
 	back.Visible = open
 	render()
+end
+
+function FormationUi.IsOpen(): boolean
+	return back.Visible
 end
 
 function FormationUi.Toggle()

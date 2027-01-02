@@ -5,7 +5,7 @@
 
 	왼쪽 위 지역 이름 · 위 가운데 방향 띠 · 오른쪽 위 작은 지도와 할 일 · 왼쪽 아래 편성과 포션 · 오른쪽 아래 골드와 바로 열기.
 	값은 BattleState.Party(편성 · 체력) · 플레이어 속성 Gold · Seen(서버 FieldStatus) 에서 온다.
-	싸우는 동안과 컷신처럼 카메라를 빼앗긴 동안은 숨는다. 아직 없는 것(할 일 · 포션 · 편성(인형) 말고 바로 열기 창)은 흐리게 비워 둔다.
+	싸우는 동안과 컷신처럼 카메라를 빼앗긴 동안은 숨는다. 아직 없는 것(할 일 · 편성(인형) 말고 바로 열기 창)은 흐리게 비워 둔다.
 ]]
 
 local Lighting = game:GetService("Lighting")
@@ -21,6 +21,7 @@ local Continent = require(ReplicatedStorage.Shared.Continent)
 local Explored = require(ReplicatedStorage.Shared.Explored)
 local FormationUi = require(script.Parent.FormationUi)
 local InkUi = require(script.Parent.InkUi)
+local Potions = require(ReplicatedStorage.Shared.Potions)
 local UiSkin = require(script.Parent.UiSkin)
 
 local make, text = InkUi.Make, InkUi.Text
@@ -217,13 +218,84 @@ function FieldHud.Start()
 	InkUi.Line(task_, 252, 0, 8, 58, SOFT, 0)
 	text(task_, "할 일 없음", 16, 0, 220, 58, { Font = BOLD, TextSize = 17, TextColor3 = MID })
 
-	-- 포션 빠른 칸: 아직 포션이 없다
+	-- 포션 빠른 칸: 1 · 2 로 고르고, 이어서 편성 카드(1 ~ 4)를 고르면 쓴다. 같은 칸이나 X 로 그만둔다
+	local fighting, units, stock = true, {} :: { any }, {} :: Potions.Count
+	local choosing: number? = nil
+	local targets = make("Frame", { Name = "PotionTargets", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 6 }, bottomLeft)
+	local hint = text(bottomLeft, "", 20, 702 - CARD_H - 34, 600, 26, { Name = "PotionHint", Font = BOLD, TextSize = 17, TextColor3 = WHITE, TextStrokeTransparency = 0.3 })
+	local hintSerial = 0
+	local function stopChoosing(why: string?)
+		choosing = nil
+		targets:ClearAllChildren()
+		hint.Text = why or ""
+		hintSerial += 1
+		local mine = hintSerial
+		task.delay(2, function()
+			if hintSerial == mine then
+				hint.Text = ""
+			end
+		end)
+	end
+	local function usePotion(index: number)
+		local potion, unit = Potions.LIST[choosing or 0], units[index]
+		if potion and unit and Potions.Fits(potion, unit.Health, unit.MaxHealth) then
+			BattleStore.Send({ Kind = "UsePotion", Potion = potion.Id, ClassId = unit.ClassId })
+			stopChoosing()
+		end
+	end
+	local function choosePotion(k: number)
+		local potion = Potions.LIST[k]
+		if choosing == k then
+			stopChoosing()
+			return
+		elseif (stock[potion.Id] or 0) <= 0 then
+			stopChoosing(potion.Name .. " 없음")
+			return
+		end
+		stopChoosing()
+		for index, unit in units do
+			if Potions.Fits(potion, unit.Health, unit.MaxHealth) then
+				local target = make("TextButton", at(20 + (index - 1) * (CARD_W + CARD_GAP), 702 - CARD_H, CARD_W, CARD_H), targets)
+				target.Name, target.Text, target.BackgroundTransparency = "Target" .. index, "", 1
+				make("UIStroke", { Color = RED, Thickness = 4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, target)
+				target.Activated:Connect(function()
+					usePotion(index)
+				end)
+			end
+		end
+		if #targets:GetChildren() == 0 then
+			stopChoosing(if potion.Raise then "쓰러진 유닛이 없음" else "체력을 채울 유닛이 없음")
+			return
+		end
+		hintSerial += 1 -- 고르는 동안은 글이 안 사라진다
+		choosing = k
+		hint.Text = string.format("%s: 누구에게 쓸까요?  (그만두기 X)", potion.Name)
+	end
+	local DIGITS = { [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4 }
+	UserInputService.InputBegan:Connect(function(input, typing)
+		local tower = (player :: any).PlayerGui:FindFirstChild("TowerGui")
+		if typing or not gui.Enabled or FormationUi.IsOpen() or (tower and tower.Back.Visible) then
+			return
+		end
+		local digit = DIGITS[input.KeyCode]
+		if input.KeyCode == Enum.KeyCode.X and choosing then
+			stopChoosing()
+		elseif digit and choosing then
+			usePotion(digit)
+		elseif digit and Potions.LIST[digit] then
+			choosePotion(digit)
+		end
+	end)
+	local bottles: { { any } } = {}
 	local potions = 20 + 4 * (CARD_W + CARD_GAP) + 14
 	for k = 1, 2 do
 		local slot = box(bottomLeft, potions + (k - 1) * 66, 644, 58, 58, PAPER)
-		icon(slot, "Potion" .. k, 29, 30, 52, 0.68)
-		text(slot, "0", 30, 38, 23, 18, { Font = BOLD, TextSize = 14, TextColor3 = MID, TextXAlignment = RIGHT })
+		bottles[k] = { icon(slot, "Potion" .. k, 29, 30, 52, 0.68), text(slot, "0", 30, 38, 23, 18, { Font = BOLD, TextSize = 14, TextColor3 = MID, TextXAlignment = RIGHT }) }
 		keyTag(slot, tostring(k), -3, -8)
+		local press = make("TextButton", { Name = "Potion_" .. k, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 5 }, slot)
+		press.Activated:Connect(function()
+			choosePotion(k)
+		end)
 	end
 
 	-- 골드
@@ -275,9 +347,9 @@ function FieldHud.Start()
 	-- 편성 네 명
 	local party = make("Frame", { Name = "Party", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, bottomLeft)
 	local shown, body = "", nil :: Model?
-	local function showParty(units: { any })
+	local function showParty(list: { any })
 		local key = ""
-		for _, unit in units do
+		for _, unit in list do
 			key ..= string.format("%s %d/%d ", unit.ClassId, unit.Health, unit.MaxHealth)
 		end
 		if key == shown and body == player.Character then
@@ -285,7 +357,7 @@ function FieldHud.Start()
 		end
 		shown, body = key, player.Character
 		party:ClearAllChildren()
-		for index, unit in units do
+		for index, unit in list do
 			local alive = unit.Health > 0
 			local card = box(party, 20 + (index - 1) * (CARD_W + CARD_GAP), 702 - CARD_H, CARD_W, CARD_H, if alive then PAPER else DOWN)
 			card.Name = "Unit" .. index
@@ -311,10 +383,17 @@ function FieldHud.Start()
 		end
 	end
 
-	local fighting, units = true, {} :: { any }
 	BattleStore.Subscribe(function(state)
 		fighting = state == nil or state.InBattle == true
-		units = state and state.Party or units
+		units, stock = state and state.Party or units, state and state.Potions or stock
+		if fighting and choosing then
+			stopChoosing()
+		end
+		for k, potion in Potions.LIST do
+			local left = stock[potion.Id] or 0
+			bottles[k][1].ImageTransparency = if left > 0 then 0 else 0.68
+			bottles[k][2].Text, bottles[k][2].TextColor3 = tostring(left), if left > 0 then INK else MID
+		end
 	end)
 
 	local ix, iz, seen = math.huge, math.huge, ""

@@ -48,6 +48,7 @@ local GeoRules = require(ReplicatedStorage.Shared.GeoRules)
 local GridBattle = require(ReplicatedStorage.Shared.GridBattle)
 local GroggyGauge = require(ReplicatedStorage.Shared.GroggyGauge)
 local PartyDefinitions = require(ReplicatedStorage.Shared.PartyDefinitions)
+local Potions = require(ReplicatedStorage.Shared.Potions)
 local PartyPresetStore = require(script.Parent.PartyPresetStore)
 local SlimeMotions = require(ReplicatedStorage.Shared.Combat.Motions.Slime)
 local PlayerProfile = require(ReplicatedStorage.Shared.PlayerProfile)
@@ -428,6 +429,7 @@ function BattleService:_publish(player: Player, message: string?)
 		BattleSeq = session.BattleSeq,
 		Encounters = self:_encounterCount(player),
 		Party = self:_fieldParty(player),
+		Potions = if slot then slot.Potions else {},
 		Message = message,
 	})
 end
@@ -780,6 +782,26 @@ function BattleService:_carryHealth(player: Player, session: Session)
 	end
 end
 
+-- 편성한 유닛에게 포션 한 병
+function BattleService:UsePotion(player: Player, id: any, classId: any): string?
+	local slot = self:_slot(player)
+	if not slot then
+		return "저장본을 아직 읽지 못했습니다."
+	elseif self:_session(player).Battle then
+		return "전투 중에는 쓸 수 없습니다."
+	end
+	for _, member in self:_fieldMembers(player) or {} do
+		if member.ClassId == classId then
+			local why = Potions.Use(slot.Potions, slot.Hp, id, member.ClassId, member.Health)
+			if not why and self.Save then
+				self.Save(player)
+			end
+			return why
+		end
+	end
+	return "편성에 없는 유닛입니다."
+end
+
 -- 여관에서 쉬기: 모두 낫고 쓰러진 유닛도 일어난다
 function BattleService:Rest(player: Player)
 	local slot = self:_slot(player)
@@ -787,6 +809,7 @@ function BattleService:Rest(player: Player)
 		return
 	end
 	slot.Hp = {}
+	slot.Potions = Potions.Clean(nil) -- 얻는 경로가 생길 때까지 여관에서 채운다
 	if self.Save then
 		self.Save(player)
 	end
@@ -1396,6 +1419,7 @@ end
 local PUBLIC: { [string]: boolean } = {
 	Hello = true,
 	SetParty = true,
+	UsePotion = true,
 	End = true,
 	Start = true,
 	SetConfig = true,
@@ -1427,6 +1451,8 @@ function BattleService:HandleAction(player: Player, request: any)
 		message = nil
 	elseif kind == "SetConfig" then
 		message = self:_applyConfig(player, request.Config)
+	elseif kind == "UsePotion" then
+		message = self:UsePotion(player, request.Potion, request.ClassId)
 	elseif kind == "SetParty" then
 		message = self:SetParty(player, request.Units)
 	elseif kind == "Start" then

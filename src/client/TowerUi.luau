@@ -5,7 +5,7 @@
 	왼쪽   지금 테마 일곱 층 지도(아래 → 위). 갈 수 있는 방은 붉은 테두리
 	오른쪽  지금 할 일: 갈 방 · 보상 · 쉼터 · 상점 · 사건 · 이어서 싸우기(등반이 없으면 파티 짜기)
 	아래   유물 · 파티(누르면 그 유닛이 얻은 카드)
-	파티 짜기에서 유닛을 누르면 할 일 목록(배치·옮기기·빼기·정보 보기·장비·닫기)이 뜬다
+	파티 짜기에서 유닛을 누르면 할 일 목록(넣기·빼기·정보 보기·장비·닫기)이 뜬다
 
 	서버가 보낸 TowerState 를 통째로 다시 그린다. 규칙·값은 공용 모듈(TowerRun·TowerMap·TowerEvents)로 서버와 똑같이 계산하고,
 	누르면 TowerAction 만 보낸다. 싸우는 동안은 숨고, 결과가 오면 다시 열린다.
@@ -76,7 +76,6 @@ function TowerUi.new(remotes: Folder)
 	self.ended = nil :: any
 	self.units = nil :: any
 	self.menu = nil :: any -- 누른 유닛의 할 일 목록 { ClassId, X, Y, W }
-	self.placing = nil :: string? -- 놓을 칸을 고르는 중인 유닛
 	self.info = nil :: string? -- 정보를 보고 있는 유닛
 	self.relics = false -- 유물 목록을 보는 중
 	self.odds = {} :: { [string]: string } -- 등반 전에 고른 유물 확률(다음 등반에도 남는다)
@@ -147,7 +146,7 @@ function TowerUi:_onState(packet: any)
 	local run = packet.Run
 	self.ended = if run then nil else packet.Ended or self.ended
 	if run then
-		self.menu, self.placing = nil, nil
+		self.menu = nil
 		self.units = nil -- 다음 파티 짜기는 마지막에 데려간 파티에서 시작한다
 		self.last = run.Units
 	end
@@ -175,7 +174,7 @@ function TowerUi:SetOpen(open: boolean, units: { any }?)
 	end
 	self.open = open
 	self.deck, self.relics, self.giveUp, self.sig = nil, false, false, ""
-	self.menu, self.placing, self.info, self.picking = nil, nil, nil, false
+	self.menu, self.info, self.picking = nil, nil, false
 	if units and not self.packet.Run then
 		self.ended = nil
 		PartyPicker.Take(self, units)

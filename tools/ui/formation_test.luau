@@ -1,5 +1,5 @@
 --[[
-	formation_test — 필드 편성 창(FormationUi)을 눌러 본다: 넣기·빼기·옮기기·정하기, 최소 인원과 쓰러진 유닛. (2027-01-02)
+	formation_test — 필드 편성 창(FormationUi)을 눌러 본다: 넣기·빼기·정하기, 최소 인원과 쓰러진 유닛. (2027-01-02)
 	돌리기(studio_sync.py 뒤): lune run tools/ui/formation_test.luau && python tools/ui/gui_shot.py formation_
 ]]
 local Env = require("./gui_env")
@@ -46,21 +46,21 @@ Env.Shot(ui.Gui, "formation_1")
 -- 둘을 빼면 못 정한다
 press("Class_Duelist", "Menu_빼기", "Class_WallMason", "Menu_빼기")
 assert(not find("Apply").Active, "세 명이 안 되면 못 정한다")
--- 빈 칸에 넣고 정하기
-press("Class_Musician", "Menu_배치", "Cell6_1", "Class_Quasar", "Menu_배치", "Cell5_3", "Cell4_2", "Menu_옮기기", "Cell6_1")
-press("Apply")
+-- 넣고 정하기
+press("Class_Musician", "Menu_넣기", "Class_Quasar", "Menu_넣기", "Apply")
 local at = {}
 for _, unit in sent.Units do
-	at[unit.ClassId] = unit.X .. "," .. unit.Y
+	at[unit.ClassId] = true
 end
-assert(sent.Kind == "SetParty" and #sent.Units == 4 and at.Pulsar == "6,1" and at.Musician == "4,2" and at.Quasar == "5,3" and not at.Duelist, "보낸 편성")
+assert(sent.Kind == "SetParty" and #sent.Units == 4 and at.Pulsar and at.Musician and at.Quasar and not at.Duelist, "보낸 편성")
+assert(load(shared.PartyDefinitions).Validate(sent.Units), "처음 설 칸이 겹침")
 assert(not find("Page"), "정하면 닫힌다")
 -- 그냥 닫으면 안 보낸다. 다시 열면 서버의 편성에서 시작
 sent = nil
 ui.Toggle()
 press("Class_Duelist", "Menu_빼기", "Close")
 ui.Toggle()
-assert(sent == nil and find("Cell1_1").Text == Characters.Get("Duelist").Name, "닫으면 그대로")
+assert(sent == nil and find("Slot2").Active and find("Slot4").Active, "닫으면 그대로")
 -- 쓰러진 유닛이 있으면 둘이어도 되고, 쓰러진 유닛뿐이면 안 된다
 hp.Duelist = 0
 publish()
@@ -105,6 +105,21 @@ profile.Account.UnlockedClasses.AzureBlade = true
 assert(server:SetParty(player, locked) == nil, "연 직업은 됨")
 profile.Account.UnlockedClasses.AzureBlade = nil
 assert(#server:_fieldMembers(player) == 4, "더는 못 쓰는 편성이면 기본 편성")
+-- 포션: 회복 35% · 부활 25%, 편성한 유닛에게만, 맞는 유닛에게만
+slot.Party = two
+local max = server:_fieldMembers(player)[1].Health
+slot.Hp = { Duelist = 10, Pulsar = 0 }
+assert(server:UsePotion(player, "Heal", "Pulsar") and server:UsePotion(player, "Revive", "Duelist") and server:UsePotion(player, "Heal", "Quasar") and server:UsePotion(player, "없음", "Duelist") and server:UsePotion(player, nil, nil), "못 쓰는 곳")
+assert(slot.Potions.Heal == 3 and slot.Potions.Revive == 1, "못 쓰면 안 줄어든다")
+assert(server:UsePotion(player, "Heal", "Duelist") == nil and slot.Hp.Duelist == 10 + math.ceil(max * 0.35) and slot.Potions.Heal == 2, "회복")
+assert(server:UsePotion(player, "Revive", "Pulsar") == nil and slot.Hp.Pulsar > 0 and slot.Potions.Revive == 0, "부활")
+slot.Hp.Duelist = max - 1
+assert(server:UsePotion(player, "Heal", "Duelist") == nil and slot.Hp.Duelist == nil and server:UsePotion(player, "Heal", "Duelist"), "가득 차면 못 쓴다")
+slot.Potions.Heal, slot.Hp.Duelist = 0, 5
+assert(server:UsePotion(player, "Heal", "Duelist") and slot.Hp.Duelist == 5, "없으면 못 쓴다")
+local Potions = load(shared.Potions)
+assert(Potions.Clean({ Heal = -1, Revive = 0, X = 9 }).Heal == 3 and Potions.Clean({ Revive = 0 }).Revive == 0 and Potions.Clean({ X = 9 }).X == nil, "저장")
 session.Battle = {}
+assert(server:UsePotion(player, "Heal", "Duelist"), "싸우는 동안은 못 쓴다")
 assert(server:SetParty(player, two), "싸우는 동안은 거절")
 print("formation_test 통과")

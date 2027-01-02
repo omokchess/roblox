@@ -114,7 +114,7 @@ assert(not find("Sure3").Active and find("Up3").Active, "포인트가 모자라�
 shot("odds")
 press("Sure2") press("Sure2") press("OddsBack")
 press("Class_Musician")
-assert(find("Menu_배치") and find("Menu_정보 보기") and find("Menu_닫기") and not find("Menu_빼기"), "안 넣은 유닛의 할 일")
+assert(not find("Menu_넣기") and find("Menu_정보 보기") and find("Menu_닫기") and not find("Menu_빼기"), "꽉 찬 파티에서 안 넣은 유닛의 할 일")
 shot("menu")
 press("Menu_닫기")
 assert(not find("Menu") and not has("Musician"), "닫기")
@@ -154,24 +154,19 @@ choose("Alchemist", "빼기")
 assert(#ui.units == 3 and not find("Start").Active, "주인공 말고 둘이면 오를 수 없어야 한다")
 shot("short_party")
 choose("Protagonist", "빼기")
-choose("Alchemist", "배치")
-shot("placing")
-press("Cell3_1")
-assert(#ui.units == 3 and has("Alchemist").X == 3 and find("Start").Active, "주인공 없이 셋이면 오를 수 있어야 한다")
+choose("Alchemist", "넣기")
+assert(#ui.units == 3 and has("Alchemist") and find("Start").Active, "주인공 없이 셋이면 오를 수 있어야 한다")
 shot("no_hero")
-choose("Protagonist", "배치")
-press("Cell1_2")
--- 꽉 찬 파티: 빈칸에는 못 놓고 있는 유닛과 바꾼다
-choose("Musician", "배치")
-assert(not find("Cell6_3").Active, "꽉 찼으면 빈칸은 못 누른다")
-press("Cell3_1")
-assert(#ui.units == 4 and has("Musician").X == 3 and not has("Alchemist"), "있던 유닛과 바꾸기")
--- 칸을 눌러 옮기기
-press("Cell3_1")
-press("Menu_옮기기")
-press("Cell1_2")
-assert(has("Musician").X == 1 and has("Protagonist").X == 3, "자리 바꾸기")
-press("Cell1_2")
+choose("Protagonist", "넣기")
+-- 꽉 찬 파티: 한 명 빼야 넣는다
+press("Class_Musician")
+assert(not find("Menu_넣기"), "꽉 찼으면 못 넣는다")
+press("Menu_닫기")
+choose("Alchemist", "빼기")
+choose("Musician", "넣기")
+assert(#ui.units == 4 and has("Musician") and not has("Alchemist"), "바꾸기")
+assert(load(shared.PartyDefinitions).Validate(ui.units), "처음 설 칸이 겹침")
+press("Slot4")
 press("Menu_장비")
 assert(ui.tab == "Gear" and ui.gear.Class == "Musician", "장비로 가기")
 press("Top_탑")
@@ -281,7 +276,11 @@ while profile.TowerRun do
 				press("Swap_" .. leaving)
 				once("swap_pick")
 				press("Swap_" .. coming)
-				assert(last.Op == "Pick" and last.Out == leaving and (shown.swapped == 1 or run.Units[4].ClassId == coming), "교대")
+				local came = false
+				for _, unit in run.Units do
+					came = came or unit.ClassId == coming
+				end
+				assert(last.Op == "Pick" and last.Out == leaving and came, "교대")
 				shown.swapped = (shown.swapped or 0) + 1
 			end
 			continue
