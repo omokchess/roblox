@@ -130,7 +130,7 @@ export type Session = {
 	SpectatePacket: any?,
 	-- 파티 전투(2026-11-08): 이 전투가 파티 세션인가 · 턴 시작 뒤 서버가 순서대로 해소하는 중인가
 	PartyMode: boolean?,
-	LastParty: any?, -- 마지막으로 연 파티 편성 요청(재시작·필드 싸움용)
+	LastParty: any?, -- 마지막으로 연 파티 편성 요청(재시작용)
 	Turning: boolean?,
 	OnEnd: ((string, GridBattle.State) -> ())?,
 	Tower: boolean?, -- 지금 싸움이 탑의 싸움인가
@@ -179,13 +179,13 @@ end
 --[[
 	returnHome: 전투가 끝난 사람을 세계로 돌려보낼 때(하늘 전장에서 원래 자리를 모를 때) 부르는 함수.
 	보통은 전투 직전 자리(ReturnCFrame)로 돌려보내고, 그게 없을 때만 스폰으로 보낸다.
-	slotOf: 그 사람의 저장 칸 — 장비와 필드에서 이어지는 체력(없으면 nil — 장비 없이, 늘 가득). save: 칸을 고친 뒤 저장 예약.
+	profileOf: 저장본 — 장비·필드 편성·이어지는 체력·연 직업(아직 못 읽었으면 nil — 장비 없이, 기본 편성, 늘 가득). save: 저장본을 고친 뒤 저장 예약.
 ]]
-function BattleService.new(remotes: Folder, returnHome: ((Player) -> ())?, slotOf: ((Player) -> PlayerProfile.Slot?)?, save: ((Player) -> ())?)
+function BattleService.new(remotes: Folder, returnHome: ((Player) -> ())?, profileOf: ((Player) -> PlayerProfile.Profile?)?, save: ((Player) -> ())?)
 	local self = setmetatable({}, BattleService)
 	self.Remotes = remotes
 	self.ReturnHome = returnHome
-	self.SlotOf = slotOf
+	self.ProfileOf = profileOf
 	self.Save = save
 	self.Sessions = {} :: { [Player]: Session }
 	-- 하늘 전장 칸 배정(두 방향: 칸 → 사람, 사람 → 칸)
@@ -352,6 +352,16 @@ end
 
 --=== 세션 ===--
 
+function BattleService:_slot(player: Player): PlayerProfile.Slot?
+	local profile = self.ProfileOf and self.ProfileOf(player)
+	return if profile then PlayerProfile.ActiveSlot(profile) else nil
+end
+
+-- 쓸 수 있는 직업인가(조건부 직업은 열었거나 디버그 권한이 있어야)
+function BattleService:_canUse(player: Player, classId: string): boolean
+	return self:CanDebug(player) or CharacterDefinitions.IsUnlocked(classId, self.ProfileOf and self.ProfileOf(player))
+end
+
 function BattleService:_session(player: Player): Session
 	local session = self.Sessions[player]
 	if not session then
@@ -394,6 +404,13 @@ function BattleService:_publish(player: Player, message: string?)
 		})
 	end
 
+	-- 편성 창: 쓸 수 있는가 · 필드에서 이어지는 체력
+	local slot = self:_slot(player)
+	for _, class in classes :: { any } do
+		class.Open = self:_canUse(player, class.Id)
+		class.MaxHealth = Gear.Sheet(class.Id, if slot then slot.Items else {}).Health
+		class.Health = FieldHealth.Of(if slot then slot.Hp else {}, class.Id, class.MaxHealth)
+	end
 	self.Remotes.BattleState:FireClient(player, {
 		CanDebug = self:CanDebug(player),
 		Config = config,
@@ -765,7 +782,7 @@ end
 
 -- 여관에서 쉬기: 모두 낫고 쓰러진 유닛도 일어난다
 function BattleService:Rest(player: Player)
-	local slot = self.SlotOf and self.SlotOf(player)
+	local slot = self:_slot(player)
 	if not slot or self:_session(player).Battle then
 		return
 	end
@@ -904,7 +921,7 @@ local LINK_LEAD = 0.45
 
 -- StartParty 요청의 Party → GridBattle.PartyMember 목록. 틀리면 (nil, 사유)
 -- cards: 편성의 카드를 들고 싸우나(F2 시험 싸움만 — 카드는 탑 안에서만 쓴다)
-function BattleService:_buildParty(player: Player, party: any, cards: boolean): ({ GridBattle.PartyMember }?, string?)
+function BattleService:_buildParty(player: Player, party: any, cards: boolean, short: boolean?): ({ GridBattle.PartyMember }?, string?)
 	local session = self:_session(player)
 	if typeof(party) ~= "table" or typeof(party.Units) ~= "table" then
 		return nil, "파티 정보가 없습니다."
@@ -915,12 +932,12 @@ function BattleService:_buildParty(player: Player, party: any, cards: boolean): 
 			return nil, string.format("알 수 없는 직업입니다 (%s).", tostring(if typeof(unit) == "table" then unit.ClassId else unit))
 		end
 		local class = CharacterDefinitions.Get(unit.ClassId)
-		if class.Conditional and not self:CanDebug(player) then
+		if class.Conditional and not self:_canUse(player, class.Id) then
 			return nil, string.format("%s — 아직 얻지 못한 직업입니다(조건부 획득).", class.Name)
 		end
 	end
 	-- 카드·구성 검사는 프리셋 저장과 같은 함수 하나(PartyPresetStore.CleanUnits)
-	local clean, why = PartyPresetStore.CleanUnits(PartyPresetStore.RealDeps(nil), party.Units)
+	local clean, why = PartyPresetStore.CleanUnits(PartyPresetStore.RealDeps(nil), party.Units, short)
 	if not clean then
 		return nil, why
 	end
@@ -931,7 +948,7 @@ function BattleService:_buildParty(player: Player, party: any, cards: boolean): 
 			break
 		end
 	end
-	local slot = self.SlotOf and self.SlotOf(player)
+	local slot = self:_slot(player)
 	local items = if slot then slot.Items else {}
 	for _, unit in clean do
 		local sheet = Gear.Sheet(unit.ClassId, items)
@@ -976,27 +993,58 @@ function BattleService:StartParty(player: Player, request: any): (boolean, strin
 	return self:StartBattle(player, members, {})
 end
 
--- 필드 화면에 보일 편성: 싸울 때 순서대로 { ClassId, Health, MaxHealth }
--- ponytail: 체력은 아직 늘 가득이다. 체력 이어짐을 넣을 때 여기서 남은 체력을 보낸다
+-- 들판에 데려가는 유닛: 편성 창에서 정한 것(최소 인원은 정할 때만 따진다). 없거나 더는 못 쓰는 편성이면 기본 편성
+function BattleService:_fieldMembers(player: Player): ({ GridBattle.PartyMember }?, string?)
+	local slot = self:_slot(player)
+	local party = PartyDefinitions.FieldParty({ Units = slot and slot.Party or {} }, function(classId)
+		return self:_canUse(player, classId)
+	end)
+	return self:_buildParty(player, party, false, true)
+end
+
+-- 편성 창에서 정한 편성. 쓰러진 유닛이 있는 동안은 세 명이 안 돼도 된다
+function BattleService:SetParty(player: Player, units: any): string?
+	local slot = self:_slot(player)
+	if not slot then
+		return "저장본을 아직 읽지 못했습니다."
+	elseif self:_session(player).Battle then
+		return "전투 중에는 편성을 바꿀 수 없습니다."
+	end
+	local members, why = self:_buildParty(player, { Units = units }, false, FieldHealth.AnyDown(slot.Hp))
+	if not members then
+		return why
+	end
+	local party = {}
+	for _, member in members do
+		table.insert(party, { ClassId = member.ClassId, X = member.X, Y = member.Y })
+	end
+	slot.Party = party
+	if self.Save then
+		self.Save(player)
+	end
+	return nil
+end
+
+-- 필드 화면에 보일 편성: 싸울 때 순서대로 { ClassId, X, Y, Health, MaxHealth }(체력 0 = 쓰러짐)
 function BattleService:_fieldParty(player: Player): { any }
-	local members = self:_buildParty(player, PartyDefinitions.FieldParty(self:_session(player).LastParty), false)
-	local slot = self.SlotOf and self.SlotOf(player)
+	local members = self:_fieldMembers(player)
+	local slot = self:_slot(player)
 	local list = {}
 	for _, member in PartyDefinitions.ActionOrder(members or {} :: any) do
-		table.insert(list, { ClassId = member.ClassId, Health = FieldHealth.Of(if slot then slot.Hp else {}, member.ClassId, member.Health), MaxHealth = member.Health })
+		table.insert(list, { X = member.X, Y = member.Y, ClassId = member.ClassId, Health = FieldHealth.Of(if slot then slot.Hp else {}, member.ClassId, member.Health), MaxHealth = member.Health })
 	end
 	return list
 end
 
--- 필드 몹 접촉·보스 자리가 여는 싸움: 마지막 편성(없으면 기본 편성), 카드 없이 장비만
+-- 필드 몹 접촉·보스 자리가 여는 싸움: 편성 창에서 정한 편성, 카드 없이 장비만
 -- mob = 들판 몹 자리: 시험 설정(F2) 배율 대신 TowerDefinitions.FIELD_* 를 쓴다
 function BattleService:StartFieldBattle(player: Player, fieldAt: CFrame?, enemyIds: { string }?, mob: boolean?): (boolean, string?)
-	local members, why = self:_buildParty(player, PartyDefinitions.FieldParty(self:_session(player).LastParty), false)
+	local members, why = self:_fieldMembers(player)
 	if not members then
 		return false, why
 	end
 	-- 들판에서 만난 싸움만 체력이 이어진다(F2 로 여는 시험 싸움은 늘 가득)
-	local slot = if fieldAt and self.SlotOf then self.SlotOf(player) else nil
+	local slot = if fieldAt then self:_slot(player) else nil
 	if slot then
 		members = FieldHealth.Ready(slot.Hp, members)
 		if #members == 0 then
@@ -1347,6 +1395,7 @@ end
 -- 디버그 권한 없이도 되는 것: 상태 받기, 시험 싸움 열기, 전투 포기
 local PUBLIC: { [string]: boolean } = {
 	Hello = true,
+	SetParty = true,
 	End = true,
 	Start = true,
 	SetConfig = true,
@@ -1378,6 +1427,8 @@ function BattleService:HandleAction(player: Player, request: any)
 		message = nil
 	elseif kind == "SetConfig" then
 		message = self:_applyConfig(player, request.Config)
+	elseif kind == "SetParty" then
+		message = self:SetParty(player, request.Units)
 	elseif kind == "Start" then
 		local ok, reason = self:StartFieldBattle(player)
 		if not ok then

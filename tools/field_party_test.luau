@@ -25,4 +25,8 @@ check(PartyDefinitions.FieldParty(nil).Units[1].X ~= 99, "예시 원본 보존")
 local last = { Units = { { ClassId = "Protagonist", X = 1, Y = 1 } } }
 check(PartyDefinitions.FieldParty(last) == last, "마지막 편성 우선")
 check(#PartyDefinitions.FieldParty({ Units = {} }).Units == 4, "빈 편성은 기본으로")
+local free = PartyDefinitions.FieldParty(nil, function(classId)
+	return classId ~= "AzureBlade" and classId ~= "Attuner"
+end)
+check(#free.Units == 4 and free.Units[2].ClassId == "Musician", "못 쓰는 직업이 든 예시는 건너뜀")
 print("field_party_test 통과")

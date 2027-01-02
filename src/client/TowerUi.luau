@@ -17,7 +17,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local AbilityCardDefinitions = require(Shared.AbilityCardDefinitions)
-local BattleGrid = require(Shared.BattleGrid)
 local BattleSkills = require(Shared.BattleSkills)
 local CharacterDefinitions = require(Shared.CharacterDefinitions)
 local EnemyDefinitions = require(Shared.EnemyDefinitions)
@@ -36,6 +35,7 @@ local TrialDefinitions = require(Shared.TrialDefinitions)
 local BattleStore = require(script.Parent.BattleStore)
 local GearUi = require(script.Parent.GearUi)
 local InkUi = require(script.Parent.InkUi)
+local PartyPicker = require(script.Parent.PartyPicker)
 local UnitInfo = require(script.Parent.UnitInfo)
 
 local make, text, button, plate = InkUi.Make, InkUi.Text, InkUi.Button, InkUi.Plate
@@ -178,7 +178,7 @@ function TowerUi:SetOpen(open: boolean, units: { any }?)
 	self.menu, self.placing, self.info, self.picking = nil, nil, nil, false
 	if units and not self.packet.Run then
 		self.ended = nil
-		self:_takeUnits(units)
+		PartyPicker.Take(self, units)
 	end
 	if open then
 		self.tab = "Tower"
@@ -1169,81 +1169,6 @@ function TowerUi:_info(page: Instance, h: number)
 	})
 end
 
-function TowerUi:_takeUnits(units: { any })
-	self.units = {}
-	for _, unit in units do
-		table.insert(self.units, { ClassId = unit.ClassId, X = unit.X, Y = unit.Y })
-	end
-end
-
-function TowerUi:_unitAt(x: number, y: number): any
-	for _, unit in self.units do
-		if unit.X == x and unit.Y == y then
-			return unit
-		end
-	end
-	return nil
-end
-
--- 고른 유닛을 (x, y) 에 놓는다. 파티에 있으면 옮기고(있던 유닛과 자리를 바꾼다), 없으면 빈칸에 넣거나 거기 있던 유닛과 바꾼다
-function TowerUi:_put(classId: string, x: number, y: number)
-	local there, mine = self:_unitAt(x, y), nil
-	for _, unit in self.units do
-		if unit.ClassId == classId then
-			mine = unit
-		end
-	end
-	if mine then
-		if there then
-			there.X, there.Y = mine.X, mine.Y
-		end
-		mine.X, mine.Y = x, y
-	elseif there then
-		there.ClassId = classId
-	elseif #self.units < PartyDefinitions.PARTY_SIZE then
-		table.insert(self.units, { ClassId = classId, X = x, Y = y })
-	end
-	self.placing = nil
-end
-
--- 누른 유닛 옆에 뜨는 할 일 목록
-function TowerUi:_unitMenu(page: Instance, inParty: boolean, free: boolean)
-	local menu = self.menu
-	local function entry(label: string, act: () -> ()): { any }
-		return { label, function()
-			self.menu = nil
-			act()
-			self:_render()
-		end }
-	end
-	local entries = {}
-	if free then
-		table.insert(entries, entry(if inParty then "옮기기" else "배치", function()
-			self.placing = menu.ClassId
-		end))
-	end
-	if inParty then
-		table.insert(entries, entry("빼기", function()
-			for index, unit in self.units do
-				if unit.ClassId == menu.ClassId then
-					table.remove(self.units, index)
-					break
-				end
-			end
-		end))
-	end
-	table.insert(entries, entry("정보 보기", function()
-		self.info = menu.ClassId
-	end))
-	if free and menu.ClassId ~= PartyDefinitions.PROTAGONIST_ID then
-		table.insert(entries, entry("장비", function()
-			self.tab, self.gear.Class = "Gear", menu.ClassId
-		end))
-	end
-	table.insert(entries, entry("닫기", function() end))
-	InkUi.Menu(page, menu.X, menu.Y, menu.W, className(menu.ClassId), entries, entries[#entries][2])
-end
-
 -- 유물 확률(2026-12-26 사용자): 태그마다 +75% · 확정 · 금지 중 하나. 다시 누르면 푼다
 function TowerUi:_odds(page: Instance)
 	local spent = RelicDefinitions.OddsCost(self.odds) or 0
@@ -1296,93 +1221,39 @@ end
 
 function TowerUi:_start(page: Instance)
 	if not self.units then
-		self:_takeUnits(self.last or PartyBalance.EXAMPLES[1].Units)
-	end
-	local inParty: { [string]: boolean } = {}
-	for _, unit in self.units do
-		inParty[unit.ClassId] = true
+		PartyPicker.Take(self, PartyDefinitions.FieldParty({ Units = self.last or {} }, function(classId)
+			return classId == PartyDefinitions.PROTAGONIST_ID or table.find(self.packet.Classes or {}, classId) ~= nil
+		end).Units)
 	end
 	self:_title(page, "파티")
-	text(page, string.format("%d / %d명", #self.units, PartyDefinitions.PARTY_SIZE), X + 76, TOP_Y + 3, 90, 26, { TextSize = 16, TextColor3 = MUTED })
-
-	-- 직업(두 줄 × 일곱)
-	local unlocked = self.packet.Classes or {}
-	local index, cw, ch = 0, (W - 6 * 8) / 7, 66
-	local function open(classId: string, x: number, y: number, w: number)
-		self.placing = nil
-		self.menu = { ClassId = classId, X = x, Y = y, W = w }
-		self:_render()
-	end
-	local canUse: { [string]: boolean } = {}
-	local classes = CharacterDefinitions.All()
-	table.insert(classes, 1, CharacterDefinitions.Get(PartyDefinitions.PROTAGONIST_ID)) -- 직업 목록 밖이라 따로. 뺐다가 다시 넣을 수 있게
-	for _, class in classes do
-		local role = PartyBalance.ROLES[class.Id]
-		if not role then
-			continue
-		end
-		local x, y = X + (index % 7) * (cw + 8), TOP_Y + 42 + (index // 7) * (ch + 8)
-		index += 1
-		local on, free = inParty[class.Id] == true, class.Id == PartyDefinitions.PROTAGONIST_ID or table.find(unlocked, class.Id) ~= nil
-		canUse[class.Id] = free
-		local box = plate(page, x, y, cw, ch, function()
-			open(class.Id, x, y, cw)
-		end, { Name = "Class_" .. class.Id, BackgroundColor3 = if on then BONE else PLATE })
-		text(box, class.Name, 4, 10, cw - 8, 24, { Font = BLACK, TextSize = 15, TextColor3 = if on then INK elseif free then BONE else MUTED, TextXAlignment = CENTER })
-		text(box, if free then role else "보유하고 있지 않음.", 4, 36, cw - 8, 18, { TextSize = 13, TextColor3 = if on then InkUi.PAPER_INK else MUTED, TextXAlignment = CENTER })
-	end
-
-	-- 자리: 왼쪽이 뒤, 오른쪽이 적 쪽(전투 화면과 같은 방향)
-	local gy, size, gap = TOP_Y + 214, 88, 6
-	local gw = BattleGrid.DEFAULT_WIDTH * (size + gap) - gap
-	text(page, "뒤", X, gy, 60, 20, { TextSize = 14, TextColor3 = MUTED })
-	text(page, "앞", X + gw - 60, gy, 60, 20, { TextSize = 14, TextColor3 = MUTED, TextXAlignment = RIGHT })
-	local placing = self.placing
-	local full = placing ~= nil and not inParty[placing] and #self.units >= PartyDefinitions.PARTY_SIZE -- 꽉 찼으면 있는 유닛과만 바꾼다
-	for x = 1, BattleGrid.DEFAULT_WIDTH do
-		for y = 1, BattleGrid.DEFAULT_HEIGHT do
-			local unit = self:_unitAt(x, y)
-			local px, py = X + (BattleGrid.DEFAULT_WIDTH - x) * (size + gap), gy + 24 + (y - 1) * (size + gap)
-			local can = placing ~= nil and (unit ~= nil or not full)
-			local cell = button(page, if unit then className(unit.ClassId) else "", px, py, size, size, if can then function()
-				self:_put(placing :: string, x, y)
+	PartyPicker.Render(self, page, {
+		X = X,
+		Top = TOP_Y,
+		W = W,
+		Unlocked = self.packet.Classes or {},
+		Redraw = function()
+			self:_render()
+		end,
+		Entries = function(classId: string)
+			return if classId == PartyDefinitions.PROTAGONIST_ID then {} else { { "장비", function()
+				self.tab, self.gear.Class = "Gear", classId
+			end } }
+		end,
+		Side = function(sx: number, gy: number, sw: number)
+			local ok, why = PartyDefinitions.Validate(self.units)
+			button(page, "등반 시작", sx, gy + 24, sw, 88, if ok then function()
+				self:Send({ Op = "Start", Units = self.units, Odds = self.odds })
+			end else nil, { Name = "Start", Font = BLACK, TextSize = 30, TextColor3 = if ok then RED else MUTED })
+			local spent = RelicDefinitions.OddsCost(self.odds) or 0
+			button(page, string.format("유물 확률  %d / %d", spent, RelicDefinitions.POINTS), sx, gy + 124, sw, 48, function()
+				self.picking = true
 				self:_render()
-			end elseif unit and not placing then function()
-				open(unit.ClassId, px, py, size)
-			end else nil, { Name = string.format("Cell%d_%d", x, y), TextSize = 14, TextWrapped = true, TextColor3 = BONE, BackgroundColor3 = if unit then LIT else PLATE })
-			if can then
-				local stroke = cell:FindFirstChildOfClass("UIStroke") :: UIStroke
-				stroke.Color, stroke.Transparency = RED, 0
+			end, { Name = "Odds", TextSize = 16, TextColor3 = if spent > 0 then GOLD else BONE })
+			if not ok then
+				text(page, why or "", sx, gy + 184, sw, 90, { TextSize = 14, TextColor3 = RED, TextWrapped = true, TextYAlignment = TOP })
 			end
-		end
-	end
-
-	local sx = X + gw + 24
-	local sw = X + W - sx
-	if placing then
-		text(page, className(placing), sx, gy + 24, sw, 34, { Font = BLACK, TextSize = 24, TextColor3 = BONE })
-		text(page, if full then "파티가 꽉 찼습니다. 바꿀 유닛을 고르세요." else "놓을 칸을 고르세요.", sx, gy + 62, sw, 48, { TextSize = 16, TextWrapped = true, TextYAlignment = TOP })
-		button(page, "그만두기", sx, gy + 118, sw, 44, function()
-			self.placing = nil
-			self:_render()
-		end, { Name = "StopPlacing" })
-	else
-		local ok, why = PartyDefinitions.Validate(self.units)
-		button(page, "등반 시작", sx, gy + 24, sw, 88, if ok then function()
-			self:Send({ Op = "Start", Units = self.units, Odds = self.odds })
-		end else nil, { Name = "Start", Font = BLACK, TextSize = 30, TextColor3 = if ok then RED else MUTED })
-		local spent = RelicDefinitions.OddsCost(self.odds) or 0
-		button(page, string.format("유물 확률  %d / %d", spent, RelicDefinitions.POINTS), sx, gy + 124, sw, 48, function()
-			self.picking = true
-			self:_render()
-		end, { Name = "Odds", TextSize = 16, TextColor3 = if spent > 0 then GOLD else BONE })
-		if not ok then
-			text(page, why or "", sx, gy + 184, sw, 90, { TextSize = 14, TextColor3 = RED, TextWrapped = true, TextYAlignment = TOP })
-		end
-	end
-	if self.menu then
-		self:_unitMenu(page, inParty[self.menu.ClassId] == true, canUse[self.menu.ClassId] == true)
-	end
+		end,
+	})
 end
 
 return TowerUi

@@ -209,8 +209,7 @@ end
 local battles = BattleService.new(remoteFolder, function(player: Player)
 	plaza:PlacePlayer(player)
 end, function(player: Player)
-	local profile = sessionProfiles[player.UserId]
-	return if profile then PlayerProfile.ActiveSlot(profile) else nil
+	return sessionProfiles[player.UserId]
 end, saveSoon)
 
 -- 여관에서 쉬기

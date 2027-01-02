@@ -23,6 +23,16 @@ function FieldHealth.Of(hp: Hp, classId: string, max: number): number
 	return math.min(hp[classId] or max, max)
 end
 
+-- 쓰러진 유닛이 있나(있는 동안은 편성 최소 인원을 안 따진다)
+function FieldHealth.AnyDown(hp: Hp): boolean
+	for _, left in hp do
+		if left <= 0 then
+			return true
+		end
+	end
+	return false
+end
+
 -- 싸움에 나갈 유닛: 쓰러진 유닛은 빼고, 나머지는 남은 체력으로(편성 최소 인원은 따지지 않는다)
 function FieldHealth.Ready(hp: Hp, members: { any }): { any }
 	local ready = {}

@@ -32,17 +32,31 @@ end
 
 --[[
 	필드 몹·보스 트리거처럼 편성 요청 없이 여는 전투가 쓸 파티(순수 함수).
-	마지막 편성(last = {Units = ...})이 있으면 그대로, 없으면 예시 프리셋 첫 번째(주인공 포함 4인)의 복사본.
+	정해 둔 편성(last = {Units = ...})이 있으면 그대로, 없으면 예시 프리셋(주인공 포함 4인) 가운데 첫 번째의 복사본.
+	canUse: 못 쓰는 직업이 든 편성은 건너뛴다(첫 예시의 청의 검사는 조건부라 일반 플레이어는 두 번째가 기본이 된다).
 ]]
-function PartyDefinitions.FieldParty(last: any?): { Units: { any } }
-	if type(last) == "table" and type(last.Units) == "table" and #last.Units > 0 then
+function PartyDefinitions.FieldParty(last: any?, canUse: ((classId: string) -> boolean)?): { Units: { any } }
+	local function usable(units: { any }): boolean
+		for _, unit in units do
+			if canUse and not canUse(unit.ClassId) then
+				return false
+			end
+		end
+		return #units > 0
+	end
+	if type(last) == "table" and type(last.Units) == "table" and usable(last.Units) then
 		return last
 	end
 	local units = {}
-	for _, unit in PartyBalance.EXAMPLES[1].Units do
-		local copy = table.clone(unit)
-		copy.Cards = table.clone(unit.Cards or {})
-		table.insert(units, copy)
+	for _, preset in PartyBalance.EXAMPLES do
+		if usable(preset.Units) then
+			for _, unit in preset.Units do
+				local copy = table.clone(unit)
+				copy.Cards = table.clone(unit.Cards or {})
+				table.insert(units, copy)
+			end
+			break
+		end
 	end
 	return { Units = units }
 end
@@ -75,9 +89,10 @@ end
 
 --[[
 	파티 구성 검사. ok, 사유(한국어).
+	short: 최소 인원을 따지지 않는다(필드에 쓰러진 유닛이 있는 동안, 2027-01-02 사용자 "죽은 경우엔 편성 수에 제한을 풀도록").
 	막힌 칸 금지는 상태(GridBattle.PlaceUnit / NewParty)가 본다 — 여기는 구성만.
 ]]
-function PartyDefinitions.Validate(units: { Member }, engineOnly: boolean?): (boolean, string?)
+function PartyDefinitions.Validate(units: { Member }, engineOnly: boolean?, short: boolean?): (boolean, string?)
 	if #units == 0 then
 		return false, "출전할 유닛이 없습니다."
 	end
@@ -87,7 +102,7 @@ function PartyDefinitions.Validate(units: { Member }, engineOnly: boolean?): (bo
 		for _, unit in units do
 			others += if unit.ClassId == PartyDefinitions.PROTAGONIST_ID then 0 else 1
 		end
-		if others < PartyDefinitions.MIN_UNITS then
+		if not short and others < PartyDefinitions.MIN_UNITS then
 			return false, string.format("%d명의 유닛이 더 필요합니다.", PartyDefinitions.MIN_UNITS - others)
 		end
 		if #units > PartyDefinitions.PARTY_SIZE then

@@ -24,6 +24,7 @@
 local Explored = require(script.Parent.Explored)
 local FieldHealth = require(script.Parent.FieldHealth)
 local HonorDefinitions = require(script.Parent.HonorDefinitions)
+local PartyDefinitions = require(script.Parent.PartyDefinitions)
 local TowerRewardDefinitions = require(script.Parent.TowerRewardDefinitions)
 
 local PROFILE_VERSION = 3
@@ -115,6 +116,8 @@ export type Slot = {
 	Seen: string,
 	-- 필드에서 이어지는 체력(FieldHealth). 없으면 가득(2027-01-02)
 	Hp: FieldHealth.Hp,
+	-- 필드 편성(편성 창 FormationUi). 없으면 기본 편성(2027-01-02)
+	Party: { PartyDefinitions.Member }?,
 }
 
 export type Account = {
@@ -236,6 +239,21 @@ local function sanitizeItems(raw: any): { OwnedItem }
 	return items
 end
 
+-- 필드 편성: 모양이나 구성이 틀리면 버린다(기본 편성으로)
+local function sanitizeParty(raw: any): { PartyDefinitions.Member }?
+	if type(raw) ~= "table" then
+		return nil
+	end
+	local units: { PartyDefinitions.Member } = {}
+	for _, unit in raw do
+		if type(unit) ~= "table" or type(unit.ClassId) ~= "string" or type(unit.X) ~= "number" or type(unit.Y) ~= "number" then
+			return nil
+		end
+		table.insert(units, { ClassId = unit.ClassId, X = unit.X, Y = unit.Y })
+	end
+	return if PartyDefinitions.Validate(units, false, true) then units else nil
+end
+
 --[[
 	저장본을 신뢰하지 않고 값 범위를 강제한다.
 	DataStore가 오래된 값이나 조작된 값을 돌려줄 수 있기 때문이다.
@@ -299,6 +317,7 @@ function PlayerProfile.Sanitize(raw: any): Profile
 				end
 				slot.Seen = Explored.Clean(rawSlot.Seen)
 				slot.Hp = FieldHealth.Clean(rawSlot.Hp)
+				slot.Party = sanitizeParty(rawSlot.Party)
 				table.insert(slots, slot)
 			end
 		end

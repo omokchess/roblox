@@ -135,7 +135,8 @@ end
 	  유닛 모양 · 카드(있는 Id · 그 직업 카드 · 1~최대 레벨 정수 · 중복 없음) · 구성(Validate: 같은 직업·칸)
 	옛 프리셋에 남은 Level·Stats 는 읽지 않는다(레벨·스탯 분배는 2026-12-18 에 없앴다).
 ]]
-function PartyPresetStore.CleanUnits(deps: Deps, rawUnits: any): ({ Unit }?, string?)
+-- short = 최소 인원을 안 따짐(PartyDefinitions.Validate)
+function PartyPresetStore.CleanUnits(deps: Deps, rawUnits: any, short: boolean?): ({ Unit }?, string?)
 	if type(rawUnits) ~= "table" then
 		return nil, "유닛 목록이 없습니다."
 	end
@@ -181,7 +182,7 @@ function PartyPresetStore.CleanUnits(deps: Deps, rawUnits: any): ({ Unit }?, str
 		end
 		table.insert(units, { ClassId = raw.ClassId, X = raw.X, Y = raw.Y, Cards = cards })
 	end
-	local ok, reason = deps.Validate(units)
+	local ok, reason = deps.Validate(units, false, short)
 	if not ok then
 		return nil, reason or "파티 구성이 맞지 않습니다."
 	end

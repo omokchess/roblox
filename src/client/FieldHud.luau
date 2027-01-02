@@ -5,7 +5,7 @@
 
 	왼쪽 위 지역 이름 · 위 가운데 방향 띠 · 오른쪽 위 작은 지도와 할 일 · 왼쪽 아래 편성과 포션 · 오른쪽 아래 골드와 바로 열기.
 	값은 BattleState.Party(편성 · 체력) · 플레이어 속성 Gold · Seen(서버 FieldStatus) 에서 온다.
-	싸우는 동안과 컷신처럼 카메라를 빼앗긴 동안은 숨는다. 아직 없는 것(할 일 · 포션 · 바로 열기 창)은 흐리게 비워 둔다.
+	싸우는 동안과 컷신처럼 카메라를 빼앗긴 동안은 숨는다. 아직 없는 것(할 일 · 포션 · 편성(인형) 말고 바로 열기 창)은 흐리게 비워 둔다.
 ]]
 
 local Lighting = game:GetService("Lighting")
@@ -13,11 +13,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
 
 local BattleStore = require(script.Parent.BattleStore)
 local CharacterDefinitions = require(ReplicatedStorage.Shared.CharacterDefinitions)
 local Continent = require(ReplicatedStorage.Shared.Continent)
 local Explored = require(ReplicatedStorage.Shared.Explored)
+local FormationUi = require(script.Parent.FormationUi)
 local InkUi = require(script.Parent.InkUi)
 local UiSkin = require(script.Parent.UiSkin)
 
@@ -235,16 +237,30 @@ function FieldHud.Start()
 	player:GetAttributeChangedSignal("Gold"):Connect(showGold)
 
 	-- 바로 열기
-	-- ponytail: 여는 창이 하나도 없어서 누르면 알림만 뜬다. 창이 생기면 그 칸만 진하게 하고 키를 잇는다
+	-- 창이 있는 것만 진하고 키로도 열린다. 없는 것은 흐리고 누르면 알림만
+	FormationUi.Start()
+	local windows: { [string]: () -> () } = { ["인형"] = FormationUi.Toggle }
+	UserInputService.InputBegan:Connect(function(input, typing)
+		for _, opener in OPENERS do
+			local toggle = windows[opener[1]]
+			if toggle and not typing and input.KeyCode == (Enum.KeyCode :: any)[opener[2]] then
+				toggle()
+			end
+		end
+	end)
 	local notice = text(bottomRight, "", 860, 582, 250, 24, { Font = BOLD, TextSize = 15, TextColor3 = WHITE, TextStrokeTransparency = 0.3, TextXAlignment = RIGHT, Visible = false })
 	local serial = 0
 	for k, opener in OPENERS do
 		local card = box(bottomRight, 900 + (k - 1) * 73, 628, 68, 74, PAPER)
-		icon(card, opener[1], 34, 30, 58, 0.45)
-		text(card, opener[1], 0, 52, 68, 20, { Font = BOLD, TextSize = 14, TextColor3 = MID, TextXAlignment = CENTER })
+		icon(card, opener[1], 34, 30, 58, if windows[opener[1]] then 0 else 0.45)
+		text(card, opener[1], 0, 52, 68, 20, { Font = BOLD, TextSize = 14, TextColor3 = if windows[opener[1]] then INK else MID, TextXAlignment = CENTER })
 		keyTag(card, opener[2], -3, -8)
 		local press = make("TextButton", { Name = "Open_" .. k, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 5 }, card)
 		press.Activated:Connect(function()
+			if windows[opener[1]] then
+				windows[opener[1]]()
+				return
+			end
 			serial += 1
 			local mine = serial
 			notice.Text, notice.Visible = opener[1] .. " 창은 아직 없음", true

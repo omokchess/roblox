@@ -42,4 +42,15 @@ local profile = P.New()
 profile.Slots[1].Hp = { Duelist = 13, Pulsar = -1, Quasar = 0 / 0 }
 local saved = P.Sanitize(profile).Slots[1].Hp
 assert(saved.Duelist == 13 and saved.Pulsar == nil and saved.Quasar == nil and next(P.Sanitize({ Slots = { {} } }).Slots[1].Hp) == nil, "저장")
+-- 편성: 쓰러진 유닛이 있을 때만 최소 인원이 풀리고, 이상한 저장은 버린다
+local D = loadShared("PartyDefinitions")
+local two = { { ClassId = "Duelist", X = 3, Y = 1 }, { ClassId = "Pulsar", X = 4, Y = 2 } }
+assert(F.AnyDown({ Duelist = 0 }) and not F.AnyDown({ Duelist = 1 }) and not F.AnyDown({}), "쓰러짐")
+assert(not D.Validate(two) and D.Validate(two, false, true) and not D.Validate({}, false, true), "최소 인원")
+profile.Slots[1].Party = two
+assert(#P.Sanitize(profile).Slots[1].Party == 2, "편성 저장")
+for _, bad in { "x", {}, { { ClassId = "Duelist", X = 9, Y = 1 } }, { { ClassId = "없는 직업", X = 1, Y = 1 } }, { { ClassId = "Duelist" } }, { two[1], two[1] } } do
+	profile.Slots[1].Party = bad
+	assert(P.Sanitize(profile).Slots[1].Party == nil, "이상한 편성")
+end
 print("field_health_test 통과")

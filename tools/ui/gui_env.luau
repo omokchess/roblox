@@ -178,6 +178,7 @@ local function load(target)
 end
 Env.Load = load
 Env.Shared = game:GetService("ReplicatedStorage").Shared
+Env.Server = game:GetService("ServerScriptService").Server
 Env.Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 
 -- 아직 안 올린 그림은 파일에서(번호 자리에 file: 을 적으면 gui_shot.py 가 읽는다)
