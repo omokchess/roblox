@@ -130,6 +130,27 @@ function BuildingDoors.Start()
 		end
 	end
 
+	-- 여관에서 쉬기(InnService 가 낫게 한다): 잠깐 어두워졌다 밝아진다
+	local function addRest(spot: Instance)
+		local prompt = spot:WaitForChild("ProximityPrompt", 10)
+		if prompt and prompt:IsA("ProximityPrompt") then
+			prompt.Triggered:Connect(function()
+				if busy then
+					return
+				end
+				busy = true
+				fade(0, FADE_OUT)
+				task.wait(0.8)
+				fade(1, FADE_IN)
+				busy = false
+			end)
+		end
+	end
+	for _, spot in CollectionService:GetTagged("InnRest") do
+		task.spawn(addRest, spot)
+	end
+	CollectionService:GetInstanceAddedSignal("InnRest"):Connect(addRest)
+
 	for _, door in CollectionService:GetTagged(TAG) do
 		add(door)
 	end

@@ -49,6 +49,7 @@ local CombatDirector = require(script.Parent.Combat.CombatDirector)
 local CombatVfx = require(script.Parent.Combat.CombatVfx)
 local CallistoSpace = require(script.Parent.Combat.CallistoSpace)
 local BattleStore = require(script.Parent.BattleStore)
+local CoinToss = require(script.Parent.CoinToss)
 -- 파티 전투 화면(2026-11-08). 못 읽어도 솔로 전투는 그대로 돌게 보호해서 읽는다
 local okParty, PartyHud: any = pcall(require, script.Parent.PartyHud)
 if not okParty then
@@ -1693,6 +1694,9 @@ function BattleClient:_setupBattle()
 	end
 	if self.plazaUi then
 		self.plazaUi:SetBattleActive(true)
+	end
+	if self.snapshot and self.snapshot.Coin then
+		CoinToss.Show(self.Gui, self.snapshot.Coin == "Foe")
 	end
 end
 

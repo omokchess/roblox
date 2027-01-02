@@ -529,10 +529,11 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 	-- 행동 순서
 	self.strip.Visible = true
 	local actingIndex = if ui.Acting then table.find(order, ui.Acting) else nil
+	local foeFirst = snapshot.Coin == "Foe" and snapshot.Turn == 1 -- 동전에서 졌으면 첫 턴은 적부터
 	for index, id in order do
 		local unit = units[id]
 		local active = ui.Acting == id
-		local done = ui.Acting == "Enemy" or (actingIndex ~= nil and index < actingIndex)
+		local done = (ui.Acting == "Enemy" and not foeFirst) or (actingIndex ~= nil and index < actingIndex)
 		local card = board(self.strip, { Name = "Card" .. index, Size = UDim2.fromOffset(CARD_W, CARD_H), LayoutOrder = index * 2 - 1, ImageTransparency = if done then 0.45 else 0 }, "OrderSign")
 		label(card, tostring(index), UDim2.fromOffset(24, 2), UDim2.fromOffset(26, CARD_H - 6), {
 			Font = Enum.Font.GrenzeGotisch,
@@ -558,8 +559,8 @@ function PartyHud:Update(snapshot: any, ui: { ActorPicking: string?, Selected: s
 		end
 		label(card, sub, UDim2.fromOffset(52, 27), UDim2.new(1, -84, 0, 16), { TextSize = 13, TextColor3 = subColor, TextTruncate = Enum.TextTruncate.AtEnd })
 	end
-	-- 끝: 적
-	local foe = board(self.strip, { Name = "FoeCard", Size = UDim2.fromOffset(CARD_W, CARD_H), LayoutOrder = #order * 2 + 1 }, "OrderSign")
+	-- 적: 맨 끝(먼저 움직이는 턴이면 맨 앞)
+	local foe = board(self.strip, { Name = "FoeCard", Size = UDim2.fromOffset(CARD_W, CARD_H), LayoutOrder = if foeFirst then 0 else #order * 2 + 1 }, "OrderSign")
 	label(foe, "적", UDim2.new(), UDim2.fromScale(1, 1), {
 		Font = Enum.Font.GothamBlack,
 		TextSize = 22,

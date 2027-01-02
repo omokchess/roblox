@@ -22,6 +22,7 @@
 ]]
 
 local Explored = require(script.Parent.Explored)
+local FieldHealth = require(script.Parent.FieldHealth)
 local HonorDefinitions = require(script.Parent.HonorDefinitions)
 local TowerRewardDefinitions = require(script.Parent.TowerRewardDefinitions)
 
@@ -112,6 +113,8 @@ export type Slot = {
 	Doors: { [string]: boolean },
 	-- 걸어 본 땅(Explored). 없는 옛 저장은 빈 지도(2027-01-02)
 	Seen: string,
+	-- 필드에서 이어지는 체력(FieldHealth). 없으면 가득(2027-01-02)
+	Hp: FieldHealth.Hp,
 }
 
 export type Account = {
@@ -153,6 +156,7 @@ function PlayerProfile.NewSlot(name: string, classId: string, raceId: string): S
 		EvilDeeds = 0,
 		Doors = {},
 		Seen = Explored.EMPTY,
+		Hp = {},
 	}
 end
 
@@ -294,6 +298,7 @@ function PlayerProfile.Sanitize(raw: any): Profile
 					end
 				end
 				slot.Seen = Explored.Clean(rawSlot.Seen)
+				slot.Hp = FieldHealth.Clean(rawSlot.Hp)
 				table.insert(slots, slot)
 			end
 		end

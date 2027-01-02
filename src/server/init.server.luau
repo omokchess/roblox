@@ -210,7 +210,12 @@ local battles = BattleService.new(remoteFolder, function(player: Player)
 	plaza:PlacePlayer(player)
 end, function(player: Player)
 	local profile = sessionProfiles[player.UserId]
-	return if profile then PlayerProfile.ActiveSlot(profile).Items else nil
+	return if profile then PlayerProfile.ActiveSlot(profile) else nil
+end, saveSoon)
+
+-- 여관에서 쉬기
+task.spawn(require(script.InnService).Start, function(player: Player)
+	battles:Rest(player)
 end)
 
 -- 탑 등반(방·보상·장비). 싸움은 battles 가 연다

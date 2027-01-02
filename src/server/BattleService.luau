@@ -43,6 +43,7 @@ local CombatMotions = require(ReplicatedStorage.Shared.Combat.CombatMotions)
 local WeaponDefinitions = require(ReplicatedStorage.Shared.Combat.WeaponDefinitions)
 local EnemyDefinitions = require(ReplicatedStorage.Shared.EnemyDefinitions)
 local Gear = require(ReplicatedStorage.Shared.Gear)
+local FieldHealth = require(ReplicatedStorage.Shared.FieldHealth)
 local GeoRules = require(ReplicatedStorage.Shared.GeoRules)
 local GridBattle = require(ReplicatedStorage.Shared.GridBattle)
 local GroggyGauge = require(ReplicatedStorage.Shared.GroggyGauge)
@@ -115,6 +116,7 @@ export type Spec = {
 	Floor: number?,
 	OnEnd: ((outcome: string, battle: GridBattle.State) -> ())?, -- 이기거나 지면 한 번. 그만두거나 나가면 안 부른다
 	Trial: boolean?, -- 트라이얼(무적, 첫 턴 공짜 배치 없이 시작)
+	Carry: PlayerProfile.Slot?, -- 필드에서 만난 싸움: 남은 체력을 이 칸에 적고, 동전으로 먼저 움직일 쪽을 정한다
 }
 
 export type Session = {
@@ -133,6 +135,9 @@ export type Session = {
 	OnEnd: ((string, GridBattle.State) -> ())?,
 	Tower: boolean?, -- 지금 싸움이 탑의 싸움인가
 	Trial: boolean?, -- 지금 싸움이 트라이얼인가
+	Carry: PlayerProfile.Slot?, -- 끝나면 남은 체력을 적을 칸(필드에서 만난 싸움만)
+	Coin: string?, -- 동전이 정한 먼저 움직이는 쪽 "Ally" | "Foe"(필드에서 만난 싸움만, 첫 턴에만 쓴다)
+	FoeStruck: boolean?, -- 이번 턴 적이 이미 움직였나(예고를 지운다)
 	-- 파티 명령이 거절된 까닭(다음 스냅샷에 실어 화면 기록 줄에 띄운다)
 	Notice: string?,
 }
@@ -174,13 +179,14 @@ end
 --[[
 	returnHome: 전투가 끝난 사람을 세계로 돌려보낼 때(하늘 전장에서 원래 자리를 모를 때) 부르는 함수.
 	보통은 전투 직전 자리(ReturnCFrame)로 돌려보내고, 그게 없을 때만 스폰으로 보낸다.
-	itemsOf: 그 사람이 가진 장비(없으면 nil — 장비 없이 싸운다).
+	slotOf: 그 사람의 저장 칸 — 장비와 필드에서 이어지는 체력(없으면 nil — 장비 없이, 늘 가득). save: 칸을 고친 뒤 저장 예약.
 ]]
-function BattleService.new(remotes: Folder, returnHome: ((Player) -> ())?, itemsOf: ((Player) -> { PlayerProfile.OwnedItem }?)?)
+function BattleService.new(remotes: Folder, returnHome: ((Player) -> ())?, slotOf: ((Player) -> PlayerProfile.Slot?)?, save: ((Player) -> ())?)
 	local self = setmetatable({}, BattleService)
 	self.Remotes = remotes
 	self.ReturnHome = returnHome
-	self.ItemsOf = itemsOf
+	self.SlotOf = slotOf
+	self.Save = save
 	self.Sessions = {} :: { [Player]: Session }
 	-- 하늘 전장 칸 배정(두 방향: 칸 → 사람, 사람 → 칸)
 	self.Slots = {} :: { [number]: Player }
@@ -430,6 +436,10 @@ function BattleService:_publishBattle(player: Player, threats: { any }?)
 		snapshot.Turning = session.Turning == true
 		snapshot.Trial = session.Trial or nil
 		snapshot.Preview = self:_partyPreview(session.Battle)
+		snapshot.Coin = session.Coin
+		if session.FoeStruck then
+			snapshot.Planned, snapshot.ThreatCells = {}, {}
+		end
 		snapshot.Notice = session.Notice
 		session.Notice = nil
 	end
@@ -690,11 +700,14 @@ function BattleService:StartBattle(player: Player, members: { GridBattle.PartyMe
 	session.Trial = spec.Trial == true
 	session.Tower = spec.Encounter ~= nil and not session.Trial
 	session.OnEnd = spec.OnEnd
+	session.Carry = spec.Carry
+	session.Coin = if spec.Carry then (if session.Rng:NextInteger(0, 1) == 1 then "Foe" else "Ally") else nil
+	session.FoeStruck = false
 	session.Turning = false
 	if session.Trial then
 		battle.Debug = { God = true, AllyDamageScale = 1, NoCooldown = false, Freeze = false, AutoDodge = false }
 		battle.Turn = 2 -- 첫 턴은 배치가 공짜라 발걸음을 익힐 수 없다
-	elseif not session.Tower then
+	elseif not session.Tower and not session.Carry then -- 탑과 들판 싸움엔 F2 시험 설정(무적 등)을 안 먹인다
 		battle.Debug = { God = config.God, AllyDamageScale = config.AllyDamageScale, NoCooldown = config.NoCooldown, Freeze = config.Freeze, AutoDodge = config.AutoQte ~= "Off" }
 	end
 	session.Battle = battle
@@ -722,8 +735,50 @@ function BattleService:_refillTrial(session: Session, cards: boolean)
 end
 
 -- 전투를 치운다. 하늘 전장이었으면 잠시 뒤 원래 자리로.
+--[[
+	필드에서 만난 싸움이 끝나면(이기든 지든 그만두든 나가든) 남은 체력을 저장 칸에 적는다.
+	지면(주인공이 쓰러지거나 모두 쓰러짐) 주인공의 죽음 = 저승인데 저승 지도가 아직 없다.
+	ponytail: 저승이 생길 때까지 모두 나은 채 처음 자리로 돌려보낸다
+]]
+function BattleService:_carryHealth(player: Player, session: Session)
+	local slot, battle = session.Carry, session.Battle
+	session.Carry = nil
+	if not slot or not battle then
+		return
+	end
+	if battle.Outcome == "Defeat" then
+		slot.Hp = {}
+		if self.ReturnHome then
+			task.delay(RETURN_DELAY, function()
+				if player.Parent and not session.Battle then
+					self.ReturnHome(player)
+				end
+			end)
+		end
+	else
+		slot.Hp = FieldHealth.After(slot.Hp, battle.Units)
+	end
+	if self.Save then
+		self.Save(player)
+	end
+end
+
+-- 여관에서 쉬기: 모두 낫고 쓰러진 유닛도 일어난다
+function BattleService:Rest(player: Player)
+	local slot = self.SlotOf and self.SlotOf(player)
+	if not slot or self:_session(player).Battle then
+		return
+	end
+	slot.Hp = {}
+	if self.Save then
+		self.Save(player)
+	end
+	self:_publish(player)
+end
+
 function BattleService:_closeBattle(player: Player, delay: number)
 	local session = self:_session(player)
+	self:_carryHealth(player, session)
 	session.Battle = nil
 	session.OnEnd = nil
 	session.Tower, session.Trial = false, false
@@ -876,7 +931,8 @@ function BattleService:_buildParty(player: Player, party: any, cards: boolean): 
 			break
 		end
 	end
-	local items = self.ItemsOf and self.ItemsOf(player) or {}
+	local slot = self.SlotOf and self.SlotOf(player)
+	local items = if slot then slot.Items else {}
 	for _, unit in clean do
 		local sheet = Gear.Sheet(unit.ClassId, items)
 		local owned: { CardEffects.Owned } = {}
@@ -924,9 +980,10 @@ end
 -- ponytail: 체력은 아직 늘 가득이다. 체력 이어짐을 넣을 때 여기서 남은 체력을 보낸다
 function BattleService:_fieldParty(player: Player): { any }
 	local members = self:_buildParty(player, PartyDefinitions.FieldParty(self:_session(player).LastParty), false)
+	local slot = self.SlotOf and self.SlotOf(player)
 	local list = {}
 	for _, member in PartyDefinitions.ActionOrder(members or {} :: any) do
-		table.insert(list, { ClassId = member.ClassId, Health = member.Health, MaxHealth = member.Health })
+		table.insert(list, { ClassId = member.ClassId, Health = FieldHealth.Of(if slot then slot.Hp else {}, member.ClassId, member.Health), MaxHealth = member.Health })
 	end
 	return list
 end
@@ -938,7 +995,15 @@ function BattleService:StartFieldBattle(player: Player, fieldAt: CFrame?, enemyI
 	if not members then
 		return false, why
 	end
-	return self:StartBattle(player, members, { FieldAt = fieldAt, Enemies = enemyIds, Mob = mob })
+	-- 들판에서 만난 싸움만 체력이 이어진다(F2 로 여는 시험 싸움은 늘 가득)
+	local slot = if fieldAt and self.SlotOf then self.SlotOf(player) else nil
+	if slot then
+		members = FieldHealth.Ready(slot.Hp, members)
+		if #members == 0 then
+			return false, "편성한 유닛이 모두 쓰러져 있습니다. 여관에서 쉬어야 합니다."
+		end
+	end
+	return self:StartBattle(player, members :: { GridBattle.PartyMember }, { FieldAt = fieldAt, Enemies = enemyIds, Mob = mob, Carry = slot })
 end
 
 -- 준비 화면 미리보기: 살아 있는 아군마다 이번에 쓸 스킬(고른 것 → 기본 공격)이 칠할 칸(유도 반영)
@@ -1056,6 +1121,23 @@ function BattleService:_runPartyTurn(player: Player)
 	task.spawn(function()
 		local done, err = pcall(function()
 			task.wait(0.4)
+			-- 적 차례. 싸움이 끝났으면 true
+			local function foes(): boolean
+				local since = battle.EventSeq
+				GridBattle.ResolveEnemyPhase(battle, random)
+				session.FoeStruck = true
+				if self:_settle(player) then
+					return true
+				end
+				self:_publishBattle(player)
+				task.wait(self:_eventsSeconds(battle, since))
+				return stale()
+			end
+			-- 동전이 적 편이면 첫 턴만 적이 먼저 움직인다
+			local foeFirst = session.Coin == "Foe" and battle.Turn == 1
+			if foeFirst and foes() then
+				return
+			end
 			local chained, ahead = false, 0
 			while not stale() and battle.Outcome == "Ongoing" do
 				local id = GridBattle.NextActor(battle)
@@ -1083,17 +1165,11 @@ function BattleService:_runPartyTurn(player: Player)
 			if stale() or battle.Outcome ~= "Ongoing" then
 				return
 			end
-			local since = battle.EventSeq
-			GridBattle.ResolveEnemyPhase(battle, random)
-			if self:_settle(player) then
-				return
-			end
-			self:_publishBattle(player)
-			task.wait(self:_eventsSeconds(battle, since))
-			if stale() then
+			if not foeFirst and foes() then
 				return
 			end
 			GridBattle.EndTurn(battle)
+			session.FoeStruck = false
 			if self:_settle(player) then
 				return
 			end
@@ -1107,6 +1183,7 @@ function BattleService:_runPartyTurn(player: Player)
 		-- 오류로 멈췄으면 준비 단계로 되돌려 입력이 막히지 않게
 		if session.Battle == battle and session.Turning and session.BattleSeq == seq then
 			session.Turning = false
+			session.FoeStruck = false
 			battle.Round = { Phase = "Prepare", Order = {}, Next = 1 }
 			self:_publishBattle(player)
 		end
@@ -1728,6 +1805,7 @@ end
 function BattleService:Remove(player: Player)
 	local session = self.Sessions[player]
 	if session and session.Battle then
+		self:_carryHealth(player, session) -- 나가기로 다친 것을 물릴 수 없게
 		session.Battle = nil
 		self:_publishSpectate(player, nil)
 	end
