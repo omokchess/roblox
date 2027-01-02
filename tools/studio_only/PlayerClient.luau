@@ -59,6 +59,7 @@ local open = make("TextButton", {
 	TextColor3 = INK,
 	Font = Enum.Font.GothamMedium,
 	TextSize = 15,
+	Visible = false, -- 필드 화면(FieldHud)의 바로 열기 칸과 겹친다. M 키로 연다(2027-01-02)
 }, make("ScreenGui", { Name = "IslandMenuButton", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = -1 }, gui.Parent)) -- 전투 책상(DisplayOrder 0) 밑에 깔리게
 make("UICorner", {}, open)
 

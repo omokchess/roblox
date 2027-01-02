@@ -404,6 +404,7 @@ function BattleService:_publish(player: Player, message: string?)
 		Arena = session.Arena,
 		BattleSeq = session.BattleSeq,
 		Encounters = self:_encounterCount(player),
+		Party = self:_fieldParty(player),
 		Message = message,
 	})
 end
@@ -917,6 +918,17 @@ function BattleService:StartParty(player: Player, request: any): (boolean, strin
 	end
 	session.LastParty = request.Party -- 재시작이 같은 편성으로 다시 연다
 	return self:StartBattle(player, members, {})
+end
+
+-- 필드 화면에 보일 편성: 싸울 때 순서대로 { ClassId, Health, MaxHealth }
+-- ponytail: 체력은 아직 늘 가득이다. 체력 이어짐을 넣을 때 여기서 남은 체력을 보낸다
+function BattleService:_fieldParty(player: Player): { any }
+	local members = self:_buildParty(player, PartyDefinitions.FieldParty(self:_session(player).LastParty), false)
+	local list = {}
+	for _, member in PartyDefinitions.ActionOrder(members or {} :: any) do
+		table.insert(list, { ClassId = member.ClassId, Health = member.Health, MaxHealth = member.Health })
+	end
+	return list
 end
 
 -- 필드 몹 접촉·보스 자리가 여는 싸움: 마지막 편성(없으면 기본 편성), 카드 없이 장비만

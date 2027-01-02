@@ -218,6 +218,11 @@ local towers = TowerService.new(remoteFolder, battles, function(player: Player)
 	return sessionProfiles[player.UserId]
 end, saveSoon)
 
+-- 필드 화면이 보는 값(골드 · 걸어 본 땅)
+task.spawn(require(script.FieldStatus).Start, function(player: Player)
+	return sessionProfiles[player.UserId]
+end, saveSoon)
+
 -- 지열지대: 용암(태그 Lava) · 사람마다 열리는 문(태그 OwnDoor / DoorLever)
 local DoorService = require(script.DoorService)
 task.spawn(function()

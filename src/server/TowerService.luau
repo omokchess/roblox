@@ -146,6 +146,9 @@ function TowerService:Handle(player: Player, request: any)
 	end
 	if ok then
 		self.Save(player)
+		if op == "Equip" then
+			self.Battles:_publish(player) -- 장비가 바뀌면 필드 화면의 체력도
+		end
 	end
 	-- 전리품까지 다 고르면 등반이 사라진다 = 클리어
 	local ended = nil

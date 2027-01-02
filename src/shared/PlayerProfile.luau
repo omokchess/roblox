@@ -21,6 +21,7 @@
 	이 모듈은 순수 데이터라 서버·클라이언트 양쪽에서 같은 타입을 본다.
 ]]
 
+local Explored = require(script.Parent.Explored)
 local HonorDefinitions = require(script.Parent.HonorDefinitions)
 local TowerRewardDefinitions = require(script.Parent.TowerRewardDefinitions)
 
@@ -109,6 +110,8 @@ export type Slot = {
 	EvilDeeds: number,
 	-- 한 번 연 사람에게만 열리는 문(태그 OwnDoor 의 DoorId). 없는 옛 저장은 빈 표(2026-12-19)
 	Doors: { [string]: boolean },
+	-- 걸어 본 땅(Explored). 없는 옛 저장은 빈 지도(2027-01-02)
+	Seen: string,
 }
 
 export type Account = {
@@ -149,6 +152,7 @@ function PlayerProfile.NewSlot(name: string, classId: string, raceId: string): S
 		GoodDeeds = 0,
 		EvilDeeds = 0,
 		Doors = {},
+		Seen = Explored.EMPTY,
 	}
 end
 
@@ -289,6 +293,7 @@ function PlayerProfile.Sanitize(raw: any): Profile
 						end
 					end
 				end
+				slot.Seen = Explored.Clean(rawSlot.Seen)
 				table.insert(slots, slot)
 			end
 		end

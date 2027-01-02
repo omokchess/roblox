@@ -47,12 +47,13 @@ function InkUi.Make(class: string, props: { [string]: any }, parent: Instance?):
 end
 local make = InkUi.Make
 
--- 화면 크기에 맞춰 커지는 1280×720 판
-function InkUi.Canvas(gui: ScreenGui): Frame
+-- 화면 크기에 맞춰 커지는 1280×720 판. anchor = 화면의 어느 쪽에 붙나(없으면 가운데, (1, 0) = 오른쪽 위) — 화면 비율이 달라도 구석에 붙어 있다
+function InkUi.Canvas(gui: GuiBase2d, anchor: Vector2?): Frame
+	local at = anchor or Vector2.new(0.5, 0.5)
 	local canvas = make("Frame", {
 		Name = "Canvas",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = at,
+		Position = UDim2.fromScale(at.X, at.Y),
 		Size = UDim2.fromOffset(WIDTH, HEIGHT),
 		BackgroundTransparency = 1,
 	}, gui)

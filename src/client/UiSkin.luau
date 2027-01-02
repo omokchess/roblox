@@ -46,6 +46,12 @@ UiSkin.Images = {
 	PropCandle = "rbxassetid://80886680363868", -- 책상 소품
 	DmgBrush = "rbxassetid://92149572643756", -- 총 피해 뒤 먹 붓질 768×256
 	DmgDigits = "rbxassetid://84331323893523", -- 총 피해 숫자 0~9(200×256 다섯 칸 두 줄)
+	-- 필드 화면(2027-01-02, tools/ui/draw_field.py): 먹 지도 네 장(<줄><칸>, 한 장 = 4000 × 5000) · 작은 그림 한 장(128px 4칸 줄, 순서는 FieldHud)
+	FieldMap_00 = "rbxassetid://90904787272295",
+	FieldMap_01 = "rbxassetid://131689873077092",
+	FieldMap_10 = "rbxassetid://95950443216695",
+	FieldMap_11 = "rbxassetid://88458360787656",
+	FieldIcons = "rbxassetid://105223667641170",
 	TowerIcons = "rbxassetid://135406567889194", -- 탑 방·주화·유물 아이콘 한 장(tools/ui/out/TowerIcons.png, 128px 8칸 줄)
 } :: { [string]: string }
 
